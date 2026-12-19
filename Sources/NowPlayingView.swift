@@ -150,7 +150,7 @@ struct ScrubBar: View {
     }
 }
 
-/// The lyrics card at the foot of Now Playing: the line being sung.
+/// The lyrics card at the foot of Now Playing: the lines glide as they are sung.
 struct LyricsPreview: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var clock: PlaybackClock
@@ -159,23 +159,29 @@ struct LyricsPreview: View {
 
     var body: some View {
         Button(action: open) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text("Lyrics").font(.footnote.weight(.bold))
-                Text(line).font(.title3.weight(.bold)).lineLimit(2).multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if lyrics.loading {
+                    Text("Looking for lyrics…").font(.title3.weight(.bold)).foregroundStyle(.white.opacity(0.7))
+                        .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
+                } else if lyrics.lines.isEmpty {
+                    Text("No lyrics found").font(.title3.weight(.bold)).foregroundStyle(.white.opacity(0.7))
+                        .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
+                } else if lyrics.synced {
+                    GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 21, spacing: 8, anchor: 0.3, interactive: false)
+                        .frame(height: 78)
+                        .allowsHitTesting(false)
+                } else {
+                    Text(lyrics.lines.first(where: { !$0.text.isEmpty })?.text ?? "")
+                        .font(.title3.weight(.bold)).lineLimit(2)
+                        .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
+                }
             }
             .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
             .background(.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
         .task(id: model.uri) { await lyrics.load(model: model) }
-    }
-
-    private var line: String {
-        if lyrics.loading { return "Looking for lyrics…" }
-        guard !lyrics.lines.isEmpty else { return "No lyrics found" }
-        if let at = lyrics.current(at: clock.ms) { return lyrics.lines[at].text }
-        return lyrics.lines.first?.text ?? ""
     }
 }

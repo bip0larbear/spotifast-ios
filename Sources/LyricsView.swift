@@ -70,7 +70,7 @@ final class LyricsStore: ObservableObject {
     func current(at ms: Double) -> Int? {
         guard synced else { return nil }
         var found: Int?
-        for line in lines { if let t = line.ms, t <= ms + 150 { found = line.id } else { break } }
+        for line in lines { if let t = line.ms, t <= ms + 100 { found = line.id } else { break } }
         return found
     }
 }
@@ -118,35 +118,119 @@ struct LyricsView: View {
     }
 }
 
+struct LineMidKey: PreferenceKey {
+    static var defaultValue: [Int: CGFloat] = [:]
+    static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
+/// Synced lyrics that glide: the line being sung eases to a fixed spot and
+/// the others slide along with it, like Spotify. Drag to look around; it
+/// glides back a few seconds after you let go.
+struct GlideLyrics: View {
+    @ObservedObject var lyrics: LyricsStore
+    @ObservedObject var clock: PlaybackClock
+    var fontSize: CGFloat
+    var spacing: CGFloat
+    /// How far down the view the current line's middle rests (0 to 1).
+    var anchor: CGFloat
+    var interactive = true
+    var onTap: ((LyricLine) -> Void)?
+
+    @State private var mids: [Int: CGFloat] = [:]
+    @State private var manual: CGFloat = 0
+    @State private var manualBase: CGFloat = 0
+    @State private var settle: Task<Void, Never>?
+
+    var body: some View {
+        let now = lyrics.current(at: clock.ms)
+        GeometryReader { geo in
+            let focus = now ?? 0
+            let rest = geo.size.height * anchor - (mids[focus] ?? 0)
+            VStack(alignment: .leading, spacing: spacing) {
+                ForEach(lyrics.lines) { line in
+                    Text(line.text.isEmpty ? "♪" : line.text)
+                        .font(.system(size: fontSize, weight: .bold))
+                        .foregroundStyle(.white.opacity(line.id == now ? 1 : 0.45))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            GeometryReader { proxy in
+                                Color.clear.preference(key: LineMidKey.self, value: [line.id: proxy.frame(in: .named("lyricsContent")).midY])
+                            }
+                        )
+                        .onTapGesture {
+                            guard let onTap else { return }
+                            onTap(line)
+                            returnToCurrent()
+                        }
+                }
+            }
+            .padding(.horizontal, interactive ? 24 : 0)
+            .frame(width: geo.size.width, alignment: .topLeading)
+            .coordinateSpace(name: "lyricsContent")
+            .onPreferenceChange(LineMidKey.self) { mids = $0 }
+            .offset(y: rest + manual)
+            .animation(.easeInOut(duration: 0.65), value: now)
+            .gesture(interactive ? drag : nil)
+        }
+        .clipped()
+        .mask(
+            LinearGradient(stops: [
+                .init(color: .clear, location: 0),
+                .init(color: .black, location: 0.10),
+                .init(color: .black, location: 0.88),
+                .init(color: .clear, location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+        )
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                settle?.cancel()
+                manual = manualBase + value.translation.height
+            }
+            .onEnded { _ in
+                manualBase = manual
+                returnToCurrent(after: 3)
+            }
+    }
+
+    private func returnToCurrent(after seconds: Double = 0.4) {
+        settle?.cancel()
+        settle = Task {
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.6)) { manual = 0; manualBase = 0 }
+        }
+    }
+}
+
 struct LyricsBody: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var lyrics: LyricsStore
     @ObservedObject var clock: PlaybackClock
 
     var body: some View {
-        let now = lyrics.current(at: clock.ms)
-        ScrollViewReader { proxy in
-            ScrollView {
-                if lyrics.loading {
-                    Text("Looking for lyrics…").padding(40)
-                } else if lyrics.lines.isEmpty {
-                    Text("No lyrics found for this song.").padding(40)
-                } else {
-                    LazyVStack(alignment: .leading, spacing: 22) {
-                        ForEach(lyrics.lines) { line in
-                            Text(line.text.isEmpty ? "♪" : line.text)
-                                .font(.system(size: 30, weight: .bold))
-                                .foregroundStyle(.white.opacity(lyrics.synced && line.id != now ? 0.6 : 1))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .id(line.id)
-                                .onTapGesture { if let ms = line.ms { model.seek(toMs: ms) } }
-                        }
-                    }
-                    .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 60)
-                }
+        if lyrics.loading {
+            Text("Looking for lyrics…").padding(40)
+            Spacer()
+        } else if lyrics.lines.isEmpty {
+            Text("No lyrics found for this song.").padding(40)
+            Spacer()
+        } else if lyrics.synced {
+            GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 30, spacing: 24, anchor: 0.3) { line in
+                if let ms = line.ms { model.seek(toMs: ms) }
             }
-            .onChange(of: now) { _, new in
-                if let new { withAnimation(.easeInOut(duration: 0.4)) { proxy.scrollTo(new, anchor: .center) } }
+        } else {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 18) {
+                    ForEach(lyrics.lines) { line in
+                        Text(line.text).font(.system(size: 26, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(.horizontal, 24).padding(.vertical, 20)
             }
         }
     }

@@ -73,11 +73,14 @@ final class AppModel: ObservableObject {
     private var engine: Engine?
     private var resumeAfterInterruption = false
     private var artwork: MPMediaItemArtwork?
-    private var positionBase: Double = 0
-    private var positionStamp = Date()
+    /// Where the song stood when iOS started hearing it (0, or the seek target).
+    /// The position heard is this plus the frames iOS has played since: the
+    /// engine decodes about two seconds ahead, so its own position runs early.
+    private var heardBaseMs: Double = 0
     private var songSpeeds: [String: SpeedPreset] = [:]
     private var originalOrder: [Track] = []
     private var ticker: Task<Void, Never>?
+    private var endWait: Task<Void, Never>?
 
     private static let songSpeedsKey = "songSpeeds"
     private static let lastSpeedKey = "lastSpeed"
@@ -247,13 +250,13 @@ final class AppModel: ObservableObject {
         albumName = track.album
         durationMs = Double(track.durationMs)
         positionMs = 0
-        positionBase = 0
-        positionStamp = Date()
         if track.cover != coverUrl { setCover(track.cover) }
         startEngine(link: track.uri)
     }
 
     private func startEngine(link: String) {
+        heardBaseMs = 0
+        endWait?.cancel()
         do {
             try audio.start()
             applySpeed(for: link)
@@ -284,8 +287,7 @@ final class AppModel: ObservableObject {
     func seek(toMs ms: Double) {
         let clamped = max(0, min(ms, durationMs > 0 ? durationMs : ms))
         positionMs = clamped
-        positionBase = clamped
-        positionStamp = Date()
+        heardBaseMs = clamped
         engine?.seek(positionMs: UInt32(clamped))
         updateLockScreen()
     }
@@ -305,28 +307,25 @@ final class AppModel: ObservableObject {
             status = "Loading…"
         case .playing(let uri, let position):
             self.uri = uri
-            setPosition(Double(position))
+            positionMs = heardNow()
             playing = true
             status = "Playing"
         case .paused(let uri, let position):
             self.uri = uri
-            setPosition(Double(position))
+            positionMs = heardNow()
             playing = false
             status = "Paused"
-        case .position(_, let position):
-            setPosition(Double(position))
         case .track(let uri, let title, let artist, let album, let duration, let cover):
             self.uri = uri
             self.title = title
             self.artist = artist
             self.albumName = album
             durationMs = Double(duration)
-            setPosition(0)
             if cover != coverUrl { setCover(cover) }
             applySpeed(for: uri)
             preloadNext()
         case .ended:
-            if canNext { next() } else { playing = false; status = "Song ended" }
+            finishWhenHeard()
         case .unavailable:
             status = "That song isn't available"
             if canNext { next() } else { playing = false }
@@ -336,21 +335,35 @@ final class AppModel: ObservableObject {
         updateLockScreen()
     }
 
-    private func setPosition(_ ms: Double) {
-        positionBase = ms
-        positionStamp = Date()
-        positionMs = ms
+
+    /// The engine says a song ended when it finished decoding, about two seconds
+    /// before it is heard to end. Wait for the last of it, then go on.
+    private func finishWhenHeard() {
+        endWait?.cancel()
+        endWait = Task { [weak self] in
+            while let self, !Task.isCancelled, (self.engine?.queuedFrames() ?? 0) > 2000 {
+                try? await Task.sleep(nanoseconds: 80_000_000)
+            }
+            guard let self, !Task.isCancelled else { return }
+            if self.canNext { self.next() } else { self.playing = false; self.status = "Song ended"; self.positionMs = self.durationMs; self.updateLockScreen() }
+        }
     }
 
-    /// Moves the bar about four times a second while a song plays.
+    /// The position being heard: where iOS started plus frames it has played.
+    private func heardNow() -> Double {
+        let played = Double(engine?.playedFrames() ?? 0) / AudioOut.rate * 1000
+        let now = heardBaseMs + played
+        return durationMs > 0 ? min(now, durationMs) : now
+    }
+
+    /// Moves the bar about eight times a second while a song plays.
     private func startTicker() {
         ticker = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 250_000_000)
+                try? await Task.sleep(nanoseconds: 120_000_000)
                 guard let self, self.playing else { continue }
-                let elapsed = Date().timeIntervalSince(self.positionStamp) * 1000 * self.speed
-                let now = self.positionBase + elapsed
-                self.positionMs = self.durationMs > 0 ? min(now, self.durationMs) : now
+                let now = self.heardNow()
+                self.positionMs = now
             }
         }
     }
@@ -370,8 +383,7 @@ final class AppModel: ObservableObject {
         UserDefaults.standard.set(reverb, forKey: Self.lastSpeedKey + "Reverb")
         saveSongSpeeds()
         // The lock screen's clock runs at the new speed.
-        positionBase = positionMs
-        positionStamp = Date()
+
         updateLockScreen()
     }
 
