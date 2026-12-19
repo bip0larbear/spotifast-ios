@@ -328,6 +328,19 @@ mod tests {
         let engine = Engine::new(dir.to_string_lossy().into_owned(), Arc::new(Shout(tx))).unwrap();
         engine.sign_in_with_pairing(json).unwrap();
         let got = rx.recv_timeout(std::time::Duration::from_secs(40));
+        if matches!(got, Ok(EngineEvent::SignedIn { .. })) {
+            engine.play("spotify:track:4uLU6hMCjMI75M1A2tKUQC".into(), 0).unwrap();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            while engine.queued_frames() == 0 && std::time::Instant::now() < deadline {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+            while let Ok(event) = rx.try_recv() {
+                eprintln!("EVENT {event:?}");
+            }
+            eprintln!("RESULT audio frames ready: {}", engine.queued_frames());
+            // Nothing plays the ring here, so let the player thread go.
+            audio::stop_waiting();
+        }
         let _ = std::fs::remove_dir_all(&dir);
         match got {
             Ok(EngineEvent::SignedIn { .. }) => eprintln!("RESULT signed in"),

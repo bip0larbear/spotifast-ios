@@ -13,15 +13,12 @@ uniffi::setup_scaffolding!();
 /// One line naming what was built, from the engine itself.
 #[uniffi::export]
 pub fn core_info() -> String {
-    let session = librespot_core::SessionConfig::default();
-    let player = librespot_playback::config::PlayerConfig::default();
     format!(
-        "Spotifast core {} · librespot {} ({}) · {} · {:?}",
+        "Spotifast core {} · librespot {} ({}) · signs in as desktop on {} · 320 kbps",
         env!("CARGO_PKG_VERSION"),
         librespot_core::version::SEMVER,
         librespot_core::version::SHA_SHORT,
-        if session.client_id.starts_with("58bd") { "iPhone identity" } else { "desktop identity" },
-        player.bitrate,
+        librespot_core::config::OS,
     )
 }
 
