@@ -2,7 +2,7 @@
 
 Native player for the Spotifast PC remote, replacing VLC. Plan: `contrib/remote/IOS_APP_PLAN.md` in the Spotifast repo.
 
-**Phase 1 (this build):** app skeleton plus one Siri command, "Hey Siri, Speedy hello" (Speedy is a second name Siri can't mix up with Spotify), to check Siri runs it hands-free while driving.
+**Phase 1 (this build):** app skeleton plus one Siri command, "Hey Siri, Spotifast hello" (Spotifast is a second name Siri can't mix up with Spotify), to check Siri runs it hands-free while driving.
 
 ## Get the app
 1. On GitHub: **Actions > Build >** the newest green run > **Spotifast-ipa** (downloads a zip). Unzip it to get `Spotifast.ipa`.

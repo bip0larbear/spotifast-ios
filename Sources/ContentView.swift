@@ -51,7 +51,7 @@ struct ContentView: View {
                     if !reach.isEmpty { Text(reach) }
                 }
                 Section("Siri test") {
-                    Text("Say “Hey Siri, Speedy hello” (or “Spotifast hello”). Siri should answer without opening this app, even while driving. If Siri opens Spotify, open the Shortcuts app once and check Spotifast is listed there.")
+                    Text("Say “Hey Siri, Spotifast hello” (or “Spotifast hello”). Siri should answer without opening this app, even while driving. If Siri opens Spotify, open the Shortcuts app once and check Spotifast is listed there.")
                     LabeledContent("Times Siri ran it", value: "\(count)")
                     LabeledContent("Last time", value: last == 0 ? "Never" :
                         Date(timeIntervalSince1970: last).formatted(date: .abbreviated, time: .standard))
