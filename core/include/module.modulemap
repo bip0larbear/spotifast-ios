@@ -1,0 +1,5 @@
+module spotifast_coreFFI {
+    header "spotifast_coreFFI.h"
+    header "spotifast_audio.h"
+    export *
+}

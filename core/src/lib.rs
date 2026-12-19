@@ -5,6 +5,9 @@
 
 use std::time::Duration;
 
+pub mod audio;
+pub mod engine;
+
 uniffi::setup_scaffolding!();
 
 /// One line naming what was built, from the engine itself.

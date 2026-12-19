@@ -43,7 +43,7 @@ jobs:
           ls -la gen
           mkdir -p gen/include Sources/Generated
           cp gen/spotifast_coreFFI.h gen/include/
-          cp gen/spotifast_coreFFI.modulemap gen/include/module.modulemap
+          cp core/include/spotifast_audio.h core/include/module.modulemap gen/include/
           cp gen/spotifast_core.swift Sources/Generated/
           xcodebuild -create-xcframework -library "$lib" -headers gen/include -output SpotifastCore.xcframework
 
