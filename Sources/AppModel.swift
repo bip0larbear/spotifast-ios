@@ -315,6 +315,8 @@ final class AppModel: ObservableObject {
             positionMs = heardNow()
             playing = false
             status = "Paused"
+        case .position:
+            break // the heard position comes from the frames iOS played
         case .track(let uri, let title, let artist, let album, let duration, let cover):
             self.uri = uri
             self.title = title
