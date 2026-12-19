@@ -19,6 +19,8 @@ use crate::audio::{self, RingSink};
 /// The desktop identity Spotifast's PC sign-in was made with; the handed-over
 /// sign-in belongs to it.
 const DESKTOP_CLIENT_ID: &str = "65b708073fc0480ea92a077233ca87bd";
+/// How long signing in may take before the app says so.
+const SIGN_IN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 /// Room for songs fetched ahead of time.
 const AUDIO_CACHE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
@@ -215,11 +217,32 @@ impl Engine {
             *live = Some(Live { session: session.clone(), player });
         }
         self.runtime.spawn(async move {
-            match session.connect(credentials, true).await {
-                Ok(()) => listener.on_event(EngineEvent::SignedIn { username: session.username() }),
-                Err(e) => listener.on_event(EngineEvent::SignInFailed { message: e.to_string() }),
-            }
+            // The connect runs in a task of its own so that a panic inside
+            // librespot comes back here as an error instead of leaving the
+            // app on "Signing in…" for good; the timeout covers a stall.
+            let connecting = session.clone();
+            let task = tokio::spawn(async move { connecting.connect(credentials, true).await });
+            let event = match tokio::time::timeout(SIGN_IN_TIMEOUT, task).await {
+                Ok(Ok(Ok(()))) => EngineEvent::SignedIn { username: session.username() },
+                Ok(Ok(Err(e))) => EngineEvent::SignInFailed { message: e.to_string() },
+                Ok(Err(e)) => EngineEvent::SignInFailed { message: format!("the engine broke while signing in ({})", panic_text(e)) },
+                Err(_) => EngineEvent::SignInFailed {
+                    message: format!("Spotify didn't answer in {} seconds. Check the phone's internet and try again.", SIGN_IN_TIMEOUT.as_secs()),
+                },
+            };
+            listener.on_event(event);
         });
+    }
+}
+
+fn panic_text(e: tokio::task::JoinError) -> String {
+    match e.try_into_panic() {
+        Ok(p) => p
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+            .unwrap_or_else(|| "unknown".into()),
+        Err(e) => e.to_string(),
     }
 }
 
@@ -279,6 +302,39 @@ mod tests {
         engine.sign_in_with_pairing(pairing.into()).unwrap();
         assert!(engine.username().is_some() || engine.live.lock().unwrap().is_some());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    struct Print;
+    impl log::Log for Print {
+        fn enabled(&self, _: &log::Metadata) -> bool { true }
+        fn log(&self, r: &log::Record) {
+            if r.target().starts_with("librespot") { eprintln!("{} {} {}", r.level(), r.target(), r.args()); }
+        }
+        fn flush(&self) {}
+    }
+    struct Shout(std::sync::mpsc::Sender<EngineEvent>);
+    impl Listener for Shout {
+        fn on_event(&self, event: EngineEvent) { let _ = self.0.send(event); }
+    }
+
+    /// Signs in for real with a hand-over saved in SPOTIFAST_PAIR_FILE.
+    #[test]
+    #[ignore]
+    fn real_sign_in() {
+        let _ = log::set_logger(&Print).map(|()| log::set_max_level(log::LevelFilter::Debug));
+        let json = std::fs::read_to_string(std::env::var("SPOTIFAST_PAIR_FILE").unwrap()).unwrap();
+        let dir = std::env::temp_dir().join(format!("spotifast-real-{}", std::process::id()));
+        let (tx, rx) = std::sync::mpsc::channel();
+        let engine = Engine::new(dir.to_string_lossy().into_owned(), Arc::new(Shout(tx))).unwrap();
+        engine.sign_in_with_pairing(json).unwrap();
+        let got = rx.recv_timeout(std::time::Duration::from_secs(40));
+        let _ = std::fs::remove_dir_all(&dir);
+        match got {
+            Ok(EngineEvent::SignedIn { .. }) => eprintln!("RESULT signed in"),
+            Ok(EngineEvent::SignInFailed { message }) => eprintln!("RESULT failed: {message}"),
+            Ok(other) => eprintln!("RESULT other: {other:?}"),
+            Err(_) => eprintln!("RESULT no answer in 40 s"),
+        }
     }
 
     #[test]
