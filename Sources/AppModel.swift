@@ -31,6 +31,11 @@ final class AppModel: ObservableObject {
             let dir = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
                 .appendingPathComponent("Spotifast", isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            // Songs cached ahead (up to 2 GB) stay off iCloud backups.
+            var unbacked = dir
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? unbacked.setResourceValues(values)
             engine = try Engine(dataDir: dir.path, listener: events)
         } catch {
             status = "Engine didn't start: \(error)"
