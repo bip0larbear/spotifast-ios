@@ -278,7 +278,37 @@ final class AppModel: ObservableObject {
         saveSession()
     }
 
+    /// The song that should be playing: the queue's, or the pasted link's.
+    private var currentUri: String {
+        queue.indices.contains(index) ? queue[index].uri : uri
+    }
+
+
+    private var pendingPlay: (link: String, ms: Double)?
+    private var reconnecting = false
+
+    /// Signs in again with the saved sign-in, after Spotify dropped the connection.
+    private func reconnect() {
+        guard !reconnecting else { return }
+        reconnecting = true
+        if engine?.hasSavedSignIn() == true {
+            try? engine?.signInSaved()
+        } else if let saved = Keychain.load() {
+            try? engine?.signInWithPairing(pairingJson: saved)
+        } else {
+            reconnecting = false
+            status = "Signed out. Sign in again in Settings."
+        }
+    }
+
     private func startEngine(link: String, from ms: Double = 0) {
+        if signedInAs != nil, engine?.isConnected() == false {
+            // The connection died while the app sat idle: sign in, then play.
+            pendingPlay = (link, ms)
+            status = "Reconnecting…"
+            reconnect()
+            return
+        }
         heardBaseMs = ms
         endWait?.cancel()
         do {
@@ -329,18 +359,25 @@ final class AppModel: ObservableObject {
         case .signedIn(let username):
             signedInAs = username
             status = "Signed in"
+            reconnecting = false
+            if let pending = pendingPlay {
+                pendingPlay = nil
+                startEngine(link: pending.link, from: pending.ms)
+            }
             if let saved = engine?.savedSignIn() { Keychain.save(saved) }
         case .signInFailed(let message):
             status = "Sign-in failed: \(message)"
+            reconnecting = false
+            pendingPlay = nil
         case .loading(let uri):
             self.uri = uri
             status = "Loading…"
-        case .playing(let uri, let position):
+        case .playing(let uri, _):
             self.uri = uri
             positionMs = heardNow()
             playing = true
             status = "Playing"
-        case .paused(let uri, let position):
+        case .paused(let uri, _):
             self.uri = uri
             positionMs = heardNow()
             playing = false
@@ -362,6 +399,9 @@ final class AppModel: ObservableObject {
         case .unavailable:
             status = "That song isn't available"
             if canNext { next() } else { playing = false }
+        case .disconnected:
+            status = "Reconnecting…"
+            reconnect()
         case .stopped:
             playing = false
         }

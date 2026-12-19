@@ -5,6 +5,7 @@
 //! pause, resume and seek. Events go back to Swift through [`Listener`].
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use librespot_core::authentication::Credentials;
@@ -46,6 +47,8 @@ pub enum EngineEvent {
     Ended { uri: String },
     Unavailable { uri: String },
     Stopped,
+    /// Spotify closed the connection (network change, idle); sign in again.
+    Disconnected,
 }
 
 /// Swift's side: told about every [`EngineEvent`].
@@ -76,6 +79,8 @@ pub struct Engine {
     data_dir: PathBuf,
     listener: Arc<dyn Listener>,
     live: Mutex<Option<Live>>,
+    /// Counts sign-ins, so a watcher of an old session stays quiet.
+    generation: Arc<AtomicU64>,
 }
 
 #[uniffi::export]
@@ -93,6 +98,7 @@ impl Engine {
             data_dir: PathBuf::from(data_dir),
             listener,
             live: Mutex::new(None),
+            generation: Arc::new(AtomicU64::new(0)),
         }))
     }
 
@@ -134,6 +140,15 @@ impl Engine {
         audio::flush();
         live.player.load(uri, true, position_ms);
         Ok(())
+    }
+
+    /// Whether the connection to Spotify is up. False after Spotify drops it.
+    pub fn is_connected(&self) -> bool {
+        self.live
+            .lock()
+            .ok()
+            .and_then(|live| live.as_ref().map(|l| !l.session.is_invalid()))
+            .unwrap_or(false)
     }
 
     pub fn pause(&self) {
@@ -201,6 +216,7 @@ impl Engine {
     fn start(&self, credentials: Credentials) {
         // librespot's session and player need to be made inside the runtime.
         let _guard = self.runtime.enter();
+        let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
         let cache = match self.cache() {
             Ok(cache) => cache,
             Err(e) => {
@@ -221,6 +237,7 @@ impl Engine {
         };
         let session = Session::new(config, Some(cache));
         let listener = Arc::clone(&self.listener);
+        let watch = Arc::clone(&self.generation);
         let player_config = PlayerConfig {
             bitrate: Bitrate::Bitrate320,
             gapless: true,
@@ -232,7 +249,18 @@ impl Engine {
         let mut events = player.get_player_event_channel();
         let forward = Arc::clone(&listener);
         self.runtime.spawn(async move {
+            // Each load starts a new play request. Events of an older one (a
+            // song that ended just as another was tapped) must not act on the
+            // new song, so they are dropped.
+            let mut latest = 0u64;
             while let Some(event) = events.recv().await {
+                if let PlayerEvent::PlayRequestIdChanged { play_request_id } = &event {
+                    latest = *play_request_id;
+                    continue;
+                }
+                if request_id(&event).is_some_and(|id| id < latest) {
+                    continue;
+                }
                 if let Some(event) = translate(event) {
                     forward.on_event(event);
                 }
@@ -255,7 +283,19 @@ impl Engine {
                     message: format!("Spotify didn't answer in {} seconds. Check the phone's internet and try again.", SIGN_IN_TIMEOUT.as_secs()),
                 },
             };
+            let connected = matches!(event, EngineEvent::SignedIn { .. });
             listener.on_event(event);
+            // Watch for Spotify dropping the connection, so the app can sign
+            // in again instead of sitting dead.
+            while connected && watch.load(Ordering::SeqCst) == generation {
+                tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                if session.is_invalid() {
+                    if watch.load(Ordering::SeqCst) == generation {
+                        listener.on_event(EngineEvent::Disconnected);
+                    }
+                    break;
+                }
+            }
         });
     }
 }
@@ -268,6 +308,21 @@ fn panic_text(e: tokio::task::JoinError) -> String {
             .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
             .unwrap_or_else(|| "unknown".into()),
         Err(e) => e.to_string(),
+    }
+}
+
+/// Which play request (load command) an event belongs to, when it says.
+fn request_id(event: &PlayerEvent) -> Option<u64> {
+    match event {
+        PlayerEvent::Stopped { play_request_id, .. }
+        | PlayerEvent::Loading { play_request_id, .. }
+        | PlayerEvent::Playing { play_request_id, .. }
+        | PlayerEvent::Paused { play_request_id, .. }
+        | PlayerEvent::EndOfTrack { play_request_id, .. }
+        | PlayerEvent::Unavailable { play_request_id, .. }
+        | PlayerEvent::PositionCorrection { play_request_id, .. }
+        | PlayerEvent::Seeked { play_request_id, .. } => Some(*play_request_id),
+        _ => None,
     }
 }
 
