@@ -23,10 +23,20 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.spotifast.remote
         TARGETED_DEVICE_FAMILY: "1"
+        # The Spotifast logo (Sources/Assets.xcassets).
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: Sources/Info.plist
       properties:
         CFBundleDisplayName: Spotifast
+        # Siri kept hearing "Spotifast" as Spotify. These tell it how the
+        # name sounds and give it a second name that can't be mistaken.
+        CFBundleSpokenName: Spoti Fast
+        INAlternativeAppNames:
+          - INAlternativeAppName: Speedy
+            INAlternativeAppNamePronunciationHint: speedy
+          - INAlternativeAppName: Spoti Fast
+            INAlternativeAppNamePronunciationHint: spot ee fast
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}

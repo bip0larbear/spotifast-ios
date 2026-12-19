@@ -33,6 +33,7 @@ struct SpotifastShortcuts: AppShortcutsProvider {
             intent: HelloIntent(),
             phrases: [
                 "\(.applicationName) hello",
+                "Hello \(.applicationName)",
                 "Test \(.applicationName)",
                 "Say hello to \(.applicationName)",
             ],
