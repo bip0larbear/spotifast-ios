@@ -26,9 +26,9 @@ so update both when the plan changes).
 | 0 Siri test | Built. Siri heard "Spotifast hello" as Spotify. Second name **"Spotifast"** is committed but not pushed; it goes out with the next build. Not yet confirmed in the car. |
 | 1 Rust engine on iPhone | Passed |
 | 2 Sign in from the PC, play a song locked | **Passed on the phone**: signs in, plays, lock screen shows title, artist, cover and time, dragging the bar seeks. The sign-in is kept in the Keychain. The app icon is there. |
-| 3 Car basics (queue, next/previous, cache, preloading, reconnects, exact resume) | Not started. Next stays greyed out on the lock screen until there is a queue. |
+| 3 Car basics (queue, next/previous, cache, preloading, reconnects, exact resume) | Queue, next/previous and preload built with phase 5; reconnects and exact resume not yet |
 | 4 Siri commands (speed, play, pause, skip) | Not started |
-| 5 UI mockup, then Home / Library / Search / Queue / Now Playing with lyrics, playlist editing, smart shuffle | Not started: **this is what the owner wants next** |
+| 5 UI mockup, then Home / Library / Search / Queue / Now Playing with lyrics, playlist editing, smart shuffle | **Built, compiles; needs a phone test** (see "State after the phase 5 build") |
 | 6 Speed panel (slider, presets, reverb, per-song memory), Spotify Connect, polish | Not started |
 | 7 Offline favorites etc. | Later |
 
@@ -46,6 +46,29 @@ so update both when the plan changes).
    - Now Playing with synced lyrics
 3. Then Siri commands, speed, Spotify Connect and the rest of the plan.
 4. Each step ends with a green build and short install steps for the owner.
+
+## State after the phase 5 build (19 Dec, evening)
+
+Built and compiled green in CI (not yet tried on the phone):
+- Home / Search / Library, mini player, Now Playing (swipe cover to skip,
+  scrubber, shuffle that spreads artists, repeat), queue (drag, delete),
+  synced lyrics from LRCLIB, speed sheet (slider, presets, saved presets,
+  reverb; pitch moves with speed; per-song memory; last speed for others).
+- Theme system: `Sources/Theme.swift`; only Spotify-style exists. Next:
+  Spotifast desktop-style, SoundCloud, iTunes (with Day/Night), then the
+  rest of `docs/mockup-themes*.html`.
+- Library data is the **Web API with its own sign-in** (Settings > Library):
+  PKCE with the owner's own Spotify app, redirect `spotifast://auth`
+  (`SpotifyAuth.swift`, `SpotifyAPI.swift`). Reason: the keymaster token
+  from the librespot session now answers 403 for every scope, and the
+  login5 token gets 429 on api.spotify.com (tested 19 Dec). the owner must add
+  `spotifast://auth` to the redirect URIs of his Spotify app and paste its
+  client ID once. The app owner needs Premium (Spotify's 2026 rules).
+- API shapes follow the 2026 changelog (`/playlists/{id}/items`, `item`,
+  search limit 10, no artist top-tracks); not yet tried with a real login.
+- Not done yet: speed sync with the PC/SpotiPad, Siri speed/play/pause/skip,
+  Spotify Connect, playlist editing, offline favorites, CarPlay.
+- `phase5-ui` branch = same code as `main`.
 
 ## New asks (19 Dec, after the mockup)
 
