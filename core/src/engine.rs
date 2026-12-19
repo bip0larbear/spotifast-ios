@@ -32,6 +32,17 @@ pub enum EngineEvent {
     Loading { uri: String },
     Playing { uri: String, position_ms: u32 },
     Paused { uri: String, position_ms: u32 },
+    /// Where the song is now, after a seek or a correction.
+    Position { uri: String, position_ms: u32 },
+    /// What the song is, for the screen and the lock screen.
+    Track {
+        uri: String,
+        title: String,
+        artist: String,
+        album: String,
+        duration_ms: u32,
+        cover_url: Option<String>,
+    },
     Ended { uri: String },
     Unavailable { uri: String },
     Stopped,
@@ -148,6 +159,13 @@ impl Engine {
         audio::played_frames()
     }
 
+    /// The saved sign-in as JSON, for the app to keep in the Keychain too:
+    /// the Keychain outlives a reinstall, the app's folder doesn't.
+    pub fn saved_sign_in(&self) -> Option<String> {
+        let credentials = self.cache().ok()?.credentials()?;
+        serde_json::to_string(&serde_json::json!({ "credentials": credentials })).ok()
+    }
+
     pub fn username(&self) -> Option<String> {
         let live = self.live.lock().ok()?;
         live.as_ref().map(|l| l.session.username())
@@ -257,11 +275,39 @@ fn translate(event: PlayerEvent) -> Option<EngineEvent> {
             uri: track_id.to_uri(),
             position_ms,
         },
+        PlayerEvent::Seeked { track_id, position_ms, .. }
+        | PlayerEvent::PositionCorrection { track_id, position_ms, .. } => EngineEvent::Position {
+            uri: track_id.to_uri(),
+            position_ms,
+        },
+        PlayerEvent::TrackChanged { audio_item } => describe(&audio_item),
         PlayerEvent::EndOfTrack { track_id, .. } => EngineEvent::Ended { uri: track_id.to_uri() },
         PlayerEvent::Unavailable { track_id, .. } => EngineEvent::Unavailable { uri: track_id.to_uri() },
         PlayerEvent::Stopped { .. } => EngineEvent::Stopped,
         _ => return None,
     })
+}
+
+fn describe(item: &librespot_metadata::audio::AudioItem) -> EngineEvent {
+    use librespot_metadata::audio::UniqueFields;
+    let (artist, album) = match &item.unique_fields {
+        UniqueFields::Track { artists, album, .. } => (
+            artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", "),
+            album.clone(),
+        ),
+        UniqueFields::Episode { show_name, .. } => (show_name.clone(), show_name.clone()),
+        UniqueFields::Local { artists, album, .. } => {
+            (artists.clone().unwrap_or_default(), album.clone().unwrap_or_default())
+        }
+    };
+    EngineEvent::Track {
+        uri: item.uri.clone(),
+        title: item.name.clone(),
+        artist,
+        album,
+        duration_ms: item.duration_ms,
+        cover_url: item.covers.iter().max_by_key(|c| c.width).map(|c| c.url.clone()),
+    }
 }
 
 /// `https://open.spotify.com/track/ID?si=…` (also `/intl-xx/track/`) to
@@ -338,6 +384,18 @@ mod tests {
                 eprintln!("EVENT {event:?}");
             }
             eprintln!("RESULT audio frames ready: {}", engine.queued_frames());
+            let saved = engine.saved_sign_in();
+            eprintln!("RESULT saved sign-in: {}", saved.is_some());
+            if let Some(saved) = saved {
+                // A fresh install signing in from the Keychain copy.
+                let fresh = std::env::temp_dir().join(format!("spotifast-fresh-{}", std::process::id()));
+                let (tx2, rx2) = std::sync::mpsc::channel();
+                let again = Engine::new(fresh.to_string_lossy().into_owned(), Arc::new(Shout(tx2))).unwrap();
+                again.sign_in_with_pairing(saved).unwrap();
+                let got2 = rx2.recv_timeout(std::time::Duration::from_secs(40));
+                eprintln!("RESULT keychain copy signs in: {:?}", matches!(got2, Ok(EngineEvent::SignedIn { .. })));
+                let _ = std::fs::remove_dir_all(fresh);
+            }
             // Nothing plays the ring here, so let the player thread go.
             audio::stop_waiting();
         }

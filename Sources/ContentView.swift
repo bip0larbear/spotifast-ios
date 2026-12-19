@@ -14,6 +14,9 @@ struct ContentView: View {
             List {
                 Section {
                     Text(model.status)
+                    if !model.title.isEmpty {
+                        LabeledContent(model.title, value: model.artist)
+                    }
                     if let user = model.signedInAs { LabeledContent("Account", value: user) }
                 }
                 Section("Set up") {

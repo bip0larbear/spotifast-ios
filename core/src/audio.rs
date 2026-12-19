@@ -98,6 +98,11 @@ impl Sink for RingSink {
     }
 
     fn write(&mut self, packet: AudioPacket, converter: &mut Converter) -> SinkResult<()> {
+        if self.producer.is_none() {
+            // Signing in again: the old player's sink may have let go of the
+            // ring only after this one was made.
+            self.producer = ring().producer.lock().ok().and_then(|mut p| p.take());
+        }
         let Some(producer) = self.producer.as_mut() else {
             return Err(SinkError::NotConnected("the sound is already taken".into()));
         };

@@ -19,11 +19,18 @@ final class AppModel: ObservableObject {
     @Published var playing = false
     @Published var uri = ""
     @Published var busy = false
+    @Published var title = ""
+    @Published var artist = ""
 
     private let events = EngineEvents()
     private let audio = AudioOut()
     private var engine: Engine?
     private var resumeAfterInterruption = false
+    private var album = ""
+    private var durationMs: UInt32 = 0
+    private var positionMs: UInt32 = 0
+    private var artwork: MPMediaItemArtwork?
+    private var coverUrl: String?
 
     init() {
         events.model = self
@@ -43,6 +50,10 @@ final class AppModel: ObservableObject {
         if engine?.hasSavedSignIn() == true {
             status = "Signing in…"
             try? engine?.signInSaved()
+        } else if let saved = Keychain.load() {
+            // Reinstalled: the app's folder is new, the Keychain kept the sign-in.
+            status = "Signing in…"
+            try? engine?.signInWithPairing(pairingJson: saved)
         }
         watchInterruptions()
         setUpLockScreen()
@@ -94,19 +105,35 @@ final class AppModel: ObservableObject {
         case .signedIn(let username):
             signedInAs = username
             status = "Signed in. Paste a song link and tap Play."
+            if let saved = engine?.savedSignIn() { Keychain.save(saved) }
         case .signInFailed(let message):
             status = "Sign-in failed: \(message)"
         case .loading(let uri):
             self.uri = uri
             status = "Loading…"
-        case .playing(let uri, _):
+        case .playing(let uri, let position):
             self.uri = uri
+            positionMs = position
             playing = true
             status = "Playing"
-        case .paused(let uri, _):
+        case .paused(let uri, let position):
             self.uri = uri
+            positionMs = position
             playing = false
             status = "Paused"
+        case .position(_, let position):
+            positionMs = position
+        case .track(_, let title, let artist, let album, let duration, let cover):
+            self.title = title
+            self.artist = artist
+            self.album = album
+            durationMs = duration
+            positionMs = 0
+            if cover != coverUrl {
+                coverUrl = cover
+                artwork = nil
+                if let cover { loadCover(cover) }
+            }
         case .ended:
             playing = false
             status = "Song ended"
@@ -148,13 +175,44 @@ final class AppModel: ObservableObject {
         center.playCommand.addTarget { [weak self] _ in self?.resume(); return .success }
         center.pauseCommand.addTarget { [weak self] _ in self?.pause(); return .success }
         center.togglePlayPauseCommand.addTarget { [weak self] _ in self?.togglePause(); return .success }
+        center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let self, let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            self.seek(toMs: UInt32(max(0, event.positionTime * 1000)))
+            return .success
+        }
+        // Back starts the song again. Next waits for the queue (phase 3).
+        center.previousTrackCommand.addTarget { [weak self] _ in self?.seek(toMs: 0); return .success }
+        center.nextTrackCommand.isEnabled = false
+    }
+
+    func seek(toMs ms: UInt32) {
+        positionMs = ms
+        engine?.seek(positionMs: ms)
+        updateLockScreen()
+    }
+
+    private func loadCover(_ link: String) {
+        guard let url = URL(string: link) else { return }
+        Task { [weak self] in
+            guard let reply = try? await URLSession.shared.data(from: url),
+                  let image = UIImage(data: reply.0) else { return }
+            guard let self, self.coverUrl == link else { return }
+            self.artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            self.updateLockScreen()
+        }
     }
 
     private func updateLockScreen() {
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = [
-            MPMediaItemPropertyTitle: uri.isEmpty ? "Spotifast" : uri,
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: title.isEmpty ? "Spotifast" : title,
+            MPMediaItemPropertyArtist: artist,
+            MPMediaItemPropertyAlbumTitle: album,
+            MPMediaItemPropertyPlaybackDuration: Double(durationMs) / 1000,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: Double(positionMs) / 1000,
             MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,
         ]
+        if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
 
     static func describe(_ error: Error) -> String {
