@@ -30,7 +30,9 @@ librespot-metadata = { version = "0.8", default-features = false }
 lto = "thin"
 codegen-units = 1
 strip = "debuginfo"
-panic = "abort"
+# Unwind, so UniFFI turns a panic into an error Swift can show instead of
+# a crash.
+panic = "unwind"
 
 # The same forks Spotifast pins (see its Cargo.toml for what each carries).
 [patch.crates-io]

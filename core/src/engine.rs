@@ -172,6 +172,8 @@ impl Engine {
     }
 
     fn start(&self, credentials: Credentials) {
+        // librespot's session and player need to be made inside the runtime.
+        let _guard = self.runtime.enter();
         let cache = match self.cache() {
             Ok(cache) => cache,
             Err(e) => {
@@ -197,7 +199,6 @@ impl Engine {
             gapless: true,
             ..PlayerConfig::default()
         };
-        let _guard = self.runtime.enter();
         let player = Player::new(player_config, session.clone(), Box::new(NoOpVolume), || {
             Box::new(RingSink::new())
         });
@@ -261,7 +262,24 @@ fn to_uri(link: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::to_uri;
+    use super::*;
+
+    struct Quiet;
+    impl Listener for Quiet {
+        fn on_event(&self, _event: EngineEvent) {}
+    }
+
+    /// The phase 2 crash: tapping Sign in built the session outside the
+    /// engine's runtime, which librespot needs, and the app aborted.
+    #[test]
+    fn signing_in_from_swift_does_not_crash() {
+        let dir = std::env::temp_dir().join(format!("spotifast-core-{}", std::process::id()));
+        let engine = Engine::new(dir.to_string_lossy().into_owned(), Arc::new(Quiet)).unwrap();
+        let pairing = r#"{"credentials":{"username":"someone","auth_type":1,"auth_data":"AAAA"}}"#;
+        engine.sign_in_with_pairing(pairing.into()).unwrap();
+        assert!(engine.username().is_some() || engine.live.lock().unwrap().is_some());
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn song_links_become_uris() {
