@@ -172,7 +172,7 @@ struct GlideLyrics: View {
             .onPreferenceChange(LineMidKey.self) { mids = $0 }
             .offset(y: rest + manual)
             .animation(.easeInOut(duration: 0.65), value: now)
-            .gesture(interactive ? drag : nil)
+            .gesture(drag, including: interactive ? .all : .none)
         }
         .clipped()
         .mask(
