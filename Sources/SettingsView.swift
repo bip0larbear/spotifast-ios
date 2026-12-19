@@ -1,0 +1,91 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var auth: SpotifyAuth
+    @AppStorage(SpotifyAuth.clientKey) private var clientId = ""
+    @AppStorage("pairLink") private var pairLink = ""
+    @AppStorage("songLink") private var songLink = ""
+    @AppStorage("theme") private var themeId = Theme.spotify.id
+    @AppStorage(HelloLog.countKey) private var count = 0
+    @AppStorage(HelloLog.lastKey) private var last = 0.0
+    @State private var reach = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Appearance") {
+                    ForEach(Theme.all) { item in
+                        Button { themeId = item.id } label: {
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(item.name)
+                                    Text(item.detail).font(.footnote).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if themeId == item.id { Image(systemName: "checkmark").foregroundStyle(theme.link) }
+                            }
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                }
+                Section {
+                    if auth.connected {
+                        Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(theme.switchOn)
+                        Button("Disconnect", role: .destructive) { auth.disconnect() }
+                    } else {
+                        TextField("Spotify app client ID", text: $clientId)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Button(auth.busy ? "Connecting…" : "Connect library") {
+                            Task { await auth.connect(clientId: clientId) }
+                        }
+                        .disabled(auth.busy || clientId.isEmpty)
+                    }
+                    if !auth.message.isEmpty { Text(auth.message).font(.footnote).foregroundStyle(.secondary) }
+                } header: {
+                    Text("Library")
+                } footer: {
+                    Text("One time: at developer.spotify.com/dashboard open your Spotify app, add this redirect URI and save: \(SpotifyAuth.redirect). Then paste the app's client ID here (the same one Spotifast on the computer uses).")
+                }
+                Section("Playback sign-in") {
+                    Text(model.status)
+                    if let user = model.signedInAs { LabeledContent("Account", value: user) }
+                    Text("On the Spotifast page on the computer, tap “Set up iPhone app”, then paste the link here within 2 minutes.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    TextField("Set-up link", text: $pairLink)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Button(model.busy ? "Signing in…" : "Sign in") {
+                        Task { await model.pair(link: pairLink) }
+                    }
+                    .disabled(model.busy || pairLink.isEmpty)
+                }
+                Section("Play a song link") {
+                    TextField("Spotify song link", text: $songLink)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Button("Play") { model.play(link: songLink); dismiss() }
+                        .disabled(model.signedInAs == nil || songLink.isEmpty)
+                }
+                Section("Engine") {
+                    Text(coreInfo()).font(.footnote)
+                    Button("Test the connection to Spotify") {
+                        reach = "Checking…"
+                        Task { reach = await reachSpotify() }
+                    }
+                    if !reach.isEmpty { Text(reach) }
+                }
+                Section("Siri test") {
+                    Text("Say “Hey Siri, Spotifast hello” (or “Spotifast hello”). Siri should answer without opening this app, even while driving.")
+                        .font(.footnote)
+                    LabeledContent("Times Siri ran it", value: "\(count)")
+                    LabeledContent("Last time", value: last == 0 ? "Never" :
+                        Date(timeIntervalSince1970: last).formatted(date: .abbreviated, time: .standard))
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.fontWeight(.semibold) } }
+        }
+    }
+}

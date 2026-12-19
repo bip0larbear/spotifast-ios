@@ -1,0 +1,100 @@
+import SwiftUI
+
+struct SearchView: View {
+    @Environment(\.theme) private var theme
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var api: SpotifyAPI
+    @EnvironmentObject private var auth: SpotifyAuth
+    @State private var text = ""
+    @State private var results = SearchResults()
+    @State private var searching = false
+    @State private var error: String?
+    @State private var kind = "Songs"
+
+    private let kinds = ["Songs", "Albums", "Artists", "Playlists"]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                if !auth.connected {
+                    Notice(text: "Connect your library in Settings to search.")
+                } else if text.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Notice(text: "Search for songs, albums, artists and playlists.")
+                } else if let error {
+                    Notice(text: error) { Task { await run() } }
+                } else if searching && results.isEmpty {
+                    ProgressView().padding(40)
+                } else if results.isEmpty {
+                    Notice(text: "Nothing found for “\(text)”.")
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack { ForEach(kinds, id: \.self) { k in Chip(title: k, on: kind == k) { kind = k } } }
+                                .padding(.horizontal, 16).padding(.vertical, 8)
+                        }
+                        switch kind {
+                        case "Songs":
+                            ForEach(results.tracks) { track in
+                                Button {
+                                    model.play(tracks: results.tracks, start: results.tracks.firstIndex(of: track) ?? 0, from: "Search")
+                                } label: {
+                                    TrackRow(track: track).padding(.horizontal, 16).padding(.vertical, 6)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        case "Albums": itemRows(results.albums)
+                        case "Artists": itemRows(results.artists)
+                        default: itemRows(results.playlists)
+                        }
+                    }
+                }
+            }
+            .background(theme.background)
+            .navigationTitle("Search")
+            .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "What do you want to play?")
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .onSubmit(of: .search) { Task { await run() } }
+            .task(id: text) {
+                // Search as you type, after a short pause.
+                try? await Task.sleep(nanoseconds: 450_000_000)
+                if !Task.isCancelled { await run() }
+            }
+            .navigationDestination(for: MusicItem.self) { ItemView(item: $0) }
+        }
+    }
+
+    private func itemRows(_ items: [MusicItem]) -> some View {
+        ForEach(items) { item in
+            NavigationLink(value: item) {
+                HStack(spacing: 14) {
+                    ItemCover(item: item, radius: 4).frame(width: 56, height: 56)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.name).font(.body.weight(.semibold)).lineLimit(1)
+                        Text(item.subtitle).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 6)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func run() async {
+        let query = text.trimmingCharacters(in: .whitespaces)
+        guard auth.connected, !query.isEmpty else { return }
+        searching = true
+        defer { searching = false }
+        do {
+            let found = try await api.search(query)
+            if query == text.trimmingCharacters(in: .whitespaces) {
+                results = found
+                error = nil
+            }
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}

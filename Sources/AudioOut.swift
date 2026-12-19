@@ -7,6 +7,8 @@ final class AudioOut {
     static let rate = 44_100.0
     private let engine = AVAudioEngine()
     private let source: AVAudioSourceNode
+    private let varispeed = AVAudioUnitVarispeed()
+    private let reverb = AVAudioUnitReverb()
     private static let chunk: UInt32 = 4096
     private let scratch = UnsafeMutablePointer<Float>.allocate(capacity: Int(AudioOut.chunk) * 2)
 
@@ -31,7 +33,14 @@ final class AudioOut {
             return noErr
         }
         engine.attach(source)
-        engine.connect(source, to: engine.mainMixerNode, format: format)
+        reverb.loadFactoryPreset(.largeHall)
+        reverb.wetDryMix = 35
+        reverb.bypass = true
+        engine.attach(varispeed)
+        engine.attach(reverb)
+        engine.connect(source, to: varispeed, format: format)
+        engine.connect(varispeed, to: reverb, format: format)
+        engine.connect(reverb, to: engine.mainMixerNode, format: format)
     }
 
     func start() throws {
@@ -42,4 +51,9 @@ final class AudioOut {
     }
 
     func pause() { engine.pause() }
+
+    /// Speed and pitch move together (slowed, nightcore): 0.5 to 2.
+    func setSpeed(_ speed: Double) { varispeed.rate = Float(min(2, max(0.5, speed))) }
+
+    func setReverb(_ on: Bool) { reverb.bypass = !on }
 }

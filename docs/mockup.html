@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spotifast for iPhone: design mockup</title>
+<style>
+:root{
+  --bg:#121212; --tile:#2a2a2a; --row:#1c1c1e; --text:#fff; --dim:#a7a7a7; --sep:#ffffff1f;
+  --blue:#409cff; --ios-green:#30d158;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro",system-ui,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#2c2c2e;color:#fff;font-family:var(--font);padding:28px 16px 48px}
+.page-title{font:600 17px/1.3 var(--font);text-align:center}
+.page-sub{color:#aeaeb2;font-size:14px;text-align:center;margin:4px auto 28px;max-width:60ch}
+.row{display:flex;flex-wrap:wrap;gap:36px 28px;justify-content:center}
+.cap{width:320px;text-align:center;color:#aeaeb2;font-size:13px;margin-top:14px}
+.cap b{display:block;color:#fff;font-weight:600;font-size:14px;margin-bottom:2px}
+
+/* device */
+.dev{width:320px;height:692px;border-radius:42px;box-shadow:0 0 0 7px #000,0 0 0 8px #48484a;position:relative;overflow:hidden;background:#000}
+.scr{width:390px;height:844px;transform:scale(.8205);transform-origin:0 0;position:absolute;left:0;top:0;overflow:hidden;background:var(--bg);font-size:17px;line-height:1.25}
+.island{position:absolute;left:50%;top:11px;width:122px;height:36px;border-radius:20px;background:#000;transform:translateX(-50%);z-index:30}
+.status{position:absolute;top:0;left:0;right:0;height:54px;display:flex;justify-content:space-between;align-items:center;padding:6px 32px 0 48px;z-index:25;font-weight:600;font-size:17px}
+.status .r{display:flex;gap:6px;align-items:center}
+.home-ind{position:absolute;bottom:8px;left:50%;width:140px;height:5px;border-radius:3px;background:#fff;transform:translateX(-50%);z-index:30}
+.body{position:absolute;inset:54px 0 0 0;overflow:hidden}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.f{fill:currentColor;stroke:none}
+
+/* art */
+.art{background:#333 center/cover no-repeat;flex:none}
+.liked{background:linear-gradient(135deg,#4a2fd1,#a9b8f0);display:grid;place-items:center;color:#fff}
+
+/* top bars + chips */
+.top{display:flex;align-items:center;gap:12px;padding:6px 16px 0}
+.avatar{width:34px;height:34px;border-radius:50%;flex:none}
+.chips{display:flex;gap:8px;padding:12px 16px 4px}
+.chip{background:#2a2a2a;border-radius:16px;padding:7px 14px;font-size:14px;font-weight:500}
+.chip.on{background:#fff;color:#000}
+h1.t{font-size:24px;font-weight:700;letter-spacing:-.01em}
+.sp{flex:1}
+
+/* home */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px 0}
+.tile{display:flex;align-items:center;background:var(--tile);border-radius:6px;height:56px;overflow:hidden;font-size:13px;font-weight:700;line-height:1.2;padding-right:8px}
+.tile .art{width:56px;height:56px;margin-right:10px}
+.shelf-h{font-size:22px;font-weight:700;padding:24px 16px 12px;letter-spacing:-.01em}
+.shelf{display:flex;gap:14px;padding:0 16px;overflow:hidden}
+.card{width:148px;flex:none}
+.card .art{width:148px;height:148px}
+.card p{margin-top:8px;font-size:13px;color:var(--dim);line-height:1.3}
+
+/* library */
+.sortrow{display:flex;justify-content:space-between;align-items:center;padding:10px 16px 6px;font-size:14px;font-weight:600}
+.sortrow span{display:flex;align-items:center;gap:8px}
+.lrow{display:flex;align-items:center;gap:14px;padding:7px 16px}
+.lrow .art{width:64px;height:64px}
+.lrow .art.rd{border-radius:50%}
+.lrow b{display:block;font-size:16px;font-weight:600}
+.lrow small{display:block;color:var(--dim);font-size:14px;margin-top:2px}
+
+/* search */
+.search-field{margin:12px 16px 0;background:#fff;color:#000;border-radius:8px;height:44px;display:flex;align-items:center;gap:10px;padding:0 12px;font-size:16px;font-weight:500}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 16px}
+.cat{height:96px;border-radius:8px;padding:12px;font-size:17px;font-weight:700;line-height:1.15;color:#fff}
+
+/* mini player + tab bar */
+.mini{position:absolute;left:8px;right:8px;bottom:92px;height:56px;border-radius:8px;background:#3a2020;display:flex;align-items:center;gap:10px;padding:0 12px 0 8px;overflow:hidden;z-index:10}
+.mini .art{width:40px;height:40px;border-radius:4px}
+.mini .tx{flex:1;min-width:0;font-size:13px}
+.mini .tx b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini .tx b span{font-weight:400;color:#ffffffb8}
+.mini .tx small{display:flex;align-items:center;gap:4px;font-size:11px;color:#ffffffb8;margin-top:1px}
+.mini .tx small svg{width:12px;height:12px}
+.mini .prog{position:absolute;left:8px;right:8px;bottom:0;height:2px;background:#ffffff33;border-radius:1px}
+.mini .prog i{display:block;height:100%;width:42%;background:#fff;border-radius:1px}
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:83px;background:rgba(18,18,18,.94);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);display:flex;justify-content:space-around;padding-top:7px;z-index:9;border-top:.5px solid #ffffff14}
+.tab{width:90px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:500;color:#a7a7a7}
+.tab.on{color:#fff}
+.tab svg{width:26px;height:26px}
+
+/* now playing */
+.np{background:linear-gradient(#5a2b2b,#1e1212 70%)}
+.np .bar{display:flex;align-items:center;justify-content:space-between;padding:6px 16px 0;height:44px}
+.np .bar .c{text-align:center;font-size:12px;line-height:1.3}
+.np .bar .c b{display:block;font-size:13px;font-weight:700}
+.np-art{width:300px;height:300px;margin:20px auto 0;border-radius:8px;box-shadow:0 8px 24px #0006}
+.np-meta{display:flex;align-items:center;justify-content:space-between;margin:18px 24px 0}
+.np-meta b{display:block;font-size:22px;font-weight:700;letter-spacing:-.01em}
+.np-meta small{display:block;color:#ffffffb3;font-size:16px;margin-top:2px}
+.scrub{margin:16px 24px 0}
+.track{position:relative;height:4px;border-radius:2px;background:#ffffff4d}
+.track i{display:block;height:100%;width:42%;border-radius:2px;background:#fff}
+.track::after{content:"";position:absolute;left:42%;top:-4px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#fff}
+.times{display:flex;justify-content:space-between;font-size:12px;color:#ffffffb3;margin-top:8px}
+.ctrls{display:flex;align-items:center;justify-content:space-between;margin:10px 24px 0}
+.ctrls svg{width:28px;height:28px}
+.ctrls .pp{width:68px;height:68px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center}
+.ctrls .pp svg{width:34px;height:34px}
+.np-foot{display:flex;align-items:center;justify-content:space-between;margin:18px 24px 0;font-size:13px;font-weight:600}
+.np-foot .l,.np-foot .r{display:flex;align-items:center;gap:20px}
+.np-foot svg{width:22px;height:22px}
+.spd-btn{display:flex;align-items:center;gap:6px;background:#ffffff26;border-radius:14px;padding:5px 11px 5px 9px;font-variant-numeric:tabular-nums}
+.lyr-card{position:absolute;left:12px;right:12px;top:690px;height:140px;border-radius:12px;background:#b04a3a;padding:14px 16px;font-size:15px;font-weight:700}
+.lyr-card p{font-size:22px;line-height:1.25;margin-top:10px;letter-spacing:-.01em}
+
+/* lyrics */
+.ly{background:#7a2f2f}
+.ly .bar{display:flex;align-items:center;justify-content:space-between;padding:6px 16px 0;height:44px}
+.ly .bar .c{text-align:center;font-size:13px;line-height:1.3}
+.ly .bar .c b{display:block;font-weight:700}
+.ly .bar .c span{color:#ffffffb3;font-size:12px}
+.ly-lines{padding:22px 24px 0;font-size:30px;font-weight:700;line-height:1.2;letter-spacing:-.015em}
+.ly-lines p{margin-bottom:26px;color:#ffffff99}
+.ly-lines p.past{color:#ffffff99}
+.ly-lines p.now{color:#fff}
+.ly-bot{position:absolute;left:0;right:0;bottom:34px;padding-top:12px;background:#7a2f2f}
+.ly-bot::before{content:"";position:absolute;left:0;right:0;top:-40px;height:40px;background:linear-gradient(#7a2f2f00,#7a2f2f);pointer-events:none}
+.ly-bot .ctrls{margin-top:6px}
+
+/* ios sheet */
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:40}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:640px;background:#1c1c1e;border-radius:30px 30px 0 0;z-index:41;padding-bottom:34px;overflow:hidden}
+.sheet .grab{width:36px;height:5px;border-radius:3px;background:#5a5a5e;margin:6px auto 0}
+.sheet .nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:50px;padding:0 20px;font-size:17px}
+.sheet .nav b{font-weight:600}
+.sheet .nav .done{justify-self:end;color:var(--blue);font-weight:600}
+.sheet .scroll{height:100%;padding:0 16px;padding-top:4px}
+.big-speed{text-align:center;font-size:56px;font-weight:700;letter-spacing:-.02em;margin-top:18px;font-variant-numeric:tabular-nums}
+.slide{display:flex;align-items:center;gap:10px;margin:10px 4px 18px;color:#8e8e93;font-size:13px}
+.slide input{flex:1}
+input[type=range]{-webkit-appearance:none;appearance:none;height:28px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,#fff var(--p,40%),#48484a var(--p,40%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-11px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0006}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#48484a}
+input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:#fff}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:#fff}
+.group{background:#2c2c2e;border-radius:12px;overflow:hidden}
+.li{display:flex;align-items:center;justify-content:space-between;min-height:46px;padding:0 16px;font-size:17px;position:relative;cursor:pointer}
+.li+.li::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:#ffffff26}
+.li .v{color:#8e8e93;display:flex;align-items:center;gap:10px}
+.li .ck{width:20px;color:var(--blue);visibility:hidden}
+.li.on .ck{visibility:visible}
+.li.link{color:var(--blue)}
+.foot{color:#8e8e93;font-size:13px;line-height:1.35;padding:8px 16px 0}
+.group+.group{margin-top:20px}
+.sw{width:51px;height:31px;border-radius:16px;background:#39393d;position:relative;transition:background .2s;flex:none}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px #0004;transition:transform .2s}
+.sw.on{background:var(--ios-green)}
+.sw.on::after{transform:translateX(20px)}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="home" viewBox="0 0 24 24"><path d="M3.5 10.6 12 3.6l8.5 7V20a1 1 0 0 1-1 1H15v-6.2H9V21H4.5a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></symbol>
+<symbol id="lib" viewBox="0 0 24 24"><path d="M4.5 4v16M9.5 4v16M14.5 5.5l5 14.5"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="pluscircle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v9M7.5 12h9"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 4.6v14.8a.8.8 0 0 0 1.2.7l12-7.4a.8.8 0 0 0 0-1.4L8.2 3.9A.8.8 0 0 0 7 4.6z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.5" height="16" rx="1.2"/><rect x="14" y="4" width="4.5" height="16" rx="1.2"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="M5 5.2v13.6a.7.7 0 0 0 1.1.6l10.2-6.8a.7.7 0 0 0 0-1.2L6.1 4.6A.7.7 0 0 0 5 5.2z"/><rect x="17.5" y="4.5" width="2.8" height="15" rx="1.1"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="M19 5.2v13.6a.7.7 0 0 1-1.1.6L7.7 12.6a.7.7 0 0 1 0-1.2l10.2-6.8A.7.7 0 0 1 19 5.2z"/><rect x="3.7" y="4.5" width="2.8" height="15" rx="1.1"/></symbol>
+<symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 7h3c5.5 0 6 10 11.5 10H21M3 17h3c1.5 0 2.7-.7 3.6-1.7M14 8.3C14.9 7.5 16 7 17.5 7H21M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/></symbol>
+<symbol id="repeat" viewBox="0 0 24 24"><path d="M4 11V9.5A2.5 2.5 0 0 1 6.5 7H20M17 4l3 3-3 3M20 13v1.5a2.5 2.5 0 0 1-2.5 2.5H4M7 20l-3-3 3-3"/></symbol>
+<symbol id="chev-d" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+<symbol id="chev-r" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
+<symbol id="queue" viewBox="0 0 24 24"><path d="M3.5 6h11M3.5 11h11M3.5 16h6"/><path d="m15.5 14 5 3-5 3z" fill="currentColor"/></symbol>
+<symbol id="lyrics" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-4.5 3.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5.5"/></symbol>
+<symbol id="gauge" viewBox="0 0 24 24"><path d="M4.2 17.5a8.5 8.5 0 1 1 15.6 0"/><path d="m12 13.5 3.8-4.6"/><circle cx="12" cy="14" r="1.2" fill="currentColor" stroke="none"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.3"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.3"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.3"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.3"/></symbol>
+<symbol id="sort" viewBox="0 0 24 24"><path d="M8 20V4M4.5 7.5 8 4l3.5 3.5M16 4v16M12.5 16.5 16 20l3.5-3.5"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.5S3.5 15.4 3.5 9.2A4.7 4.7 0 0 1 12 6.8a4.7 4.7 0 0 1 8.5 2.4c0 6.2-8.5 11.3-8.5 11.3z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+<symbol id="sig" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx=".8"/><rect x="5" y="5.5" width="3" height="6.5" rx=".8"/><rect x="10" y="3" width="3" height="9" rx=".8"/><rect x="15" y="0" width="3" height="12" rx=".8"/></symbol>
+<symbol id="wifi" viewBox="0 0 17 12"><path d="M8.5 2.2c2.4 0 4.6.9 6.2 2.5l1-1.1A10.7 10.7 0 0 0 8.5.7 10.700 10.700 0 0 0 1.300 3.600l1 1.100a8.900 8.900 0 0 1 6.200-2.500zm0 3.600c1.400 0 2.700.5 3.700 1.400l1-1.100a7.200 7.200 0 0 0-9.400 0l1 1.100c1-.9 2.300-1.400 3.700-1.400zm0 3.500c.7 0 1.300.3 1.800.7L8.500 12 6.700 10a2.700 2.700 0 0 1 1.800-.7z"/></symbol>
+<symbol id="batt" viewBox="0 0 27 13"><rect x=".5" y=".5" width="22" height="12" rx="3.500" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="19" height="9" rx="2.200"/><path d="M24 4.500v4c.8-.3 1.500-1.100 1.500-2s-.7-1.700-1.500-2z" opacity=".5"/></symbol>
+</defs></svg>
+
+<p class="page-title">Spotifast for iPhone: design mockup</p>
+<p class="page-sub">Layout follows the Spotify screens the owner uses. Standard iOS parts: system font, SF Symbols style icons, an iOS sheet for speed. The speed sheet works: drag the slider, tap a preset, flip reverb.</p>
+
+<div class="row">
+
+<!-- HOME -->
+<div><div class="dev"><div class="scr">
+ <div class="island"></div>
+ <div class="status"><span>9:41</span><span class="r"><svg class="f" width="18" height="12"><use href="#sig"/></svg><svg class="f" width="17" height="12"><use href="#wifi"/></svg><svg class="f" width="27" height="13"><use href="#batt"/></svg></span></div>
+ <div class="body">
+  <div class="top"><div class="avatar art" data-p="1768247695735-e10baa73e917"></div></div>
+  <div class="chips"><span class="chip on">All</span><span class="chip">Music</span><span class="chip">Podcasts</span></div>
+  <div class="grid2">
+   <div class="tile"><div class="art liked"><svg class="i f" style="width:22px;height:22px"><use href="#heart"/></svg></div>Liked Songs</div>
+   <div class="tile"><div class="art" data-p="1671098575979-a6346b910460"></div>Night drive</div>
+   <div class="tile"><div class="art" data-p="1678756336602-27d560bf4d04"></div>Slowed + reverb</div>
+   <div class="tile"><div class="art" data-p="1603502738504-fa3ea05fd7bc"></div>Gym</div>
+   <div class="tile"><div class="art" data-p="1759787550916-f43fb7e8dc70"></div>Road trip</div>
+   <div class="tile"><div class="art" data-p="1635169852185-37f90ac07189"></div>Daily Mix 1</div>
+   <div class="tile"><div class="art" data-p="1673234757864-e9e0761292b0"></div>Focus</div>
+   <div class="tile"><div class="art" data-p="1766036387907-b998239851f3"></div>Greenhouse</div>
+  </div>
+  <div class="shelf-h">Made for you</div>
+  <div class="shelf">
+   <div class="card"><div class="art" data-p="1635169852185-37f90ac07189"></div><p>Daily Mix 1<br>Pale Harbor, Mara Quill and more</p></div>
+   <div class="card"><div class="art" data-p="1628478754003-ebe627bd78ac"></div><p>Daily Mix 2<br>Ode to Ash, Static Bloom and more</p></div>
+   <div class="card"><div class="art" data-p="1712621720121-82eb1d85c0cd"></div><p>Daily Mix 3<br>Low Orbit and more</p></div>
+  </div>
+ </div>
+ <div class="mini"><div class="art" data-p="1795224066509-f4256d0dc797"></div><div class="tx"><b>Afterglow <span>• Mara Quill</span></b><small><svg class="i f"><use href="#speaker"/></svg>iPhone</small></div><svg class="i"><use href="#pluscircle"/></svg><svg class="i f"><use href="#pause"/></svg><div class="prog"><i></i></div></div>
+ <div class="tabbar">
+  <div class="tab on"><svg class="i f"><use href="#home"/></svg>Home</div>
+  <div class="tab"><svg class="i"><use href="#search"/></svg>Search</div>
+  <div class="tab"><svg class="i"><use href="#lib"/></svg>Library</div>
+ </div>
+ <div class="home-ind"></div>
+</div></div><div class="cap"><b>Home</b>Recent tiles, then shelves of big square art</div></div>
+
+<!-- LIBRARY -->
+<div><div class="dev"><div class="scr">
+ <div class="island"></div>
+ <div class="status"><span>9:41</span><span class="r"><svg class="f" width="18" height="12"><use href="#sig"/></svg><svg class="f" width="17" height="12"><use href="#wifi"/></svg><svg class="f" width="27" height="13"><use href="#batt"/></svg></span></div>
+ <div class="body">
+  <div class="top"><div class="avatar art" data-p="1768247695735-e10baa73e917"></div><h1 class="t">Your Library</h1><div class="sp"></div><svg class="i"><use href="#search"/></svg><svg class="i" style="margin-left:6px"><use href="#plus"/></svg></div>
+  <div class="chips"><span class="chip on">Playlists</span><span class="chip">Albums</span><span class="chip">Artists</span></div>
+  <div class="sortrow"><span><svg class="i" style="width:18px;height:18px"><use href="#sort"/></svg>Recents</span><svg class="i" style="width:20px;height:20px"><use href="#grid"/></svg></div>
+  <div class="lrow"><div class="art liked" style="width:64px;height:64px"><svg class="i f" style="width:28px;height:28px"><use href="#heart"/></svg></div><div><b>Liked Songs</b><small>Playlist • 1,204 songs</small></div></div>
+  <div class="lrow"><div class="art" data-p="1671098575979-a6346b910460"></div><div><b>Night drive</b><small>Playlist • You</small></div></div>
+  <div class="lrow"><div class="art" data-p="1678756336602-27d560bf4d04"></div><div><b>Slowed + reverb</b><small>Playlist • You</small></div></div>
+  <div class="lrow"><div class="art" data-p="1603502738504-fa3ea05fd7bc"></div><div><b>Gym</b><small>Playlist • You</small></div></div>
+  <div class="lrow"><div class="art" data-p="1795224066509-f4256d0dc797"></div><div><b>Sundial</b><small>Album • Mara Quill</small></div></div>
+  <div class="lrow"><div class="art rd" data-p="1766036388042-2b02c7aab931"></div><div><b>Pale Harbor</b><small>Artist</small></div></div>
+  <div class="lrow"><div class="art" data-p="1759787550916-f43fb7e8dc70"></div><div><b>Road trip</b><small>Playlist • You</small></div></div>
+ </div>
+ <div class="mini"><div class="art" data-p="1795224066509-f4256d0dc797"></div><div class="tx"><b>Afterglow <span>• Mara Quill</span></b><small><svg class="i f"><use href="#speaker"/></svg>iPhone</small></div><svg class="i"><use href="#pluscircle"/></svg><svg class="i f"><use href="#pause"/></svg><div class="prog"><i></i></div></div>
+ <div class="tabbar">
+  <div class="tab"><svg class="i"><use href="#home"/></svg>Home</div>
+  <div class="tab"><svg class="i"><use href="#search"/></svg>Search</div>
+  <div class="tab on"><svg class="i" style="stroke-width:2.6"><use href="#lib"/></svg>Library</div>
+ </div>
+ <div class="home-ind"></div>
+</div></div><div class="cap"><b>Library</b>Liked Songs first, sorted by recently played</div></div>
+
+<!-- SEARCH -->
+<div><div class="dev"><div class="scr">
+ <div class="island"></div>
+ <div class="status"><span>9:41</span><span class="r"><svg class="f" width="18" height="12"><use href="#sig"/></svg><svg class="f" width="17" height="12"><use href="#wifi"/></svg><svg class="f" width="27" height="13"><use href="#batt"/></svg></span></div>
+ <div class="body">
+  <div class="top" style="padding-top:8px"><h1 class="t" style="font-size:28px">Search</h1></div>
+  <div class="search-field"><svg class="i" style="width:22px;height:22px;stroke-width:2.2"><use href="#search"/></svg><span style="color:#5d5d5d">What do you want to listen to?</span></div>
+  <div class="shelf-h" style="font-size:17px;padding:22px 16px 12px">Browse all</div>
+  <div class="cats">
+   <div class="cat" style="background:#dc148c">Pop</div>
+   <div class="cat" style="background:#ba5d07">Hip-Hop</div>
+   <div class="cat" style="background:#e8115b">Rock</div>
+   <div class="cat" style="background:#477d95">Chill</div>
+   <div class="cat" style="background:#8d67ab">Slowed + reverb</div>
+   <div class="cat" style="background:#1e3264">Nightcore</div>
+   <div class="cat" style="background:#2f6fd3">Workout</div>
+   <div class="cat" style="background:#af2896">Party</div>
+   <div class="cat" style="background:#006450">Focus</div>
+   <div class="cat" style="background:#e1118c">Throwback</div>
+  </div>
+ </div>
+ <div class="mini"><div class="art" data-p="1795224066509-f4256d0dc797"></div><div class="tx"><b>Afterglow <span>• Mara Quill</span></b><small><svg class="i f"><use href="#speaker"/></svg>iPhone</small></div><svg class="i"><use href="#pluscircle"/></svg><svg class="i f"><use href="#pause"/></svg><div class="prog"><i></i></div></div>
+ <div class="tabbar">
+  <div class="tab"><svg class="i"><use href="#home"/></svg>Home</div>
+  <div class="tab on"><svg class="i" style="stroke-width:2.6"><use href="#search"/></svg>Search</div>
+  <div class="tab"><svg class="i"><use href="#lib"/></svg>Library</div>
+ </div>
+ <div class="home-ind"></div>
+</div></div><div class="cap"><b>Search</b>Tapping the field gives tabs for songs, albums, artists and playlists</div></div>
+
+<!-- NOW PLAYING -->
+<div><div class="dev"><div class="scr np">
+ <div class="island"></div>
+ <div class="status"><span>9:41</span><span class="r"><svg class="f" width="18" height="12"><use href="#sig"/></svg><svg class="f" width="17" height="12"><use href="#wifi"/></svg><svg class="f" width="27" height="13"><use href="#batt"/></svg></span></div>
+ <div class="body">
+  <div class="bar"><svg class="i"><use href="#chev-d"/></svg><div class="c">Playing from playlist<b>Night drive</b></div><svg class="i"><use href="#more"/></svg></div>
+  <div class="np-art art" data-p="1795224066509-f4256d0dc797"></div>
+  <div class="np-meta"><div><b>Afterglow</b><small>Mara Quill</small></div><svg class="i" style="width:28px;height:28px"><use href="#pluscircle"/></svg></div>
+  <div class="scrub"><div class="track"><i></i></div><div class="times"><span>1:24</span><span>-2:19</span></div></div>
+  <div class="ctrls"><svg class="i"><use href="#shuffle"/></svg><svg class="i f" style="width:34px;height:34px"><use href="#prev"/></svg><div class="pp"><svg class="i f"><use href="#pause"/></svg></div><svg class="i f" style="width:34px;height:34px"><use href="#next"/></svg><svg class="i"><use href="#repeat"/></svg></div>
+  <div class="np-foot"><div class="l"><span class="spd-btn"><svg class="i"><use href="#gauge"/></svg>0.85×</span></div><div class="r"><svg class="i"><use href="#lyrics"/></svg><svg class="i"><use href="#queue"/></svg></div></div>
+  <div class="lyr-card" style="top:620px">Lyrics<p>You left the radio on low and the whole city sighed</p></div>
+ </div>
+ <div class="home-ind"></div>
+</div></div><div class="cap"><b>Now Playing</b>Swipe the cover to skip. The speed button opens the speed sheet</div></div>
+
+<!-- LYRICS -->
+<div><div class="dev"><div class="scr ly">
+ <div class="island"></div>
+ <div class="status"><span>9:41</span><span class="r"><svg class="f" width="18" height="12"><use href="#sig"/></svg><svg class="f" width="17" height="12"><use href="#wifi"/></svg><svg class="f" width="27" height="13"><use href="#batt"/></svg></span></div>
+ <div class="body">
+  <div class="bar"><svg class="i"><use href="#chev-d"/></svg><div class="c"><b>Afterglow</b><span>Mara Quill</span></div><svg class="i"><use href="#more"/></svg></div>
+  <div class="ly-lines">
+   <p class="past">Streetlights hum a slower tune</p>
+   <p class="past">I count the windows going by</p>
+   <p class="now">You left the radio on low and the whole city sighed</p>
+   <p>Hold the light a little longer</p>
+   <p>Let the evening run behind</p>
+  </div>
+  <div class="ly-bot">
+   <div class="scrub" style="margin-top:0"><div class="track"><i></i></div><div class="times"><span>1:24</span><span>-2:19</span></div></div>
+   <div class="ctrls"><svg class="i"><use href="#shuffle"/></svg><svg class="i f" style="width:34px;height:34px"><use href="#prev"/></svg><div class="pp"><svg class="i f"><use href="#pause"/></svg></div><svg class="i f" style="width:34px;height:34px"><use href="#next"/></svg><svg class="i"><use href="#repeat"/></svg></div>
+  </div>
+ </div>
+ <div class="home-ind"></div>
+</div></div><div class="cap"><b>Lyrics</b>Synced. The current line is white. Tap a line to jump there</div></div>
+
+<!-- SPEED SHEET -->
+<div><div class="dev"><div class="scr np">
+ <div class="island"></div>
+ <div class="status"><span>9:41</span><span class="r"><svg class="f" width="18" height="12"><use href="#sig"/></svg><svg class="f" width="17" height="12"><use href="#wifi"/></svg><svg class="f" width="27" height="13"><use href="#batt"/></svg></span></div>
+ <div class="body">
+  <div class="bar"><svg class="i"><use href="#chev-d"/></svg><div class="c">Playing from playlist<b>Night drive</b></div><svg class="i"><use href="#more"/></svg></div>
+  <div class="np-art art" data-p="1795224066509-f4256d0dc797"></div>
+  <div class="np-meta"><div><b>Afterglow</b><small>Mara Quill</small></div></div>
+ </div>
+ <div class="dim"></div>
+ <div class="sheet">
+  <div class="grab"></div>
+  <div class="nav"><span></span><b>Playback speed</b><span class="done">Done</span></div>
+  <div class="scroll">
+   <div class="big-speed"><span id="val">0.85</span>×</div>
+   <div class="slide"><span>0.5×</span><input type="range" id="sl" min="0.5" max="2" step="0.05" value="0.85"><span>2×</span></div>
+   <div class="group" id="pre">
+    <div class="li on" data-s="0.85" data-r="1"><span>Slowed + reverb</span><span class="v">0.85×<svg class="i ck"><use href="#check"/></svg></span></div>
+    <div class="li" data-s="1" data-r="0"><span>Normal</span><span class="v">1×<svg class="i ck"><use href="#check"/></svg></span></div>
+    <div class="li" data-s="1.25" data-r="0"><span>Nightcore</span><span class="v">1.25×<svg class="i ck"><use href="#check"/></svg></span></div>
+    <div class="li link" id="save"><span>Save as preset…</span></div>
+   </div>
+   <div class="foot">Pitch changes with speed.</div>
+   <div class="group"><div class="li" id="rvrow"><span>Reverb</span><div class="sw on" id="rv"></div></div></div>
+   <div class="foot">Afterglow keeps this speed. Other songs use the last speed you picked.</div>
+  </div>
+ </div>
+ <div class="home-ind" style="z-index:50"></div>
+</div></div><div class="cap"><b>Speed sheet</b>A standard iOS sheet, opened from the speed button</div></div>
+
+</div>
+
+<script>
+// album art from Unsplash (photos are placeholders for real cover art)
+document.querySelectorAll('[data-p]').forEach(e=>{
+  e.style.backgroundImage='url(https://images.unsplash.com/photo-'+e.dataset.p+'?auto=format&fit=crop&w=300&h=300&q=70)';
+});
+const sl=document.getElementById('sl'),val=document.getElementById('val'),rv=document.getElementById('rv');
+const items=[...document.querySelectorAll('#pre .li[data-s]')];
+function sync(){
+  const s=+sl.value;
+  val.textContent=s.toFixed(2).replace(/0$/,'');
+  sl.style.setProperty('--p',((s-0.5)/1.5*100)+'%');
+  items.forEach(li=>li.classList.toggle('on',+li.dataset.s===s&&(li.dataset.r==='1')===rv.classList.contains('on')));
+}
+sl.oninput=sync;
+document.getElementById('rvrow').onclick=()=>{rv.classList.toggle('on');sync()};
+items.forEach(li=>li.onclick=()=>{sl.value=li.dataset.s;rv.classList.toggle('on',li.dataset.r==='1');sync()});
+document.getElementById('save').onclick=function(){this.firstChild.textContent='Saved as “My preset”'};
+// filter chips
+document.querySelectorAll('.chips').forEach(c=>c.addEventListener('click',e=>{
+  const t=e.target.closest('.chip');if(!t)return;
+  c.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));t.classList.add('on');}));
+sync();
+</script>
+</body></html>

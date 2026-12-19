@@ -47,6 +47,13 @@ so update both when the plan changes).
 3. Then Siri commands, speed, Spotify Connect and the rest of the plan.
 4. Each step ends with a green build and short install steps for the owner.
 
+## New asks (19 Dec, after the mockup)
+
+- Speed sync with the PC Spotifast and SpotiPad: designed in `docs/IOS_APP_PLAN.md`, "Speed sync". PC is the hub; phone polls `/api/speed/get` and pushes `/api/speed/set`. Built in phase 6.
+- Switchable themes (Spotify-style stays one): "Themes" in the plan; mockup in `docs/mockup-themes.html`, waiting for the owner's OK. Build the theme system in phase 5.
+- Approved so far: `docs/mockup.html` (Spotify-style) and `docs/mockup-themes.html` (SoundCloud, iTunes, Media Player styles; Spotifast desktop-style added later).
+- the owner's extra theme picks (iPod, photocopy, red-and-black, Pixel RPG, Lab readout) are in `docs/mockup-themes-2.html`, waiting for his OK. No automatic theme switching and the phone does not follow the PC theme. "COZY" = cozy pastel (mocked up). Light themes get Day / Night versions.
+
 ## the owner's quiz answers (design)
 
 | Area | Choice |

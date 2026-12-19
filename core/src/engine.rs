@@ -149,6 +149,13 @@ impl Engine {
         self.with_player(|p| p.seek(position_ms));
     }
 
+    /// Starts fetching a song ahead, so the next one starts without a gap.
+    pub fn preload(&self, link: String) {
+        if let Ok(uri) = SpotifyUri::from_uri(&to_uri(&link)) {
+            self.with_player(|p| p.preload(uri));
+        }
+    }
+
     /// Frames decoded but not heard yet, so Swift can tell the position heard.
     pub fn queued_frames(&self) -> u64 {
         audio::queued_frames()

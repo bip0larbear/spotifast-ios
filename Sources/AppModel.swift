@@ -11,29 +11,80 @@ final class EngineEvents: Listener, @unchecked Sendable {
     }
 }
 
-/// Phase 2: sign in from the PC, play one song with the phone locked.
+/// A speed the user can pick again: a number and whether reverb is on.
+struct SpeedPreset: Codable, Identifiable, Hashable {
+    var name: String
+    var speed: Double
+    var reverb: Bool
+    var id: String { name }
+
+    static let builtIn = [
+        SpeedPreset(name: "Slowed + reverb", speed: 0.85, reverb: true),
+        SpeedPreset(name: "Normal", speed: 1.0, reverb: false),
+        SpeedPreset(name: "Nightcore", speed: 1.25, reverb: false),
+    ]
+}
+
+/// Sign-in, the queue, playback, speed and the lock screen.
 @MainActor
 final class AppModel: ObservableObject {
+    // Sign-in and status
     @Published var status = "Not signed in"
     @Published var signedInAs: String?
+    @Published var busy = false
+
+    // What is playing
     @Published var playing = false
     @Published var uri = ""
-    @Published var busy = false
     @Published var title = ""
     @Published var artist = ""
+    @Published var albumName = ""
+    @Published var coverUrl: String?
+    @Published var durationMs: Double = 0
+    /// The position lives in its own object, so a four-times-a-second change
+    /// redraws only the bars that show it, not every list.
+    let clock = PlaybackClock()
+    var positionMs: Double {
+        get { clock.ms }
+        set { clock.ms = newValue }
+    }
+    @Published var tint: Color?
+
+    // The queue
+    @Published var queue: [Track] = []
+    @Published var index = 0
+    @Published var shuffle = false
+    @Published var repeatAll = false
+    @Published var playingFrom = ""
+
+    // Speed
+    @Published var speed: Double = 1.0
+    @Published var reverb = false
+    @Published var customPresets: [SpeedPreset] = []
+
+    var hasTrack: Bool { !uri.isEmpty }
+    var canNext: Bool { index + 1 < queue.count || (repeatAll && !queue.isEmpty) }
+    var canPrevious: Bool { hasTrack }
+    var presets: [SpeedPreset] { SpeedPreset.builtIn + customPresets }
 
     private let events = EngineEvents()
     private let audio = AudioOut()
     private var engine: Engine?
     private var resumeAfterInterruption = false
-    private var album = ""
-    private var durationMs: UInt32 = 0
-    private var positionMs: UInt32 = 0
     private var artwork: MPMediaItemArtwork?
-    private var coverUrl: String?
+    private var positionBase: Double = 0
+    private var positionStamp = Date()
+    private var songSpeeds: [String: SpeedPreset] = [:]
+    private var originalOrder: [Track] = []
+    private var ticker: Task<Void, Never>?
+
+    private static let songSpeedsKey = "songSpeeds"
+    private static let lastSpeedKey = "lastSpeed"
+    private static let presetsKey = "customPresets"
 
     init() {
         events.model = self
+        loadSpeedMemory()
         do {
             let dir = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
                 .appendingPathComponent("Spotifast", isDirectory: true)
@@ -57,7 +108,10 @@ final class AppModel: ObservableObject {
         }
         watchInterruptions()
         setUpLockScreen()
+        startTicker()
     }
+
+    // MARK: Sign-in
 
     /// Opens the link from "Set up iPhone app" on the Spotifast page and signs in.
     func pair(link: String) async {
@@ -77,13 +131,121 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: Playing
+
+    /// Plays `tracks` from `start`. With `shuffled`, the rest are mixed so
+    /// songs by one artist don't come together.
+    func play(tracks: [Track], start: Int = 0, shuffled: Bool = false, from name: String = "") {
+        guard tracks.indices.contains(start) else { return }
+        originalOrder = tracks
+        playingFrom = name
+        shuffle = shuffled
+        if shuffled {
+            var rest = tracks
+            let first = rest.remove(at: start)
+            queue = [first] + Self.spreadByArtist(rest.shuffled())
+            index = 0
+        } else {
+            queue = tracks
+            index = start
+        }
+        playCurrent()
+    }
+
+    /// Plays one song from a pasted Spotify link.
     func play(link: String) {
+        queue = []
+        index = 0
+        originalOrder = []
+        playingFrom = ""
+        startEngine(link: link)
+    }
+
+    func playNext(_ track: Track) {
+        if queue.isEmpty { play(tracks: [track]); return }
+        queue.insert(track, at: min(index + 1, queue.count))
+    }
+
+    func toggleShuffle() {
+        shuffle.toggle()
+        guard queue.indices.contains(index) else { return }
+        let current = queue[index]
+        if shuffle {
+            let rest = queue.enumerated().filter { $0.offset > index }.map(\.element)
+            queue = Array(queue[0...index]) + Self.spreadByArtist(rest.shuffled())
+        } else if !originalOrder.isEmpty, let at = originalOrder.firstIndex(of: current) {
+            queue = originalOrder
+            index = at
+        }
+        preloadNext()
+    }
+
+    func next() {
+        if index + 1 < queue.count {
+            index += 1
+            playCurrent()
+        } else if repeatAll, !queue.isEmpty {
+            index = 0
+            playCurrent()
+        }
+    }
+
+    func previous() {
+        if positionMs > 3000 || index == 0 {
+            seek(toMs: 0)
+        } else {
+            index -= 1
+            playCurrent()
+        }
+    }
+
+    func jump(to newIndex: Int) {
+        guard queue.indices.contains(newIndex) else { return }
+        index = newIndex
+        playCurrent()
+    }
+
+    func moveQueue(from: IndexSet, to: Int) {
+        let current = queue.indices.contains(index) ? queue[index] : nil
+        queue.move(fromOffsets: from, toOffset: to)
+        if let current, let at = queue.firstIndex(of: current) { index = at }
+        preloadNext()
+    }
+
+    func removeFromQueue(at offsets: IndexSet) {
+        let current = queue.indices.contains(index) ? queue[index] : nil
+        queue.remove(atOffsets: offsets)
+        if let current, let at = queue.firstIndex(of: current) { index = at }
+        preloadNext()
+    }
+
+    private func playCurrent() {
+        guard queue.indices.contains(index) else { return }
+        let track = queue[index]
+        // Show the song at once; the engine's own details follow.
+        title = track.name
+        artist = track.artists
+        albumName = track.album
+        durationMs = Double(track.durationMs)
+        positionMs = 0
+        positionBase = 0
+        positionStamp = Date()
+        if track.cover != coverUrl { setCover(track.cover) }
+        startEngine(link: track.uri)
+    }
+
+    private func startEngine(link: String) {
         do {
             try audio.start()
+            applySpeed(for: link)
             try engine?.play(link: link, positionMs: 0)
         } catch {
             status = "Couldn't play: \(Self.describe(error))"
         }
+    }
+
+    private func preloadNext() {
+        if index + 1 < queue.count { engine?.preload(link: queue[index + 1].uri) }
     }
 
     func togglePause() {
@@ -100,11 +262,22 @@ final class AppModel: ObservableObject {
         engine?.resume()
     }
 
+    func seek(toMs ms: Double) {
+        let clamped = max(0, min(ms, durationMs > 0 ? durationMs : ms))
+        positionMs = clamped
+        positionBase = clamped
+        positionStamp = Date()
+        engine?.seek(positionMs: UInt32(clamped))
+        updateLockScreen()
+    }
+
+    // MARK: Engine events
+
     func handle(_ event: EngineEvent) {
         switch event {
         case .signedIn(let username):
             signedInAs = username
-            status = "Signed in. Paste a song link and tap Play."
+            status = "Signed in"
             if let saved = engine?.savedSignIn() { Keychain.save(saved) }
         case .signInFailed(let message):
             status = "Sign-in failed: \(message)"
@@ -113,37 +286,149 @@ final class AppModel: ObservableObject {
             status = "Loading…"
         case .playing(let uri, let position):
             self.uri = uri
-            positionMs = position
+            setPosition(Double(position))
             playing = true
             status = "Playing"
         case .paused(let uri, let position):
             self.uri = uri
-            positionMs = position
+            setPosition(Double(position))
             playing = false
             status = "Paused"
         case .position(_, let position):
-            positionMs = position
-        case .track(_, let title, let artist, let album, let duration, let cover):
+            setPosition(Double(position))
+        case .track(let uri, let title, let artist, let album, let duration, let cover):
+            self.uri = uri
             self.title = title
             self.artist = artist
-            self.album = album
-            durationMs = duration
-            positionMs = 0
-            if cover != coverUrl {
-                coverUrl = cover
-                artwork = nil
-                if let cover { loadCover(cover) }
-            }
+            self.albumName = album
+            durationMs = Double(duration)
+            setPosition(0)
+            if cover != coverUrl { setCover(cover) }
+            applySpeed(for: uri)
+            preloadNext()
         case .ended:
-            playing = false
-            status = "Song ended"
+            if canNext { next() } else { playing = false; status = "Song ended" }
         case .unavailable:
-            playing = false
             status = "That song isn't available"
+            if canNext { next() } else { playing = false }
         case .stopped:
             playing = false
         }
         updateLockScreen()
+    }
+
+    private func setPosition(_ ms: Double) {
+        positionBase = ms
+        positionStamp = Date()
+        positionMs = ms
+    }
+
+    /// Moves the bar about four times a second while a song plays.
+    private func startTicker() {
+        ticker = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                guard let self, self.playing else { continue }
+                let elapsed = Date().timeIntervalSince(self.positionStamp) * 1000 * self.speed
+                let now = self.positionBase + elapsed
+                self.positionMs = self.durationMs > 0 ? min(now, self.durationMs) : now
+            }
+        }
+    }
+
+    // MARK: Speed
+
+    /// Sets the speed for the song playing now; it keeps it from here on.
+    func setSpeed(_ value: Double, reverb on: Bool? = nil) {
+        speed = (value * 100).rounded() / 100
+        if let on { reverb = on }
+        audio.setSpeed(speed)
+        audio.setReverb(reverb)
+        if !uri.isEmpty {
+            songSpeeds[uri] = SpeedPreset(name: "", speed: speed, reverb: reverb)
+        }
+        UserDefaults.standard.set(speed, forKey: Self.lastSpeedKey)
+        UserDefaults.standard.set(reverb, forKey: Self.lastSpeedKey + "Reverb")
+        saveSongSpeeds()
+        // The lock screen's clock runs at the new speed.
+        positionBase = positionMs
+        positionStamp = Date()
+        updateLockScreen()
+    }
+
+    func setReverb(_ on: Bool) {
+        setSpeed(speed, reverb: on)
+    }
+
+    func apply(_ preset: SpeedPreset) {
+        setSpeed(preset.speed, reverb: preset.reverb)
+    }
+
+    func saveCurrentAsPreset(named name: String) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, !presets.contains(where: { $0.name == clean }) else { return }
+        customPresets.append(SpeedPreset(name: clean, speed: speed, reverb: reverb))
+        if let data = try? JSONEncoder().encode(customPresets) {
+            UserDefaults.standard.set(data, forKey: Self.presetsKey)
+        }
+    }
+
+    func deleteCustomPreset(_ preset: SpeedPreset) {
+        customPresets.removeAll { $0 == preset }
+        if let data = try? JSONEncoder().encode(customPresets) {
+            UserDefaults.standard.set(data, forKey: Self.presetsKey)
+        }
+    }
+
+    /// A song set once keeps its speed; any other song uses the last speed picked.
+    private func applySpeed(for uri: String) {
+        let defaults = UserDefaults.standard
+        let chosen = songSpeeds[uri]
+            ?? SpeedPreset(name: "", speed: defaults.object(forKey: Self.lastSpeedKey) as? Double ?? 1.0,
+                           reverb: defaults.bool(forKey: Self.lastSpeedKey + "Reverb"))
+        speed = chosen.speed
+        reverb = chosen.reverb
+        audio.setSpeed(speed)
+        audio.setReverb(reverb)
+    }
+
+    private func loadSpeedMemory() {
+        let defaults = UserDefaults.standard
+        if let data = defaults.data(forKey: Self.songSpeedsKey),
+           let saved = try? JSONDecoder().decode([String: SpeedPreset].self, from: data) {
+            songSpeeds = saved
+        }
+        if let data = defaults.data(forKey: Self.presetsKey),
+           let saved = try? JSONDecoder().decode([SpeedPreset].self, from: data) {
+            customPresets = saved
+        }
+        speed = defaults.object(forKey: Self.lastSpeedKey) as? Double ?? 1.0
+        reverb = defaults.bool(forKey: Self.lastSpeedKey + "Reverb")
+        audio.setSpeed(speed)
+        audio.setReverb(reverb)
+    }
+
+    private func saveSongSpeeds() {
+        if let data = try? JSONEncoder().encode(songSpeeds) {
+            UserDefaults.standard.set(data, forKey: Self.songSpeedsKey)
+        }
+    }
+
+    // MARK: Shuffle
+
+    /// Reorders so the same artist rarely plays twice in a row.
+    static func spreadByArtist(_ tracks: [Track]) -> [Track] {
+        var pool = tracks
+        var out: [Track] = []
+        while !pool.isEmpty {
+            let last = out.last?.artists
+            if let at = pool.firstIndex(where: { $0.artists != last }) {
+                out.append(pool.remove(at: at))
+            } else {
+                out.append(pool.removeFirst())
+            }
+        }
+        return out
     }
 
     // MARK: Calls and Siri
@@ -177,27 +462,24 @@ final class AppModel: ObservableObject {
         center.togglePlayPauseCommand.addTarget { [weak self] _ in self?.togglePause(); return .success }
         center.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let self, let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
-            self.seek(toMs: UInt32(max(0, event.positionTime * 1000)))
+            self.seek(toMs: max(0, event.positionTime * 1000))
             return .success
         }
-        // Back starts the song again. Next waits for the queue (phase 3).
-        center.previousTrackCommand.addTarget { [weak self] _ in self?.seek(toMs: 0); return .success }
-        center.nextTrackCommand.isEnabled = false
+        center.previousTrackCommand.addTarget { [weak self] _ in self?.previous(); return .success }
+        center.nextTrackCommand.addTarget { [weak self] _ in self?.next(); return .success }
     }
 
-    func seek(toMs ms: UInt32) {
-        positionMs = ms
-        engine?.seek(positionMs: ms)
-        updateLockScreen()
-    }
-
-    private func loadCover(_ link: String) {
-        guard let url = URL(string: link) else { return }
+    private func setCover(_ link: String?) {
+        coverUrl = link
+        artwork = nil
+        tint = nil
+        guard let link, let url = URL(string: link) else { return }
         Task { [weak self] in
             guard let reply = try? await URLSession.shared.data(from: url),
                   let image = UIImage(data: reply.0) else { return }
             guard let self, self.coverUrl == link else { return }
             self.artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            self.tint = image.averageColor.map { Color(uiColor: $0.darkened()) }
             self.updateLockScreen()
         }
     }
@@ -206,17 +488,47 @@ final class AppModel: ObservableObject {
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: title.isEmpty ? "Spotifast" : title,
             MPMediaItemPropertyArtist: artist,
-            MPMediaItemPropertyAlbumTitle: album,
-            MPMediaItemPropertyPlaybackDuration: Double(durationMs) / 1000,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: Double(positionMs) / 1000,
-            MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,
+            MPMediaItemPropertyAlbumTitle: albumName,
+            MPMediaItemPropertyPlaybackDuration: durationMs / 1000,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: positionMs / 1000,
+            MPNowPlayingInfoPropertyPlaybackRate: playing ? speed : 0.0,
         ]
         if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        let center = MPRemoteCommandCenter.shared()
+        center.nextTrackCommand.isEnabled = canNext
     }
 
     static func describe(_ error: Error) -> String {
         if case EngineError.Failed(let message) = error { return message }
         return error.localizedDescription
     }
+}
+
+extension UIImage {
+    /// The cover's average color: the picture squeezed into one pixel.
+    var averageColor: UIColor? {
+        guard let cg = cgImage else { return nil }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let space = CGColorSpaceCreateDeviceRGB()
+        guard let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .medium
+        context.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return UIColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1)
+    }
+}
+
+extension UIColor {
+    /// Dark enough for white text on top.
+    func darkened() -> UIColor {
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        return UIColor(hue: h, saturation: min(s, 0.7), brightness: min(b, 0.32), alpha: 1)
+    }
+}
+
+/// Where the song is, in milliseconds.
+final class PlaybackClock: ObservableObject {
+    @Published var ms: Double = 0
 }

@@ -32,6 +32,8 @@ downloaded there, because iOS locks those inside Spotify's app.
    - pitch that moves with speed
    - a reverb toggle for slowed + reverb
    - speed remembered per song
+   - speed kept in sync with the PC Spotifast and SpotiPad (see below)
+4. **Switchable themes:** the Spotify-style look plus looks inspired by other players (see below)
 
 Later (not 1.0):
 - saving favorites for offline
@@ -247,6 +249,103 @@ App Shortcuts, ready as soon as the app is installed, with nothing to set up:
 Each replies in one spoken line. The wheel buttons and plain "Hey Siri,
 pause" also work, through Now Playing.
 
+## Speed sync with your other Spotifast clients
+
+You want the phone, the PC Spotifast and SpotiPad (the desk controller with
+the rotary knob) to share one speed. The phone plays on its own, so the PC is
+not in the sound path. Sync is a small extra on top, and it only runs when the
+phone can reach the PC.
+
+**How it works: the PC is the hub.**
+
+- The PC Spotifast already keeps one speed number and already accepts changes
+  from two places: the phone remote page (`/api/speed/get`, `/set`, `/up`,
+  `/down`, over Tailscale with your key) and SpotiPad's local interface
+  (`GET` and `POST /speed` on the PC itself). The knob keeps working as it
+  does now. Nothing changes on SpotiPad.
+- **Phone to PC:** when you change the speed on the phone, the app calls
+  `/api/speed/set` on the PC. The PC and SpotiPad follow.
+- **PC to phone:** while a song plays, the app asks `/api/speed/get` every
+  2 seconds. When the number differs from what the phone last knew, the phone
+  switches to it, the same way a slider drag does. A turn of the knob shows up
+  on the phone within about 2 seconds.
+- **The PC address and key come from the set-up link** you already use to sign
+  the phone in (`http://<pc>:47850/api/pair?key=...`). The app keeps them in the
+  Keychain next to the sign-in, so there is nothing extra to enter.
+- **Needs Tailscale on the iPhone** and the PC on. Without that the phone just
+  plays alone at its own speed, no errors.
+- **Settings has a "Sync speed with my PC" switch**, on by default once the
+  link has been used.
+
+**Rules that keep them from fighting:**
+
+- The newest change wins. The phone ignores the PC value it just sent.
+- Per-song memory stays on each device. Sync shares the speed now. When the
+  phone starts a song it has a saved speed for, it applies that and shares it,
+  so the knob shows what you hear.
+- Back in range after being alone: while the phone is playing, its speed wins;
+  while it is paused, it takes the PC's.
+- Reverb stays on the phone for now. The PC only has a speed number.
+- iOS only lets the app poll while it is playing (the audio keeps it awake).
+  Paused and in the background, nothing syncs until you open the app.
+
+**Later, optional:** a "wait for a change" request on the PC side, so changes
+arrive at once instead of within 2 seconds. That is a small change to
+`src/remote.rs` in the PC repo, and I'll only do it when you say so. The
+build is phase 6, with the speed panel.
+
+## Themes
+
+You are tired of the Spotify look and want to switch looks, like old and
+other players. The plan:
+
+- A theme is colors, type sizes, row style and a few layout choices (how Now
+  Playing and the mini player are laid out). The app's screens read all of
+  that from one theme, so adding a look is one new file, not a new app.
+- **Spotify-style stays as one theme**, and is the first one built.
+- The others are looks **inspired by** SoundCloud, iTunes and Windows Media
+  Player, with no logos, names or icons from those products.
+- **Spotifast desktop-style:** the PC app's own look: blue-black surfaces
+  (`#0f1114`, `#15181c`, `#1d2127`), green accent `#1ed760`, Inter type, the
+  "Good evening" Home, pill chips, the queue as its own page, and the green
+  spectrum behind the player bar and mini player. Mockup in
+  `docs/mockup-themes.html`. Two things it needs that the other themes don't:
+  bundle the Inter font (free, open license), and a small tap on the engine's
+  sound output to draw the spectrum (the PC app does this already; on the
+  phone it is extra work in phase 6).
+- **More looks the owner asked for (19 Dec), in `docs/mockup-themes-2.html`:**
+  - an iPod-era click-wheel player: a small LCD with a list or Now Playing,
+    and an on-screen wheel that scrubs and skips
+  - a fashion look: a white-on-black photocopy look, and a red-and-black
+    version with rhinestone dots, silver stars and chain, and a red gem
+    play button
+  - an Pixel RPG-style look and a Lab readout-style look, as looks inspired by
+    the games, with no logos or art from them
+  - These were drawn from memory and from a short description of his
+    reference photos, so photos or reference images
+    and the games would make them closer.
+- **Cover colors depend on the theme.** Modern themes (Spotify-style,
+  Spotifast desktop-style) take their colors from the album cover. Older or
+  fixed-look themes (iPod, photocopy, red and black, Pixel RPG,
+  Lab readout) keep their own colors. Each theme says which it does.
+- **Themes never switch on their own, and the phone keeps its own choice.**
+  the owner picks, Day or Night included. No automatic day/night or car/gym
+  switching, and the phone does not
+  follow the PC or SpotiPad theme.
+- **cozy pastel-style** ("COZY"): a cozy pastel look with rounded shapes,
+  a friendly greeting, rooms for playlists and the lyric as a speech bubble.
+  A look inspired by the game, with no logos or art from it.
+- **Day and night versions.** Themes that have both in their real counterpart
+  offer both in Settings > Appearance, with a Day / Night switch on the theme:
+  SoundCloud-style and iTunes-style (night versions mocked up), and
+  Spotifast desktop-style (the PC app already has a light palette). The
+  dark-only looks stay dark.
+- **Settings > Appearance** lists the themes with a small preview of each. The
+  choice is kept on the phone. Music, queue and speed behave the same in every
+  theme.
+- Mockup: `docs/mockup-themes.html` (the switcher plus Home and Now Playing in
+  three themes). the owner's OK first, then the theme system goes into phase 5.
+
 ## Phases (each one a build you install and test)
 
 | # | What | Done when |
@@ -256,8 +355,8 @@ pause" also work, through Now Playing.
 | 2 | Pairing from the PC, then play a song by link through AVAudioEngine at 320 kbps, locked, with a rough UI | A song plays with the phone locked (your "first build" goal) |
 | 3 | Car basics: queue, next/previous, seek, interruptions, Now Playing, disk cache and preloading, reconnects | 30 minutes of driving with no gaps, and calls resume at the exact spot |
 | 4 | Siri: speed, play, pause, skip | All of them work hands-free in CarPlay |
-| 5 | UI mockup for your approval, then Home, Library, Search, Queue, Now Playing with lyrics, editing playlists, smarter shuffle | You can do everything without the Spotify app |
-| 6 | Speed panel: slider, presets you save, reverb, per-song memory; Spotify Connect; the icon; polish | 1.0 |
+| 5 | UI mockup for your approval, then the theme system (Spotify-style first), Home, Library, Search, Queue, Now Playing with lyrics, editing playlists, smarter shuffle | You can do everything without the Spotify app |
+| 6 | Speed panel: slider, presets you save, reverb, per-song memory; speed sync with the PC; the other themes; Spotify Connect; the icon; polish | 1.0 |
 | 7 (later) | Offline favorites (then your Spotify cache can go), sign-in on the phone, radio, optional paid extras | |
 
 **Why not everything in one build?** A first build that only proves Rust
