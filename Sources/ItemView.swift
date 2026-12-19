@@ -45,9 +45,6 @@ struct ItemView: View {
                                     .padding(.horizontal, 16).padding(.vertical, 6)
                             }
                             .buttonStyle(.plain)
-                            .contextMenu {
-                                Button { model.playNext(track) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
-                            }
                         }
                     }
                 }

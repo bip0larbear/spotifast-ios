@@ -46,6 +46,17 @@ struct RootView: View {
                 TabBar(tab: $tab)
             }
         }
+        .overlay(alignment: .bottom) {
+            if let text = model.toast {
+                Text(text)
+                    .font(.footnote.weight(.semibold))
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.bottom, model.hasTrack ? 150 : 100)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: model.toast)
         .fullScreenCover(isPresented: $showNow) { NowPlayingView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .task(id: auth.connected) { await library.load(api: api, force: true) }

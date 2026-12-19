@@ -83,11 +83,14 @@ struct Notice: View {
 }
 
 /// A song in a list: cover, title, artist; the playing song is green.
+/// Swipe right to add it to the queue; press and hold for more.
 struct TrackRow: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
     let track: Track
     var showCover = true
+    @State private var slide: CGFloat = 0
+
     var body: some View {
         HStack(spacing: 12) {
             if showCover {
@@ -103,5 +106,27 @@ struct TrackRow: View {
             Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
+        .offset(x: slide)
+        .background(alignment: .leading) {
+            Image(systemName: "text.line.first.and.arrowtriangle.forward")
+                .foregroundStyle(theme.switchOn)
+                .opacity(Double(min(1, slide / 60)))
+                .padding(.leading, 4)
+        }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24)
+                .onChanged { value in
+                    guard value.translation.width > 0, value.translation.width > abs(value.translation.height) * 1.5 else { return }
+                    slide = min(value.translation.width, 96)
+                }
+                .onEnded { value in
+                    if slide > 70 { model.addToQueue(track) }
+                    withAnimation(.spring(duration: 0.25)) { slide = 0 }
+                }
+        )
+        .contextMenu {
+            Button { model.addToQueue(track) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
+            Button { model.playNext(track) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
+        }
     }
 }

@@ -56,6 +56,7 @@ final class AppModel: ObservableObject {
     @Published var shuffle = false
     @Published var repeatAll = false
     @Published var playingFrom = ""
+    @Published var toast: String?
 
     // Speed
     @Published var speed: Double = 1.0
@@ -161,9 +162,27 @@ final class AppModel: ObservableObject {
         startEngine(link: link)
     }
 
+    /// Adds to the end of the queue (swipe right on a song).
+    func addToQueue(_ track: Track) {
+        if queue.isEmpty { play(tracks: [track]); return }
+        queue.append(track)
+        say("Added to queue")
+        preloadNext()
+    }
+
+    func say(_ text: String) {
+        toast = text
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            if self?.toast == text { self?.toast = nil }
+        }
+    }
+
     func playNext(_ track: Track) {
         if queue.isEmpty { play(tracks: [track]); return }
         queue.insert(track, at: min(index + 1, queue.count))
+        say("Will play next")
+        preloadNext()
     }
 
     func toggleShuffle() {
@@ -486,7 +505,7 @@ final class AppModel: ObservableObject {
 
     private func updateLockScreen() {
         var info: [String: Any] = [
-            MPMediaItemPropertyTitle: title.isEmpty ? "Spotifast" : title,
+            MPMediaItemPropertyTitle: lockTitle,
             MPMediaItemPropertyArtist: artist,
             MPMediaItemPropertyAlbumTitle: albumName,
             MPMediaItemPropertyPlaybackDuration: durationMs / 1000,
@@ -497,6 +516,14 @@ final class AppModel: ObservableObject {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         let center = MPRemoteCommandCenter.shared()
         center.nextTrackCommand.isEnabled = canNext
+    }
+
+    /// The song name with its speed beside it, like the old web player: "Phlegm · 0.85×".
+    private var lockTitle: String {
+        let name = title.isEmpty ? "Spotifast" : title
+        guard abs(speed - 1) > 0.001 else { return name }
+        let number = String(format: "%.2f", speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression)
+        return "\(name) · \(number)×"
     }
 
     static func describe(_ error: Error) -> String {
