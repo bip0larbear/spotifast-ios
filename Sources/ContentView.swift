@@ -4,6 +4,7 @@ import SwiftUI
 struct ContentView: View {
     @AppStorage(HelloLog.countKey) private var count = 0
     @AppStorage(HelloLog.lastKey) private var last = 0.0
+    @State private var reach = ""
 
     var body: some View {
         NavigationStack {
@@ -14,12 +15,20 @@ struct ContentView: View {
                     LabeledContent("Last time", value: last == 0 ? "Never" :
                         Date(timeIntervalSince1970: last).formatted(date: .abbreviated, time: .standard))
                 }
+                Section("Engine") {
+                    Text(coreInfo()).font(.footnote)
+                    Button("Test the connection to Spotify") {
+                        reach = "Checking…"
+                        Task { reach = await reachSpotify() }
+                    }
+                    if !reach.isEmpty { Text(reach) }
+                }
                 Section("Other phrases that should work") {
                     Text("“Test Spotifast”")
                     Text("“Say hello to Spotifast”")
                 }
                 Section {
-                    Text("This is the phase 1 test build. Music playback comes next.")
+                    Text("Phase 1 test build: Spotifast's engine runs on this phone. Music playback comes next.")
                         .foregroundStyle(.secondary)
                 }
             }

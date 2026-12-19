@@ -3,3 +3,8 @@ Sources/Info.plist
 build/
 Payload/
 *.ipa
+core/target/
+core/bindgen/target/
+gen/
+Sources/Generated/
+SpotifastCore.xcframework/

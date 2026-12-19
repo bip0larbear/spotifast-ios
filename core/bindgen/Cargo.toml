@@ -1,0 +1,12 @@
+# Generates the Swift side of the bridge. Its own package so building it
+# doesn't build the engine for the Mac as well.
+[package]
+name = "uniffi-bindgen"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+uniffi = { version = "0.29", features = ["cli"] }

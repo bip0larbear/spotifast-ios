@@ -13,11 +13,16 @@ targets:
     type: application
     platform: iOS
     sources: [Sources]
+    dependencies:
+      # Built by the workflow from core/ (Spotifast's engine).
+      - framework: SpotifastCore.xcframework
+        embed: false
+      - sdk: Security.framework
+      - sdk: SystemConfiguration.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.spotifast.remote
         TARGETED_DEVICE_FAMILY: "1"
-        INFOPLIST_KEY_CFBundleDisplayName: Spotifast
     info:
       path: Sources/Info.plist
       properties:

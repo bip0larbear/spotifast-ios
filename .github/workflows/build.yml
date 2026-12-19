@@ -1,23 +1,58 @@
 name: Build
 
+# Private repo: Mac minutes count 10x, so build only when the app changes.
 on:
   push:
     branches: [main]
+    paths: [core/**, Sources/**, project.yml, .github/workflows/**]
   workflow_dispatch:
 
 jobs:
   ipa:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     steps:
       - uses: actions/checkout@v4
+
+      - name: Rust toolchain (pinned in core/rust-toolchain.toml)
+        working-directory: core
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            core -> target
+            core/bindgen -> target
+
+      - name: Build the engine for iPhone
+        working-directory: core
+        run: cargo build --release --lib --target aarch64-apple-ios
+
+      - name: Generate the Swift bridge
+        run: |
+          set -e
+          lib=core/target/aarch64-apple-ios/release/libspotifast_core.a
+          ls -la "$lib"
+          (cd core/bindgen && cargo run --release -- generate --library "../../$lib" --language swift --out-dir ../../gen) || {
+            echo "Static library not readable by bindgen; generating from a Mac build instead"
+            (cd core && cargo build --release --lib)
+            (cd core/bindgen && cargo run --release -- generate --library ../target/release/libspotifast_core.dylib --language swift --out-dir ../../gen)
+          }
+          ls -la gen
+          mkdir -p gen/include Sources/Generated
+          cp gen/spotifast_coreFFI.h gen/include/
+          cp gen/spotifast_coreFFI.modulemap gen/include/module.modulemap
+          cp gen/spotifast_core.swift Sources/Generated/
+          xcodebuild -create-xcframework -library "$lib" -headers gen/include -output SpotifastCore.xcframework
 
       - name: Generate the Xcode project
         run: |
           brew install xcodegen
           xcodegen generate
 
-      - name: Build (unsigned; Sideloadly signs it on install)
+      - name: Build the app (unsigned; Sideloadly signs it on install)
         run: |
           xcodebuild archive \
             -project Spotifast.xcodeproj \
@@ -32,6 +67,7 @@ jobs:
           mkdir Payload
           cp -R build/Spotifast.xcarchive/Products/Applications/Spotifast.app Payload/
           zip -qry Spotifast.ipa Payload
+          ls -la Spotifast.ipa
 
       - uses: actions/upload-artifact@v4
         with:
