@@ -10,6 +10,8 @@ struct SearchView: View {
     @State private var searching = false
     @State private var error: String?
     @State private var kind = "Songs"
+    @AppStorage("recentSearches") private var recentRaw = ""
+    private var recents: [String] { recentRaw.split(separator: "\n").map(String.init) }
 
     private let kinds = ["Songs", "Albums", "Artists", "Playlists"]
 
@@ -19,7 +21,30 @@ struct SearchView: View {
                 if !auth.connected {
                     Notice(text: "Connect your library in Settings to search.")
                 } else if text.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Notice(text: "Search for songs, albums, artists and playlists.")
+                    if recents.isEmpty {
+                        Notice(text: "Search for songs, albums, artists and playlists.")
+                    } else {
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack {
+                                Text("Recent searches").font(.headline)
+                                Spacer()
+                                Button("Clear") { recentRaw = "" }.font(.subheadline)
+                            }
+                            .padding(16)
+                            ForEach(recents, id: \.self) { term in
+                                Button { text = term } label: {
+                                    HStack(spacing: 14) {
+                                        Image(systemName: "clock.arrow.circlepath").foregroundStyle(theme.dim)
+                                        Text(term)
+                                        Spacer()
+                                    }
+                                    .padding(.horizontal, 16).padding(.vertical, 10)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
                 } else if let error {
                     Notice(text: error) { Task { await run() } }
                 } else if searching && results.isEmpty {
@@ -82,6 +107,12 @@ struct SearchView: View {
         }
     }
 
+    private func remember(_ query: String) {
+        var list = recents.filter { $0.caseInsensitiveCompare(query) != .orderedSame }
+        list.insert(query, at: 0)
+        recentRaw = list.prefix(10).joined(separator: "\n")
+    }
+
     private func run() async {
         let query = text.trimmingCharacters(in: .whitespaces)
         guard auth.connected, !query.isEmpty else { return }
@@ -91,6 +122,7 @@ struct SearchView: View {
             let found = try await api.search(query)
             if query == text.trimmingCharacters(in: .whitespaces) {
                 results = found
+                if !found.isEmpty { remember(query) }
                 error = nil
             }
         } catch {

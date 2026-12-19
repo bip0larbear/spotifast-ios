@@ -8,6 +8,9 @@ struct NowPlayingView: View {
     @State private var showQueue = false
     @State private var showLyrics = false
     @State private var drag: CGFloat = 0
+    @State private var liked: Bool?
+    @EnvironmentObject private var api: SpotifyAPI
+    @EnvironmentObject private var auth: SpotifyAuth
 
     var body: some View {
         let base = (theme.tintsFromCover ? model.tint : nil) ?? theme.tile
@@ -43,6 +46,20 @@ struct NowPlayingView: View {
                 .ignoresSafeArea()
         )
         .background(theme.background.ignoresSafeArea())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 30).onEnded { value in
+                if value.translation.height > 120, abs(value.translation.width) < value.translation.height / 2 { dismiss() }
+            }
+        )
+        .overlay(alignment: .top) {
+            if let text = model.toast {
+                Text(text).font(.footnote.weight(.semibold))
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.top, 60).transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: model.toast)
         .sheet(isPresented: $showSpeed) { SpeedSheet() }
         .sheet(isPresented: $showQueue) { QueueView() }
         .fullScreenCover(isPresented: $showLyrics) { LyricsView() }
@@ -57,18 +74,77 @@ struct NowPlayingView: View {
                 if !model.playingFrom.isEmpty { Text(model.playingFrom).font(.footnote.weight(.bold)).lineLimit(1) }
             }
             Spacer()
-            Color.clear.frame(width: 44, height: 44)
+            moreMenu
         }
         .padding(.horizontal, 12).padding(.top, 4)
     }
 
     private var titleRow: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(model.title).font(.title2.weight(.bold)).lineLimit(1)
-            Text(model.artist).font(.body).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.title).font(.title2.weight(.bold)).lineLimit(1)
+                Text(model.artist).font(.body).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Button { Task { await toggleLike() } } label: {
+                Image(systemName: liked == true ? "heart.fill" : "heart")
+                    .font(.title2)
+                    .foregroundStyle(liked == true ? theme.switchOn : .white)
+            }
+            .disabled(liked == nil)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 24).padding(.top, 18)
+        .task(id: model.uri) { await loadLike() }
+    }
+
+    private var currentTrack: Track? {
+        model.queue.indices.contains(model.index) ? model.queue[model.index] : nil
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            if let track = currentTrack {
+                Button { showAddTo(track) } label: { Label("Add to playlist…", systemImage: "text.badge.plus") }
+                ShareLink(item: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? ""))!) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+            }
+            Menu {
+                ForEach([5, 15, 30, 45, 60], id: \.self) { minutes in
+                    Button("\(minutes) minutes") { model.setSleep(minutes: minutes) }
+                }
+                Button("End of song") { model.setSleep(minutes: nil, atEndOfSong: true) }
+                if model.sleepAt != nil || model.sleepAtEnd {
+                    Button("Turn off", role: .destructive) { model.setSleep(minutes: nil) }
+                }
+            } label: { Label("Sleep timer", systemImage: "moon.zzz") }
+        } label: {
+            Image(systemName: "ellipsis").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
+        }
+    }
+
+    private func showAddTo(_ track: Track) {
+        // The sheet lives on the main screen, under this one.
+        dismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.addTarget = track }
+    }
+
+    private func loadLike() async {
+        liked = nil
+        guard auth.connected, !model.uri.isEmpty else { return }
+        let uri = model.uri
+        let value = try? await api.isLiked(uri)
+        if uri == model.uri { liked = value }
+    }
+
+    private func toggleLike() async {
+        guard let was = liked else { return }
+        liked = !was
+        do { try await api.setLiked(model.uri, !was) }
+        catch {
+            liked = was
+            model.say(error.localizedDescription)
+        }
     }
 
     private var controls: some View {
@@ -90,8 +166,8 @@ struct NowPlayingView: View {
             Button { model.next() } label: { Image(systemName: "forward.fill").font(.title) }
                 .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)
             Spacer()
-            Button { model.repeatAll.toggle() } label: {
-                Image(systemName: "repeat").foregroundStyle(model.repeatAll ? theme.switchOn : .white)
+            Button { model.cycleRepeat() } label: {
+                Image(systemName: model.repeatMode == 2 ? "repeat.1" : "repeat").foregroundStyle(model.repeatMode == 0 ? .white : theme.switchOn)
             }
         }
         .font(.title3)

@@ -9,6 +9,13 @@ struct ItemView: View {
     @State private var tracks: [Track] = []
     @State private var loading = true
     @State private var error: String?
+    @State private var filter = ""
+
+    private var shown: [Track] {
+        let q = filter.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return tracks }
+        return tracks.filter { $0.name.lowercased().contains(q) || $0.artists.lowercased().contains(q) }
+    }
 
     var body: some View {
         ScrollView {
@@ -39,8 +46,8 @@ struct ItemView: View {
                     Notice(text: "No songs here.")
                 } else {
                     LazyVStack(spacing: 0) {
-                        ForEach(Array(tracks.enumerated()), id: \.offset) { offset, track in
-                            Button { model.play(tracks: tracks, start: offset, from: item.name) } label: {
+                        ForEach(Array(shown.enumerated()), id: \.offset) { offset, track in
+                            Button { model.play(tracks: shown, start: offset, from: item.name) } label: {
                                 TrackRow(track: track, showCover: item.kind != .album)
                                     .padding(.horizontal, 16).padding(.vertical, 6)
                             }
@@ -53,6 +60,7 @@ struct ItemView: View {
         .background(theme.background)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .searchable(text: $filter, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Find in \(item.kind == .album ? "album" : "playlist")")
     }
 
     private func load() async {

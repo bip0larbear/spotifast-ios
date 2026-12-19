@@ -7,7 +7,11 @@ struct LibraryView: View {
     @EnvironmentObject private var library: Library
     @Binding var showSettings: Bool
 
-    private var items: [MusicItem] { [MusicItem.liked] + library.playlists }
+    @AppStorage("librarySort") private var sortByName = false
+    private var items: [MusicItem] {
+        let lists = sortByName ? library.playlists.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending } : library.playlists
+        return [MusicItem.liked] + lists
+    }
 
     var body: some View {
         NavigationStack {
@@ -21,6 +25,13 @@ struct LibraryView: View {
                         HStack {
                             Chip(title: "Playlists", on: true)
                             Spacer()
+                            Menu {
+                                Button { sortByName = false } label: { Label("Your order", systemImage: sortByName ? "" : "checkmark") }
+                                Button { sortByName = true } label: { Label("Name", systemImage: sortByName ? "checkmark" : "") }
+                            } label: {
+                                Label(sortByName ? "Name" : "Your order", systemImage: "arrow.up.arrow.down").font(.subheadline.weight(.semibold))
+                            }
+                            .foregroundStyle(theme.text)
                         }
                         .padding(.horizontal, 16).padding(.vertical, 8)
                         ForEach(items) { item in

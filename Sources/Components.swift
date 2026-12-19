@@ -127,6 +127,10 @@ struct TrackRow: View {
         .contextMenu {
             Button { model.addToQueue(track) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
             Button { model.playNext(track) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
+            Button { model.addTarget = track } label: { Label("Add to playlist…", systemImage: "music.note.list") }
+            ShareLink(item: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? ""))!) {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
         }
     }
 }

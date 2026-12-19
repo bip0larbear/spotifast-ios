@@ -11,14 +11,25 @@ final class SpotifyAPI: ObservableObject {
     }
 
     private func get(_ path: String) async throws -> Json.Dict {
+        Json.parse(try await send("GET", path))
+    }
+
+    /// One call to api.spotify.com; throws with Spotify's own reason.
+    @discardableResult
+    private func send(_ method: String, _ path: String, body: [String: Any]? = nil) async throws -> Data {
         let token = try await auth.accessToken()
         var request = URLRequest(url: URL(string: "https://api.spotify.com/v1" + path)!)
+        request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.timeoutInterval = 20
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        }
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        let json = Json.parse(data)
         guard (200..<300).contains(status) else {
+            let json = Json.parse(data)
             if status == 429 {
                 let wait = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After") ?? "a few"
                 throw WebError.failed("Spotify says slow down. Try again in \(wait) seconds.")
@@ -27,7 +38,7 @@ final class SpotifyAPI: ObservableObject {
             let why = (json["error"] as? Json.Dict)?["message"] as? String ?? ""
             throw WebError.failed("Spotify answered \(status). \(why)")
         }
-        return json
+        return data
     }
 
     /// Follows `next` links, up to `pages` pages.
@@ -107,5 +118,39 @@ extension SpotifyAPI {
     func artistTracks(_ name: String) async throws -> [Track] {
         let found = try await search("artist:\"\(name)\"")
         return found.tracks
+    }
+}
+
+extension SpotifyAPI {
+    private func encoded(_ uri: String) -> String {
+        uri.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)?.replacingOccurrences(of: ":", with: "%3A") ?? uri
+    }
+
+    private func spotifyId(_ uri: String) -> String { uri.split(separator: ":").last.map(String.init) ?? uri }
+
+    /// Whether the song is in Liked Songs. The 2026 API checks by URI under
+    /// /me/library; the older /me/tracks is the fallback.
+    func isLiked(_ uri: String) async throws -> Bool {
+        if let data = try? await send("GET", "/me/library/contains?uris=\(encoded(uri))"),
+           let list = try? JSONSerialization.jsonObject(with: data) as? [Bool], let first = list.first { return first }
+        let data = try await send("GET", "/me/tracks/contains?ids=\(spotifyId(uri))")
+        return ((try? JSONSerialization.jsonObject(with: data)) as? [Bool])?.first ?? false
+    }
+
+    func setLiked(_ uri: String, _ liked: Bool) async throws {
+        let method = liked ? "PUT" : "DELETE"
+        do {
+            try await send(method, "/me/library?uris=\(encoded(uri))")
+        } catch {
+            try await send(method, "/me/tracks?ids=\(spotifyId(uri))")
+        }
+    }
+
+    func addToPlaylist(_ playlistId: String, uri: String) async throws {
+        do {
+            try await send("POST", "/playlists/\(playlistId)/items", body: ["uris": [uri]])
+        } catch {
+            try await send("POST", "/playlists/\(playlistId)/tracks", body: ["uris": [uri]])
+        }
     }
 }

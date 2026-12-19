@@ -115,6 +115,8 @@ struct LyricsView: View {
         .foregroundStyle(.white)
         .background(base.ignoresSafeArea())
         .task(id: model.uri) { await lyrics.load(model: model) }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 }
 

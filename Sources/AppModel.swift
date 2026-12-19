@@ -54,7 +54,13 @@ final class AppModel: ObservableObject {
     @Published var queue: [Track] = []
     @Published var index = 0
     @Published var shuffle = false
-    @Published var repeatAll = false
+    /// 0 off, 1 repeat the queue, 2 repeat this song.
+    @Published var repeatMode = 0
+    var repeatAll: Bool { repeatMode == 1 }
+    @Published var sleepAt: Date?
+    @Published var sleepAtEnd = false
+    /// A song waiting for "Add to playlist".
+    @Published var addTarget: Track?
     @Published var playingFrom = ""
     @Published var toast: String?
 
@@ -81,6 +87,7 @@ final class AppModel: ObservableObject {
     private var originalOrder: [Track] = []
     private var ticker: Task<Void, Never>?
     private var endWait: Task<Void, Never>?
+    private var needsLoad = false
 
     private static let songSpeedsKey = "songSpeeds"
     private static let lastSpeedKey = "lastSpeed"
@@ -111,6 +118,8 @@ final class AppModel: ObservableObject {
             try? engine?.signInWithPairing(pairingJson: saved)
         }
         watchInterruptions()
+        watchHeadphones()
+        restoreSession()
         setUpLockScreen()
         startTicker()
     }
@@ -188,6 +197,20 @@ final class AppModel: ObservableObject {
         preloadNext()
     }
 
+    func cycleRepeat() { repeatMode = (repeatMode + 1) % 3 }
+
+    /// Stops the music after `minutes`, or when the song ends. Nil cancels.
+    func setSleep(minutes: Int?, atEndOfSong: Bool = false) {
+        sleepAt = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
+        sleepAtEnd = atEndOfSong
+        if minutes != nil || atEndOfSong { say("Sleep timer set") }
+    }
+
+    func clearUpcoming() {
+        guard queue.indices.contains(index) else { return }
+        queue = Array(queue[0...index])
+    }
+
     func toggleShuffle() {
         shuffle.toggle()
         guard queue.indices.contains(index) else { return }
@@ -252,15 +275,17 @@ final class AppModel: ObservableObject {
         positionMs = 0
         if track.cover != coverUrl { setCover(track.cover) }
         startEngine(link: track.uri)
+        saveSession()
     }
 
-    private func startEngine(link: String) {
-        heardBaseMs = 0
+    private func startEngine(link: String, from ms: Double = 0) {
+        heardBaseMs = ms
         endWait?.cancel()
         do {
             try audio.start()
             applySpeed(for: link)
-            try engine?.play(link: link, positionMs: 0)
+            try engine?.play(link: link, positionMs: UInt32(max(0, ms)))
+            needsLoad = false
         } catch {
             status = "Couldn't play: \(Self.describe(error))"
         }
@@ -280,6 +305,11 @@ final class AppModel: ObservableObject {
     }
 
     func resume() {
+        if needsLoad {
+            // Reopened: load the song where it was left.
+            startEngine(link: uri, from: positionMs)
+            return
+        }
         try? audio.start()
         engine?.resume()
     }
@@ -315,6 +345,7 @@ final class AppModel: ObservableObject {
             positionMs = heardNow()
             playing = false
             status = "Paused"
+            saveSession()
         case .position:
             break // the heard position comes from the frames iOS played
         case .track(let uri, let title, let artist, let album, let duration, let cover):
@@ -347,7 +378,17 @@ final class AppModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 80_000_000)
             }
             guard let self, !Task.isCancelled else { return }
-            if self.canNext { self.next() } else { self.playing = false; self.status = "Song ended"; self.positionMs = self.durationMs; self.updateLockScreen() }
+            if self.sleepAtEnd {
+                self.sleepAtEnd = false
+                self.playing = false
+                self.say("Sleep timer: stopped")
+            } else if self.repeatMode == 2, !self.queue.isEmpty {
+                self.playCurrent()
+            } else if self.canNext {
+                self.next()
+            } else {
+                self.playing = false; self.status = "Song ended"; self.positionMs = self.durationMs; self.updateLockScreen()
+            }
         }
     }
 
@@ -361,10 +402,18 @@ final class AppModel: ObservableObject {
     /// Moves the bar about eight times a second while a song plays.
     private func startTicker() {
         ticker = Task { [weak self] in
+            var ticks = 0
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 120_000_000)
                 guard let self, self.playing else { continue }
+                if let at = self.sleepAt, Date() >= at {
+                    self.sleepAt = nil
+                    self.pause()
+                    self.say("Sleep timer: paused")
+                }
                 let now = self.heardNow()
+                ticks += 1
+                if ticks % 40 == 0 { self.saveSession() }
                 self.positionMs = now
             }
         }
@@ -484,6 +533,61 @@ final class AppModel: ObservableObject {
                 }
             }
         }
+    }
+
+    /// Unplugging headphones pauses, as every music app does.
+    private func watchHeadphones() {
+        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            guard let self,
+                  let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable else { return }
+            MainActor.assumeIsolated { if self.playing { self.pause() } }
+        }
+    }
+
+    // MARK: Remembering where you were
+
+    private struct SavedSession: Codable {
+        var tracks: [Track]
+        var index: Int
+        var positionMs: Double
+        var from: String
+        var shuffle: Bool
+    }
+
+    private static let sessionKey = "lastSession"
+
+    func saveSession() {
+        guard queue.indices.contains(index) else { return }
+        let start = max(0, index - 20)
+        let window = Array(queue[start..<min(queue.count, start + 300)])
+        let saved = SavedSession(tracks: window, index: index - start, positionMs: positionMs, from: playingFrom, shuffle: shuffle)
+        if let data = try? JSONEncoder().encode(saved) {
+            UserDefaults.standard.set(data, forKey: Self.sessionKey)
+        }
+    }
+
+    /// Reopening the app shows the last song, paused where it stopped.
+    private func restoreSession() {
+        guard let data = UserDefaults.standard.data(forKey: Self.sessionKey),
+              let saved = try? JSONDecoder().decode(SavedSession.self, from: data),
+              saved.tracks.indices.contains(saved.index) else { return }
+        let track = saved.tracks[saved.index]
+        queue = saved.tracks
+        originalOrder = saved.tracks
+        index = saved.index
+        playingFrom = saved.from
+        shuffle = saved.shuffle
+        uri = track.uri
+        title = track.name
+        artist = track.artists
+        albumName = track.album
+        durationMs = Double(track.durationMs)
+        positionMs = saved.positionMs
+        heardBaseMs = saved.positionMs
+        setCover(track.cover)
+        applySpeed(for: track.uri)
+        needsLoad = true
     }
 
     // MARK: Lock screen

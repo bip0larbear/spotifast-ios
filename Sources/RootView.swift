@@ -59,6 +59,7 @@ struct RootView: View {
         .animation(.easeInOut(duration: 0.2), value: model.toast)
         .fullScreenCover(isPresented: $showNow) { NowPlayingView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(item: $model.addTarget) { track in AddToPlaylistSheet(track: track) }
         .task(id: auth.connected) { await library.load(api: api, force: true) }
     }
 }
@@ -109,6 +110,13 @@ struct MiniPlayer: View {
         .overlay(alignment: .bottom) { MiniProgress(clock: model.clock) }
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
+        .gesture(
+            DragGesture(minimumDistance: 24).onEnded { value in
+                let w = value.translation.width, h = value.translation.height
+                if abs(w) > abs(h), abs(w) > 60 { if w < 0 { model.next() } else { model.previous() } }
+                else if h < -40 { open() }
+            }
+        )
     }
 
 }
@@ -122,5 +130,43 @@ struct MiniProgress: View {
             Capsule().fill(.white).frame(width: geo.size.width * fraction, height: 2)
         }
         .frame(height: 2).padding(.horizontal, 8)
+    }
+}
+
+/// Pick a playlist to add a song to.
+struct AddToPlaylistSheet: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var api: SpotifyAPI
+    @EnvironmentObject private var library: Library
+    let track: Track
+
+    var body: some View {
+        NavigationStack {
+            List(library.playlists) { item in
+                Button {
+                    Task {
+                        do {
+                            try await api.addToPlaylist(item.id, uri: track.uri)
+                            model.say("Added to \(item.name)")
+                            dismiss()
+                        } catch {
+                            model.say(error.localizedDescription)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        Cover(url: item.cover, radius: 4).frame(width: 44, height: 44)
+                        Text(item.name).foregroundStyle(theme.text)
+                    }
+                }
+            }
+            .navigationTitle("Add to playlist")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cancel") { dismiss() } } }
+            .overlay { if library.playlists.isEmpty { Text("No playlists loaded").foregroundStyle(theme.dim) } }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
