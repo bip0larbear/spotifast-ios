@@ -8,3 +8,4 @@ core/bindgen/target/
 gen/
 Sources/Generated/
 SpotifastCore.xcframework/
+latest/

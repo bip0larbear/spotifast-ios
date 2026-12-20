@@ -60,6 +60,13 @@ struct RootView: View {
         .fullScreenCover(isPresented: $showNow) { NowPlayingView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(item: $model.addTarget) { track in AddToPlaylistSheet(track: track) }
+        .sheet(item: $model.openItem) { item in
+            NavigationStack {
+                ItemView(item: item)
+                    .navigationDestination(for: MusicItem.self) { ItemView(item: $0) }
+                    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { model.openItem = nil } } }
+            }
+        }
         .task(id: auth.connected) { await library.load(api: api, force: true) }
     }
 }

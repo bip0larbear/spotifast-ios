@@ -57,6 +57,8 @@ final class AppModel: ObservableObject {
     /// 0 off, 1 repeat the queue, 2 repeat this song.
     @Published var repeatMode = 0
     var repeatAll: Bool { repeatMode == 1 }
+    /// A page to show over everything: set by Go to album and Go to artist.
+    @Published var openItem: MusicItem?
     @Published var sleepAt: Date?
     @Published var sleepAtEnd = false
     /// A song waiting for "Add to playlist".
@@ -723,4 +725,18 @@ extension UIColor {
 /// Where the song is, in milliseconds.
 final class PlaybackClock: ObservableObject {
     @Published var ms: Double = 0
+}
+
+extension AppModel {
+    func goToAlbum(_ track: Track) {
+        guard let id = track.albumId else { return }
+        let by = track.artists.components(separatedBy: ", ").first ?? ""
+        openItem = MusicItem(id: id, kind: .album, name: track.album, subtitle: by.isEmpty ? "Album" : "Album · \(by)", cover: track.cover)
+    }
+
+    func goToArtist(_ track: Track) {
+        guard let id = track.artistId else { return }
+        let name = track.artists.components(separatedBy: ", ").first ?? track.artists
+        openItem = MusicItem(id: id, kind: .artist, name: name, subtitle: "Artist", cover: nil)
+    }
 }

@@ -8,6 +8,9 @@ struct Track: Identifiable, Hashable, Codable {
     let album: String
     let durationMs: Int
     let cover: String?
+    /// Ids for Go to album and Go to artist; songs saved by an older build have none.
+    var albumId: String? = nil
+    var artistId: String? = nil
     var id: String { uri }
 }
 
@@ -48,7 +51,7 @@ enum Json {
         dicts(dict["images"]).first?["url"] as? String
     }
 
-    static func track(_ t: Dict, fallbackCover: String? = nil, fallbackAlbum: String = "") -> Track? {
+    static func track(_ t: Dict, fallbackCover: String? = nil, fallbackAlbum: String = "", fallbackAlbumId: String? = nil) -> Track? {
         guard let uri = t["uri"] as? String, uri.hasPrefix("spotify:track:"),
               let name = t["name"] as? String else { return nil }
         let album = t["album"] as? Dict ?? [:]
@@ -58,7 +61,9 @@ enum Json {
             artists: dicts(t["artists"]).compactMap { $0["name"] as? String }.joined(separator: ", "),
             album: (album["name"] as? String) ?? fallbackAlbum,
             durationMs: (t["duration_ms"] as? Int) ?? 0,
-            cover: cover(album) ?? fallbackCover
+            cover: cover(album) ?? fallbackCover,
+            albumId: (album["id"] as? String) ?? fallbackAlbumId,
+            artistId: dicts(t["artists"]).first?["id"] as? String
         )
     }
 

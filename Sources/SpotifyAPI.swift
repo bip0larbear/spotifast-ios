@@ -80,8 +80,8 @@ final class SpotifyAPI: ObservableObject {
         let entries = try await pages("/albums/\(album.id)/tracks?limit=50", pages: 3)
         let artist = album.subtitle.replacingOccurrences(of: "Album · ", with: "")
         return entries.compactMap { entry in
-            guard var track = Json.track(entry, fallbackCover: album.cover, fallbackAlbum: album.name) else { return nil }
-            if track.artists.isEmpty { track = Track(uri: track.uri, name: track.name, artists: artist, album: track.album, durationMs: track.durationMs, cover: track.cover) }
+            guard var track = Json.track(entry, fallbackCover: album.cover, fallbackAlbum: album.name, fallbackAlbumId: album.id) else { return nil }
+            if track.artists.isEmpty { track = Track(uri: track.uri, name: track.name, artists: artist, album: track.album, durationMs: track.durationMs, cover: track.cover, albumId: track.albumId, artistId: track.artistId) }
             return track
         }
     }

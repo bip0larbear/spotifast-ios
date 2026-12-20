@@ -105,6 +105,8 @@ struct NowPlayingView: View {
         Menu {
             if let track = currentTrack {
                 Button { showAddTo(track) } label: { Label("Add to playlist…", systemImage: "text.badge.plus") }
+                if track.albumId != nil { Button { showGo { model.goToAlbum(track) } } label: { Label("Go to album", systemImage: "square.stack") } }
+                if track.artistId != nil { Button { showGo { model.goToArtist(track) } } label: { Label("Go to artist", systemImage: "music.mic") } }
                 ShareLink(item: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? ""))!) {
                     Label("Share", systemImage: "square.and.arrow.up")
                 }
@@ -121,6 +123,11 @@ struct NowPlayingView: View {
         } label: {
             Image(systemName: "ellipsis").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
         }
+    }
+
+    private func showGo(_ action: @escaping () -> Void) {
+        dismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: action)
     }
 
     private func showAddTo(_ track: Track) {
