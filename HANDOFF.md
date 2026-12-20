@@ -19,7 +19,7 @@ so update both when the plan changes).
   (not a git repo). Its source in `src/` is where to look for the library,
   search, lyrics (`lyrics.rs`) and speed logic, and for UX ideas.
 
-## Where things stand (20 Dec, evening)
+## Where things stand (20 Dec, night)
 
 | Area | State |
 | --- | --- |
@@ -27,8 +27,36 @@ so update both when the plan changes).
 | UI: Home / Search / Library, Now Playing, queue, lyrics, themes, speed sheet, EQ | Built; used on the phone |
 | Siri / Shortcuts: play/pause, next, previous, speed, reverb, presets, play/queue a song | Built. Siri hears "Spotifast" as Spotify, so the app is built as **"Spotifast"** (repo variable `APP_NAME`; keep the name out of anything public) and every phrase also starts with the name ("Spotifast next song") |
 | CarPlay / lock screen extras: hold Next/Previous changes speed, rate, shuffle, repeat | Built (`setUpExtraRemoteCommands`), not tried in the car. Which buttons CarPlay really shows is unknown |
-| Reliability batch (branch `fixes`) | Built, see below. **Not tried on the phone yet** |
-| Speed sync with the PC/SpotiPad, Spotify Connect, playlist removal, offline favorites, more themes | Not started |
+| Reliability batch (branch `fixes`) | On `main`. the owner tried it: works |
+| Review batches 1-3 (branches `review1`, `review2`, `review3`) | On `main`, CI green, **not tried on the phone yet**. List and status in `docs/REVIEW-2026-12-20.md` |
+| Speed sync with the PC/SpotiPad, Spotify Connect, offline favorites, more themes | Not started |
+
+### Review batches (20 Dec, night)
+
+the owner said "it's still all simple" and, while away, to keep building. Three
+reviewers (gym user, heavy library user, casual listener) read every screen;
+the ranked list is `docs/REVIEW-2026-12-20.md`. Built so far:
+- **Batch 1 (fixes):** shuffle mixes later pages into the whole queue; a
+  cancelled swipe can't block taps; tapping a song keeps shuffle; Previous
+  keeps "Queued by you"; queue rows don't swipe; Clear upcoming asks first;
+  lock screen shows real shuffle/repeat; whole libraries load (40 pages);
+  Add to playlist shows only editable playlists (`ownerId`, `collaborative`,
+  `Library.userId`); recent searches only on Search or opening a result;
+  `CoverCache` (memory + 300 MB disk, decoded at shown size, fade in);
+  colour fades between songs; 44 pt buttons; lyrics no longer flash "No lyrics".
+- **Batch 2 (looks):** page header with cover colour, song count and length,
+  round play/pause, title into the bar; "…" on song rows with Remove from this
+  playlist / Liked Songs; long-press Play / Shuffle play / Share on playlists,
+  albums, artists (`ItemActions.swift`); Home greeting + Jump back in (recent
+  albums); Library search + Creator sort; playing list in green; Now Playing
+  cover follows the finger, pull-down follows the finger, AirPlay button;
+  half-height speed sheet with - / +; tap the current tab to start it over.
+- **Batch 3:** Siri "Spotifast like this song" (replaced the Hello shortcut;
+  Apple allows 10); plain-language network and server errors.
+
+Unsure until tried on the phone: the "…" menu inside a tappable row (should
+open the menu, not play the song); removing from a playlist (2026 API body
+`{"items":[{"uri"}]}`, falls back to `/tracks`); the header colour on light themes.
 
 ### The reliability batch (`fixes`, after the review on 20 Dec)
 
@@ -201,10 +229,13 @@ What was wrong, and what changed:
 
 ## Queued requests, in priority order
 
-1. the owner tries the `fixes` build: long playlists (play, leave the page, check
+0. the owner tries review batches 1-3 (see `docs/REVIEW-2026-12-20.md`), then
+   pick from batch 3 of that list: first-launch welcome, playlist create /
+   rename / reorder, keep playing when the queue ends, search browse tiles.
+1. Done: the owner tried the `fixes` build: long playlists (play, leave the page, check
    the queue), swipe to queue then play another playlist, a drive with dead
    zones, and the numbers in Settings > Developer: reliability.
-2. Three-subagent review (the owner said yes, after the fixes): a gym user on one
+2. Done (list in `docs/REVIEW-2026-12-20.md`): three-subagent review: a gym user on one
    big playlist, a heavy Spotify user living in library/queue, and a casual
    listener each walk the code screen by screen against Spotify and list what
    is missing or broken. Report the combined list to the owner **before**

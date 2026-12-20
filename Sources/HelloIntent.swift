@@ -29,17 +29,8 @@ struct HelloIntent: AppIntent {
 /// Ready as soon as the app is installed; nothing to set up in Shortcuts.
 struct SpotifastShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(
-            intent: HelloIntent(),
-            phrases: [
-                "\(.applicationName) hello",
-                "Hello \(.applicationName)",
-                "Test \(.applicationName)",
-                "Say hello to \(.applicationName)",
-            ],
-            shortTitle: "Hello",
-            systemImageName: "waveform"
-        )
+        // Apple allows 10 of these; the Hello test made way for Like once Siri worked.
+        AppShortcut(intent: LikeSongIntent(), phrases: ["\(.applicationName) like this song", "\(.applicationName) like", "\(.applicationName) save this song", "Like this song on \(.applicationName)"], shortTitle: "Like song", systemImageName: "heart.fill")
         // Each command also starts with the name ("<name> next song"): Siri
         // sends "Play X on <app>" to its own music handling, and hears
         // "Spotifast" as Spotify, so the build's own name (repo variable APP_NAME) leads.

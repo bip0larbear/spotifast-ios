@@ -137,3 +137,25 @@ struct SetPresetByNameIntent: AppIntent {
         }
     }
 }
+
+/// Adds the song that's playing to Liked Songs, without unlocking the phone.
+struct LikeSongIntent: AppIntent {
+    static let title: LocalizedStringResource = "Like this song"
+    static let description = IntentDescription("Adds the song that's playing to your Liked Songs.")
+    static let openAppWhenRun: Bool = false
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let model = AppModel.current, !model.uri.isEmpty else {
+            return .result(dialog: "Nothing is playing.")
+        }
+        guard let api = SpotifyAPI.current, api.auth.connected else {
+            return .result(dialog: "Connect your library in Settings first.")
+        }
+        do {
+            try await api.setLiked(model.uri, true)
+            return .result(dialog: IntentDialog(stringLiteral: "Liked \(model.title)."))
+        } catch {
+            return .result(dialog: IntentDialog(stringLiteral: error.localizedDescription))
+        }
+    }
+}

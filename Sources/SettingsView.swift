@@ -92,12 +92,9 @@ struct SettingsView: View {
                     LabeledContent("Last playlist's first page", value: loads.lastFirstPage.map { String(format: "%.1f s", $0) } ?? "None yet")
                     LabeledContent("Music picked up after stalling", value: "\(model.rescues) times")
                 }
-                Section("Developer: Siri test") {
-                    Text("Say “Hey Siri, \(appName) hello”. Start every request with “\(appName)”, for example “\(appName) next song”. Siri should answer without opening this app, even while driving.")
+                Section("Siri") {
+                    Text("Start every request with “\(appName)”: “\(appName) next song”, “\(appName) pause”, “\(appName) like this song”, “\(appName) nightcore”, “\(appName) play <song>”. Siri answers without opening the app, even while driving.")
                         .font(.footnote)
-                    LabeledContent("Times Siri ran it", value: "\(count)")
-                    LabeledContent("Last time", value: last == 0 ? "Never" :
-                        Date(timeIntervalSince1970: last).formatted(date: .abbreviated, time: .standard))
                 }
             }
             .navigationTitle("Settings")

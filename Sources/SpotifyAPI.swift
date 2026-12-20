@@ -34,11 +34,25 @@ final class SpotifyAPI: ObservableObject {
                 try await Task.sleep(nanoseconds: UInt64(attempt) * 700_000_000)
             } catch let wait as RetryAfter {
                 throw WebError.failed("Spotify says slow down. Try again in \(Int(wait.seconds)) seconds.")
+            } catch let error as URLError {
+                throw WebError.failed(Self.plain(error))
             }
         }
     }
 
     private struct RetryAfter: Error { let seconds: Double }
+
+    /// What a network error means, in plain words.
+    private static func plain(_ error: URLError) -> String {
+        switch error.code {
+        case .notConnectedToInternet, .dataNotAllowed: return "You're offline. Check your signal or Wi-Fi."
+        case .timedOut: return "Spotify is taking too long to answer. Try again."
+        case .networkConnectionLost: return "The connection dropped. Try again."
+        case .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed: return "Can't reach Spotify right now. Try again in a moment."
+        case .cancelled: return "Stopped."
+        default: return "Something went wrong reaching Spotify. Try again."
+        }
+    }
 
     private static func transient(_ error: URLError) -> Bool {
         [.timedOut, .networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost, .dnsLookupFailed].contains(error.code)
@@ -64,7 +78,12 @@ final class SpotifyAPI: ObservableObject {
             }
             if status == 401 { throw WebError.failed("Spotify signed the library out. Connect it again in Settings.") }
             let why = (json["error"] as? Json.Dict)?["message"] as? String ?? ""
-            throw WebError.failed("Spotify answered \(status). \(why)")
+            switch status {
+            case 403: throw WebError.failed("Spotify won't allow that here. \(why)")
+            case 404: throw WebError.failed("Spotify couldn't find that. It may have been removed.")
+            case 500...599: throw WebError.failed("Spotify is having trouble right now. Try again in a moment.")
+            default: throw WebError.failed("Spotify answered \(status). \(why)")
+            }
         }
         return data
     }
