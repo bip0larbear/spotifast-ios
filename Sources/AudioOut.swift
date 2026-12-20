@@ -9,6 +9,8 @@ final class AudioOut {
     private let source: AVAudioSourceNode
     private let varispeed = AVAudioUnitVarispeed()
     private let reverb = AVAudioUnitReverb()
+    private let eq = AVAudioUnitEQ(numberOfBands: 10)
+    static let eqFrequencies: [Float] = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
     private static let chunk: UInt32 = 4096
     private let scratch = UnsafeMutablePointer<Float>.allocate(capacity: Int(AudioOut.chunk) * 2)
 
@@ -36,10 +38,20 @@ final class AudioOut {
         reverb.loadFactoryPreset(.largeHall)
         reverb.wetDryMix = 35
         reverb.bypass = true
+        for (band, frequency) in AudioOut.eqFrequencies.enumerated() {
+            let parameters = eq.bands[band]
+            parameters.filterType = band == 0 ? .lowShelf : (band == 9 ? .highShelf : .parametric)
+            parameters.frequency = frequency
+            parameters.bandwidth = 1.0
+            parameters.gain = 0
+            parameters.bypass = false
+        }
+        engine.attach(eq)
         engine.attach(varispeed)
         engine.attach(reverb)
         engine.connect(source, to: varispeed, format: format)
-        engine.connect(varispeed, to: reverb, format: format)
+        engine.connect(varispeed, to: eq, format: format)
+        engine.connect(eq, to: reverb, format: format)
         engine.connect(reverb, to: engine.mainMixerNode, format: format)
     }
 
@@ -56,4 +68,9 @@ final class AudioOut {
     func setSpeed(_ speed: Double) { varispeed.rate = Float(min(2, max(0.25, speed))) }
 
     func setReverb(_ on: Bool) { reverb.bypass = !on }
+
+    /// Ten band gains in decibels, -12 to 12.
+    func setEQ(_ gains: [Double]) {
+        for (band, gain) in gains.prefix(10).enumerated() { eq.bands[band].gain = Float(min(12, max(-12, gain))) }
+    }
 }

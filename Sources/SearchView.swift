@@ -41,7 +41,7 @@ struct SearchView: View {
                                     .padding(.horizontal, 16).padding(.vertical, 10)
                                     .contentShape(Rectangle())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(PressRowStyle())
                             }
                         }
                     }
@@ -65,7 +65,7 @@ struct SearchView: View {
                                 } label: {
                                     TrackRow(track: track).padding(.horizontal, 16).padding(.vertical, 6)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(PressRowStyle())
                             }
                         case "Albums": itemRows(results.albums)
                         case "Artists": itemRows(results.artists)

@@ -6,6 +6,7 @@ struct NowPlayingView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showSpeed = false
     @State private var showQueue = false
+    @State private var showEQ = false
     @State private var showLyrics = false
     @State private var drag: CGFloat = 0
     @State private var liked: Bool?
@@ -13,7 +14,7 @@ struct NowPlayingView: View {
     @EnvironmentObject private var auth: SpotifyAuth
 
     var body: some View {
-        let base = (theme.tintsFromCover ? model.tint : nil) ?? theme.tile
+        let base = (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase
         VStack(spacing: 0) {
             topBar
             Cover(url: model.coverUrl, radius: theme.coverRadius)
@@ -62,6 +63,7 @@ struct NowPlayingView: View {
         .animation(.easeInOut(duration: 0.2), value: model.toast)
         .sheet(isPresented: $showSpeed) { SpeedSheet() }
         .sheet(isPresented: $showQueue) { QueueView() }
+        .sheet(isPresented: $showEQ) { EqualizerView() }
         .fullScreenCover(isPresented: $showLyrics) { LyricsView() }
     }
 
@@ -120,6 +122,7 @@ struct NowPlayingView: View {
                     Button("Turn off", role: .destructive) { model.setSleep(minutes: nil) }
                 }
             } label: { Label("Sleep timer", systemImage: "moon.zzz") }
+            Button { showEQ = true } label: { Label("Equalizer", systemImage: "slider.vertical.3") }
         } label: {
             Image(systemName: "ellipsis").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
         }

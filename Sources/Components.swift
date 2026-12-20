@@ -221,3 +221,12 @@ struct TrackRow: View {
         }
     }
 }
+
+/// A row that dims while pressed, like Spotify's.
+struct PressRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.55 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}

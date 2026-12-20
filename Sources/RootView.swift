@@ -126,7 +126,7 @@ struct MiniPlayer: View {
         }
         .foregroundStyle(.white)
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 8)
-        .background((theme.tintsFromCover ? model.tint : nil) ?? theme.tile, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background((theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(alignment: .bottom) { MiniProgress(clock: model.clock) }
         .sheet(isPresented: $showSpeed) { SpeedSheet() }
         .contentShape(Rectangle())

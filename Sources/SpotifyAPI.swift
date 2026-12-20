@@ -10,7 +10,7 @@ final class SpotifyAPI: ObservableObject {
         self.auth = auth
     }
 
-    private func get(_ path: String) async throws -> Json.Dict {
+    fileprivate func get(_ path: String) async throws -> Json.Dict {
         Json.parse(try await send("GET", path))
     }
 
@@ -42,7 +42,7 @@ final class SpotifyAPI: ObservableObject {
     }
 
     /// Follows `next` links, up to `pages` pages.
-    private func pages(_ first: String, pages: Int) async throws -> [Json.Dict] {
+    fileprivate func pages(_ first: String, pages: Int) async throws -> [Json.Dict] {
         var path: String? = first
         var all: [Json.Dict] = []
         var left = pages
@@ -152,5 +152,20 @@ extension SpotifyAPI {
         } catch {
             try await send("POST", "/playlists/\(playlistId)/tracks", body: ["uris": [uri]])
         }
+    }
+}
+
+extension SpotifyAPI {
+    /// Albums you saved, newest first.
+    func savedAlbums() async throws -> [MusicItem] {
+        let entries = try await pages("/me/albums?limit=50", pages: 4)
+        return entries.compactMap { Json.album($0["album"] as? Json.Dict ?? $0) }
+    }
+
+    /// Artists you follow.
+    func followedArtists() async throws -> [MusicItem] {
+        let json = try await get("/me/following?type=artist&limit=50")
+        let block = json["artists"] as? Json.Dict ?? [:]
+        return Json.dicts(block["items"]).compactMap(Json.artist)
     }
 }

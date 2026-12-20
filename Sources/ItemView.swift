@@ -51,7 +51,7 @@ struct ItemView: View {
                                 TrackRow(track: track, showCover: item.kind != .album)
                                     .padding(.horizontal, 16).padding(.vertical, 6)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressRowStyle())
                         }
                     }
                 }

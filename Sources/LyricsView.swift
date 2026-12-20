@@ -142,7 +142,7 @@ struct LyricsView: View {
     @StateObject private var lyrics = LyricsStore()
 
     var body: some View {
-        let base = (theme.tintsFromCover ? model.tint : nil) ?? theme.tile
+        let base = (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase
         VStack(spacing: 0) {
             HStack {
                 Button { dismiss() } label: { Image(systemName: "chevron.down").font(.title3.weight(.semibold)).frame(width: 44, height: 44) }

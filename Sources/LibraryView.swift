@@ -8,9 +8,17 @@ struct LibraryView: View {
     @Binding var showSettings: Bool
 
     @AppStorage("librarySort") private var sortByName = false
+    @State private var section = "Playlists"
+
     private var items: [MusicItem] {
-        let lists = sortByName ? library.playlists.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending } : library.playlists
-        return [MusicItem.liked] + lists
+        var base: [MusicItem]
+        switch section {
+        case "Albums": base = library.albums
+        case "Artists": base = library.artists
+        default: base = library.playlists
+        }
+        if sortByName { base = base.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending } }
+        return section == "Playlists" ? [MusicItem.liked] + base : base
     }
 
     var body: some View {
@@ -23,7 +31,12 @@ struct LibraryView: View {
                 } else {
                     LazyVStack(spacing: 0) {
                         HStack {
-                            Chip(title: "Playlists", on: true)
+                            ForEach(["Playlists", "Albums", "Artists"], id: \.self) { name in
+                                Chip(title: name, on: section == name) {
+                                    section = name
+                                    if name != "Playlists" { Task { await library.loadSections(api: api) } }
+                                }
+                            }
                             Spacer()
                             Menu {
                                 Button { sortByName = false } label: { Label("Your order", systemImage: sortByName ? "" : "checkmark") }
@@ -34,6 +47,13 @@ struct LibraryView: View {
                             .foregroundStyle(theme.text)
                         }
                         .padding(.horizontal, 16).padding(.vertical, 8)
+                        if section != "Playlists", items.isEmpty {
+                            if let error = library.sectionError {
+                                Notice(text: error) { Task { await library.loadSections(api: api, force: true) } }
+                            } else {
+                                Notice(text: section == "Albums" ? "Albums you save show up here." : "Artists you follow show up here.")
+                            }
+                        }
                         ForEach(items) { item in
                             NavigationLink(value: item) {
                                 HStack(spacing: 14) {
@@ -52,7 +72,10 @@ struct LibraryView: View {
                     }
                 }
             }
-            .refreshable { await library.load(api: api, force: true) }
+            .refreshable {
+                await library.load(api: api, force: true)
+                if section != "Playlists" { await library.loadSections(api: api, force: true) }
+            }
             .background(theme.background)
             .navigationTitle("Your Library")
             .toolbar {

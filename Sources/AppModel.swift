@@ -66,6 +66,7 @@ final class AppModel: ObservableObject {
     @Published var playingFrom = ""
     @Published var toast: String?
     @Published var toastIcon: String?
+    @Published var eqGains: [Double] = Array(repeating: 0, count: 10)
     /// A song was asked for and has not started making sound yet.
     @Published var loading = false
     /// Set while a row is being swiped, so the tap that ends the swipe does not also play it.
@@ -134,6 +135,7 @@ final class AppModel: ObservableObject {
         }
         watchInterruptions()
         watchHeadphones()
+        loadEQ()
         restoreSession()
         setUpLockScreen()
         startTicker()
@@ -756,5 +758,29 @@ extension AppModel {
         guard let id = track.artistId else { return }
         let name = track.artists.components(separatedBy: ", ").first ?? track.artists
         openItem = MusicItem(id: id, kind: .artist, name: name, subtitle: "Artist", cover: nil)
+    }
+}
+
+extension AppModel {
+    static let eqPresets: [(name: String, gains: [Double])] = [
+        ("Flat", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        ("Bass boost", [6, 5, 4, 2, 0, 0, 0, 0, 0, 0]),
+        ("Treble boost", [0, 0, 0, 0, 0, 1, 2, 4, 5, 6]),
+        ("Vocal", [-2, -2, -1, 1, 3, 3, 2, 0, -1, -2]),
+        ("Loudness", [5, 3, 0, 0, -1, 0, 0, 2, 4, 5]),
+        ("Late night", [-3, -2, 0, 1, 2, 2, 1, 0, -2, -3]),
+    ]
+
+    func setEQ(_ gains: [Double]) {
+        eqGains = gains
+        audio.setEQ(gains)
+        UserDefaults.standard.set(gains, forKey: "eqGains")
+    }
+
+    func loadEQ() {
+        if let saved = UserDefaults.standard.array(forKey: "eqGains") as? [Double], saved.count == 10 {
+            eqGains = saved
+            audio.setEQ(saved)
+        }
     }
 }
