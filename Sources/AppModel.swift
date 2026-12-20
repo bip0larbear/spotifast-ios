@@ -66,6 +66,11 @@ final class AppModel: ObservableObject {
     @Published var playingFrom = ""
     @Published var toast: String?
     @Published var toastIcon: String?
+    /// A song was asked for and has not started making sound yet.
+    @Published var loading = false
+    /// Set while a row is being swiped, so the tap that ends the swipe does not also play it.
+    var swipeUntil = Date.distantPast
+    var perSongSpeed: Bool { UserDefaults.standard.bool(forKey: "perSongSpeed") }
 
     // Speed
     @Published var speed: Double = 1.0
@@ -159,7 +164,7 @@ final class AppModel: ObservableObject {
     /// Plays `tracks` from `start`. With `shuffled`, the rest are mixed so
     /// songs by one artist don't come together.
     func play(tracks: [Track], start: Int = 0, shuffled: Bool = false, from name: String = "") {
-        guard tracks.indices.contains(start) else { return }
+        guard tracks.indices.contains(start), Date() >= swipeUntil else { return }
         originalOrder = tracks
         playingFrom = name
         shuffle = shuffled
@@ -294,7 +299,7 @@ final class AppModel: ObservableObject {
     }
 
     /// The song that should be playing: the queue's, or the pasted link's.
-    private var currentUri: String {
+    var currentUri: String {
         queue.indices.contains(index) ? queue[index].uri : uri
     }
 
@@ -317,6 +322,7 @@ final class AppModel: ObservableObject {
     }
 
     private func startEngine(link: String, from ms: Double = 0) {
+        loading = true
         if signedInAs != nil, engine?.isConnected() == false {
             // The connection died while the app sat idle: sign in, then play.
             pendingPlay = (link, ms)
@@ -333,6 +339,8 @@ final class AppModel: ObservableObject {
             needsLoad = false
         } catch {
             status = "Couldn't play: \(Self.describe(error))"
+            loading = false
+            say(status, icon: "exclamationmark.circle")
         }
     }
 
@@ -391,11 +399,13 @@ final class AppModel: ObservableObject {
             self.uri = uri
             positionMs = heardNow()
             playing = true
+            loading = false
             status = "Playing"
         case .paused(let uri, _):
             self.uri = uri
             positionMs = heardNow()
             playing = false
+            loading = false
             status = "Paused"
             saveSession()
         case .position:
@@ -413,6 +423,8 @@ final class AppModel: ObservableObject {
             finishWhenHeard()
         case .unavailable:
             status = "That song isn't available"
+            loading = false
+            say(status, icon: "exclamationmark.circle")
             if canNext { next() } else { playing = false }
         case .disconnected:
             status = "Reconnecting…"
@@ -482,7 +494,7 @@ final class AppModel: ObservableObject {
         if let on { reverb = on }
         audio.setSpeed(speed)
         audio.setReverb(reverb)
-        if !uri.isEmpty {
+        if perSongSpeed, !uri.isEmpty {
             songSpeeds[uri] = SpeedPreset(name: "", speed: speed, reverb: reverb)
         }
         UserDefaults.standard.set(speed, forKey: Self.lastSpeedKey)
@@ -520,7 +532,7 @@ final class AppModel: ObservableObject {
     /// A song set once keeps its speed; any other song uses the last speed picked.
     private func applySpeed(for uri: String) {
         let defaults = UserDefaults.standard
-        let chosen = songSpeeds[uri]
+        let chosen = (perSongSpeed ? songSpeeds[uri] : nil)
             ?? SpeedPreset(name: "", speed: defaults.object(forKey: Self.lastSpeedKey) as? Double ?? 1.0,
                            reverb: defaults.bool(forKey: Self.lastSpeedKey + "Reverb"))
         speed = chosen.speed

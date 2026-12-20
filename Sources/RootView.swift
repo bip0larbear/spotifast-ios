@@ -117,7 +117,10 @@ struct MiniPlayer: View {
             }
             .buttonStyle(.plain)
             Button { model.togglePause() } label: {
-                Image(systemName: model.playing ? "pause.fill" : "play.fill").font(.title3).frame(width: 36, height: 36)
+                Group {
+                    if model.loading { ProgressView().tint(.white) } else { Image(systemName: model.playing ? "pause.fill" : "play.fill").font(.title3) }
+                }
+                .frame(width: 36, height: 36)
             }
             .buttonStyle(.plain)
         }

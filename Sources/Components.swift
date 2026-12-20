@@ -88,6 +88,7 @@ struct Notice: View {
 enum Haptics {
     static func tick() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     static func thump() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+    static func strong() { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
     static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
     static func warning() { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
 }
@@ -129,15 +130,17 @@ struct TrackRow: View {
                 DragGesture(minimumDistance: 24)
                     .onChanged { value in
                         guard abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
+                        model.swipeUntil = .distantFuture
                         slide = max(-140, min(value.translation.width, 140))
                         let nowArmed = abs(slide) >= reach
                         if nowArmed != armed {
                             armed = nowArmed
-                            if nowArmed { Haptics.thump() } else { Haptics.tick() }
+                            if nowArmed { Haptics.strong() } else { Haptics.tick() }
                         }
                     }
                     .onEnded { _ in
                         let result = slide
+                        model.swipeUntil = Date().addingTimeInterval(0.4)
                         withAnimation(.spring(duration: 0.28)) { slide = 0 }
                         armed = false
                         if result >= reach { queueIt() } else if result <= -reach { likeIt() }
@@ -178,12 +181,13 @@ struct TrackRow: View {
                 Text(track.artists).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1)
             }
             Spacer(minLength: 0)
+            if model.loading, model.currentUri == track.uri { ProgressView().tint(theme.switchOn) }
         }
         .contentShape(Rectangle())
     }
 
     private func queueIt() {
-        Haptics.success()
+        Haptics.tick()
         model.addToQueue(track)
     }
 
@@ -196,7 +200,7 @@ struct TrackRow: View {
         Task {
             do {
                 try await api.setLiked(track.uri, true)
-                Haptics.success()
+                Haptics.tick()
                 model.say("Added to Liked Songs", icon: "heart.fill")
             } catch {
                 Haptics.warning()
@@ -206,8 +210,8 @@ struct TrackRow: View {
     }
 
     @ViewBuilder private var menu: some View {
-        Button { Haptics.success(); model.addToQueue(track) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
-        Button { Haptics.success(); model.playNext(track) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
+        Button { Haptics.tick(); model.addToQueue(track) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
+        Button { Haptics.tick(); model.playNext(track) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
         Button { likeIt() } label: { Label("Like", systemImage: "heart") }
         Button { model.addTarget = track } label: { Label("Add to playlist…", systemImage: "music.note.list") }
         if track.albumId != nil { Button { model.goToAlbum(track) } label: { Label("Go to album", systemImage: "square.stack") } }

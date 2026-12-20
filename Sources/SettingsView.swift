@@ -8,6 +8,7 @@ struct SettingsView: View {
     @AppStorage(SpotifyAuth.clientKey) private var clientId = ""
     @AppStorage("pairLink") private var pairLink = ""
     @AppStorage("songLink") private var songLink = ""
+    @AppStorage("perSongSpeed") private var perSongSpeed = false
     @AppStorage("theme") private var themeId = Theme.spotify.id
     @AppStorage(HelloLog.countKey) private var count = 0
     @AppStorage(HelloLog.lastKey) private var last = 0.0
@@ -48,6 +49,13 @@ struct SettingsView: View {
                     Text("Library")
                 } footer: {
                     Text("One time: at developer.spotify.com/dashboard open your Spotify app, add this redirect URI and save: \(SpotifyAuth.redirect). Then paste the app's client ID here (the same one Spotifast on the computer uses).")
+                }
+                Section {
+                    Toggle("Remember speed for each song", isOn: $perSongSpeed)
+                } header: {
+                    Text("Speed")
+                } footer: {
+                    Text(perSongSpeed ? "A song you slow down or speed up plays at that speed next time. Other songs use the speed you last picked." : "One speed for everything, like the PC app. Turn on to let a song remember its own.")
                 }
                 Section("Playback sign-in") {
                     Text(model.status)
