@@ -139,7 +139,6 @@ final class AppModel: ObservableObject {
     @Published private(set) var startTimes: [TimeInterval] = []
     var holdTimer: Timer?
     var holdStarted = Date.distantPast
-    var holdRest = false
 
     private static let songSpeedsKey = "songSpeeds"
     private static let lastSpeedKey = "lastSpeed"
@@ -1085,16 +1084,6 @@ extension AppModel {
 
 extension AppModel {
     /// Lock screen, headphones and CarPlay's standard Now Playing screen.
-    /// One step of a hold: 0.05 faster or slower, resting a beat on 1× and presets.
-    func holdStep(_ delta: Double) {
-        if holdRest { holdRest = false; return }
-        let next = (min(2, max(0.25, speed + delta)) * 100).rounded() / 100
-        guard Date().timeIntervalSince(holdStarted) < 10, next != speed else { stopHold(); return }
-        setSpeed(next)
-        holdRest = abs(next - 1) < 0.001 || presets.contains { abs($0.speed - next) < 0.001 }
-        say(String(format: "Speed %.2f×", next), icon: "speedometer")
-    }
-
     /// Ends a hold-to-change-speed.
     func stopHold() {
         holdTimer?.invalidate()
@@ -1118,16 +1107,15 @@ extension AppModel {
                 guard let self, let e = event as? MPSeekCommandEvent else { return .commandFailed }
                 self.stopHold()
                 if e.type == .beginSeeking {
-                    // One 0.05 step right away, then one every 0.7 s, pausing one extra beat
-                    // on 1× and on your presets so you can let go there. iOS doesn't always
-                    // send "let go" (for example when its Now Playing screen closes), so the
-                    // hold also stops on its own after 10 seconds, at the end of the range,
-                    // and on skip, pause or the app opening or closing.
+                    // One hold = one 0.05 step, however long it lasts. Car stereos send
+                    // "pressed" and "let go" late, so anything timed overshoots. A second
+                    // "pressed" within 0.8 s is the same hold arriving twice, and is ignored.
+                    guard Date().timeIntervalSince(self.holdStarted) > 0.8 else { return .success }
                     self.holdStarted = Date()
-                    self.holdRest = false
-                    self.holdStep(delta)
-                    self.holdTimer = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] _ in
-                        MainActor.assumeIsolated { self?.holdStep(delta) }
+                    let next = (min(2, max(0.25, self.speed + delta)) * 100).rounded() / 100
+                    if next != self.speed {
+                        self.setSpeed(next)
+                        self.say(String(format: "Speed %.2f×", next), icon: "speedometer")
                     }
                 }
                 return .success
