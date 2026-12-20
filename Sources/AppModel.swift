@@ -138,6 +138,8 @@ final class AppModel: ObservableObject {
     private var tapAt: Date?
     @Published private(set) var startTimes: [TimeInterval] = []
     var holdTimer: Timer?
+    var holdStarted = Date.distantPast
+    var holdRest = false
 
     private static let songSpeedsKey = "songSpeeds"
     private static let lastSpeedKey = "lastSpeed"
@@ -1083,6 +1085,16 @@ extension AppModel {
 
 extension AppModel {
     /// Lock screen, headphones and CarPlay's standard Now Playing screen.
+    /// One step of a hold: 0.05 faster or slower, resting a beat on 1× and presets.
+    func holdStep(_ delta: Double) {
+        if holdRest { holdRest = false; return }
+        let next = (min(2, max(0.25, speed + delta)) * 100).rounded() / 100
+        guard Date().timeIntervalSince(holdStarted) < 10, next != speed else { stopHold(); return }
+        setSpeed(next)
+        holdRest = abs(next - 1) < 0.001 || presets.contains { abs($0.speed - next) < 0.001 }
+        say(String(format: "Speed %.2f×", next), icon: "speedometer")
+    }
+
     /// Ends a hold-to-change-speed.
     func stopHold() {
         holdTimer?.invalidate()
@@ -1111,23 +1123,11 @@ extension AppModel {
                     // send "let go" (for example when its Now Playing screen closes), so the
                     // hold also stops on its own after 10 seconds, at the end of the range,
                     // and on skip, pause or the app opening or closing.
-                    let started = Date()
-                    var restOnStop = false
-                    @MainActor func step() {
-                        let next = (min(2, max(0.25, self.speed + delta)) * 100).rounded() / 100
-                        guard Date().timeIntervalSince(started) < 10, next != self.speed else { self.stopHold(); return }
-                        self.setSpeed(next)
-                        let stop = abs(next - 1) < 0.001 || self.presets.contains { abs($0.speed - next) < 0.001 }
-                        restOnStop = stop
-                        self.say(String(format: "Speed %.2f×", next), icon: "speedometer")
-                    }
-                    step()
+                    self.holdStarted = Date()
+                    self.holdRest = false
+                    self.holdStep(delta)
                     self.holdTimer = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] _ in
-                        MainActor.assumeIsolated {
-                            guard self != nil else { return }
-                            if restOnStop { restOnStop = false; return }
-                            step()
-                        }
+                        MainActor.assumeIsolated { self?.holdStep(delta) }
                     }
                 }
                 return .success
