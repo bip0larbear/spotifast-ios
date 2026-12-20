@@ -53,7 +53,7 @@ struct NowPlayingView: View {
         )
         .overlay(alignment: .top) {
             if let text = model.toast {
-                Text(text).font(.footnote.weight(.semibold))
+                ToastLabel(text: text, icon: model.toastIcon).font(.footnote.weight(.semibold))
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(.regularMaterial, in: Capsule())
                     .padding(.top, 60).transition(.opacity)
@@ -147,6 +147,8 @@ struct NowPlayingView: View {
     private func toggleLike() async {
         guard let was = liked else { return }
         liked = !was
+        Haptics.success()
+        model.say(was ? "Removed from Liked Songs" : "Added to Liked Songs", icon: was ? "heart.slash" : "heart.fill")
         do { try await api.setLiked(model.uri, !was) }
         catch {
             liked = was

@@ -48,7 +48,7 @@ struct RootView: View {
         }
         .overlay(alignment: .bottom) {
             if let text = model.toast {
-                Text(text)
+                ToastLabel(text: text, icon: model.toastIcon)
                     .font(.footnote.weight(.semibold))
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(.regularMaterial, in: Capsule())

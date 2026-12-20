@@ -65,6 +65,7 @@ final class AppModel: ObservableObject {
     @Published var addTarget: Track?
     @Published var playingFrom = ""
     @Published var toast: String?
+    @Published var toastIcon: String?
 
     // Speed
     @Published var speed: Double = 1.0
@@ -187,11 +188,12 @@ final class AppModel: ObservableObject {
     func addToQueue(_ track: Track) {
         if queue.isEmpty { play(tracks: [track]); return }
         queue.append(track)
-        say("Added to queue")
+        say("Added to queue", icon: "text.badge.plus")
         preloadNext()
     }
 
-    func say(_ text: String) {
+    func say(_ text: String, icon: String? = nil) {
+        toastIcon = icon
         toast = text
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 1_600_000_000)
@@ -202,7 +204,7 @@ final class AppModel: ObservableObject {
     func playNext(_ track: Track) {
         if queue.isEmpty { play(tracks: [track]); return }
         queue.insert(track, at: min(index + 1, queue.count))
-        say("Will play next")
+        say("Will play next", icon: "text.line.first.and.arrowtriangle.forward")
         preloadNext()
     }
 
@@ -263,6 +265,8 @@ final class AppModel: ObservableObject {
         let current = queue.indices.contains(index) ? queue[index] : nil
         queue.move(fromOffsets: from, toOffset: to)
         if let current, let at = queue.firstIndex(of: current) { index = at }
+        Haptics.success()
+        say("Queue reordered", icon: "arrow.up.arrow.down")
         preloadNext()
     }
 
@@ -270,6 +274,8 @@ final class AppModel: ObservableObject {
         let current = queue.indices.contains(index) ? queue[index] : nil
         queue.remove(atOffsets: offsets)
         if let current, let at = queue.firstIndex(of: current) { index = at }
+        Haptics.success()
+        say("Removed from queue", icon: "minus.circle")
         preloadNext()
     }
 

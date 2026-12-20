@@ -84,14 +84,88 @@ struct Notice: View {
 
 /// A song in a list: cover, title, artist; the playing song is green.
 /// Swipe right to add it to the queue; press and hold for more.
+/// Small taps the hand can feel.
+enum Haptics {
+    static func tick() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+    static func thump() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+    static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+    static func warning() { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
+}
+
+/// The confirmation pill: an icon and what just happened.
+struct ToastLabel: View {
+    let text: String
+    let icon: String?
+    var body: some View {
+        HStack(spacing: 8) {
+            if let icon { Image(systemName: icon) }
+            Text(text)
+        }
+    }
+}
+
 struct TrackRow: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var api: SpotifyAPI
+    @EnvironmentObject private var auth: SpotifyAuth
     let track: Track
     var showCover = true
     @State private var slide: CGFloat = 0
+    @State private var armed = false
+
+    private let reach: CGFloat = 80
+
+    private var queueColor: Color { Color(red: 0.12, green: 0.78, blue: 0.36) }
+    private var likeColor: Color { Color(red: 0.95, green: 0.25, blue: 0.45) }
 
     var body: some View {
+        content
+            .padding(.vertical, 2)
+            .background(theme.background)
+            .offset(x: slide)
+            .background { actionBackdrop }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 24)
+                    .onChanged { value in
+                        guard abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
+                        slide = max(-140, min(value.translation.width, 140))
+                        let nowArmed = abs(slide) >= reach
+                        if nowArmed != armed {
+                            armed = nowArmed
+                            if nowArmed { Haptics.thump() } else { Haptics.tick() }
+                        }
+                    }
+                    .onEnded { _ in
+                        let result = slide
+                        withAnimation(.spring(duration: 0.28)) { slide = 0 }
+                        armed = false
+                        if result >= reach { queueIt() } else if result <= -reach { likeIt() }
+                    }
+            )
+            .contextMenu { menu }
+    }
+
+    /// Green fill and a queue icon on the right swipe, pink and a heart on the left.
+    private var actionBackdrop: some View {
+        let right = slide > 0
+        let progress = min(1, abs(slide) / reach)
+        return ZStack(alignment: right ? .leading : .trailing) {
+            Rectangle().fill(right ? queueColor : likeColor).opacity(slide == 0 ? 0 : 0.35 + 0.65 * progress)
+            VStack(spacing: 3) {
+                Image(systemName: right ? "text.badge.plus" : "heart.fill")
+                    .font(.title3.weight(.bold))
+                    .scaleEffect(armed ? 1.25 : 0.8 + 0.2 * progress)
+                Text(armed ? "Release" : (right ? "Queue" : "Like")).font(.caption2.weight(.bold))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 22)
+            .opacity(slide == 0 ? 0 : Double(progress))
+            .animation(.spring(duration: 0.2), value: armed)
+        }
+    }
+
+    private var content: some View {
         HStack(spacing: 12) {
             if showCover {
                 Cover(url: track.cover, radius: 4).frame(width: 48, height: 48)
@@ -106,33 +180,40 @@ struct TrackRow: View {
             Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
-        .offset(x: slide)
-        .background(alignment: .leading) {
-            Image(systemName: "text.line.first.and.arrowtriangle.forward")
-                .foregroundStyle(theme.switchOn)
-                .opacity(Double(min(1, slide / 60)))
-                .padding(.leading, 4)
+    }
+
+    private func queueIt() {
+        Haptics.success()
+        model.addToQueue(track)
+    }
+
+    private func likeIt() {
+        guard auth.connected else {
+            Haptics.warning()
+            model.say("Connect your library in Settings to like songs", icon: "exclamationmark.circle")
+            return
         }
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 24)
-                .onChanged { value in
-                    guard value.translation.width > 0, value.translation.width > abs(value.translation.height) * 1.5 else { return }
-                    slide = min(value.translation.width, 96)
-                }
-                .onEnded { value in
-                    if slide > 70 { model.addToQueue(track) }
-                    withAnimation(.spring(duration: 0.25)) { slide = 0 }
-                }
-        )
-        .contextMenu {
-            Button { model.addToQueue(track) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
-            Button { model.playNext(track) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
-            Button { model.addTarget = track } label: { Label("Add to playlist…", systemImage: "music.note.list") }
-            if track.albumId != nil { Button { model.goToAlbum(track) } label: { Label("Go to album", systemImage: "square.stack") } }
-            if track.artistId != nil { Button { model.goToArtist(track) } label: { Label("Go to artist", systemImage: "music.mic") } }
-            ShareLink(item: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? ""))!) {
-                Label("Share", systemImage: "square.and.arrow.up")
+        Task {
+            do {
+                try await api.setLiked(track.uri, true)
+                Haptics.success()
+                model.say("Added to Liked Songs", icon: "heart.fill")
+            } catch {
+                Haptics.warning()
+                model.say(error.localizedDescription, icon: "exclamationmark.circle")
             }
+        }
+    }
+
+    @ViewBuilder private var menu: some View {
+        Button { Haptics.success(); model.addToQueue(track) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
+        Button { Haptics.success(); model.playNext(track) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
+        Button { likeIt() } label: { Label("Like", systemImage: "heart") }
+        Button { model.addTarget = track } label: { Label("Add to playlist…", systemImage: "music.note.list") }
+        if track.albumId != nil { Button { model.goToAlbum(track) } label: { Label("Go to album", systemImage: "square.stack") } }
+        if track.artistId != nil { Button { model.goToArtist(track) } label: { Label("Go to artist", systemImage: "music.mic") } }
+        ShareLink(item: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? ""))!) {
+            Label("Share", systemImage: "square.and.arrow.up")
         }
     }
 }
