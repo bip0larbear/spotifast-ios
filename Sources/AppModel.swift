@@ -820,3 +820,33 @@ extension AppModel {
         }
     }
 }
+
+extension AppModel {
+    /// Puts a song first in an empty queue without starting it, ready to play from the app.
+    func stageWithoutPlaying(_ track: Track) {
+        queue = [track]
+        originalOrder = [track]
+        index = 0
+        playingFrom = ""
+        uri = track.uri
+        title = track.name
+        artist = track.artists
+        albumName = track.album
+        durationMs = Double(track.durationMs)
+        positionMs = 0
+        heardBaseMs = 0
+        playing = false
+        setCover(track.cover)
+        applySpeed(for: track.uri)
+        needsLoad = true
+    }
+
+    /// Gives one song its own speed and reverb, used when it plays.
+    func pinSpeed(for song: String, speed: Double?, reverb on: Bool?) {
+        guard speed != nil || on != nil else { return }
+        let base = songSpeeds[song]
+        let pinned = SpeedPreset(name: "", speed: min(2, max(0.25, speed ?? base?.speed ?? self.speed)), reverb: on ?? base?.reverb ?? reverb)
+        songSpeeds[song] = pinned
+        saveSongSpeeds()
+    }
+}

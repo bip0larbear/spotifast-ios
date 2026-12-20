@@ -13,6 +13,9 @@ final class Library: ObservableObject {
     @Published var error: String?
     @Published var userName = ""
 
+    static weak var current: Library?
+
+    init() { Self.current = self }
     private var loadedFor: Date?
 
     func load(api: SpotifyAPI, force: Bool = false) async {

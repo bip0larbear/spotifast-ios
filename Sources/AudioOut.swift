@@ -67,7 +67,25 @@ final class AudioOut {
     /// Speed and pitch move together (slowed, nightcore): 0.25 to 2.
     func setSpeed(_ speed: Double) { varispeed.rate = Float(min(2, max(0.25, speed))) }
 
-    func setReverb(_ on: Bool) { reverb.bypass = !on }
+    func setReverb(_ on: Bool) {
+        reverb.bypass = !on
+        // The reverb takes some of the loudness; this puts a little back, eased in.
+        ramp(to: on ? 1.12 : 1.0)
+    }
+
+    private var rampTimer: Timer?
+
+    private func ramp(to target: Float) {
+        rampTimer?.invalidate()
+        let mixer = engine.mainMixerNode
+        let start = mixer.outputVolume
+        var step = 0
+        rampTimer = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { timer in
+            step += 1
+            mixer.outputVolume = start + (target - start) * Float(step) / 10
+            if step >= 10 { timer.invalidate() }
+        }
+    }
 
     /// Ten band gains in decibels, -12 to 12.
     func setEQ(_ gains: [Double]) {

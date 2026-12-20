@@ -5,9 +5,12 @@ import Foundation
 @MainActor
 final class SpotifyAPI: ObservableObject {
     let auth: SpotifyAuth
+    /// Siri reaches the running app's Web API through this.
+    static weak var current: SpotifyAPI?
 
     init(auth: SpotifyAuth) {
         self.auth = auth
+        Self.current = self
     }
 
     fileprivate func get(_ path: String) async throws -> Json.Dict {
