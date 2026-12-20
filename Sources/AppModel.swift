@@ -66,6 +66,9 @@ final class AppModel: ObservableObject {
     @Published var playingFrom = ""
     @Published var toast: String?
     @Published var toastIcon: String?
+    /// The page the queue came from is still loading; its later songs join the queue as they arrive.
+    var expectsMore = false
+    var sourceCount = 0
     /// The playlist, album or artist the queue came from, so its name can open it.
     @Published var playingSource: MusicItem?
     @Published var eqGains: [Double] = Array(repeating: 0, count: 10)
@@ -116,6 +119,7 @@ final class AppModel: ObservableObject {
     private var ticker: Task<Void, Never>?
     private var endWait: Task<Void, Never>?
     private var needsLoad = false
+    private var interruptedAt = Date.distantPast
 
     private static let songSpeedsKey = "songSpeeds"
     private static let lastSpeedKey = "lastSpeed"
@@ -181,7 +185,9 @@ final class AppModel: ObservableObject {
 
     /// Plays `tracks` from `start`. With `shuffled`, the rest are mixed so
     /// songs by one artist don't come together.
-    func play(tracks: [Track], start: Int = 0, shuffled: Bool = false, from name: String = "", source: MusicItem? = nil) {
+    func play(tracks: [Track], start: Int = 0, shuffled: Bool = false, from name: String = "", source: MusicItem? = nil, more: Bool = false) {
+        expectsMore = more
+        sourceCount = tracks.count
         playingSource = source
         guard tracks.indices.contains(start), Date() >= swipeUntil else { return }
         originalOrder = tracks
@@ -446,6 +452,8 @@ final class AppModel: ObservableObject {
             say(status, icon: "exclamationmark.circle")
             if canNext { next() } else { playing = false }
         case .disconnected:
+            // Resume this song where it was once the connection is back.
+            if playing || loading, !currentUri.isEmpty { pendingPlay = (currentUri, heardNow()) }
             status = "Reconnecting…"
             reconnect()
         case .stopped:
@@ -628,11 +636,16 @@ final class AppModel: ObservableObject {
             MainActor.assumeIsolated {
                 switch type {
                 case .began:
+                    // iOS also reports "began" when the app was merely suspended; that is not a pause.
+                    if (note.userInfo?[AVAudioSessionInterruptionWasSuspendedKey] as? Bool) == true { return }
+                    self.interruptedAt = Date()
                     self.resumeAfterInterruption = self.playing
                     self.pause()
                 case .ended:
                     let options = (note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt).map(AVAudioSession.InterruptionOptions.init) ?? []
-                    if self.resumeAfterInterruption && options.contains(.shouldResume) { self.resume() }
+                    // Spotify resumes after a short interruption even when iOS does not say so.
+                    let brief = Date().timeIntervalSince(self.interruptedAt) < 90
+                    if self.resumeAfterInterruption && (options.contains(.shouldResume) || brief) { self.resume() }
                     self.resumeAfterInterruption = false
                 @unknown default: break
                 }
@@ -848,5 +861,21 @@ extension AppModel {
         let pinned = SpeedPreset(name: "", speed: min(2, max(0.25, speed ?? base?.speed ?? self.speed)), reverb: on ?? base?.reverb ?? reverb)
         songSpeeds[song] = pinned
         saveSongSpeeds()
+    }
+}
+
+extension AppModel {
+    /// More songs of the page being played arrived: add the new ones to the queue.
+    func appendLoaded(_ all: [Track], source: MusicItem) {
+        guard expectsMore, playingSource?.id == source.id, all.count > sourceCount else { return }
+        let fresh = Array(all[sourceCount...])
+        sourceCount = all.count
+        originalOrder += fresh
+        queue += shuffle ? fresh.shuffled() : fresh
+        preloadNext()
+    }
+
+    func finishLoading(source: MusicItem) {
+        if playingSource?.id == source.id { expectsMore = false }
     }
 }

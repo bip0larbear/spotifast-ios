@@ -53,16 +53,36 @@ final class AudioOut {
         engine.connect(varispeed, to: eq, format: format)
         engine.connect(eq, to: reverb, format: format)
         engine.connect(reverb, to: engine.mainMixerNode, format: format)
+        watchEngine()
+    }
+
+    private var wantRunning = false
+
+    /// iOS stops the engine when the output changes (Bluetooth, sample rate, a call). Start it again.
+    private func watchEngine() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in self?.restart() }
+        center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in self?.restart() }
+    }
+
+    private func restart() {
+        guard wantRunning else { return }
+        try? AVAudioSession.sharedInstance().setActive(true)
+        if !engine.isRunning { try? engine.start() }
     }
 
     func start() throws {
+        wantRunning = true
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playback, mode: .default)
         try session.setActive(true)
         if !engine.isRunning { try engine.start() }
     }
 
-    func pause() { engine.pause() }
+    func pause() {
+        wantRunning = false
+        engine.pause()
+    }
 
     /// Speed and pitch move together (slowed, nightcore): 0.25 to 2.
     func setSpeed(_ speed: Double) { varispeed.rate = Float(min(2, max(0.25, speed))) }

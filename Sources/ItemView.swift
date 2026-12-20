@@ -10,6 +10,7 @@ struct ItemView: View {
     @State private var loading = true
     @State private var error: String?
     @State private var filter = ""
+    @State private var loadingMore = false
 
     private var shown: [Track] {
         let q = filter.trimmingCharacters(in: .whitespaces).lowercased()
@@ -26,11 +27,11 @@ struct ItemView: View {
                 Text(item.name).font(.title2.weight(.bold)).multilineTextAlignment(.center).padding(.top, 14).padding(.horizontal, 24)
                 Text(item.subtitle).font(.subheadline).foregroundStyle(theme.dim).padding(.top, 2)
                 HStack(spacing: 12) {
-                    Button { model.play(tracks: tracks, start: 0, from: item.name, source: item) } label: {
+                    Button { model.play(tracks: tracks, start: 0, from: item.name, source: item, more: loadingMore) } label: {
                         Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent).tint(theme.switchOn).foregroundStyle(.black)
-                    Button { model.play(tracks: tracks, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item) } label: {
+                    Button { model.play(tracks: tracks, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item, more: loadingMore) } label: {
                         Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered).tint(theme.text)
@@ -47,7 +48,7 @@ struct ItemView: View {
                 } else {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(shown.enumerated()), id: \.offset) { offset, track in
-                            Button { model.play(tracks: shown, start: offset, from: item.name, source: item) } label: {
+                            Button { model.play(tracks: shown, start: offset, from: item.name, source: item, more: loadingMore && filter.isEmpty) } label: {
                                 TrackRow(track: track, showCover: item.kind != .album)
                                     .padding(.horizontal, 16).padding(.vertical, 6)
                             }
@@ -65,18 +66,37 @@ struct ItemView: View {
     }
 
     private func load() async {
-        loading = true
         error = nil
-        defer { loading = false }
-        do {
-            switch item.kind {
-            case .liked: tracks = try await api.likedSongs()
-            case .playlist: tracks = try await api.playlistTracks(id: item.id)
-            case .album: tracks = try await api.albumTracks(item)
-            case .artist: tracks = try await api.artistTracks(item.name)
+        switch item.kind {
+        case .liked, .playlist:
+            let key = "\(item.kind.rawValue)-\(item.id)"
+            let cached = TrackCache.read(key)
+            if let cached { tracks = cached; loading = false } else { loading = true }
+            loadingMore = true
+            var fresh: [Track] = []
+            do {
+                for try await page in api.trackPages(item) {
+                    fresh += page
+                    // Songs loaded after you pressed play join the queue.
+                    model.appendLoaded(fresh, source: item)
+                    if cached == nil { tracks = fresh; loading = false }
+                }
+                tracks = fresh
+                TrackCache.write(key, fresh)
+            } catch {
+                if tracks.isEmpty { self.error = error.localizedDescription }
             }
-        } catch {
-            self.error = error.localizedDescription
+            loadingMore = false
+            loading = false
+            model.finishLoading(source: item)
+        case .album, .artist:
+            loading = true
+            defer { loading = false }
+            do {
+                tracks = item.kind == .album ? try await api.albumTracks(item) : try await api.artistTracks(item.name)
+            } catch {
+                self.error = error.localizedDescription
+            }
         }
     }
 }

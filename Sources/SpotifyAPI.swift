@@ -179,3 +179,68 @@ extension SpotifyAPI {
         try await pages("/artists/\(id)/albums?include_groups=\(groups)&limit=50", pages: 2).compactMap(Json.album)
     }
 }
+
+extension SpotifyAPI {
+    /// A playlist's or Liked Songs' songs, page by page: the first page at once,
+    /// the rest in batches behind it. Nothing is cut off at a fixed size.
+    func trackPages(_ item: MusicItem) -> AsyncThrowingStream<[Track], Error> {
+        let isLiked = item.kind == .liked
+        let base = isLiked ? "/me/tracks?limit=50" : "/playlists/\(item.id)/items?limit=100"
+        let size = isLiked ? 50 : 100
+        return AsyncThrowingStream { continuation in
+            let task = Task { @MainActor in
+                do {
+                    let first = try await self.get(base + "&offset=0")
+                    continuation.yield(Self.songs(first, liked: isLiked))
+                    let total = min(first["total"] as? Int ?? 0, 10_000)
+                    var offset = size
+                    while offset < total {
+                        let batch = Array(stride(from: offset, to: min(total, offset + size * 4), by: size))
+                        var results: [Int: [Track]] = [:]
+                        try await withThrowingTaskGroup(of: (Int, [Track]).self) { group in
+                            for start in batch {
+                                group.addTask { @MainActor in
+                                    let page = try await self.get(base + "&offset=\(start)")
+                                    return (start, Self.songs(page, liked: isLiked))
+                                }
+                            }
+                            for try await (start, tracks) in group { results[start] = tracks }
+                        }
+                        for start in batch { continuation.yield(results[start] ?? []) }
+                        offset += size * 4
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private static func songs(_ page: Json.Dict, liked: Bool) -> [Track] {
+        Json.dicts(page["items"]).compactMap { entry in
+            let t = liked ? (entry["track"] as? Json.Dict)
+                          : ((entry["item"] as? Json.Dict) ?? (entry["track"] as? Json.Dict))
+            return Json.track(t ?? [:])
+        }
+    }
+}
+
+/// Songs of pages already opened, kept on the phone so they show at once next time.
+enum TrackCache {
+    private static func file(_ key: String) -> URL {
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("songs", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent(key.replacingOccurrences(of: "/", with: "_") + ".json")
+    }
+
+    static func read(_ key: String) -> [Track]? {
+        guard let data = try? Data(contentsOf: file(key)) else { return nil }
+        return try? JSONDecoder().decode([Track].self, from: data)
+    }
+
+    static func write(_ key: String, _ tracks: [Track]) {
+        if let data = try? JSONEncoder().encode(tracks) { try? data.write(to: file(key), options: .atomic) }
+    }
+}
