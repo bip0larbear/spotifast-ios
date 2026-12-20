@@ -200,3 +200,49 @@ Built and compiled green in CI (not yet tried on the phone):
   1. Actions → newest green run → download Spotifast-ipa → unzip.
   2. Sideloadly → Start.
   3. What to try, and what to report.
+
+## Status at 2026-12-20 ~21:20 UTC (written when the owner stopped the build work)
+
+the owner: "don't even have it build without it checked by the fresh start by Opus."
+A fresh Opus session takes over and should check everything below before
+building or pushing anything further. Nothing else was pushed after this note.
+
+### State of branches
+- `main` (a78c07c, pushed, CI green): Siri song intents, reverb makeup gain (+12%
+  ramped), "Save speed for this song", and the **reliability batch**: playlists
+  and Liked Songs load page by page (`SpotifyAPI.trackPages`, first page at once,
+  rest in parallel batches), cached on disk (`TrackCache`), tapping play queues
+  the whole playlist even while loading (`AppModel.appendLoaded`/`expectsMore`),
+  audio engine restarts after route/config changes (`AudioOut.watchEngine`),
+  interruption handling (ignores "was suspended", resumes if the break was
+  under 90 s), a disconnect re-plays the current song at its position.
+  **None of this has been tried on a phone or reviewed.** Treat it as unchecked.
+- `carplay` (3863e8b, pushed, CI green, **WIP, unchecked, not merged**):
+  - hold Next/Previous (seekForward/Backward commands) steps speed ±0.05 every 0.25 s;
+  - CarPlay/lock-screen playback-rate, shuffle, repeat and like commands;
+  - album title shows "· reverb" when reverb is on;
+  - `.github/workflows/build.yml` step that renames the app from the repo variable
+    `APP_NAME` (set on GitHub to "Spotifast", private to this private repo;
+    unset in any public copy it stays Spotifast).
+  Not verified on a phone. Whether CarPlay actually shows each button, versus
+  only the lock screen, is unknown.
+- Uncommitted work: none (other than untracked `.impeccable/` dirs, intentionally not committed).
+
+### Known bugs (from the owner, not yet fixed or fixed-but-unverified)
+1. Uncached playlists ("all", "small") load very slowly. (Paged loading + cache is on `main`, unverified.)
+2. Playing an uncached playlist refused to play the whole playlist; he was stuck on Liked Songs. (Queue-while-loading is on `main`, unverified.)
+3. Music stops on its own during normal use. (Engine restart + interruption changes on `main`, unverified; other suspects: `finishWhenHeard` end-of-track logic, session `Disconnected` watcher, background suspension, network switches.)
+4. **Queue swipe**: fully swiping a row shows "Added to queue" but the song is not queued. Not looked at yet. The toast must only show after the add really happens. See `TrackRow` in `Components.swift` and `AppModel.addToQueue`; possibly the empty-queue case or the `swipeUntil` guard.
+5. The "Spotify isn't installed" message. Not from the app: no such string in the code. It is Siri saying it when a phrase is heard as "Spotify" (Siri keeps hearing "Spotifast" as Spotify). The Spotifast name (on `carplay`) is the intended fix. Ask the owner where he sees it if it persists.
+6. Siri: unrecognised phrases open the app and leave the "Running your Shortcut" banner up; not diagnosed. The speed intent asks for a number.
+
+### Queued requests, in priority order
+1. Reliability pass (items above) plus a stability pass on start, skip, queue, background and network switches. Tell the owner what was broken and fixed.
+2. Three-subagent review (the owner said yes, after the fixes): a gym user on one big playlist, a heavy Spotify user living in library/queue, and a casual listener each walk the code screen by screen against Spotify, list what is missing or broken. Report the combined list to the owner **before** building from it. They read code only; they cannot run the app.
+3. Private name (done on `carplay` via `APP_NAME`; needs checking and merge). The private name stays out of anything public.
+4. CarPlay: hold Next/Previous changes speed, plus fuller Now Playing controls (speed, reverb, presets, like, shuffle, repeat). Built on `carplay`; unverified. Tell the owner which controls CarPlay really shows versus only the lock screen.
+5. Siri song requests: "Put X next on Spotifast/Spotifast", "Queue X", "Play X" are on `main`. Speed and reverb options only work in a Shortcut.
+6. Later: themes with special layouts, artist top songs, stats, device control, offline favourites, PC speed sync (only if the owner says).
+
+### Rules still in force
+Push only CI-green, checked batches. Never log the pairing key. Don't restart the PC app without asking. Don't message other sessions.
