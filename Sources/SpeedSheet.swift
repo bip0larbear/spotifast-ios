@@ -17,8 +17,8 @@ struct SpeedSheet: View {
                             .font(.system(size: 56, weight: .bold)).monospacedDigit()
                             .frame(maxWidth: .infinity)
                         HStack(spacing: 10) {
-                            Text("0.5×").font(.footnote).foregroundStyle(theme.dim)
-                            Slider(value: Binding(get: { model.speed }, set: { model.setSpeed($0) }), in: 0.5...2, step: 0.05)
+                            Text("0.25×").font(.footnote).foregroundStyle(theme.dim)
+                            Slider(value: Binding(get: { model.speed }, set: { model.setSpeed($0) }), in: 0.25...2, step: 0.05)
                                 .tint(.white)
                             Text("2×").font(.footnote).foregroundStyle(theme.dim)
                         }

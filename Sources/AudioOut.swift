@@ -52,8 +52,8 @@ final class AudioOut {
 
     func pause() { engine.pause() }
 
-    /// Speed and pitch move together (slowed, nightcore): 0.5 to 2.
-    func setSpeed(_ speed: Double) { varispeed.rate = Float(min(2, max(0.5, speed))) }
+    /// Speed and pitch move together (slowed, nightcore): 0.25 to 2.
+    func setSpeed(_ speed: Double) { varispeed.rate = Float(min(2, max(0.25, speed))) }
 
     func setReverb(_ on: Bool) { reverb.bypass = !on }
 }

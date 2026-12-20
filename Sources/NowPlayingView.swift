@@ -191,7 +191,8 @@ struct NowPlayingView: View {
                 }
                 .font(.footnote.weight(.semibold))
                 .padding(.vertical, 6).padding(.horizontal, 11)
-                .background(.white.opacity(0.15), in: Capsule())
+                .background(abs(model.speed - 1) > 0.001 ? theme.switchOn : Color.white.opacity(0.15), in: Capsule())
+                .foregroundStyle(abs(model.speed - 1) > 0.001 ? Color.black : Color.white)
             }
             Spacer()
             Button { showQueue = true } label: { Image(systemName: "list.bullet").font(.title3) }

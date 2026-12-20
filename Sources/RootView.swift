@@ -97,6 +97,8 @@ struct MiniPlayer: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
     let open: () -> Void
+    @State private var showSpeed = false
+    private var offSpeed: Bool { abs(model.speed - 1) > 0.001 }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -106,6 +108,14 @@ struct MiniPlayer: View {
                 Text(model.artist).font(.caption).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
             }
             Spacer(minLength: 0)
+            Button { showSpeed = true } label: {
+                Text(String(format: "%.2f", model.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×")
+                    .font(.caption.weight(.bold)).monospacedDigit()
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(offSpeed ? theme.switchOn : Color.white.opacity(0.18), in: Capsule())
+                    .foregroundStyle(offSpeed ? Color.black : Color.white)
+            }
+            .buttonStyle(.plain)
             Button { model.togglePause() } label: {
                 Image(systemName: model.playing ? "pause.fill" : "play.fill").font(.title3).frame(width: 36, height: 36)
             }
@@ -115,6 +125,7 @@ struct MiniPlayer: View {
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 8)
         .background((theme.tintsFromCover ? model.tint : nil) ?? theme.tile, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(alignment: .bottom) { MiniProgress(clock: model.clock) }
+        .sheet(isPresented: $showSpeed) { SpeedSheet() }
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
         .gesture(

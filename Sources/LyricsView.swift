@@ -214,6 +214,7 @@ struct GlideLyrics: View {
                 ForEach(lyrics.lines) { line in
                     Text(line.text.isEmpty ? "♪" : line.text)
                         .font(.system(size: fontSize, weight: .bold))
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(.white.opacity(line.id == now ? 1 : 0.45))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
