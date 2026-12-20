@@ -1106,17 +1106,27 @@ extension AppModel {
                 guard let self, let e = event as? MPSeekCommandEvent else { return .commandFailed }
                 self.stopHold()
                 if e.type == .beginSeeking {
-                    // iOS doesn't always send "let go" (for example when its Now Playing
-                    // screen closes mid-hold), so the hold also stops on its own after
-                    // 3 seconds, at the end of the range, and on any other command.
+                    // One 0.05 step right away, then one every 0.7 s, pausing one extra beat
+                    // on 1× and on your presets so you can let go there. iOS doesn't always
+                    // send "let go" (for example when its Now Playing screen closes), so the
+                    // hold also stops on its own after 10 seconds, at the end of the range,
+                    // and on skip, pause or the app opening or closing.
                     let started = Date()
-                    self.holdTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+                    var restOnStop = false
+                    func step() {
+                        let next = (min(2, max(0.25, self.speed + delta)) * 100).rounded() / 100
+                        guard Date().timeIntervalSince(started) < 10, next != self.speed else { self.stopHold(); return }
+                        self.setSpeed(next)
+                        let stop = abs(next - 1) < 0.001 || self.presets.contains { abs($0.speed - next) < 0.001 }
+                        restOnStop = stop
+                        self.say(String(format: "Speed %.2f×", next), icon: "speedometer")
+                    }
+                    step()
+                    self.holdTimer = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] _ in
                         MainActor.assumeIsolated {
-                            guard let self else { return }
-                            let next = (min(2, max(0.25, self.speed + delta)) * 100).rounded() / 100
-                            guard Date().timeIntervalSince(started) < 3, next != self.speed else { self.stopHold(); return }
-                            self.setSpeed(next)
-                            self.say(String(format: "Speed %.2f×", next), icon: "speedometer")
+                            guard self != nil else { return }
+                            if restOnStop { restOnStop = false; return }
+                            step()
                         }
                     }
                 }
