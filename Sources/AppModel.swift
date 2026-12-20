@@ -102,7 +102,16 @@ final class AppModel: ObservableObject {
     /// The position heard is this plus the frames iOS has played since: the
     /// engine decodes about two seconds ahead, so its own position runs early.
     private var heardBaseMs: Double = 0
-    private var songSpeeds: [String: SpeedPreset] = [:]
+    @Published private var songSpeeds: [String: SpeedPreset] = [:]
+
+    /// This song keeps its own speed, whatever the global setting.
+    var songKeepsSpeed: Bool { songSpeeds[uri] != nil }
+
+    func setSongKeepsSpeed(_ on: Bool) {
+        guard !uri.isEmpty else { return }
+        if on { songSpeeds[uri] = SpeedPreset(name: "", speed: speed, reverb: reverb) } else { songSpeeds[uri] = nil }
+        saveSongSpeeds()
+    }
     private var originalOrder: [Track] = []
     private var ticker: Task<Void, Never>?
     private var endWait: Task<Void, Never>?
@@ -504,7 +513,7 @@ final class AppModel: ObservableObject {
         if let on { reverb = on }
         audio.setSpeed(speed)
         audio.setReverb(reverb)
-        if perSongSpeed, !uri.isEmpty {
+        if !uri.isEmpty, perSongSpeed || songSpeeds[uri] != nil {
             songSpeeds[uri] = SpeedPreset(name: "", speed: speed, reverb: reverb)
         }
         UserDefaults.standard.set(speed, forKey: Self.lastSpeedKey)
@@ -556,7 +565,7 @@ final class AppModel: ObservableObject {
     /// A song set once keeps its speed; any other song uses the last speed picked.
     private func applySpeed(for uri: String) {
         let defaults = UserDefaults.standard
-        let chosen = (perSongSpeed ? songSpeeds[uri] : nil)
+        let chosen = songSpeeds[uri]
             ?? SpeedPreset(name: "", speed: defaults.object(forKey: Self.lastSpeedKey) as? Double ?? 1.0,
                            reverb: defaults.bool(forKey: Self.lastSpeedKey + "Reverb"))
         speed = chosen.speed

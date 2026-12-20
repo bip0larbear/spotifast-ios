@@ -52,9 +52,12 @@ struct SpeedSheet: View {
                 Section {
                     Toggle("Reverb", isOn: Binding(get: { model.reverb }, set: { model.setReverb($0) }))
                         .tint(theme.switchOn)
+                    Toggle("Save speed for this song", isOn: Binding(get: { model.songKeepsSpeed }, set: { model.setSongKeepsSpeed($0) }))
+                        .disabled(model.title.isEmpty)
+                        .tint(theme.switchOn)
                 } footer: {
-                    Text(model.title.isEmpty ? "One speed for every song. Turn on per-song speed in Settings to change that."
-                         : "Applies to every song. Turn on per-song speed in Settings to let \(model.title) keep its own.")
+                    Text(model.title.isEmpty ? "Everything plays at this speed."
+                         : (model.songKeepsSpeed ? "\(model.title) always plays at this speed. Other songs use the speed you last picked." : "Everything plays at this speed. Turn on Save speed for this song to give \(model.title) its own."))
                 }
             }
             .scrollContentBackground(.hidden)
