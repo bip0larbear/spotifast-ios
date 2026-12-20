@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import MediaPlayer
+import Network
 import SwiftUI
 
 /// Hands the engine's events to the main thread.
@@ -53,6 +54,10 @@ final class AppModel: ObservableObject {
     // The queue
     @Published var queue: [Track] = []
     @Published var index = 0
+    /// How many songs right after the one playing were added by you (swipe,
+    /// Add to queue, Play next, Siri). They play before the rest of the
+    /// playlist, as in Spotify, and survive starting another playlist.
+    @Published var userQueued = 0
     @Published var shuffle = false
     /// 0 off, 1 repeat the queue, 2 repeat this song.
     @Published var repeatMode = 0
@@ -120,6 +125,18 @@ final class AppModel: ObservableObject {
     private var endWait: Task<Void, Never>?
     private var needsLoad = false
     private var interruptedAt = Date.distantPast
+    /// For the stall watchdog: when the sound last moved, and when a song began loading.
+    private var lastFrames: UInt64 = 0
+    private var lastProgress = Date()
+    private var loadingSince: Date?
+    private var lastRescue = Date.distantPast
+    private var loadRescueUri = ""
+    private var loadRescues = 0
+    /// Times the watchdog had to pick the music up again, for Settings.
+    @Published private(set) var rescues = 0
+    /// When a song was asked for, and how long the last ones took to start.
+    private var tapAt: Date?
+    @Published private(set) var startTimes: [TimeInterval] = []
     var holdTimer: Timer?
 
     private static let songSpeedsKey = "songSpeeds"
@@ -148,12 +165,17 @@ final class AppModel: ObservableObject {
         }
         if engine?.hasSavedSignIn() == true {
             status = "Signing in…"
-            try? engine?.signInSaved()
+            usesSavedSignIn = true
+            reconnecting = true
+            do { try engine?.signInSaved() } catch { reconnecting = false; scheduleReconnect() }
         } else if let saved = Keychain.load() {
             // Reinstalled: the app's folder is new, the Keychain kept the sign-in.
             status = "Signing in…"
-            try? engine?.signInWithPairing(pairingJson: saved)
+            usesSavedSignIn = true
+            reconnecting = true
+            do { try engine?.signInWithPairing(pairingJson: saved) } catch { reconnecting = false; scheduleReconnect() }
         }
+        watchNetwork()
         watchInterruptions()
         watchHeadphones()
         loadEQ()
@@ -187,10 +209,12 @@ final class AppModel: ObservableObject {
     /// Plays `tracks` from `start`. With `shuffled`, the rest are mixed so
     /// songs by one artist don't come together.
     func play(tracks: [Track], start: Int = 0, shuffled: Bool = false, from name: String = "", source: MusicItem? = nil, more: Bool = false) {
+        // The tap that ends a swipe must change nothing at all.
+        guard tracks.indices.contains(start), Date() >= swipeUntil else { return }
+        let kept = queuedByYou
         expectsMore = more
         sourceCount = tracks.count
         playingSource = source
-        guard tracks.indices.contains(start), Date() >= swipeUntil else { return }
         originalOrder = tracks
         playingFrom = name
         shuffle = shuffled
@@ -203,24 +227,58 @@ final class AppModel: ObservableObject {
             queue = tracks
             index = start
         }
+        // Songs you queued still come next, before the rest of the new playlist.
+        queue.insert(contentsOf: kept, at: index + 1)
+        userQueued = kept.count
         playCurrent()
+    }
+
+    /// The songs you added that have not played yet.
+    var queuedByYou: [Track] {
+        let start = index + 1
+        guard userQueued > 0, start < queue.count else { return [] }
+        return Array(queue[start..<min(queue.count, start + userQueued)])
     }
 
     /// Plays one song from a pasted Spotify link.
     func play(link: String) {
         queue = []
         index = 0
+        userQueued = 0
         originalOrder = []
         playingFrom = ""
         startEngine(link: link)
     }
 
-    /// Adds to the end of the queue (swipe right on a song).
+    /// Adds after the other songs you queued and before the rest of the
+    /// playlist (swipe right on a song), as Spotify does.
     func addToQueue(_ track: Track) {
-        if queue.isEmpty { play(tracks: [track]); return }
-        queue.append(track)
-        say("Added to queue", icon: "text.badge.plus")
+        guard queue.indices.contains(index) else {
+            startFresh(with: track)
+            say("Playing", icon: "play.fill")
+            return
+        }
+        let at = min(queue.count, index + 1 + userQueued)
+        queue.insert(track, at: at)
+        userQueued += 1
+        saveSession()
+        say(userQueued == 1 ? "Plays next" : "Added to queue · \(userQueued) waiting", icon: "text.badge.plus")
         preloadNext()
+    }
+
+    /// Nothing to queue behind: play the song now. Not through `play(tracks:)`,
+    /// whose swipe guard would drop it, since this is reached from a swipe.
+    private func startFresh(with track: Track) {
+        expectsMore = false
+        sourceCount = 1
+        playingSource = nil
+        originalOrder = [track]
+        playingFrom = ""
+        shuffle = false
+        queue = [track]
+        index = 0
+        userQueued = 0
+        playCurrent()
     }
 
     func say(_ text: String, icon: String? = nil) {
@@ -233,9 +291,15 @@ final class AppModel: ObservableObject {
     }
 
     func playNext(_ track: Track) {
-        if queue.isEmpty { play(tracks: [track]); return }
+        guard queue.indices.contains(index) else {
+            startFresh(with: track)
+            say("Playing", icon: "play.fill")
+            return
+        }
         queue.insert(track, at: min(index + 1, queue.count))
-        say("Will play next", icon: "text.line.first.and.arrowtriangle.forward")
+        userQueued += 1
+        saveSession()
+        say("Plays next", icon: "text.line.first.and.arrowtriangle.forward")
         preloadNext()
     }
 
@@ -251,28 +315,38 @@ final class AppModel: ObservableObject {
     func clearUpcoming() {
         guard queue.indices.contains(index) else { return }
         queue = Array(queue[0...index])
+        userQueued = 0
+        expectsMore = false
+        saveSession()
     }
 
     func toggleShuffle() {
         shuffle.toggle()
         guard queue.indices.contains(index) else { return }
         let current = queue[index]
+        let kept = queuedByYou
+        let restStart = index + 1 + kept.count
         if shuffle {
-            let rest = queue.enumerated().filter { $0.offset > index }.map(\.element)
-            queue = Array(queue[0...index]) + Self.spreadByArtist(rest.shuffled())
+            // Your queued songs stay next; only the playlist's rest is mixed.
+            let rest = restStart < queue.count ? Array(queue[restStart...]) : []
+            queue = Array(queue[0...index]) + kept + Self.spreadByArtist(rest.shuffled())
         } else if !originalOrder.isEmpty, let at = originalOrder.firstIndex(of: current) {
             queue = originalOrder
             index = at
+            queue.insert(contentsOf: kept, at: index + 1)
         }
+        saveSession()
         preloadNext()
     }
 
     func next() {
         if index + 1 < queue.count {
             index += 1
+            if userQueued > 0 { userQueued -= 1 }
             playCurrent()
         } else if repeatAll, !queue.isEmpty {
             index = 0
+            userQueued = 0
             playCurrent()
         }
     }
@@ -282,31 +356,43 @@ final class AppModel: ObservableObject {
             seek(toMs: 0)
         } else {
             index -= 1
+            // The song left behind now sits between this one and your queued songs.
+            userQueued = 0
             playCurrent()
         }
     }
 
     func jump(to newIndex: Int) {
         guard queue.indices.contains(newIndex) else { return }
+        if newIndex > index {
+            // Skipped-over queued songs are gone from "queued by you".
+            userQueued = max(0, userQueued - (newIndex - index))
+        } else {
+            userQueued = 0
+        }
         index = newIndex
         playCurrent()
     }
 
     func moveQueue(from: IndexSet, to: Int) {
-        let current = queue.indices.contains(index) ? queue[index] : nil
+        // Only songs after the one playing move, so `index` stays put.
         queue.move(fromOffsets: from, toOffset: to)
-        if let current, let at = queue.firstIndex(of: current) { index = at }
+        userQueued = min(userQueued, max(0, queue.count - index - 1))
         Haptics.success()
         say("Queue reordered", icon: "arrow.up.arrow.down")
+        saveSession()
         preloadNext()
     }
 
     func removeFromQueue(at offsets: IndexSet) {
-        let current = queue.indices.contains(index) ? queue[index] : nil
+        let block = (index + 1)..<(index + 1 + userQueued)
+        userQueued -= offsets.filter { block.contains($0) }.count
+        let before = offsets.filter { $0 < index }.count
         queue.remove(atOffsets: offsets)
-        if let current, let at = queue.firstIndex(of: current) { index = at }
+        index = max(0, index - before)
         Haptics.success()
         say("Removed from queue", icon: "minus.circle")
+        saveSession()
         preloadNext()
     }
 
@@ -332,25 +418,67 @@ final class AppModel: ObservableObject {
 
     private var pendingPlay: (link: String, ms: Double)?
     private var reconnecting = false
+    /// Failed reconnects in a row, for the wait before the next try.
+    private var reconnectFailures = 0
+    private var retryTask: Task<Void, Never>?
+    /// This phone has a sign-in that worked before, so a failure to sign in
+    /// is the network's fault and worth trying again (opening in a dead zone).
+    private var usesSavedSignIn = false
+    private var canRetrySignIn: Bool { signedInAs != nil || usesSavedSignIn }
+    private let network = NWPathMonitor()
 
     /// Signs in again with the saved sign-in, after Spotify dropped the connection.
     private func reconnect() {
         guard !reconnecting else { return }
+        retryTask?.cancel()
+        retryTask = nil
         reconnecting = true
-        if engine?.hasSavedSignIn() == true {
-            try? engine?.signInSaved()
-        } else if let saved = Keychain.load() {
-            try? engine?.signInWithPairing(pairingJson: saved)
-        } else {
+        do {
+            if engine?.hasSavedSignIn() == true {
+                try engine?.signInSaved()
+            } else if let saved = Keychain.load() {
+                try engine?.signInWithPairing(pairingJson: saved)
+            } else {
+                reconnecting = false
+                status = "Signed out. Sign in again in Settings."
+            }
+        } catch {
             reconnecting = false
-            status = "Signed out. Sign in again in Settings."
+            scheduleReconnect()
         }
+    }
+
+    /// A reconnect failed (a dead zone, a tunnel): try again, waiting longer
+    /// each time up to a minute. The network coming back tries at once.
+    private func scheduleReconnect() {
+        guard canRetrySignIn, retryTask == nil else { return }
+        reconnectFailures += 1
+        let wait = min(60, 2 << min(reconnectFailures, 5))
+        status = "No connection. Trying again in \(wait) s…"
+        retryTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000_000)
+            guard let self, !Task.isCancelled else { return }
+            self.retryTask = nil
+            self.reconnect()
+        }
+    }
+
+    /// Reconnects now if the connection is down: the network came back, or
+    /// the app came to the front, so the next tap plays without waiting.
+    func reconnectIfDown() {
+        guard canRetrySignIn, !reconnecting, engine?.isConnected() == false else { return }
+        reconnectFailures = 0
+        reconnect()
     }
 
     private func startEngine(link: String, from ms: Double = 0) {
         loading = true
-        if signedInAs != nil, engine?.isConnected() == false {
-            // The connection died while the app sat idle: sign in, then play.
+        loadingSince = Date()
+        if tapAt == nil { tapAt = Date() }
+        let stillSigningIn = signedInAs == nil && (reconnecting || retryTask != nil)
+        if stillSigningIn || (signedInAs != nil && engine?.isConnected() == false) {
+            // The connection died while the app sat idle, or the app is still
+            // signing in after opening: sign in, then play.
             pendingPlay = (link, ms)
             status = "Reconnecting…"
             reconnect()
@@ -366,6 +494,8 @@ final class AppModel: ObservableObject {
         } catch {
             status = "Couldn't play: \(Self.describe(error))"
             loading = false
+            loadingSince = nil
+            tapAt = nil
             say(status, icon: "exclamationmark.circle")
         }
     }
@@ -409,15 +539,25 @@ final class AppModel: ObservableObject {
             signedInAs = username
             status = "Signed in"
             reconnecting = false
+            usesSavedSignIn = true
+            reconnectFailures = 0
+            retryTask?.cancel()
+            retryTask = nil
             if let pending = pendingPlay {
                 pendingPlay = nil
                 startEngine(link: pending.link, from: pending.ms)
             }
             if let saved = engine?.savedSignIn() { Keychain.save(saved) }
         case .signInFailed(let message):
-            status = "Sign-in failed: \(message)"
             reconnecting = false
-            pendingPlay = nil
+            if canRetrySignIn {
+                // Signed in before, so the sign-in is good: the network is the
+                // problem. Keep the song waiting and try again.
+                scheduleReconnect()
+            } else {
+                status = "Sign-in failed: \(message)"
+                pendingPlay = nil
+            }
         case .loading(let uri):
             self.uri = uri
             status = "Loading…"
@@ -426,14 +566,23 @@ final class AppModel: ObservableObject {
             positionMs = heardNow()
             playing = true
             loading = false
+            loadingSince = nil
+            lastProgress = Date()
+            if let tapAt {
+                // How long the song took to start, for Settings.
+                startTimes = Array((startTimes + [Date().timeIntervalSince(tapAt)]).suffix(10))
+                self.tapAt = nil
+            }
             status = "Playing"
         case .paused(let uri, _):
             self.uri = uri
             positionMs = heardNow()
             playing = false
             loading = false
+            loadingSince = nil
+            tapAt = nil
             status = "Paused"
-            saveSession()
+            savePosition()
         case .position:
             break // the heard position comes from the frames iOS played
         case .track(let uri, let title, let artist, let album, let duration, let cover):
@@ -500,6 +649,7 @@ final class AppModel: ObservableObject {
             var ticks = 0
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 120_000_000)
+                self?.watchForStalls()
                 guard let self, self.playing else { continue }
                 if let at = self.sleepAt, Date() >= at {
                     self.sleepAt = nil
@@ -508,7 +658,7 @@ final class AppModel: ObservableObject {
                 }
                 let now = self.heardNow()
                 ticks += 1
-                if ticks % 40 == 0 { self.saveSession() }
+                if ticks % 40 == 0 { self.savePosition() }
                 self.positionMs = now
             }
         }
@@ -672,38 +822,67 @@ final class AppModel: ObservableObject {
         var positionMs: Double
         var from: String
         var shuffle: Bool
+        /// Newer builds: your queued songs, the source page and its original order.
+        var userQueued: Int?
+        var source: MusicItem?
+        var original: [Track]?
     }
 
     private static let sessionKey = "lastSession"
 
+    /// The whole queue, kept in a file: a long playlist is too big for settings.
+    private static var sessionFile: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Spotifast", isDirectory: true)
+        return dir.appendingPathComponent("queue.json")
+    }
+
     func saveSession() {
         guard queue.indices.contains(index) else { return }
-        let start = max(0, index - 20)
-        let window = Array(queue[start..<min(queue.count, start + 300)])
-        let saved = SavedSession(tracks: window, index: index - start, positionMs: positionMs, from: playingFrom, shuffle: shuffle)
-        if let data = try? JSONEncoder().encode(saved) {
-            UserDefaults.standard.set(data, forKey: Self.sessionKey)
+        let saved = SavedSession(tracks: queue, index: index, positionMs: positionMs, from: playingFrom, shuffle: shuffle,
+                                 userQueued: userQueued, source: playingSource, original: shuffle ? originalOrder : nil)
+        let file = Self.sessionFile
+        // Encoding a few thousand songs takes a moment: do it off the main thread,
+        // one save after another so an older queue never overwrites a newer one.
+        let previous = sessionSave
+        sessionSave = Task.detached(priority: .utility) {
+            await previous?.value
+            if let data = try? JSONEncoder().encode(saved) { try? data.write(to: file, options: .atomic) }
         }
+        savePosition()
+    }
+
+    private var sessionSave: Task<Void, Never>?
+
+    /// Just where the song is: cheap, so it can be saved every few seconds.
+    func savePosition() {
+        UserDefaults.standard.set(positionMs, forKey: "lastPositionMs")
+        UserDefaults.standard.set(currentUri, forKey: "lastPositionUri")
     }
 
     /// Reopening the app shows the last song, paused where it stopped.
     private func restoreSession() {
-        guard let data = UserDefaults.standard.data(forKey: Self.sessionKey),
+        let data = (try? Data(contentsOf: Self.sessionFile)) ?? UserDefaults.standard.data(forKey: Self.sessionKey)
+        guard let data,
               let saved = try? JSONDecoder().decode(SavedSession.self, from: data),
               saved.tracks.indices.contains(saved.index) else { return }
         let track = saved.tracks[saved.index]
         queue = saved.tracks
-        originalOrder = saved.tracks
+        originalOrder = saved.original ?? saved.tracks
         index = saved.index
+        userQueued = min(saved.userQueued ?? 0, max(0, saved.tracks.count - saved.index - 1))
         playingFrom = saved.from
+        playingSource = saved.source
         shuffle = saved.shuffle
         uri = track.uri
         title = track.name
         artist = track.artists
         albumName = track.album
         durationMs = Double(track.durationMs)
-        positionMs = saved.positionMs
-        heardBaseMs = saved.positionMs
+        let defaults = UserDefaults.standard
+        let at = defaults.string(forKey: "lastPositionUri") == track.uri ? defaults.double(forKey: "lastPositionMs") : saved.positionMs
+        positionMs = at
+        heardBaseMs = at
         setCover(track.cover)
         applySpeed(for: track.uri)
         needsLoad = true
@@ -839,6 +1018,7 @@ extension AppModel {
 extension AppModel {
     /// Puts a song first in an empty queue without starting it, ready to play from the app.
     func stageWithoutPlaying(_ track: Track) {
+        userQueued = 0
         queue = [track]
         originalOrder = [track]
         index = 0
@@ -873,12 +1053,14 @@ extension AppModel {
         let fresh = Array(all[sourceCount...])
         sourceCount = all.count
         originalOrder += fresh
-        queue += shuffle ? fresh.shuffled() : fresh
+        queue += shuffle ? Self.spreadByArtist(fresh.shuffled()) : fresh
         preloadNext()
     }
 
     func finishLoading(source: MusicItem) {
-        if playingSource?.id == source.id { expectsMore = false }
+        guard playingSource?.id == source.id, expectsMore else { return }
+        expectsMore = false
+        saveSession()
     }
 }
 
@@ -924,20 +1106,72 @@ extension AppModel {
         center.changeRepeatModeCommand.isEnabled = true
         center.changeRepeatModeCommand.addTarget { [weak self] _ in self?.cycleRepeat(); return .success }
 
-        // The heart on the lock screen and in the car.
-        center.likeCommand.isEnabled = true
-        center.likeCommand.localizedTitle = "Like"
-        center.likeCommand.addTarget { [weak self] _ in
-            guard let self, let api = SpotifyAPI.current, !self.uri.isEmpty else { return .commandFailed }
-            let song = self.uri
-            Task { @MainActor in
-                let was = (try? await api.isLiked(song)) ?? false
-                do {
-                    try await api.setLiked(song, !was)
-                    self.say(was ? "Removed from Liked Songs" : "Liked", icon: was ? "heart.slash" : "heart.fill")
-                } catch { self.say("Couldn't change the like", icon: "exclamationmark.circle") }
+        // No like command: on the iPhone it takes the place of the Previous
+        // button on the lock screen. Liking stays in the app and the menus.
+    }
+}
+
+extension AppModel {
+    /// The phone's network came back or changed (Wi-Fi to cellular, out of a
+    /// tunnel): reconnect at once instead of waiting for the next retry.
+    func watchNetwork() {
+        network.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor in self?.reconnectIfDown() }
+        }
+        network.start(queue: DispatchQueue(label: "network"))
+        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reconnectIfDown() }
+        }
+    }
+
+    /// Music that should be playing but has gone quiet: the sound stopped
+    /// moving for 8 seconds (a stalled download, the audio output stopped by
+    /// iOS), or a song has been loading for 20. Pick it up where it was.
+    func watchForStalls() {
+        let now = Date()
+        guard now.timeIntervalSince(lastRescue) > 20, !reconnecting, retryTask == nil else { return }
+        if playing, !loading {
+            let frames = engine?.playedFrames() ?? 0
+            if frames != lastFrames {
+                lastFrames = frames
+                lastProgress = now
+                return
             }
-            return .success
+            guard now.timeIntervalSince(lastProgress) > 8 else { return }
+        } else if let since = loadingSince {
+            guard now.timeIntervalSince(since) > 20 else { return }
+            if loadRescueUri == currentUri, loadRescues >= 2 {
+                // Tried twice already: this song won't come. Go on.
+                loadRescues = 0
+                loadingSince = nil
+                loading = false
+                say("That song wouldn't load", icon: "exclamationmark.circle")
+                if canNext { next() } else { playing = false }
+                return
+            }
+            if loadRescueUri != currentUri { loadRescueUri = currentUri; loadRescues = 0 }
+            loadRescues += 1
+        } else {
+            return
+        }
+        rescue()
+    }
+
+    private func rescue() {
+        let link = currentUri
+        guard !link.isEmpty else { return }
+        lastRescue = Date()
+        lastProgress = Date()
+        rescues += 1
+        let at = heardNow()
+        if engine?.isConnected() == false {
+            pendingPlay = (link, at)
+            status = "Reconnecting…"
+            reconnect()
+        } else {
+            status = "Picking up where it stopped…"
+            startEngine(link: link, from: at)
         }
     }
 }

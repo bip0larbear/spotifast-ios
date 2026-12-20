@@ -130,19 +130,30 @@ final class SpotifyAuth: ObservableObject {
     }
 
     /// A token for api.spotify.com, refreshed when it ran out.
+    /// One refresh at a time: Spotify replaces the refresh token each time it
+    /// is used, so requests made together must share one refresh, not race.
+    private var refreshing: Task<String, Error>?
+
     func accessToken() async throws -> String {
-        guard var saved = stored else { throw WebError.notConnected }
+        guard let saved = stored else { throw WebError.notConnected }
         if saved.expires > Date() { return saved.access }
-        let reply = try await tokenRequest([
-            "grant_type": "refresh_token",
-            "refresh_token": saved.refresh,
-            "client_id": saved.clientId,
-        ])
-        saved.access = reply.access
-        saved.expires = Date().addingTimeInterval(reply.expiresIn - 30)
-        if let newRefresh = reply.refresh, !newRefresh.isEmpty { saved.refresh = newRefresh }
-        keep(saved)
-        return saved.access
+        if let refreshing { return try await refreshing.value }
+        let task = Task { @MainActor () throws -> String in
+            defer { self.refreshing = nil }
+            guard var current = self.stored else { throw WebError.notConnected }
+            let reply = try await self.tokenRequest([
+                "grant_type": "refresh_token",
+                "refresh_token": current.refresh,
+                "client_id": current.clientId,
+            ])
+            current.access = reply.access
+            current.expires = Date().addingTimeInterval(reply.expiresIn - 30)
+            if let newRefresh = reply.refresh, !newRefresh.isEmpty { current.refresh = newRefresh }
+            self.keep(current)
+            return current.access
+        }
+        refreshing = task
+        return try await task.value
     }
 
     private func keep(_ saved: Stored) {

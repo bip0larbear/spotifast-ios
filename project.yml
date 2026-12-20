@@ -35,8 +35,6 @@ targets:
         INAlternativeAppNames:
           - INAlternativeAppName: Spotifast
             INAlternativeAppNamePronunciationHint: spotifast
-          - INAlternativeAppName: Spoti Fast
-            INAlternativeAppNamePronunciationHint: spot ee fast
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}

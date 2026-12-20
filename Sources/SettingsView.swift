@@ -13,6 +13,8 @@ struct SettingsView: View {
     @AppStorage(HelloLog.countKey) private var count = 0
     @AppStorage(HelloLog.lastKey) private var last = 0.0
     @State private var reach = ""
+    @ObservedObject private var loads = TrackLoads.shared
+    private var appName: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Spotifast" }
 
     var body: some View {
         NavigationStack {
@@ -84,8 +86,14 @@ struct SettingsView: View {
                     }
                     if !reach.isEmpty { Text(reach) }
                 }
+                Section("Developer: reliability") {
+                    LabeledContent("Last songs took to start", value: model.startTimes.isEmpty ? "None yet" :
+                        model.startTimes.suffix(5).map { String(format: "%.1f s", $0) }.joined(separator: ", "))
+                    LabeledContent("Last playlist's first page", value: loads.lastFirstPage.map { String(format: "%.1f s", $0) } ?? "None yet")
+                    LabeledContent("Music picked up after stalling", value: "\(model.rescues) times")
+                }
                 Section("Developer: Siri test") {
-                    Text("Say “Hey Siri, Spotifast hello” (or “Spotifast hello”). Siri should answer without opening this app, even while driving.")
+                    Text("Say “Hey Siri, \(appName) hello”. Start every request with “\(appName)”, for example “\(appName) next song”. Siri should answer without opening this app, even while driving.")
                         .font(.footnote)
                     LabeledContent("Times Siri ran it", value: "\(count)")
                     LabeledContent("Last time", value: last == 0 ? "Never" :

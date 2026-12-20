@@ -22,7 +22,7 @@ struct HelloIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         HelloLog.record()
-        return .result(dialog: "Spotifast hears you. Siri works here.")
+        return .result(dialog: "I hear you. Siri works here.")
     }
 }
 
@@ -40,14 +40,17 @@ struct SpotifastShortcuts: AppShortcutsProvider {
             shortTitle: "Hello",
             systemImageName: "waveform"
         )
-        AppShortcut(intent: PlayPauseIntent(), phrases: ["Play or pause \(.applicationName)", "Pause \(.applicationName)", "Resume \(.applicationName)"], shortTitle: "Play or pause", systemImageName: "playpause.fill")
-        AppShortcut(intent: NextSongIntent(), phrases: ["Next song on \(.applicationName)", "Skip in \(.applicationName)"], shortTitle: "Next song", systemImageName: "forward.fill")
-        AppShortcut(intent: PreviousSongIntent(), phrases: ["Previous song on \(.applicationName)", "Go back in \(.applicationName)"], shortTitle: "Previous song", systemImageName: "backward.fill")
-        AppShortcut(intent: SetSpeedIntent(), phrases: ["Set \(.applicationName) speed", "Change \(.applicationName) speed"], shortTitle: "Set speed", systemImageName: "speedometer")
-        AppShortcut(intent: SetReverbIntent(), phrases: ["Turn \(.applicationName) reverb \(\.$state)", "\(.applicationName) reverb \(\.$state)"], shortTitle: "Reverb", systemImageName: "waveform.path")
-        AppShortcut(intent: SetPresetIntent(), phrases: ["Set \(.applicationName) to \(\.$preset)", "Put \(.applicationName) on \(\.$preset)"], shortTitle: "Speed preset", systemImageName: "dial.medium")
-        AppShortcut(intent: PlaySongNextIntent(), phrases: ["Put \(\.$song) next on \(.applicationName)", "Play \(\.$song) next on \(.applicationName)"], shortTitle: "Play next", systemImageName: "text.line.first.and.arrowtriangle.forward")
-        AppShortcut(intent: QueueSongIntent(), phrases: ["Queue \(\.$song) on \(.applicationName)", "Add \(\.$song) to the queue on \(.applicationName)"], shortTitle: "Add to queue", systemImageName: "text.badge.plus")
-        AppShortcut(intent: PlaySongNowIntent(), phrases: ["Play \(\.$song) on \(.applicationName)"], shortTitle: "Play song", systemImageName: "play.fill")
+        // Each command also starts with the name ("<name> next song"): Siri
+        // sends "Play X on <app>" to its own music handling, and hears
+        // "Spotifast" as Spotify, so the build's own name (repo variable APP_NAME) leads.
+        AppShortcut(intent: PlayPauseIntent(), phrases: ["\(.applicationName) pause", "\(.applicationName) resume", "\(.applicationName) play or pause", "Pause \(.applicationName)", "Resume \(.applicationName)"], shortTitle: "Play or pause", systemImageName: "playpause.fill")
+        AppShortcut(intent: NextSongIntent(), phrases: ["\(.applicationName) next song", "\(.applicationName) skip", "\(.applicationName) next", "Next song on \(.applicationName)", "Skip in \(.applicationName)"], shortTitle: "Next song", systemImageName: "forward.fill")
+        AppShortcut(intent: PreviousSongIntent(), phrases: ["\(.applicationName) previous song", "\(.applicationName) go back", "\(.applicationName) previous", "Previous song on \(.applicationName)"], shortTitle: "Previous song", systemImageName: "backward.fill")
+        AppShortcut(intent: SetSpeedIntent(), phrases: ["\(.applicationName) speed", "\(.applicationName) change speed", "Set \(.applicationName) speed"], shortTitle: "Set speed", systemImageName: "speedometer")
+        AppShortcut(intent: SetReverbIntent(), phrases: ["\(.applicationName) reverb \(\.$state)", "Turn \(.applicationName) reverb \(\.$state)"], shortTitle: "Reverb", systemImageName: "waveform.path")
+        AppShortcut(intent: SetPresetIntent(), phrases: ["\(.applicationName) \(\.$preset)", "\(.applicationName) set \(\.$preset)", "Set \(.applicationName) to \(\.$preset)"], shortTitle: "Speed preset", systemImageName: "dial.medium")
+        AppShortcut(intent: PlaySongNextIntent(), phrases: ["\(.applicationName) play \(\.$song) next", "\(.applicationName) put \(\.$song) next", "Put \(\.$song) next on \(.applicationName)"], shortTitle: "Play next", systemImageName: "text.line.first.and.arrowtriangle.forward")
+        AppShortcut(intent: QueueSongIntent(), phrases: ["\(.applicationName) queue \(\.$song)", "\(.applicationName) add \(\.$song) to the queue", "Queue \(\.$song) on \(.applicationName)"], shortTitle: "Add to queue", systemImageName: "text.badge.plus")
+        AppShortcut(intent: PlaySongNowIntent(), phrases: ["\(.applicationName) play \(\.$song)", "Play \(\.$song) on \(.applicationName)"], shortTitle: "Play song", systemImageName: "play.fill")
     }
 }

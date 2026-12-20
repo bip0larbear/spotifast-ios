@@ -18,8 +18,33 @@ final class SpotifyAPI: ObservableObject {
     }
 
     /// One call to api.spotify.com; throws with Spotify's own reason.
+    /// "Slow down" (429) waits as long as Spotify asks (it did nothing, so
+    /// any request may repeat), and a dropped read is tried again.
     @discardableResult
     private func send(_ method: String, _ path: String, body: [String: Any]? = nil) async throws -> Data {
+        var attempt = 0
+        while true {
+            attempt += 1
+            do {
+                return try await sendOnce(method, path, body: body)
+            } catch let wait as RetryAfter where attempt < 4 {
+                try await Task.sleep(nanoseconds: UInt64(min(10, max(1, wait.seconds)) * 1_000_000_000))
+            } catch let error as URLError where attempt < 3 && method == "GET" && Self.transient(error) {
+                // Only reads: a repeated add could add a song twice.
+                try await Task.sleep(nanoseconds: UInt64(attempt) * 700_000_000)
+            } catch let wait as RetryAfter {
+                throw WebError.failed("Spotify says slow down. Try again in \(Int(wait.seconds)) seconds.")
+            }
+        }
+    }
+
+    private struct RetryAfter: Error { let seconds: Double }
+
+    private static func transient(_ error: URLError) -> Bool {
+        [.timedOut, .networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost, .dnsLookupFailed].contains(error.code)
+    }
+
+    private func sendOnce(_ method: String, _ path: String, body: [String: Any]?) async throws -> Data {
         let token = try await auth.accessToken()
         var request = URLRequest(url: URL(string: "https://api.spotify.com/v1" + path)!)
         request.httpMethod = method
@@ -34,8 +59,8 @@ final class SpotifyAPI: ObservableObject {
         guard (200..<300).contains(status) else {
             let json = Json.parse(data)
             if status == 429 {
-                let wait = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After") ?? "a few"
-                throw WebError.failed("Spotify says slow down. Try again in \(wait) seconds.")
+                let wait = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? 2
+                throw RetryAfter(seconds: wait)
             }
             if status == 401 { throw WebError.failed("Spotify signed the library out. Connect it again in Settings.") }
             let why = (json["error"] as? Json.Dict)?["message"] as? String ?? ""
@@ -192,7 +217,18 @@ extension SpotifyAPI {
                 do {
                     let first = try await self.get(base + "&offset=0")
                     continuation.yield(Self.songs(first, liked: isLiked))
-                    let total = min(first["total"] as? Int ?? 0, 10_000)
+                    guard let total = (first["total"] as? Int).map({ min($0, 10_000) }) else {
+                        // No total in the answer: follow Spotify's own next links instead.
+                        var next = first["next"] as? String
+                        while let link = next, let url = URL(string: link) {
+                            let path = url.path.replacingOccurrences(of: "/v1", with: "") + (url.query.map { "?\($0)" } ?? "")
+                            let page = try await self.get(path)
+                            continuation.yield(Self.songs(page, liked: isLiked))
+                            next = page["next"] as? String
+                        }
+                        continuation.finish()
+                        return
+                    }
                     var offset = size
                     while offset < total {
                         let batch = Array(stride(from: offset, to: min(total, offset + size * 4), by: size))

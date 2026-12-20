@@ -15,8 +15,8 @@ struct Track: Identifiable, Hashable, Codable {
 }
 
 /// Something you can open: a playlist, an album or an artist.
-struct MusicItem: Identifiable, Hashable {
-    enum Kind: String { case playlist, album, artist, liked }
+struct MusicItem: Identifiable, Hashable, Codable {
+    enum Kind: String, Codable { case playlist, album, artist, liked }
     let id: String
     let kind: Kind
     let name: String

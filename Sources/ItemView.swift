@@ -5,12 +5,21 @@ struct ItemView: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var api: SpotifyAPI
+    @ObservedObject private var loads = TrackLoads.shared
     let item: MusicItem
-    @State private var tracks: [Track] = []
-    @State private var loading = true
-    @State private var error: String?
+    /// Albums and artists load here; playlists and Liked Songs through `TrackLoads`.
+    @State private var ownTracks: [Track] = []
+    @State private var ownLoading = true
+    @State private var ownError: String?
     @State private var filter = ""
-    @State private var loadingMore = false
+
+    private var shared: Bool { item.kind == .liked || item.kind == .playlist }
+    private var key: String { TrackLoads.key(item) }
+    private var tracks: [Track] { shared ? (loads.lists[key] ?? []) : ownTracks }
+    private var loading: Bool { shared ? (loads.lists[key] == nil && (loads.loading.contains(key) || loads.errors[key] == nil)) : ownLoading }
+    private var error: String? { shared ? loads.errors[key] : ownError }
+    /// More of this page is still arriving: what you play now grows as it comes.
+    private var loadingMore: Bool { shared && loads.isGrowing(item) }
 
     private var shown: [Track] {
         let q = filter.trimmingCharacters(in: .whitespaces).lowercased()
@@ -41,11 +50,26 @@ struct ItemView: View {
                 .padding(16)
                 if loading {
                     ProgressView().padding(32)
-                } else if let error {
+                } else if let error, tracks.isEmpty {
                     Notice(text: error) { Task { await load() } }
                 } else if tracks.isEmpty {
                     Notice(text: "No songs here.")
                 } else {
+                    if let error {
+                        // Part of the list came; say so, and offer to try again.
+                        Button { Task { await load() } } label: {
+                            Label("Not every song loaded. Tap to try again.", systemImage: "arrow.clockwise")
+                                .font(.footnote).foregroundStyle(theme.dim)
+                        }
+                        .padding(.bottom, 8)
+                        .accessibilityHint(error)
+                    } else if loadingMore {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("\(tracks.count) songs so far…").font(.footnote).foregroundStyle(theme.dim)
+                        }
+                        .padding(.bottom, 8)
+                    }
                     LazyVStack(spacing: 0) {
                         ForEach(Array(shown.enumerated()), id: \.offset) { offset, track in
                             Button { model.play(tracks: shown, start: offset, from: item.name, source: item, more: loadingMore && filter.isEmpty) } label: {
@@ -66,37 +90,17 @@ struct ItemView: View {
     }
 
     private func load() async {
-        error = nil
-        switch item.kind {
-        case .liked, .playlist:
-            let key = "\(item.kind.rawValue)-\(item.id)"
-            let cached = TrackCache.read(key)
-            if let cached { tracks = cached; loading = false } else { loading = true }
-            loadingMore = true
-            var fresh: [Track] = []
-            do {
-                for try await page in api.trackPages(item) {
-                    fresh += page
-                    // Songs loaded after you pressed play join the queue.
-                    model.appendLoaded(fresh, source: item)
-                    if cached == nil { tracks = fresh; loading = false }
-                }
-                tracks = fresh
-                TrackCache.write(key, fresh)
-            } catch {
-                if tracks.isEmpty { self.error = error.localizedDescription }
-            }
-            loadingMore = false
-            loading = false
-            model.finishLoading(source: item)
-        case .album, .artist:
-            loading = true
-            defer { loading = false }
-            do {
-                tracks = item.kind == .album ? try await api.albumTracks(item) : try await api.artistTracks(item.name)
-            } catch {
-                self.error = error.localizedDescription
-            }
+        if shared {
+            loads.load(item, api: api)
+            return
+        }
+        ownLoading = true
+        ownError = nil
+        defer { ownLoading = false }
+        do {
+            ownTracks = item.kind == .album ? try await api.albumTracks(item) : try await api.artistTracks(item.name)
+        } catch {
+            ownError = error.localizedDescription
         }
     }
 }

@@ -1,4 +1,4 @@
-# Handoff: Spotifast for iPhone (state on 19 Dec 2026)
+# Handoff: Spotifast for iPhone (state on 20 Dec 2026, evening)
 
 Read this first, then `docs/IOS_APP_PLAN.md` (a copy of the plan; the live
 copy is `the Spotifast PC folder\contrib\remote\IOS_APP_PLAN.md`,
@@ -19,63 +19,51 @@ so update both when the plan changes).
   (not a git repo). Its source in `src/` is where to look for the library,
   search, lyrics (`lyrics.rs`) and speed logic, and for UX ideas.
 
-## Where each phase stands
+## Where things stand (20 Dec, evening)
 
-| Phase | State |
+| Area | State |
 | --- | --- |
-| 0 Siri test | Built. Siri heard "Spotifast hello" as Spotify. Second name **"Spotifast"** is committed but not pushed; it goes out with the next build. Not yet confirmed in the car. |
-| 1 Rust engine on iPhone | Passed |
-| 2 Sign in from the PC, play a song locked | **Passed on the phone**: signs in, plays, lock screen shows title, artist, cover and time, dragging the bar seeks. The sign-in is kept in the Keychain. The app icon is there. |
-| 3 Car basics (queue, next/previous, cache, preloading, reconnects, exact resume) | Queue, next/previous and preload built with phase 5; reconnects and exact resume not yet |
-| 4 Siri commands (speed, play, pause, skip) | Not started |
-| 5 UI mockup, then Home / Library / Search / Queue / Now Playing with lyrics, playlist editing, smart shuffle | **Built, compiles; needs a phone test** (see "State after the phase 5 build") |
-| 6 Speed panel (slider, presets, reverb, per-song memory), Spotify Connect, polish | Not started |
-| 7 Offline favorites etc. | Later |
+| Sign-in (pairing from the PC), playback, lock screen | Works on the phone |
+| UI: Home / Search / Library, Now Playing, queue, lyrics, themes, speed sheet, EQ | Built; used on the phone |
+| Siri / Shortcuts: play/pause, next, previous, speed, reverb, presets, play/queue a song | Built. Siri hears "Spotifast" as Spotify, so the app is built as **"Spotifast"** (repo variable `APP_NAME`; keep the name out of anything public) and every phrase also starts with the name ("Spotifast next song") |
+| CarPlay / lock screen extras: hold Next/Previous changes speed, rate, shuffle, repeat | Built (`setUpExtraRemoteCommands`), not tried in the car. Which buttons CarPlay really shows is unknown |
+| Reliability batch (branch `fixes`) | Built, see below. **Not tried on the phone yet** |
+| Speed sync with the PC/SpotiPad, Spotify Connect, playlist removal, offline favorites, more themes | Not started |
 
-## Next steps (the owner, 19 Dec: "make it app like… it feels like an OG iOS prototype")
+### The reliability batch (`fixes`, after the review on 20 Dec)
 
-1. **Mockup first.** Show the owner the design and get his OK before building
-   screens. Base it on his quiz answers below: Apple Music style, theme
-   tinted by album art, Home / Search / Library tabs, a mini player bar
-   above the tabs, Now Playing with the cover plus lyrics, and a speed panel
-   with presets and a reverb toggle.
-2. Build the real UI together with the phase 3 queue, so Next/Previous work:
-   - library: Liked Songs at the top, sorted by recently played
-   - search, with tabs for songs, albums, artists and playlists
-   - the queue: a simple drag list, smart shuffle
-   - Now Playing with synced lyrics
-3. Then Siri commands, speed, Spotify Connect and the rest of the plan.
-4. Each step ends with a green build and short install steps for the owner.
-
-## State after the phase 5 build (19 Dec, evening)
-
-Built and compiled green in CI (not yet tried on the phone):
-- Home / Search / Library, mini player, Now Playing (swipe cover to skip,
-  scrubber, shuffle that spreads artists, repeat), queue (drag, delete),
-  synced lyrics from LRCLIB, speed sheet (slider, presets, saved presets,
-  reverb; pitch moves with speed; per-song memory; last speed for others).
-- Theme system: `Sources/Theme.swift`; only Spotify-style exists. Next:
-  Spotifast desktop-style, SoundCloud, iTunes (with Day/Night), then the
-  rest of `docs/mockup-themes*.html`.
-- Library data is the **Web API with its own sign-in** (Settings > Library):
-  PKCE with the owner's own Spotify app, redirect `spotifast://auth`
-  (`SpotifyAuth.swift`, `SpotifyAPI.swift`). Reason: the keymaster token
-  from the librespot session now answers 403 for every scope, and the
-  login5 token gets 429 on api.spotify.com (tested 19 Dec). the owner must add
-  `spotifast://auth` to the redirect URIs of his Spotify app and paste its
-  client ID once. The app owner needs Premium (Spotify's 2026 rules).
-- API shapes follow the 2026 changelog (`/playlists/{id}/items`, `item`,
-  search limit 10, no artist top-tracks); not yet tried with a real login.
-- Not done yet: speed sync with the PC/SpotiPad, Siri speed/play/pause/skip,
-  Spotify Connect, playlist editing, offline favorites, CarPlay.
-- `phase5-ui` branch = same code as `main`.
-
-## New asks (19 Dec, after the mockup)
-
-- Speed sync with the PC Spotifast and SpotiPad: designed in `docs/IOS_APP_PLAN.md`, "Speed sync". PC is the hub; phone polls `/api/speed/get` and pushes `/api/speed/set`. Built in phase 6.
-- Switchable themes (Spotify-style stays one): "Themes" in the plan; mockup in `docs/mockup-themes.html`, waiting for the owner's OK. Build the theme system in phase 5.
-- Approved so far: `docs/mockup.html` (Spotify-style) and `docs/mockup-themes.html` (SoundCloud, iTunes, Media Player styles; Spotifast desktop-style added later).
-- the owner's extra theme picks (iPod, photocopy, red-and-black, Pixel RPG, Lab readout) are in `docs/mockup-themes-2.html`, waiting for his OK. No automatic theme switching and the phone does not follow the PC theme. "COZY" = cozy pastel (mocked up). Light themes get Day / Night versions.
+What was wrong, and what changed:
+1. **Slow playlists:** pages were fetched one at a time and cut at 500 songs
+   (Liked Songs at 200). Now `TrackLoads` (app-wide, not tied to the screen)
+   shows the saved copy at once, loads the first page, then 4 pages at a time;
+   only a complete list is saved (`TrackCache`). Settings > Developer:
+   reliability shows how long the last first page took.
+2. **Playlists not playing fully:** the cut-off above; the WIP version also
+   stopped loading (and saved a cut-short list) when you left the page; the
+   saved queue was a 300-song window. Now loading carries on after you leave,
+   later pages join the queue, and the whole queue is saved in
+   `Application Support/Spotifast/queue.json` (position saved separately).
+3. **Music stopping:** no retry after a failed reconnect (dead zones), no
+   reconnect when the network came back, nothing noticed a stalled download,
+   and the audio engine stopped on route changes (fixed in the WIP). Now:
+   reconnects back off (4 s up to 60 s) and retry at once when the network or
+   the app comes back; a watchdog reloads the song where it was if the sound
+   stops moving for 8 s while playing, or a song loads for 20 s (after two
+   tries it skips). Settings shows how often that happened.
+4. **Queue swipe "added" but not queued:** songs went to the end of the whole
+   playlist, a new playlist wiped them, and shuffle off dropped them. Now
+   there is a "Queued by you" block (`AppModel.userQueued`) right after the
+   current song, as in Spotify: it survives starting a playlist and shuffle,
+   and the queue screen shows it as its own section.
+5. **"Spotify isn't installed":** Siri, not the app (see the Siri row above).
+6. **Songs slow to start:** the app now reconnects when it comes to the front
+   or the network returns, so a tap doesn't wait for a sign-in, and a tap
+   during sign-in plays when it finishes instead of failing. Settings shows
+   the last start times; use them to find the next cause.
+7. Also: the library's token refresh now happens once at a time (parallel
+   page loads could race Spotify's one-use refresh tokens and sign the
+   library out); 429s wait and retry; the lock-screen Like command was
+   removed because it replaces the Previous button on the iPhone.
 
 ## the owner's quiz answers (design)
 
@@ -201,48 +189,36 @@ Built and compiled green in CI (not yet tried on the phone):
   2. Sideloadly → Start.
   3. What to try, and what to report.
 
-## Status at 2026-12-20 ~21:20 UTC (written when the owner stopped the build work)
+## Known bugs and open questions
 
-the owner: "don't even have it build without it checked by the fresh start by Opus."
-A fresh Opus session takes over and should check everything below before
-building or pushing anything further. Nothing else was pushed after this note.
+- Siri: phrases Siri doesn't recognise open the app and leave the "Running
+  your Shortcut" banner up; not diagnosed. "Spotifast speed" asks for a
+  number (a number can't be part of an App Shortcut phrase; presets can).
+- An AVAudioSession media-services reset (rare) needs the whole audio graph
+  rebuilt; `AudioOut` only restarts the engine.
+- A brief Bluetooth drop in the car counts as "headphones unplugged" and
+  pauses, as in Spotify.
 
-### State of branches
-- `main` (a78c07c, pushed, CI green): Siri song intents, reverb makeup gain (+12%
-  ramped), "Save speed for this song", and the **reliability batch**: playlists
-  and Liked Songs load page by page (`SpotifyAPI.trackPages`, first page at once,
-  rest in parallel batches), cached on disk (`TrackCache`), tapping play queues
-  the whole playlist even while loading (`AppModel.appendLoaded`/`expectsMore`),
-  audio engine restarts after route/config changes (`AudioOut.watchEngine`),
-  interruption handling (ignores "was suspended", resumes if the break was
-  under 90 s), a disconnect re-plays the current song at its position.
-  **None of this has been tried on a phone or reviewed.** Treat it as unchecked.
-- `carplay` (3863e8b, pushed, CI green, **WIP, unchecked, not merged**):
-  - hold Next/Previous (seekForward/Backward commands) steps speed ±0.05 every 0.25 s;
-  - CarPlay/lock-screen playback-rate, shuffle, repeat and like commands;
-  - album title shows "· reverb" when reverb is on;
-  - `.github/workflows/build.yml` step that renames the app from the repo variable
-    `APP_NAME` (set on GitHub to "Spotifast", private to this private repo;
-    unset in any public copy it stays Spotifast).
-  Not verified on a phone. Whether CarPlay actually shows each button, versus
-  only the lock screen, is unknown.
-- Uncommitted work: none (other than untracked `.impeccable/` dirs, intentionally not committed).
+## Queued requests, in priority order
 
-### Known bugs (from the owner, not yet fixed or fixed-but-unverified)
-1. Uncached playlists ("all", "small") load very slowly. (Paged loading + cache is on `main`, unverified.)
-2. Playing an uncached playlist refused to play the whole playlist; he was stuck on Liked Songs. (Queue-while-loading is on `main`, unverified.)
-3. Music stops on its own during normal use. (Engine restart + interruption changes on `main`, unverified; other suspects: `finishWhenHeard` end-of-track logic, session `Disconnected` watcher, background suspension, network switches.)
-4. **Queue swipe**: fully swiping a row shows "Added to queue" but the song is not queued. Not looked at yet. The toast must only show after the add really happens. See `TrackRow` in `Components.swift` and `AppModel.addToQueue`; possibly the empty-queue case or the `swipeUntil` guard.
-5. The "Spotify isn't installed" message. Not from the app: no such string in the code. It is Siri saying it when a phrase is heard as "Spotify" (Siri keeps hearing "Spotifast" as Spotify). The Spotifast name (on `carplay`) is the intended fix. Ask the owner where he sees it if it persists.
-6. Siri: unrecognised phrases open the app and leave the "Running your Shortcut" banner up; not diagnosed. The speed intent asks for a number.
+1. the owner tries the `fixes` build: long playlists (play, leave the page, check
+   the queue), swipe to queue then play another playlist, a drive with dead
+   zones, and the numbers in Settings > Developer: reliability.
+2. Three-subagent review (the owner said yes, after the fixes): a gym user on one
+   big playlist, a heavy Spotify user living in library/queue, and a casual
+   listener each walk the code screen by screen against Spotify and list what
+   is missing or broken. Report the combined list to the owner **before**
+   building from it. They read code only.
+3. CarPlay: tell the owner which controls CarPlay really shows versus only the
+   lock screen.
+4. Later: themes with special layouts (Media Player, iPod, Pixel RPG, Lab readout,
+   cozy pastel), artist top songs, stats, device control, Spotify Connect,
+   playlist song removal, offline favourites, PC speed sync (only if the owner says).
 
-### Queued requests, in priority order
-1. Reliability pass (items above) plus a stability pass on start, skip, queue, background and network switches. Tell the owner what was broken and fixed.
-2. Three-subagent review (the owner said yes, after the fixes): a gym user on one big playlist, a heavy Spotify user living in library/queue, and a casual listener each walk the code screen by screen against Spotify, list what is missing or broken. Report the combined list to the owner **before** building from it. They read code only; they cannot run the app.
-3. Private name (done on `carplay` via `APP_NAME`; needs checking and merge). The private name stays out of anything public.
-4. CarPlay: hold Next/Previous changes speed, plus fuller Now Playing controls (speed, reverb, presets, like, shuffle, repeat). Built on `carplay`; unverified. Tell the owner which controls CarPlay really shows versus only the lock screen.
-5. Siri song requests: "Put X next on Spotifast/Spotifast", "Queue X", "Play X" are on `main`. Speed and reverb options only work in a Shortcut.
-6. Later: themes with special layouts, artist top songs, stats, device control, offline favourites, PC speed sync (only if the owner says).
+## Rules still in force
 
-### Rules still in force
-Push only CI-green, checked batches. Never log the pairing key. Don't restart the PC app without asking. Don't message other sessions.
+- the owner, 20 Dec: nothing builds unless it was checked first. Push only
+  CI-green, checked batches; work on a branch, merge to `main` when green.
+- Never log the pairing key. Don't restart the PC app without asking.
+- Don't message other sessions. One session per checkout: two sessions in
+  this folder on 20 Dec switched branches under each other.

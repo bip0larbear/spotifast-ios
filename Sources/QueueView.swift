@@ -17,17 +17,30 @@ struct QueueView: View {
                             row(model.queue[model.index], at: model.index)
                         }
                     }
-                    Section("Next up") {
-                        ForEach(Array(model.queue.enumerated()).filter { $0.offset > model.index }, id: \.offset) { pair in
+                    let yours = model.index + 1
+                    let rest = yours + model.userQueued
+                    if model.userQueued > 0 {
+                        Section("Queued by you") {
+                            ForEach(Array(model.queue.enumerated()).filter { $0.offset >= yours && $0.offset < rest }, id: \.offset) { pair in
+                                row(pair.element, at: pair.offset)
+                            }
+                            .onMove { from, to in
+                                model.moveQueue(from: IndexSet(from.map { $0 + yours }), to: to + yours)
+                            }
+                            .onDelete { offsets in
+                                model.removeFromQueue(at: IndexSet(offsets.map { $0 + yours }))
+                            }
+                        }
+                    }
+                    Section(model.playingFrom.isEmpty ? "Next up" : "Next from \(model.playingFrom)") {
+                        ForEach(Array(model.queue.enumerated()).filter { $0.offset >= rest }, id: \.offset) { pair in
                             row(pair.element, at: pair.offset)
                         }
                         .onMove { from, to in
-                            let base = model.index + 1
-                            model.moveQueue(from: IndexSet(from.map { $0 + base }), to: to + base)
+                            model.moveQueue(from: IndexSet(from.map { $0 + rest }), to: to + rest)
                         }
                         .onDelete { offsets in
-                            let base = model.index + 1
-                            model.removeFromQueue(at: IndexSet(offsets.map { $0 + base }))
+                            model.removeFromQueue(at: IndexSet(offsets.map { $0 + rest }))
                         }
                     }
                 }
