@@ -28,7 +28,4 @@ $ipaPath = Join-Path $out 'Spotifast.ipa'
 Set-Clipboard -Value $ipaPath
 Start-Process (Join-Path $env:LOCALAPPDATA 'Sideloadly\sideloadly.exe')
 Start-Process explorer.exe "/select,`"$ipaPath`""
-Write-Host ''
-Write-Host 'Sideloadly is open and the file is selected in Explorer.'
-Write-Host 'Drag Spotifast.ipa onto Sideloadly (its path is also on your clipboard), then press Start.'
-Start-Sleep -Seconds 6
+# The window closes by itself here: drag Spotifast.ipa from Explorer onto Sideloadly, then press Start.
