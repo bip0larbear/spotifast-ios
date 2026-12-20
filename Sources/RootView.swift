@@ -114,13 +114,15 @@ struct MiniPlayer: View {
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(offSpeed ? theme.switchOn : Color.white.opacity(0.18), in: Capsule())
                     .foregroundStyle(offSpeed ? Color.black : Color.white)
+                    .hitTarget()
             }
             .buttonStyle(.plain)
             Button { model.togglePause() } label: {
                 Group {
                     if model.loading { ProgressView().tint(.white) } else { Image(systemName: model.playing ? "pause.fill" : "play.fill").font(.title3) }
                 }
-                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
@@ -165,7 +167,7 @@ struct AddToPlaylistSheet: View {
 
     var body: some View {
         NavigationStack {
-            List(library.playlists) { item in
+            List(library.editablePlaylists) { item in
                 Button {
                     Task {
                         do {
@@ -186,7 +188,7 @@ struct AddToPlaylistSheet: View {
             .navigationTitle("Add to playlist")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cancel") { dismiss() } } }
-            .overlay { if library.playlists.isEmpty { Text("No playlists loaded").foregroundStyle(theme.dim) } }
+            .overlay { if library.editablePlaylists.isEmpty { Text("No playlists you can add to").foregroundStyle(theme.dim) } }
         }
         .presentationDetents([.medium, .large])
     }

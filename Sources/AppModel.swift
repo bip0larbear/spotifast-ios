@@ -303,7 +303,7 @@ final class AppModel: ObservableObject {
         preloadNext()
     }
 
-    func cycleRepeat() { repeatMode = (repeatMode + 1) % 3 }
+    func cycleRepeat() { repeatMode = (repeatMode + 1) % 3; updateLockScreen() }
 
     /// Stops the music after `minutes`, or when the song ends. Nil cancels.
     func setSleep(minutes: Int?, atEndOfSong: Bool = false) {
@@ -337,6 +337,7 @@ final class AppModel: ObservableObject {
         }
         saveSession()
         preloadNext()
+        updateLockScreen()
     }
 
     func next() {
@@ -356,8 +357,9 @@ final class AppModel: ObservableObject {
             seek(toMs: 0)
         } else {
             index -= 1
-            // The song left behind now sits between this one and your queued songs.
-            userQueued = 0
+            // Move the song left behind after your queued songs, so they still come next.
+            let left = queue.remove(at: index + 1)
+            queue.insert(left, at: min(queue.count, index + 1 + userQueued))
             playCurrent()
         }
     }
@@ -908,14 +910,14 @@ final class AppModel: ObservableObject {
     private func setCover(_ link: String?) {
         coverUrl = link
         artwork = nil
-        tint = nil
-        guard let link, let url = URL(string: link) else { return }
+        guard let link, URL(string: link) != nil else { tint = nil; return }
         Task { [weak self] in
-            guard let reply = try? await URLSession.shared.data(from: url),
-                  let image = UIImage(data: reply.0) else { return }
+            // Shared with the covers on screen, so it is usually already there.
+            guard let image = await CoverCache.image(link, pixels: 768) else { return }
             guard let self, self.coverUrl == link else { return }
             self.artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
-            self.tint = image.averageColor.map { Color(uiColor: $0.darkened()) }
+            let color = image.averageColor.map { Color(uiColor: $0.darkened()) }
+            withAnimation(.easeInOut(duration: 0.6)) { self.tint = color }
             self.updateLockScreen()
         }
     }
@@ -933,6 +935,9 @@ final class AppModel: ObservableObject {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         let center = MPRemoteCommandCenter.shared()
         center.nextTrackCommand.isEnabled = canNext
+        // Tell the lock screen and CarPlay which modes are on.
+        center.changeShuffleModeCommand.currentShuffleType = shuffle ? .items : .off
+        center.changeRepeatModeCommand.currentRepeatType = repeatMode == 1 ? .all : (repeatMode == 2 ? .one : .off)
     }
 
     /// The song name with its speed beside it, like the old web player: "Phlegm · 0.85×".
@@ -1053,7 +1058,16 @@ extension AppModel {
         let fresh = Array(all[sourceCount...])
         sourceCount = all.count
         originalOrder += fresh
-        queue += shuffle ? Self.spreadByArtist(fresh.shuffled()) : fresh
+        if shuffle {
+            // Mix the new songs in with every song still to come, not just at the end,
+            // so a shuffled big playlist doesn't start with only its first page.
+            // The very next song and your queued songs stay where they are.
+            let keep = min(queue.count, index + 2 + userQueued)
+            let rest = Array(queue[keep...]) + fresh
+            queue = Array(queue[..<keep]) + Self.spreadByArtist(rest.shuffled())
+        } else {
+            queue += fresh
+        }
         preloadNext()
     }
 
@@ -1102,9 +1116,24 @@ extension AppModel {
         }
 
         center.changeShuffleModeCommand.isEnabled = true
-        center.changeShuffleModeCommand.addTarget { [weak self] _ in self?.toggleShuffle(); return .success }
+        center.changeShuffleModeCommand.addTarget { [weak self] event in
+            guard let self else { return .commandFailed }
+            let wanted = (event as? MPChangeShuffleModeCommandEvent).map { $0.shuffleType != .off } ?? !self.shuffle
+            if wanted != self.shuffle { self.toggleShuffle() }
+            self.updateLockScreen()
+            return .success
+        }
         center.changeRepeatModeCommand.isEnabled = true
-        center.changeRepeatModeCommand.addTarget { [weak self] _ in self?.cycleRepeat(); return .success }
+        center.changeRepeatModeCommand.addTarget { [weak self] event in
+            guard let self else { return .commandFailed }
+            if let type = (event as? MPChangeRepeatModeCommandEvent)?.repeatType {
+                self.repeatMode = type == .all ? 1 : (type == .one ? 2 : 0)
+            } else {
+                self.cycleRepeat()
+            }
+            self.updateLockScreen()
+            return .success
+        }
 
         // No like command: on the iPhone it takes the place of the Previous
         // button on the lock screen. Liking stays in the app and the menus.

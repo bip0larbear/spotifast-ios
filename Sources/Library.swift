@@ -12,6 +12,13 @@ final class Library: ObservableObject {
     @Published var loading = false
     @Published var error: String?
     @Published var userName = ""
+    var userId = ""
+
+    /// Playlists you can add songs to: your own and collaborative ones.
+    /// Lists saved by an older build don't know their owner, so they stay in.
+    var editablePlaylists: [MusicItem] {
+        playlists.filter { $0.ownerId == nil || userId.isEmpty || $0.ownerId == userId || $0.collaborative == true }
+    }
 
     static weak var current: Library?
 
@@ -32,7 +39,7 @@ final class Library: ObservableObject {
             async let played = api.recentlyPlayed()
             playlists = try await lists
             recent = (try? await played) ?? []
-            if userName.isEmpty { userName = (try? await api.me()) ?? "" }
+            if userId.isEmpty, let me = try? await api.meWithId() { userName = me.name; userId = me.id }
             error = nil
             loadedFor = Date()
         } catch {

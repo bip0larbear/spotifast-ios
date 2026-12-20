@@ -100,8 +100,9 @@ struct NowPlayingView: View {
                 Image(systemName: liked == true ? "heart.fill" : "heart")
                     .font(.title2)
                     .foregroundStyle(liked == true ? theme.switchOn : .white)
+                    .opacity(liked == nil ? 0.5 : 1)
+                    .hitTarget()
             }
-            .disabled(liked == nil)
         }
         .padding(.horizontal, 24).padding(.top, 18)
         .task(id: model.uri) { await loadLike() }
@@ -155,7 +156,18 @@ struct NowPlayingView: View {
     }
 
     private func toggleLike() async {
-        guard let was = liked else { return }
+        guard auth.connected else {
+            Haptics.warning()
+            model.say("Connect your library in Settings to like songs", icon: "exclamationmark.circle")
+            return
+        }
+        // The check may have failed on a weak signal: ask again, then toggle.
+        if liked == nil { await loadLike() }
+        guard let was = liked else {
+            Haptics.warning()
+            model.say("Couldn't reach Spotify. Try again in a moment.", icon: "wifi.exclamationmark")
+            return
+        }
         liked = !was
         Haptics.success()
         model.say(was ? "Removed from Liked Songs" : "Added to Liked Songs", icon: was ? "heart.slash" : "heart.fill")
@@ -169,10 +181,10 @@ struct NowPlayingView: View {
     private var controls: some View {
         HStack {
             Button { model.toggleShuffle() } label: {
-                Image(systemName: "shuffle").foregroundStyle(model.shuffle ? theme.switchOn : .white)
+                Image(systemName: "shuffle").foregroundStyle(model.shuffle ? theme.switchOn : .white).hitTarget()
             }
             Spacer()
-            Button { model.previous() } label: { Image(systemName: "backward.fill").font(.title) }
+            Button { model.previous() } label: { Image(systemName: "backward.fill").font(.title).hitTarget(56) }
             Spacer()
             Button { model.togglePause() } label: {
                 Group { if model.loading { ProgressView().tint(.black).scaleEffect(1.3) } else { Image(systemName: model.playing ? "pause.fill" : "play.fill") } }
@@ -182,11 +194,11 @@ struct NowPlayingView: View {
                     .background(.white, in: Circle())
             }
             Spacer()
-            Button { model.next() } label: { Image(systemName: "forward.fill").font(.title) }
+            Button { model.next() } label: { Image(systemName: "forward.fill").font(.title).hitTarget(56) }
                 .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)
             Spacer()
             Button { model.cycleRepeat() } label: {
-                Image(systemName: model.repeatMode == 2 ? "repeat.1" : "repeat").foregroundStyle(model.repeatMode == 0 ? .white : theme.switchOn)
+                Image(systemName: model.repeatMode == 2 ? "repeat.1" : "repeat").foregroundStyle(model.repeatMode == 0 ? .white : theme.switchOn).hitTarget()
             }
         }
         .font(.title3)
@@ -205,13 +217,14 @@ struct NowPlayingView: View {
                 .padding(.vertical, 6).padding(.horizontal, 11)
                 .background(abs(model.speed - 1) > 0.001 ? theme.switchOn : Color.white.opacity(0.15), in: Capsule())
                 .foregroundStyle(abs(model.speed - 1) > 0.001 ? Color.black : Color.white)
+                .hitTarget()
             }
             Spacer()
             if let track = currentTrack, let id = track.uri.split(separator: ":").last, let url = URL(string: "https://open.spotify.com/track/" + id) {
-                ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.title3) }
-                    .padding(.trailing, 14)
+                ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.title3).hitTarget() }
+                    .padding(.trailing, 6)
             }
-            Button { showQueue = true } label: { Image(systemName: "list.bullet").font(.title3) }
+            Button { showQueue = true } label: { Image(systemName: "list.bullet").font(.title3).hitTarget() }
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 24).padding(.top, 18)

@@ -61,6 +61,7 @@ struct SearchView: View {
                         case "Songs":
                             ForEach(results.tracks) { track in
                                 Button {
+                                    rememberTyped()
                                     model.play(tracks: results.tracks, start: results.tracks.firstIndex(of: track) ?? 0, from: "Search")
                                 } label: {
                                     TrackRow(track: track).padding(.horizontal, 16).padding(.vertical, 6)
@@ -79,7 +80,7 @@ struct SearchView: View {
             .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "What do you want to play?")
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .onSubmit(of: .search) { Task { await run() } }
+            .onSubmit(of: .search) { Task { await run(save: true) } }
             .task(id: text) {
                 // Search as you type, after a short pause.
                 try? await Task.sleep(nanoseconds: 450_000_000)
@@ -104,7 +105,15 @@ struct SearchView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .simultaneousGesture(TapGesture().onEnded { rememberTyped() })
         }
+    }
+
+    /// A search is kept in Recent searches only once you press Search or open
+    /// a result, so half-typed words don't fill the list.
+    private func rememberTyped() {
+        let query = text.trimmingCharacters(in: .whitespaces)
+        if !query.isEmpty { remember(query) }
     }
 
     private func remember(_ query: String) {
@@ -113,7 +122,7 @@ struct SearchView: View {
         recentRaw = list.prefix(10).joined(separator: "\n")
     }
 
-    private func run() async {
+    private func run(save: Bool = false) async {
         let query = text.trimmingCharacters(in: .whitespaces)
         guard auth.connected, !query.isEmpty else { return }
         searching = true
@@ -122,7 +131,7 @@ struct SearchView: View {
             let found = try await api.search(query)
             if query == text.trimmingCharacters(in: .whitespaces) {
                 results = found
-                if !found.isEmpty { remember(query) }
+                if save, !found.isEmpty { remember(query) }
                 error = nil
             }
         } catch {

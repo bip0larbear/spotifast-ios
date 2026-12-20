@@ -1,27 +1,108 @@
+import ImageIO
 import SwiftUI
 
-/// A cover picture from a web address, with a gray tile while it loads.
+/// Cover pictures, kept in memory (shrunk to the size shown) and on disk
+/// (URLCache), so lists don't flicker or download the same picture again.
+@MainActor
+enum CoverCache {
+    private static let memory: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 80 * 1024 * 1024
+        return cache
+    }()
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.urlCache = URLCache(memoryCapacity: 16 * 1024 * 1024, diskCapacity: 300 * 1024 * 1024)
+        config.requestCachePolicy = .returnCacheDataElseLoad
+        return URLSession(configuration: config)
+    }()
+    private static var running: [String: Task<UIImage?, Never>] = [:]
+
+    private static func key(_ url: String, _ pixels: Int) -> String { "\(url)#\(pixels)" }
+
+    static func cached(_ url: String, pixels: Int) -> UIImage? {
+        memory.object(forKey: key(url, pixels) as NSString)
+    }
+
+    static func image(_ url: String, pixels: Int) async -> UIImage? {
+        let k = key(url, pixels)
+        if let hit = memory.object(forKey: k as NSString) { return hit }
+        if let task = running[k] { return await task.value }
+        let task = Task<UIImage?, Never> {
+            guard let link = URL(string: url),
+                  let reply = try? await session.data(from: link) else { return nil }
+            let data = reply.0
+            return await Task.detached(priority: .userInitiated) { shrink(data, pixels: pixels) }.value
+        }
+        running[k] = task
+        let image = await task.value
+        running[k] = nil
+        if let image {
+            memory.setObject(image, forKey: k as NSString, cost: Int(image.size.width * image.size.height * image.scale * image.scale * 4))
+        }
+        return image
+    }
+
+    /// Decodes at the size it is shown instead of Spotify's full 640 pixels.
+    nonisolated private static func shrink(_ data: Data, pixels: Int) -> UIImage? {
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, options) else { return UIImage(data: data) }
+        let thumb: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(64, pixels),
+        ]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, thumb as CFDictionary) else { return UIImage(data: data) }
+        return UIImage(cgImage: cg)
+    }
+}
+
+/// A cover picture from a web address, with a gray tile while it loads,
+/// then a quick fade in.
 struct Cover: View {
     @Environment(\.theme) private var theme
+    @Environment(\.displayScale) private var displayScale
     let url: String?
     var radius: CGFloat?
+    @State private var image: UIImage?
+    @State private var shownFor: String?
 
     var body: some View {
-        ZStack {
-            theme.tile
-            if let url, let link = URL(string: url) {
-                AsyncImage(url: link) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFill()
-                    } else {
-                        Color.clear
+        GeometryReader { geo in
+            let pixels = Self.bucket(max(geo.size.width, geo.size.height) * displayScale)
+            ZStack {
+                theme.tile
+                if let url {
+                    if let image, shownFor == url {
+                        Image(uiImage: image).resizable().scaledToFill()
+                            .frame(width: geo.size.width, height: geo.size.height)
+                            .transition(.opacity)
                     }
+                    Color.clear
+                        .task(id: "\(url)#\(pixels)") { await load(url, pixels: pixels) }
+                } else {
+                    Image(systemName: "music.note").foregroundStyle(theme.dim)
                 }
-            } else {
-                Image(systemName: "music.note").foregroundStyle(theme.dim)
             }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
         .clipShape(RoundedRectangle(cornerRadius: radius ?? theme.tileRadius, style: .continuous))
+    }
+
+    /// A few fixed sizes, so a picture shown at nearly the same size is reused.
+    private static func bucket(_ pixels: CGFloat) -> Int {
+        for size in [96, 192, 384, 768] where CGFloat(size) >= pixels { return size }
+        return 1024
+    }
+
+    private func load(_ url: String, pixels: Int) async {
+        if let hit = CoverCache.cached(url, pixels: pixels) {
+            image = hit; shownFor = url
+            return
+        }
+        guard let loaded = await CoverCache.image(url, pixels: pixels), !Task.isCancelled else { return }
+        withAnimation(.easeOut(duration: 0.2)) { image = loaded; shownFor = url }
     }
 }
 
@@ -112,6 +193,8 @@ struct TrackRow: View {
     @EnvironmentObject private var auth: SpotifyAuth
     let track: Track
     var showCover = true
+    /// Off in the queue screen, whose own swipe removes songs.
+    var swipes = true
     @State private var slide: CGFloat = 0
     @State private var armed = false
 
@@ -129,8 +212,10 @@ struct TrackRow: View {
             .simultaneousGesture(
                 DragGesture(minimumDistance: 24)
                     .onChanged { value in
-                        guard abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
-                        model.swipeUntil = .distantFuture
+                        guard swipes, abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
+                        // Renewed while the finger moves, so a swipe that is cancelled
+                        // (the list scrolls, a menu opens) can't block taps for good.
+                        model.swipeUntil = Date().addingTimeInterval(1.5)
                         slide = max(-140, min(value.translation.width, 140))
                         let nowArmed = abs(slide) >= reach
                         if nowArmed != armed {
@@ -139,6 +224,7 @@ struct TrackRow: View {
                         }
                     }
                     .onEnded { _ in
+                        guard swipes else { return }
                         let result = slide
                         model.swipeUntil = Date().addingTimeInterval(0.4)
                         withAnimation(.spring(duration: 0.28)) { slide = 0 }
@@ -219,6 +305,13 @@ struct TrackRow: View {
         ShareLink(item: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? ""))!) {
             Label("Share", systemImage: "square.and.arrow.up")
         }
+    }
+}
+
+extension View {
+    /// At least `size` points to tap, however small the icon looks (Apple's 44 pt minimum).
+    func hitTarget(_ size: CGFloat = 44) -> some View {
+        frame(minWidth: size, minHeight: size).contentShape(Rectangle())
     }
 }
 

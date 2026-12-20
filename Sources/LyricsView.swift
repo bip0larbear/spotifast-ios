@@ -41,12 +41,17 @@ final class LyricsStore: ObservableObject {
     func load(model: AppModel) async {
         let uri = model.uri
         guard !uri.isEmpty, uri != loadedFor else { return }
-        // The song's details arrive a moment after its link.
-        try? await Task.sleep(nanoseconds: 400_000_000)
-        guard uri == model.uri, !model.title.isEmpty else { return }
-        loadedFor = uri
+        // Show "loading" at once, not the old song's lyrics or "No lyrics found".
         loading = true
         lines = []
+        // The song's details arrive a moment after its link: wait up to 3 seconds.
+        for _ in 0..<12 {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            if Task.isCancelled || uri != model.uri { return }
+            if !model.title.isEmpty { break }
+        }
+        guard uri == model.uri, !model.title.isEmpty else { loading = false; return }
+        loadedFor = uri
         synced = false
         source = ""
         defer { loading = false }

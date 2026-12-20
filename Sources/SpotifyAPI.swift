@@ -88,7 +88,7 @@ final class SpotifyAPI: ObservableObject {
     }
 
     func myPlaylists() async throws -> [MusicItem] {
-        try await pages("/me/playlists?limit=50", pages: 4).compactMap(Json.playlist)
+        try await pages("/me/playlists?limit=50", pages: 40).compactMap(Json.playlist)
     }
 
     func likedSongs(pages count: Int = 4) async throws -> [Track] {
@@ -135,8 +135,19 @@ final class SpotifyAPI: ObservableObject {
     }
 
     func me() async throws -> String {
+        try await meWithId().name
+    }
+
+    /// Your name and Spotify user id (the id decides which playlists you can add to).
+    func meWithId() async throws -> (name: String, id: String) {
         let json = try await get("/me")
-        return (json["display_name"] as? String) ?? (json["id"] as? String) ?? ""
+        let id = (json["id"] as? String) ?? ""
+        return ((json["display_name"] as? String) ?? id, id)
+    }
+
+    /// An artist's picture, for pages opened from a song.
+    func artistInfo(id: String) async throws -> MusicItem? {
+        Json.artist(try await get("/artists/\(id)"))
     }
 }
 
@@ -186,15 +197,29 @@ extension SpotifyAPI {
 extension SpotifyAPI {
     /// Albums you saved, newest first.
     func savedAlbums() async throws -> [MusicItem] {
-        let entries = try await pages("/me/albums?limit=50", pages: 4)
+        let entries = try await pages("/me/albums?limit=50", pages: 40)
         return entries.compactMap { Json.album($0["album"] as? Json.Dict ?? $0) }
     }
 
     /// Artists you follow.
     func followedArtists() async throws -> [MusicItem] {
-        let json = try await get("/me/following?type=artist&limit=50")
-        let block = json["artists"] as? Json.Dict ?? [:]
-        return Json.dicts(block["items"]).compactMap(Json.artist)
+        // This list pages by an `after` cursor, not by offset.
+        var all: [MusicItem] = []
+        var path: String? = "/me/following?type=artist&limit=50"
+        var left = 40
+        while let current = path, left > 0 {
+            let json = try await get(current)
+            let block = json["artists"] as? Json.Dict ?? [:]
+            all += Json.dicts(block["items"]).compactMap(Json.artist)
+            left -= 1
+            if let after = (block["cursors"] as? Json.Dict)?["after"] as? String, !after.isEmpty,
+               let next = block["next"] as? String, !next.isEmpty {
+                path = "/me/following?type=artist&limit=50&after=\(after)"
+            } else {
+                path = nil
+            }
+        }
+        return all
     }
 }
 

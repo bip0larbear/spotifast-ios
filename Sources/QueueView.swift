@@ -4,6 +4,7 @@ struct QueueView: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var model: AppModel
+    @State private var confirmClear = false
 
     var body: some View {
         NavigationStack {
@@ -52,15 +53,21 @@ struct QueueView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { EditButton() }
-                ToolbarItem(placement: .bottomBar) { Button("Clear upcoming", role: .destructive) { model.clearUpcoming() } }
+                ToolbarItem(placement: .bottomBar) { Button("Clear upcoming", role: .destructive) { confirmClear = true }.disabled(model.index + 1 >= model.queue.count) }
                 ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } }
+            }
+        }
+        .confirmationDialog("Remove every song after this one?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Clear \(max(0, model.queue.count - model.index - 1)) songs", role: .destructive) {
+                Haptics.thump()
+                model.clearUpcoming()
             }
         }
         .presentationDetents([.large])
     }
 
     private func row(_ track: Track, at offset: Int) -> some View {
-        Button { model.jump(to: offset) } label: { TrackRow(track: track) }
+        Button { model.jump(to: offset) } label: { TrackRow(track: track, swipes: false) }
             .buttonStyle(.plain)
             .listRowBackground(theme.background)
     }

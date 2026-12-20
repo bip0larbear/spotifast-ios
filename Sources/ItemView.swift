@@ -12,6 +12,8 @@ struct ItemView: View {
     @State private var ownLoading = true
     @State private var ownError: String?
     @State private var filter = ""
+    /// The artist's picture, fetched when the page was opened from a song.
+    @State private var artistCover: String?
 
     private var shared: Bool { item.kind == .liked || item.kind == .playlist }
     private var key: String { TrackLoads.key(item) }
@@ -30,7 +32,7 @@ struct ItemView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                ItemCover(item: item, radius: item.kind == .artist ? 1000 : 6)
+                ItemCover(item: headerItem, radius: item.kind == .artist ? 1000 : 6)
                     .frame(width: 220, height: 220)
                     .padding(.top, 8)
                 Text(item.name).font(.title2.weight(.bold)).multilineTextAlignment(.center).padding(.top, 14).padding(.horizontal, 24)
@@ -71,8 +73,10 @@ struct ItemView: View {
                         .padding(.bottom, 8)
                     }
                     LazyVStack(spacing: 0) {
-                        ForEach(Array(shown.enumerated()), id: \.offset) { offset, track in
-                            Button { model.play(tracks: shown, start: offset, from: item.name, source: item, more: loadingMore && filter.isEmpty) } label: {
+                        // Keyed by song (and which copy of it), so filtering doesn't move a
+                        // row's swipe or menu onto another song.
+                        ForEach(Self.keyed(shown), id: \.key) { offset, track, _ in
+                            Button { model.play(tracks: shown, start: offset, shuffled: model.shuffle, from: item.name, source: item, more: loadingMore && filter.isEmpty) } label: {
                                 TrackRow(track: track, showCover: item.kind != .album)
                                     .padding(.horizontal, 16).padding(.vertical, 6)
                             }
@@ -89,7 +93,24 @@ struct ItemView: View {
         .searchable(text: $filter, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Find in \(item.kind == .album ? "album" : "playlist")")
     }
 
+    private var headerItem: MusicItem {
+        guard item.cover == nil, let artistCover else { return item }
+        return MusicItem(id: item.id, kind: item.kind, name: item.name, subtitle: item.subtitle, cover: artistCover)
+    }
+
+    private static func keyed(_ list: [Track]) -> [(offset: Int, track: Track, key: String)] {
+        var seen: [String: Int] = [:]
+        return list.enumerated().map { offset, track in
+            let n = seen[track.uri, default: 0]
+            seen[track.uri] = n + 1
+            return (offset, track, "\(track.uri)#\(n)")
+        }
+    }
+
     private func load() async {
+        if item.kind == .artist, item.cover == nil, artistCover == nil {
+            artistCover = (try? await api.artistInfo(id: item.id))?.cover
+        }
         if shared {
             loads.load(item, api: api)
             return
