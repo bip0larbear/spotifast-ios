@@ -70,13 +70,13 @@ struct SettingsView: View {
                     }
                     .disabled(model.busy || pairLink.isEmpty)
                 }
-                Section("Play a song link") {
+                Section("Developer: play a song link") {
                     TextField("Spotify song link", text: $songLink)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     Button("Play") { model.play(link: songLink); dismiss() }
                         .disabled(model.signedInAs == nil || songLink.isEmpty)
                 }
-                Section("Engine") {
+                Section("Developer: engine") {
                     Text(coreInfo()).font(.footnote)
                     Button("Test the connection to Spotify") {
                         reach = "Checking…"
@@ -84,7 +84,7 @@ struct SettingsView: View {
                     }
                     if !reach.isEmpty { Text(reach) }
                 }
-                Section("Siri test") {
+                Section("Developer: Siri test") {
                     Text("Say “Hey Siri, Spotifast hello” (or “Spotifast hello”). Siri should answer without opening this app, even while driving.")
                         .font(.footnote)
                     LabeledContent("Times Siri ran it", value: "\(count)")

@@ -40,5 +40,9 @@ struct SpotifastShortcuts: AppShortcutsProvider {
             shortTitle: "Hello",
             systemImageName: "waveform"
         )
+        AppShortcut(intent: PlayPauseIntent(), phrases: ["Play or pause \(.applicationName)", "Pause \(.applicationName)", "Resume \(.applicationName)"], shortTitle: "Play or pause", systemImageName: "playpause.fill")
+        AppShortcut(intent: NextSongIntent(), phrases: ["Next song on \(.applicationName)", "Skip in \(.applicationName)"], shortTitle: "Next song", systemImageName: "forward.fill")
+        AppShortcut(intent: PreviousSongIntent(), phrases: ["Previous song on \(.applicationName)", "Go back in \(.applicationName)"], shortTitle: "Previous song", systemImageName: "backward.fill")
+        AppShortcut(intent: SetSpeedIntent(), phrases: ["Set \(.applicationName) speed", "Change \(.applicationName) speed"], shortTitle: "Set speed", systemImageName: "speedometer")
     }
 }

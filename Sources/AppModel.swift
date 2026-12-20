@@ -111,7 +111,11 @@ final class AppModel: ObservableObject {
     private static let lastSpeedKey = "lastSpeed"
     private static let presetsKey = "customPresets"
 
+    /// Siri and Shortcuts reach the running app through this.
+    static weak var current: AppModel?
+
     init() {
+        Self.current = self
         events.model = self
         loadSpeedMemory()
         do {

@@ -207,6 +207,10 @@ struct NowPlayingView: View {
                 .foregroundStyle(abs(model.speed - 1) > 0.001 ? Color.black : Color.white)
             }
             Spacer()
+            if let track = currentTrack, let id = track.uri.split(separator: ":").last, let url = URL(string: "https://open.spotify.com/track/" + id) {
+                ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.title3) }
+                    .padding(.trailing, 14)
+            }
             Button { showQueue = true } label: { Image(systemName: "list.bullet").font(.title3) }
         }
         .buttonStyle(.plain)
