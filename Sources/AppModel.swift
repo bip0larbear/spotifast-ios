@@ -1113,7 +1113,7 @@ extension AppModel {
                     // and on skip, pause or the app opening or closing.
                     let started = Date()
                     var restOnStop = false
-                    func step() {
+                    @MainActor func step() {
                         let next = (min(2, max(0.25, self.speed + delta)) * 100).rounded() / 100
                         guard Date().timeIntervalSince(started) < 10, next != self.speed else { self.stopHold(); return }
                         self.setSpeed(next)
