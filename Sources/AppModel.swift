@@ -341,6 +341,7 @@ final class AppModel: ObservableObject {
     }
 
     func next() {
+        stopHold()
         if index + 1 < queue.count {
             index += 1
             if userQueued > 0 { userQueued -= 1 }
@@ -353,6 +354,7 @@ final class AppModel: ObservableObject {
     }
 
     func previous() {
+        stopHold()
         if positionMs > 3000 || index == 0 {
             seek(toMs: 0)
         } else {
@@ -507,6 +509,7 @@ final class AppModel: ObservableObject {
     }
 
     func togglePause() {
+        stopHold()
         if playing { pause() } else { resume() }
     }
 
@@ -1080,19 +1083,38 @@ extension AppModel {
 
 extension AppModel {
     /// Lock screen, headphones and CarPlay's standard Now Playing screen.
+    /// Ends a hold-to-change-speed.
+    func stopHold() {
+        holdTimer?.invalidate()
+        holdTimer = nil
+    }
+
     /// Tap keeps skipping; hold on next/previous (the seek commands) changes the speed.
     func setUpExtraRemoteCommands() {
         let center = MPRemoteCommandCenter.shared()
+        // Closing Control Center or the lock screen, or the app going to or coming
+        // back from the background, ends a hold. (Skip and pause end it too.)
+        for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willEnterForegroundNotification,
+                     UIApplication.didBecomeActiveNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.stopHold() }
+            }
+        }
 
         func holdSpeed(_ delta: Double) -> (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus {
             return { [weak self] event in
                 guard let self, let e = event as? MPSeekCommandEvent else { return .commandFailed }
-                self.holdTimer?.invalidate()
+                self.stopHold()
                 if e.type == .beginSeeking {
+                    // iOS doesn't always send "let go" (for example when its Now Playing
+                    // screen closes mid-hold), so the hold also stops on its own after
+                    // 3 seconds, at the end of the range, and on any other command.
+                    let started = Date()
                     self.holdTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
                         MainActor.assumeIsolated {
                             guard let self else { return }
                             let next = (min(2, max(0.25, self.speed + delta)) * 100).rounded() / 100
+                            guard Date().timeIntervalSince(started) < 3, next != self.speed else { self.stopHold(); return }
                             self.setSpeed(next)
                             self.say(String(format: "Speed %.2f×", next), icon: "speedometer")
                         }
