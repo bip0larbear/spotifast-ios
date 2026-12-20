@@ -83,7 +83,8 @@ final class AppModel: ObservableObject {
     var hasTrack: Bool { !uri.isEmpty }
     var canNext: Bool { index + 1 < queue.count || (repeatAll && !queue.isEmpty) }
     var canPrevious: Bool { hasTrack }
-    var presets: [SpeedPreset] { SpeedPreset.builtIn + customPresets }
+    @Published var presetList: [SpeedPreset] = SpeedPreset.builtIn
+    var presets: [SpeedPreset] { presetList }
 
     private let events = EngineEvents()
     private let audio = AudioOut()
@@ -522,20 +523,34 @@ final class AppModel: ObservableObject {
         setSpeed(preset.speed, reverb: preset.reverb)
     }
 
+    private func savePresets() {
+        if let data = try? JSONEncoder().encode(presetList) { UserDefaults.standard.set(data, forKey: "presetOrder") }
+    }
+
     func saveCurrentAsPreset(named name: String) {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty, !presets.contains(where: { $0.name == clean }) else { return }
-        customPresets.append(SpeedPreset(name: clean, speed: speed, reverb: reverb))
-        if let data = try? JSONEncoder().encode(customPresets) {
-            UserDefaults.standard.set(data, forKey: Self.presetsKey)
-        }
+        guard !clean.isEmpty, !presetList.contains(where: { $0.name == clean }) else { return }
+        presetList.append(SpeedPreset(name: clean, speed: speed, reverb: reverb))
+        savePresets()
+        say("Saved preset \(clean)", icon: "checkmark.circle")
     }
 
     func deleteCustomPreset(_ preset: SpeedPreset) {
-        customPresets.removeAll { $0 == preset }
-        if let data = try? JSONEncoder().encode(customPresets) {
-            UserDefaults.standard.set(data, forKey: Self.presetsKey)
-        }
+        guard !SpeedPreset.builtIn.contains(preset) else { return }
+        presetList.removeAll { $0 == preset }
+        savePresets()
+    }
+
+    func movePreset(from: IndexSet, to: Int) {
+        presetList.move(fromOffsets: from, toOffset: to)
+        savePresets()
+        Haptics.tick()
+    }
+
+    /// A preset by name, ignoring case and spaces, for Siri.
+    func preset(named name: String) -> SpeedPreset? {
+        let wanted = name.lowercased().filter { $0.isLetter || $0.isNumber }
+        return presetList.first { $0.name.lowercased().filter { $0.isLetter || $0.isNumber } == wanted }
     }
 
     /// A song set once keeps its speed; any other song uses the last speed picked.
@@ -559,6 +574,11 @@ final class AppModel: ObservableObject {
         if let data = defaults.data(forKey: Self.presetsKey),
            let saved = try? JSONDecoder().decode([SpeedPreset].self, from: data) {
             customPresets = saved
+        }
+        if let data = defaults.data(forKey: "presetOrder"), let saved = try? JSONDecoder().decode([SpeedPreset].self, from: data), !saved.isEmpty {
+            presetList = saved
+        } else {
+            presetList = SpeedPreset.builtIn + customPresets
         }
         speed = defaults.object(forKey: Self.lastSpeedKey) as? Double ?? 1.0
         reverb = defaults.bool(forKey: Self.lastSpeedKey + "Reverb")

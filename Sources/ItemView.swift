@@ -55,6 +55,7 @@ struct ItemView: View {
                         }
                     }
                 }
+                if item.kind == .artist { DiscographyView(artistId: item.id) }
             }
         }
         .background(theme.background)
@@ -77,5 +78,65 @@ struct ItemView: View {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+}
+
+/// An artist's releases, narrowed by kind, like the PC app's discography.
+struct DiscographyView: View {
+    @Environment(\.theme) private var theme
+    @EnvironmentObject private var api: SpotifyAPI
+    let artistId: String
+    @State private var kind = "Albums"
+    @State private var albums: [MusicItem] = []
+    @State private var loading = true
+    @State private var error: String?
+
+    private static let groups = ["Albums": "album", "Singles & EPs": "single", "Compilations": "compilation", "Appears on": "appears_on"]
+    private static let order = ["Albums", "Singles & EPs", "Compilations", "Appears on"]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Discography").font(.title3.weight(.bold)).padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 8)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Self.order, id: \.self) { name in
+                        Chip(title: name, on: kind == name) { kind = name }
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            if loading {
+                ProgressView().frame(maxWidth: .infinity).padding(24)
+            } else if let error {
+                Notice(text: error) { Task { await load() } }
+            } else if albums.isEmpty {
+                Notice(text: "Nothing here.")
+            } else {
+                ForEach(albums) { album in
+                    NavigationLink(value: album) {
+                        HStack(spacing: 14) {
+                            ItemCover(item: album, radius: 4).frame(width: 56, height: 56)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(album.name).font(.body.weight(.semibold)).lineLimit(1)
+                                Text(album.subtitle).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressRowStyle())
+                }
+            }
+        }
+        .task(id: kind) { await load() }
+    }
+
+    private func load() async {
+        loading = true
+        error = nil
+        do { albums = try await api.artistAlbums(id: artistId, groups: Self.groups[kind] ?? "album") }
+        catch { self.error = error.localizedDescription; albums = [] }
+        loading = false
     }
 }

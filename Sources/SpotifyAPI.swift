@@ -169,3 +169,10 @@ extension SpotifyAPI {
         return Json.dicts(block["items"]).compactMap(Json.artist)
     }
 }
+
+extension SpotifyAPI {
+    /// An artist's releases. `groups` is Spotify's include_groups, such as "album" or "single,compilation".
+    func artistAlbums(id: String, groups: String) async throws -> [MusicItem] {
+        try await pages("/artists/\(id)/albums?include_groups=\(groups)&limit=50", pages: 2).compactMap(Json.album)
+    }
+}

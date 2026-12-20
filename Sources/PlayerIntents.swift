@@ -65,3 +65,75 @@ struct SetSpeedIntent: AppIntent {
         }
     }
 }
+
+enum OnOff: String, AppEnum {
+    case on, off
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "On or off"
+    static let caseDisplayRepresentations: [OnOff: DisplayRepresentation] = [.on: "on", .off: "off"]
+}
+
+struct SetReverbIntent: AppIntent {
+    static let title: LocalizedStringResource = "Turn reverb on or off"
+    static let description = IntentDescription("Turns the reverb effect on or off.")
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Reverb")
+    var state: OnOff
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        withPlayer { [state] model in
+            model.setReverb(state == .on)
+            return state == .on ? "Reverb on." : "Reverb off."
+        }
+    }
+}
+
+enum BuiltInPreset: String, AppEnum {
+    case slowedReverb, normal, nightcore
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Speed preset"
+    static let caseDisplayRepresentations: [BuiltInPreset: DisplayRepresentation] = [
+        .slowedReverb: "slowed and reverb", .normal: "normal", .nightcore: "nightcore",
+    ]
+    var name: String {
+        switch self {
+        case .slowedReverb: "Slowed + reverb"
+        case .normal: "Normal"
+        case .nightcore: "Nightcore"
+        }
+    }
+}
+
+struct SetPresetIntent: AppIntent {
+    static let title: LocalizedStringResource = "Use a speed preset"
+    static let description = IntentDescription("Applies Slowed + reverb, Normal or Nightcore.")
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Preset")
+    var preset: BuiltInPreset
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        withPlayer { [preset] model in
+            guard let found = model.preset(named: preset.name) else { return "I couldn't find that preset." }
+            model.apply(found)
+            return "\(found.name)."
+        }
+    }
+}
+
+/// For presets you saved yourself: type its name in the Shortcuts app.
+struct SetPresetByNameIntent: AppIntent {
+    static let title: LocalizedStringResource = "Use a saved speed preset"
+    static let description = IntentDescription("Applies a speed preset by its name.")
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Preset name")
+    var name: String
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        withPlayer { [name] model in
+            guard let found = model.preset(named: name) else { return "I couldn't find a preset called \(name)." }
+            model.apply(found)
+            return "\(found.name)."
+        }
+    }
+}

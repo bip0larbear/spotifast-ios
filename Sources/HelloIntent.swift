@@ -44,5 +44,7 @@ struct SpotifastShortcuts: AppShortcutsProvider {
         AppShortcut(intent: NextSongIntent(), phrases: ["Next song on \(.applicationName)", "Skip in \(.applicationName)"], shortTitle: "Next song", systemImageName: "forward.fill")
         AppShortcut(intent: PreviousSongIntent(), phrases: ["Previous song on \(.applicationName)", "Go back in \(.applicationName)"], shortTitle: "Previous song", systemImageName: "backward.fill")
         AppShortcut(intent: SetSpeedIntent(), phrases: ["Set \(.applicationName) speed", "Change \(.applicationName) speed"], shortTitle: "Set speed", systemImageName: "speedometer")
+        AppShortcut(intent: SetReverbIntent(), phrases: ["Turn \(.applicationName) reverb \(\.$state)", "\(.applicationName) reverb \(\.$state)"], shortTitle: "Reverb", systemImageName: "waveform.path")
+        AppShortcut(intent: SetPresetIntent(), phrases: ["Set \(.applicationName) to \(\.$preset)", "Put \(.applicationName) on \(\.$preset)"], shortTitle: "Speed preset", systemImageName: "dial.medium")
     }
 }

@@ -38,11 +38,12 @@ struct SpeedSheet: View {
                         }
                         .foregroundStyle(theme.text)
                         .swipeActions {
-                            if model.customPresets.contains(preset) {
+                            if !SpeedPreset.builtIn.contains(preset) {
                                 Button("Delete", role: .destructive) { model.deleteCustomPreset(preset) }
                             }
                         }
                     }
+                    .onMove { model.movePreset(from: $0, to: $1) }
                     Button("Save as preset…") { newName = ""; naming = true }
                         .foregroundStyle(theme.link)
                 } footer: {
@@ -52,15 +53,18 @@ struct SpeedSheet: View {
                     Toggle("Reverb", isOn: Binding(get: { model.reverb }, set: { model.setReverb($0) }))
                         .tint(theme.switchOn)
                 } footer: {
-                    Text(model.title.isEmpty ? "Songs you change keep their speed. Other songs use the last speed you picked."
-                         : "\(model.title) keeps this speed. Other songs use the last speed you picked.")
+                    Text(model.title.isEmpty ? "One speed for every song. Turn on per-song speed in Settings to change that."
+                         : "Applies to every song. Turn on per-song speed in Settings to let \(model.title) keep its own.")
                 }
             }
             .scrollContentBackground(.hidden)
             .background(Color(red: 0.11, green: 0.11, blue: 0.118))
             .navigationTitle("Playback speed")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.fontWeight(.semibold) } }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { EditButton() }
+                ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.fontWeight(.semibold) }
+            }
             .alert("Save as preset", isPresented: $naming) {
                 TextField("Name", text: $newName)
                 Button("Save") { model.saveCurrentAsPreset(named: newName) }
