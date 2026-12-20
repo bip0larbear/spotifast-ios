@@ -14,63 +14,73 @@ final class LyricsStore: ObservableObject {
     @Published var loading = false
     private var loadedFor = ""
 
+    private static var cache: [String: Fetched] = [:]
+
+    struct Fetched {
+        var lines: [LyricLine]
+        var synced: Bool
+    }
+
     func load(model: AppModel) async {
         let uri = model.uri
         guard !uri.isEmpty, uri != loadedFor else { return }
         // The song's details arrive a moment after its link.
         try? await Task.sleep(nanoseconds: 400_000_000)
-        let title = model.title, artist = model.artist, album = model.albumName
-        let seconds = Int((model.durationMs / 1000).rounded())
-        guard !title.isEmpty else { return }
+        guard uri == model.uri, !model.title.isEmpty else { return }
+        let query = LyricsLookup.Query(title: model.title, artist: model.artist, album: model.albumName, durationMs: model.durationMs)
         loadedFor = uri
         loading = true
         lines = []
+        synced = false
         defer { loading = false }
-        var parts = URLComponents(string: "https://lrclib.net/api/get")!
-        parts.queryItems = [
-            URLQueryItem(name: "track_name", value: title),
-            URLQueryItem(name: "artist_name", value: artist.components(separatedBy: ", ").first ?? artist),
-            URLQueryItem(name: "album_name", value: album),
-            URLQueryItem(name: "duration", value: String(seconds)),
-        ]
-        guard let url = parts.url else { return }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 12
-        request.setValue("Spotifast iPhone", forHTTPHeaderField: "User-Agent")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200,
-              uri == model.uri else { return }
-        let json = Json.parse(data)
-        if let text = json["syncedLyrics"] as? String, !text.isEmpty {
-            lines = Self.parseSynced(text)
-            synced = true
-        } else if let text = json["plainLyrics"] as? String, !text.isEmpty {
+        let key = "\(query.title)|\(query.artist)|\(Int(query.durationMs / 1000))"
+        if let hit = Self.cache[key] {
+            lines = hit.lines; synced = hit.synced
+            return
+        }
+        guard let record = await LyricsLookup.find(query), uri == model.uri else {
+            // A failed lookup is tried again next time the screen opens.
+            if uri == model.uri { loadedFor = "" }
+            return
+        }
+        if let text = record.synced, case let parsed = Self.parseSynced(text), !parsed.isEmpty {
+            lines = parsed; synced = true
+        } else if let text = record.plain {
             lines = text.split(separator: "\n", omittingEmptySubsequences: false).enumerated().map {
-                LyricLine(id: $0.offset, ms: nil, text: String($0.element))
+                LyricLine(id: $0.offset, ms: nil, text: String($0.element).trimmingCharacters(in: .whitespaces))
             }
             synced = false
         }
+        Self.cache[key] = Fetched(lines: lines, synced: synced)
     }
 
-    /// "[01:23.45] words" lines.
+    /// "[01:23.45] words" lines. A line may carry several stamps; the result is in time order.
     static func parseSynced(_ text: String) -> [LyricLine] {
-        var out: [LyricLine] = []
-        for raw in text.split(separator: "\n") {
-            guard raw.hasPrefix("["), let close = raw.firstIndex(of: "]") else { continue }
-            let stamp = raw[raw.index(after: raw.startIndex)..<close]
-            let pieces = stamp.split(separator: ":")
-            guard pieces.count == 2, let minutes = Double(pieces[0]), let seconds = Double(pieces[1]) else { continue }
-            let words = raw[raw.index(after: close)...].trimmingCharacters(in: .whitespaces)
-            out.append(LyricLine(id: out.count, ms: (minutes * 60 + seconds) * 1000, text: words))
+        var timed: [(Double, String)] = []
+        for raw in text.split(whereSeparator: \.isNewline) {
+            var rest = Substring(raw).drop(while: { $0 == " " || $0 == "\t" })
+            var stamps: [Double] = []
+            while rest.hasPrefix("["), let close = rest.firstIndex(of: "]") {
+                let inner = rest[rest.index(after: rest.startIndex)..<close]
+                let pieces = inner.split(separator: ":", maxSplits: 1)
+                guard pieces.count == 2, let minutes = Double(pieces[0]),
+                      let seconds = Double(pieces[1].replacingOccurrences(of: ":", with: ".")) else { break }
+                stamps.append((minutes * 60 + seconds) * 1000)
+                rest = rest[rest.index(after: close)...]
+            }
+            guard !stamps.isEmpty else { continue }
+            let words = rest.trimmingCharacters(in: .whitespaces)
+            for stamp in stamps { timed.append((stamp, words)) }
         }
-        return out
+        timed.sort { $0.0 < $1.0 }
+        return timed.enumerated().map { LyricLine(id: $0.offset, ms: $0.element.0, text: $0.element.1) }
     }
 
     /// The line being sung at `ms`.
     func current(at ms: Double) -> Int? {
         guard synced else { return nil }
         var found: Int?
-        for line in lines { if let t = line.ms, t <= ms + 100 { found = line.id } else { break } }
+        for line in lines { if let t = line.ms, t <= ms { found = line.id } else { break } }
         return found
     }
 }
