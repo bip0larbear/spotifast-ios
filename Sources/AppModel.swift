@@ -947,9 +947,9 @@ final class AppModel: ObservableObject {
     /// The song name with its speed beside it, like the old web player: "Phlegm · 0.85×".
     private var lockTitle: String {
         let name = title.isEmpty ? "Spotifast" : title
-        guard abs(speed - 1) > 0.001 else { return name }
+        guard abs(speed - 1) > 0.001 || reverb else { return name }
         let number = String(format: "%.2f", speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression)
-        return "\(name) · \(number)×"
+        return "\(name) · \(number)×" + (reverb ? " + reverb" : "")
     }
 
     static func describe(_ error: Error) -> String {
@@ -1084,6 +1084,30 @@ extension AppModel {
 
 extension AppModel {
     /// Lock screen, headphones and CarPlay's standard Now Playing screen.
+    /// Hold Next / Previous: the next or previous speed preset in your order
+    /// (speed and reverb together), stopping at the ends of the list.
+    func stepPreset(forward: Bool) {
+        let list = presets
+        guard !list.isEmpty else { return }
+        let target: SpeedPreset
+        if let at = list.firstIndex(where: { abs($0.speed - speed) < 0.001 && $0.reverb == reverb }) {
+            let next = forward ? at + 1 : at - 1
+            guard list.indices.contains(next) else {
+                say(forward ? "Last preset" : "First preset", icon: "speedometer")
+                return
+            }
+            target = list[next]
+        } else {
+            // Not on a preset: go to the nearest one faster (Next) or slower (Previous).
+            let faster = list.filter { $0.speed > speed + 0.001 }.min { $0.speed < $1.speed }
+            let slower = list.filter { $0.speed < speed - 0.001 }.max { $0.speed < $1.speed }
+            guard let pick = forward ? faster : slower else { return }
+            target = pick
+        }
+        apply(target)
+        say("\(target.name) · \(String(format: "%g", target.speed))×", icon: "speedometer")
+    }
+
     /// Ends a hold-to-change-speed.
     func stopHold() {
         holdTimer?.invalidate()
@@ -1107,16 +1131,12 @@ extension AppModel {
                 guard let self, let e = event as? MPSeekCommandEvent else { return .commandFailed }
                 self.stopHold()
                 if e.type == .beginSeeking {
-                    // One hold = one 0.05 step, however long it lasts. Car stereos send
-                    // "pressed" and "let go" late, so anything timed overshoots. A second
-                    // "pressed" within 0.8 s is the same hold arriving twice, and is ignored.
+                    // One hold = one preset, however long it lasts (car stereos send
+                    // "pressed" and "let go" late). A second "pressed" within 0.8 s is
+                    // the same hold arriving twice, and is ignored.
                     guard Date().timeIntervalSince(self.holdStarted) > 0.8 else { return .success }
                     self.holdStarted = Date()
-                    let next = (min(2, max(0.25, self.speed + delta)) * 100).rounded() / 100
-                    if next != self.speed {
-                        self.setSpeed(next)
-                        self.say(String(format: "Speed %.2f×", next), icon: "speedometer")
-                    }
+                    self.stepPreset(forward: delta > 0)
                 }
                 return .success
             }
