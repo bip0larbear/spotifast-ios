@@ -120,6 +120,7 @@ final class AppModel: ObservableObject {
     private var endWait: Task<Void, Never>?
     private var needsLoad = false
     private var interruptedAt = Date.distantPast
+    var holdTimer: Timer?
 
     private static let songSpeedsKey = "songSpeeds"
     private static let lastSpeedKey = "lastSpeed"
@@ -722,6 +723,7 @@ final class AppModel: ObservableObject {
         }
         center.previousTrackCommand.addTarget { [weak self] _ in self?.previous(); return .success }
         center.nextTrackCommand.addTarget { [weak self] _ in self?.next(); return .success }
+        setUpExtraRemoteCommands()
     }
 
     private func setCover(_ link: String?) {
@@ -743,7 +745,7 @@ final class AppModel: ObservableObject {
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: lockTitle,
             MPMediaItemPropertyArtist: artist,
-            MPMediaItemPropertyAlbumTitle: albumName,
+            MPMediaItemPropertyAlbumTitle: reverb ? "\(albumName) · reverb" : albumName,
             MPMediaItemPropertyPlaybackDuration: durationMs / 1000,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: positionMs / 1000,
             MPNowPlayingInfoPropertyPlaybackRate: playing ? speed : 0.0,
@@ -877,5 +879,65 @@ extension AppModel {
 
     func finishLoading(source: MusicItem) {
         if playingSource?.id == source.id { expectsMore = false }
+    }
+}
+
+extension AppModel {
+    /// Lock screen, headphones and CarPlay's standard Now Playing screen.
+    /// Tap keeps skipping; hold on next/previous (the seek commands) changes the speed.
+    func setUpExtraRemoteCommands() {
+        let center = MPRemoteCommandCenter.shared()
+
+        func holdSpeed(_ delta: Double) -> (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus {
+            return { [weak self] event in
+                guard let self, let e = event as? MPSeekCommandEvent else { return .commandFailed }
+                self.holdTimer?.invalidate()
+                if e.type == .beginSeeking {
+                    self.holdTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+                        MainActor.assumeIsolated {
+                            guard let self else { return }
+                            let next = (min(2, max(0.25, self.speed + delta)) * 100).rounded() / 100
+                            self.setSpeed(next)
+                            self.say(String(format: "Speed %.2f×", next), icon: "speedometer")
+                        }
+                    }
+                }
+                return .success
+            }
+        }
+        center.seekForwardCommand.isEnabled = true
+        center.seekBackwardCommand.isEnabled = true
+        center.seekForwardCommand.addTarget(handler: holdSpeed(0.05))
+        center.seekBackwardCommand.addTarget(handler: holdSpeed(-0.05))
+
+        // CarPlay shows a speed button when this is on.
+        center.changePlaybackRateCommand.isEnabled = true
+        center.changePlaybackRateCommand.supportedPlaybackRates = [0.5, 0.75, 0.85, 1, 1.1, 1.25, 1.5, 2]
+        center.changePlaybackRateCommand.addTarget { [weak self] event in
+            guard let self, let e = event as? MPChangePlaybackRateCommandEvent else { return .commandFailed }
+            self.setSpeed(Double(e.playbackRate))
+            return .success
+        }
+
+        center.changeShuffleModeCommand.isEnabled = true
+        center.changeShuffleModeCommand.addTarget { [weak self] _ in self?.toggleShuffle(); return .success }
+        center.changeRepeatModeCommand.isEnabled = true
+        center.changeRepeatModeCommand.addTarget { [weak self] _ in self?.cycleRepeat(); return .success }
+
+        // The heart on the lock screen and in the car.
+        center.likeCommand.isEnabled = true
+        center.likeCommand.localizedTitle = "Like"
+        center.likeCommand.addTarget { [weak self] _ in
+            guard let self, let api = SpotifyAPI.current, !self.uri.isEmpty else { return .commandFailed }
+            let song = self.uri
+            Task { @MainActor in
+                let was = (try? await api.isLiked(song)) ?? false
+                do {
+                    try await api.setLiked(song, !was)
+                    self.say(was ? "Removed from Liked Songs" : "Liked", icon: was ? "heart.slash" : "heart.fill")
+                } catch { self.say("Couldn't change the like", icon: "exclamationmark.circle") }
+            }
+            return .success
+        }
     }
 }
