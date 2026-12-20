@@ -66,6 +66,8 @@ final class AppModel: ObservableObject {
     @Published var playingFrom = ""
     @Published var toast: String?
     @Published var toastIcon: String?
+    /// The playlist, album or artist the queue came from, so its name can open it.
+    @Published var playingSource: MusicItem?
     @Published var eqGains: [Double] = Array(repeating: 0, count: 10)
     /// A song was asked for and has not started making sound yet.
     @Published var loading = false
@@ -165,7 +167,8 @@ final class AppModel: ObservableObject {
 
     /// Plays `tracks` from `start`. With `shuffled`, the rest are mixed so
     /// songs by one artist don't come together.
-    func play(tracks: [Track], start: Int = 0, shuffled: Bool = false, from name: String = "") {
+    func play(tracks: [Track], start: Int = 0, shuffled: Bool = false, from name: String = "", source: MusicItem? = nil) {
+        playingSource = source
         guard tracks.indices.contains(start), Date() >= swipeUntil else { return }
         originalOrder = tracks
         playingFrom = name

@@ -180,46 +180,50 @@ struct LyricsView: View {
     }
 }
 
-struct LineMidKey: PreferenceKey {
+struct LineHeightKey: PreferenceKey {
     static var defaultValue: [Int: CGFloat] = [:]
     static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
         value.merge(nextValue()) { _, new in new }
     }
 }
 
-/// Synced lyrics that glide: the line being sung eases to a fixed spot and
-/// the others slide along with it, like Spotify. Drag to look around; it
-/// glides back a few seconds after you let go.
+/// Synced lyrics that glide, like Spotify: every line has the same size and
+/// weight, the sung line is only brighter, and one eased scroll keeps it at a
+/// fixed spot. The scroll never goes backward unless the song was sought back.
+/// Drag to look around; it returns by itself.
 struct GlideLyrics: View {
     @ObservedObject var lyrics: LyricsStore
     @ObservedObject var clock: PlaybackClock
     var fontSize: CGFloat
     var spacing: CGFloat
-    /// How far down the view the current line's middle rests (0 to 1).
+    /// How far down the view the sung line's top rests (0 to 1).
     var anchor: CGFloat
     var interactive = true
     var onTap: ((LyricLine) -> Void)?
 
-    @State private var mids: [Int: CGFloat] = [:]
+    @State private var heights: [Int: CGFloat] = [:]
+    /// The line the scroll is on. Only moves forward, except for a real seek.
+    @State private var focus = 0
+    @State private var backCheck: Task<Void, Never>?
     @State private var manual: CGFloat = 0
     @State private var manualBase: CGFloat = 0
     @State private var settle: Task<Void, Never>?
 
+    private let lift = Animation.easeInOut(duration: 0.4)
+
     var body: some View {
         let now = lyrics.current(at: clock.ms)
         GeometryReader { geo in
-            let focus = now ?? 0
-            let rest = geo.size.height * anchor - (mids[focus] ?? 0)
             VStack(alignment: .leading, spacing: spacing) {
                 ForEach(lyrics.lines) { line in
                     Text(line.text.isEmpty ? "♪" : line.text)
                         .font(.system(size: fontSize, weight: .bold))
                         .fixedSize(horizontal: false, vertical: true)
-                        .foregroundStyle(.white.opacity(line.id == now ? 1 : 0.45))
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .opacity(line.id == focus ? 1 : 0.4)
                         .background(
                             GeometryReader { proxy in
-                                Color.clear.preference(key: LineMidKey.self, value: [line.id: proxy.frame(in: .named("lyricsContent")).midY])
+                                Color.clear.preference(key: LineHeightKey.self, value: [line.id: proxy.size.height])
                             }
                         )
                         .onTapGesture {
@@ -231,10 +235,10 @@ struct GlideLyrics: View {
             }
             .padding(.horizontal, interactive ? 24 : 0)
             .frame(width: geo.size.width, alignment: .topLeading)
-            .coordinateSpace(name: "lyricsContent")
-            .onPreferenceChange(LineMidKey.self) { mids = $0 }
-            .offset(y: rest + manual)
-            .animation(.easeInOut(duration: 0.65), value: now)
+            .onPreferenceChange(LineHeightKey.self) { heights = $0 }
+            .offset(y: geo.size.height * anchor - top(of: focus) + manual)
+            .animation(lift, value: focus)
+            .animation(lift, value: manual)
             .gesture(drag, including: interactive ? .all : .none)
         }
         .clipped()
@@ -255,13 +259,41 @@ struct GlideLyrics: View {
                 .padding(.bottom, 12)
             }
         }
+        .onAppear { focus = now ?? 0 }
+        .onChange(of: now) { _, new in follow(new) }
+        .onChange(of: lyrics.lines.count) { _, _ in focus = now ?? 0 }
+    }
+
+    /// Where a line starts, counted from the top of the list.
+    private func top(of line: Int) -> CGFloat {
+        var y: CGFloat = 0
+        for index in 0..<max(0, line) { y += (heights[index] ?? fontSize * 1.3) + spacing }
+        return y
+    }
+
+    /// Moves the scroll forward at once. A step back has to hold for a moment
+    /// first, so a glitch in the position can't send the list upward and back.
+    private func follow(_ new: Int?) {
+        guard let new else { return }
+        backCheck?.cancel()
+        if new >= focus {
+            focus = new
+            return
+        }
+        backCheck = Task {
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            guard !Task.isCancelled, let again = lyrics.current(at: clock.ms), again < focus else { return }
+            focus = again
+        }
     }
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 6)
             .onChanged { value in
                 settle?.cancel()
-                manual = manualBase + value.translation.height
+                var transaction = Transaction(animation: nil)
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { manual = manualBase + value.translation.height }
             }
             .onEnded { _ in
                 manualBase = manual
@@ -274,7 +306,8 @@ struct GlideLyrics: View {
         settle = Task {
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeInOut(duration: 0.6)) { manual = 0; manualBase = 0 }
+            manual = 0
+            manualBase = 0
         }
     }
 }
@@ -292,7 +325,7 @@ struct LyricsBody: View {
             Text("No lyrics found for this song.").padding(40)
             Spacer()
         } else if lyrics.synced {
-            GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 30, spacing: 24, anchor: 0.3) { line in
+            GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 30, spacing: 24, anchor: 0.33) { line in
                 if let ms = line.ms { model.seek(toMs: ms) }
             }
         } else {

@@ -6,7 +6,6 @@ struct NowPlayingView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showSpeed = false
     @State private var showQueue = false
-    @State private var showEQ = false
     @State private var showLyrics = false
     @State private var drag: CGFloat = 0
     @State private var liked: Bool?
@@ -23,6 +22,7 @@ struct NowPlayingView: View {
                 .padding(.horizontal, 24).padding(.top, 20)
                 .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
                 .offset(x: drag)
+                .onTapGesture { if let track = currentTrack, track.albumId != nil { showGo { model.goToAlbum(track) } } }
                 .gesture(
                     DragGesture(minimumDistance: 20)
                         .onChanged { drag = $0.translation.width / 3 }
@@ -63,7 +63,6 @@ struct NowPlayingView: View {
         .animation(.easeInOut(duration: 0.2), value: model.toast)
         .sheet(isPresented: $showSpeed) { SpeedSheet() }
         .sheet(isPresented: $showQueue) { QueueView() }
-        .sheet(isPresented: $showEQ) { EqualizerView() }
         .fullScreenCover(isPresented: $showLyrics) { LyricsView() }
     }
 
@@ -75,6 +74,10 @@ struct NowPlayingView: View {
                 Text(model.playingFrom.isEmpty ? "NOW PLAYING" : "PLAYING FROM").font(.caption2).foregroundStyle(.white.opacity(0.7))
                 if !model.playingFrom.isEmpty { Text(model.playingFrom).font(.footnote.weight(.bold)).lineLimit(1) }
             }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if let source = model.playingSource, source.kind != .liked { showGo { model.openItem = source } }
+            }
             Spacer()
             moreMenu
         }
@@ -85,7 +88,12 @@ struct NowPlayingView: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.title).font(.title2.weight(.bold)).lineLimit(1)
-                Text(model.artist).font(.body).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+                Button {
+                    if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } }
+                } label: {
+                    Text(model.artist).font(.body).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+                }
+                .buttonStyle(.plain)
             }
             Spacer(minLength: 8)
             Button { Task { await toggleLike() } } label: {
@@ -122,7 +130,6 @@ struct NowPlayingView: View {
                     Button("Turn off", role: .destructive) { model.setSleep(minutes: nil) }
                 }
             } label: { Label("Sleep timer", systemImage: "moon.zzz") }
-            Button { showEQ = true } label: { Label("Equalizer", systemImage: "slider.vertical.3") }
         } label: {
             Image(systemName: "ellipsis").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
         }
@@ -257,7 +264,7 @@ struct LyricsPreview: View {
                     Text("No lyrics found").font(.title3.weight(.bold)).foregroundStyle(.white.opacity(0.7))
                         .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
                 } else if lyrics.synced {
-                    GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 21, spacing: 8, anchor: 0.3, interactive: false)
+                    GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 21, spacing: 8, anchor: 0.33, interactive: false)
                         .frame(height: 78)
                         .allowsHitTesting(false)
                 } else {

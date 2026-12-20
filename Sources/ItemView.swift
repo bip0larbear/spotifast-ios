@@ -26,11 +26,11 @@ struct ItemView: View {
                 Text(item.name).font(.title2.weight(.bold)).multilineTextAlignment(.center).padding(.top, 14).padding(.horizontal, 24)
                 Text(item.subtitle).font(.subheadline).foregroundStyle(theme.dim).padding(.top, 2)
                 HStack(spacing: 12) {
-                    Button { model.play(tracks: tracks, start: 0, from: item.name) } label: {
+                    Button { model.play(tracks: tracks, start: 0, from: item.name, source: item) } label: {
                         Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent).tint(theme.switchOn).foregroundStyle(.black)
-                    Button { model.play(tracks: tracks, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name) } label: {
+                    Button { model.play(tracks: tracks, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item) } label: {
                         Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered).tint(theme.text)
@@ -47,7 +47,7 @@ struct ItemView: View {
                 } else {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(shown.enumerated()), id: \.offset) { offset, track in
-                            Button { model.play(tracks: shown, start: offset, from: item.name) } label: {
+                            Button { model.play(tracks: shown, start: offset, from: item.name, source: item) } label: {
                                 TrackRow(track: track, showCover: item.kind != .album)
                                     .padding(.horizontal, 16).padding(.vertical, 6)
                             }

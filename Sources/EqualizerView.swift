@@ -3,12 +3,11 @@ import SwiftUI
 /// Ten bands and a few presets, like the PC app's equalizer.
 struct EqualizerView: View {
     @Environment(\.theme) private var theme
-    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var model: AppModel
     private let labels = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
 
     var body: some View {
-        NavigationStack {
+        Group {
             VStack(spacing: 18) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -43,8 +42,6 @@ struct EqualizerView: View {
             .background(theme.background)
             .navigationTitle("Equalizer")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
     }
 }

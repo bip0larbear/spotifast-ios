@@ -51,9 +51,10 @@ struct SettingsView: View {
                     Text("One time: at developer.spotify.com/dashboard open your Spotify app, add this redirect URI and save: \(SpotifyAuth.redirect). Then paste the app's client ID here (the same one Spotifast on the computer uses).")
                 }
                 Section {
+                    NavigationLink { EqualizerView() } label: { Label("Equalizer", systemImage: "slider.vertical.3") }
                     Toggle("Remember speed for each song", isOn: $perSongSpeed)
                 } header: {
-                    Text("Speed")
+                    Text("Playback")
                 } footer: {
                     Text(perSongSpeed ? "A song you slow down or speed up plays at that speed next time. Other songs use the speed you last picked." : "One speed for everything, like the PC app. Turn on to let a song remember its own.")
                 }
