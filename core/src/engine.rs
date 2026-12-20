@@ -142,6 +142,39 @@ impl Engine {
         Ok(())
     }
 
+    /// Spotify's own lyrics for a song, as the JSON its apps read, or `None`
+    /// when it has none. `cover` is the album cover's image id (the end of its
+    /// i.scdn.co link); Spotify answers 404 without it.
+    pub fn lyrics(&self, link: String, cover: String) -> Result<Option<String>, EngineError> {
+        let session = {
+            let live = self.live.lock().map_err(failed)?;
+            live.as_ref().ok_or_else(|| EngineError::Failed("Not signed in yet".into()))?.session.clone()
+        };
+        let id = to_uri(&link).rsplit(':').next().unwrap_or_default().to_string();
+        if id.is_empty() {
+            return Ok(None);
+        }
+        let query = "format=json&vocalRemoval=false&market=from_token";
+        let endpoint = if cover.is_empty() {
+            format!("/color-lyrics/v2/track/{id}?{query}")
+        } else {
+            format!("/color-lyrics/v2/track/{id}/image/spotify:image:{cover}?{query}")
+        };
+        let answer = self.runtime.block_on(async {
+            tokio::time::timeout(
+                std::time::Duration::from_secs(10),
+                session.spclient().request_as_json(&reqwest::Method::GET, &endpoint, None, None),
+            )
+            .await
+        });
+        match answer {
+            Err(_) => Err(EngineError::Failed("Spotify lyrics timed out".into())),
+            Ok(Ok(bytes)) => Ok(String::from_utf8(bytes.to_vec()).ok()),
+            Ok(Err(error)) if error.kind == librespot_core::error::ErrorKind::NotFound => Ok(None),
+            Ok(Err(error)) => Err(EngineError::Failed(format!("Spotify lyrics: {error}"))),
+        }
+    }
+
     /// Whether the connection to Spotify is up. False after Spotify drops it.
     pub fn is_connected(&self) -> bool {
         self.live

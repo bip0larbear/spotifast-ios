@@ -77,6 +77,13 @@ final class AppModel: ObservableObject {
     private let events = EngineEvents()
     private let audio = AudioOut()
     private var engine: Engine?
+
+    /// Spotify's own lyrics JSON for a song, or nil when it has none or the engine is not ready.
+    func spotifyLyrics(uri: String, cover: String?) async -> String? {
+        guard let engine, signedInAs != nil else { return nil }
+        let id = cover.flatMap { URL(string: $0)?.lastPathComponent } ?? ""
+        return await Task.detached { (try? engine.lyrics(link: uri, cover: id)) ?? nil }.value
+    }
     private var resumeAfterInterruption = false
     private var artwork: MPMediaItemArtwork?
     /// Where the song stood when iOS started hearing it (0, or the seek target).

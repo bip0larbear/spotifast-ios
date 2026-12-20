@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct LyricLine: Identifiable {
+struct LyricLine: Identifiable, Codable {
     let id: Int
     let ms: Double?
     let text: String
@@ -16,10 +16,27 @@ final class LyricsStore: ObservableObject {
 
     private static var cache: [String: Fetched] = [:]
 
-    struct Fetched {
+    struct Fetched: Codable {
         var lines: [LyricLine]
         var synced: Bool
+        var source: String
+        var savedAt = Date()
     }
+
+    /// Where a song's lyrics are kept on the phone, so they work offline.
+    private static func file(_ uri: String) -> URL {
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("lyrics", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent(uri.replacingOccurrences(of: ":", with: "_") + ".json")
+    }
+
+    private static func stored(_ uri: String) -> Fetched? {
+        guard let data = try? Data(contentsOf: file(uri)), let found = try? JSONDecoder().decode(Fetched.self, from: data) else { return nil }
+        // Lyrics rarely change; a month is plenty.
+        return Date().timeIntervalSince(found.savedAt) < 30 * 24 * 3600 ? found : nil
+    }
+
+    @Published var source = ""
 
     func load(model: AppModel) async {
         let uri = model.uri
@@ -27,31 +44,64 @@ final class LyricsStore: ObservableObject {
         // The song's details arrive a moment after its link.
         try? await Task.sleep(nanoseconds: 400_000_000)
         guard uri == model.uri, !model.title.isEmpty else { return }
-        let query = LyricsLookup.Query(title: model.title, artist: model.artist, album: model.albumName, durationMs: model.durationMs)
         loadedFor = uri
         loading = true
         lines = []
         synced = false
+        source = ""
         defer { loading = false }
-        let key = "\(query.title)|\(query.artist)|\(Int(query.durationMs / 1000))"
-        if let hit = Self.cache[key] {
-            lines = hit.lines; synced = hit.synced
-            return
+        func show(_ found: Fetched) { lines = found.lines; synced = found.synced; source = found.source }
+        if let hit = Self.cache[uri] ?? Self.stored(uri) { Self.cache[uri] = hit; show(hit); return }
+
+        var found: Fetched?
+        // 1. Spotify's own lyrics: timed to the exact recording.
+        if let text = await model.spotifyLyrics(uri: uri, cover: model.coverUrl), let parsed = Self.parseSpotify(text) {
+            found = Fetched(lines: parsed.lines, synced: parsed.synced, source: "Spotify")
         }
-        guard let record = await LyricsLookup.find(query), uri == model.uri else {
-            // A failed lookup is tried again next time the screen opens.
-            if uri == model.uri { loadedFor = "" }
-            return
-        }
-        if let text = record.synced, case let parsed = Self.parseSynced(text), !parsed.isEmpty {
-            lines = parsed; synced = true
-        } else if let text = record.plain {
-            lines = text.split(separator: "\n", omittingEmptySubsequences: false).enumerated().map {
-                LyricLine(id: $0.offset, ms: nil, text: String($0.element).trimmingCharacters(in: .whitespaces))
+        // 2. LRCLIB, looked up the way the PC app does.
+        if found == nil {
+            let query = LyricsLookup.Query(title: model.title, artist: model.artist, album: model.albumName, durationMs: model.durationMs)
+            if let record = await LyricsLookup.find(query) {
+                if let text = record.synced, case let parsed = Self.parseSynced(text), !parsed.isEmpty {
+                    found = Fetched(lines: parsed, synced: true, source: "LRCLIB")
+                } else if let text = record.plain {
+                    let plain = text.split(separator: "\n", omittingEmptySubsequences: false).enumerated().map {
+                        LyricLine(id: $0.offset, ms: nil, text: String($0.element).trimmingCharacters(in: .whitespaces))
+                    }
+                    found = Fetched(lines: plain, synced: false, source: "LRCLIB")
+                }
             }
-            synced = false
         }
-        Self.cache[key] = Fetched(lines: lines, synced: synced)
+        guard uri == model.uri else { return }
+        guard let found else {
+            // Nothing yet: try again next time the screen opens.
+            loadedFor = ""
+            return
+        }
+        show(found)
+        Self.cache[uri] = found
+        if let data = try? JSONEncoder().encode(found) { try? data.write(to: Self.file(uri)) }
+    }
+
+    /// Spotify's `color-lyrics` answer.
+    static func parseSpotify(_ text: String) -> (lines: [LyricLine], synced: Bool)? {
+        guard let data = text.data(using: .utf8), let lyrics = Json.parse(data)["lyrics"] as? [String: Any],
+              let raw = lyrics["lines"] as? [[String: Any]] else { return nil }
+        let isSynced = (lyrics["syncType"] as? String) == "LINE_SYNCED"
+        var out: [LyricLine] = []
+        for entry in raw {
+            let words = (entry["words"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+            if words.isEmpty || words == "\u{266A}" { continue }
+            var ms: Double?
+            if isSynced {
+                if let s = entry["startTimeMs"] as? String { ms = Double(s) }
+                else if let n = entry["startTimeMs"] as? NSNumber { ms = n.doubleValue }
+            }
+            out.append(LyricLine(id: out.count, ms: ms, text: words))
+        }
+        guard !out.isEmpty else { return nil }
+        let synced = isSynced && out.allSatisfy { $0.ms != nil }
+        return (out, synced)
     }
 
     /// "[01:23.45] words" lines. A line may carry several stamps; the result is in time order.
@@ -195,6 +245,15 @@ struct GlideLyrics: View {
                 .init(color: .clear, location: 1),
             ], startPoint: .top, endPoint: .bottom)
         )
+        .overlay(alignment: .bottom) {
+            if interactive, abs(manual) > 40 {
+                Button { returnToCurrent(after: 0) } label: {
+                    Text("Follow").font(.subheadline.weight(.bold)).foregroundStyle(.black)
+                        .padding(.horizontal, 18).padding(.vertical, 8).background(.white, in: Capsule())
+                }
+                .padding(.bottom, 12)
+            }
+        }
     }
 
     private var drag: some Gesture {
