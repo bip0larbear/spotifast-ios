@@ -29,7 +29,7 @@ enum LyricsLookup {
         var exact = [("artist_name", artist), ("track_name", title)]
         if !query.album.trimmingCharacters(in: .whitespaces).isEmpty { exact.append(("album_name", query.album)) }
         if query.durationMs > 0 { exact.append(("duration", String(Int(query.durationMs / 1000)))) }
-        if let record = await fetch("/get", exact).flatMap(records).first, usable(record) { return record }
+        if let record = await fetch("/get", exact).flatMap(records)?.first, usable(record) { return record }
         let found = await fetch("/search", [("artist_name", artist), ("track_name", title)]).map(records) ?? []
         return pick(found, query)
     }
