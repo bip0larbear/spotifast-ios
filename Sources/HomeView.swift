@@ -11,6 +11,23 @@ struct HomeView: View {
     private var tiles: [MusicItem] { [MusicItem.liked] + library.playlists.prefix(7) }
     private var shelf: [MusicItem] { Array(library.playlists.dropFirst(7)) }
 
+    /// Albums of the songs you played lately, newest first, once each.
+    private var recentAlbums: [MusicItem] {
+        var seen = Set<String>()
+        return library.recent.compactMap { track in
+            guard let id = track.albumId, !track.album.isEmpty, seen.insert(id).inserted else { return nil }
+            return MusicItem(id: id, kind: .album, name: track.album, subtitle: "Album · \(track.artists)", cover: track.cover)
+        }
+    }
+
+    private var greeting: String {
+        switch Calendar.current.component(.hour, from: Date()) {
+        case 5..<12: return "Good morning"
+        case 12..<18: return "Good afternoon"
+        default: return "Good evening"
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -20,12 +37,36 @@ struct HomeView: View {
                     } else if library.playlists.isEmpty, let error = library.error {
                         Notice(text: error) { Task { await library.load(api: api, force: true) } }
                     } else {
+                        Text(greeting).font(.title.weight(.bold)).padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                            ForEach(tiles) { item in
-                                NavigationLink(value: item) { Tile(item: item) }.buttonStyle(.plain)
+                            if library.playlists.isEmpty, library.loading {
+                                // Grey placeholders while your playlists arrive.
+                                ForEach(0..<8, id: \.self) { _ in
+                                    theme.tile.frame(height: 56).clipShape(RoundedRectangle(cornerRadius: theme.tileRadius, style: .continuous))
+                                        .opacity(0.6)
+                                }
+                            } else {
+                                ForEach(tiles) { item in
+                                    NavigationLink(value: item) { Tile(item: item) }.buttonStyle(PressRowStyle()).itemMenu(item)
+                                }
                             }
                         }
-                        .padding(.horizontal, 12).padding(.top, 8)
+                        .padding(.horizontal, 12)
+                        if !recentAlbums.isEmpty {
+                            ShelfTitle("Jump back in")
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                LazyHStack(alignment: .top, spacing: 14) {
+                                    ForEach(recentAlbums) { item in
+                                        NavigationLink(value: item) {
+                                            ShelfCard(cover: item.cover, title: item.name, subtitle: item.subtitle.replacingOccurrences(of: "Album · ", with: ""))
+                                        }
+                                        .buttonStyle(PressRowStyle())
+                                        .itemMenu(item)
+                                    }
+                                }
+                                .padding(.horizontal, 16)
+                            }
+                        }
                         if !library.recent.isEmpty {
                             ShelfTitle("Recently played")
                             ScrollView(.horizontal, showsIndicators: false) {
@@ -50,7 +91,8 @@ struct HomeView: View {
                                         NavigationLink(value: item) {
                                             ShelfCard(cover: item.cover, title: item.name, subtitle: item.subtitle)
                                         }
-                                        .buttonStyle(.plain)
+                                        .buttonStyle(PressRowStyle())
+                                        .itemMenu(item)
                                     }
                                 }
                                 .padding(.horizontal, 16)
@@ -96,12 +138,18 @@ struct ConnectCard: View {
 
 struct Tile: View {
     @Environment(\.theme) private var theme
+    @EnvironmentObject private var model: AppModel
     let item: MusicItem
     var body: some View {
+        let isPlaying = model.playingSource?.id == item.id && model.hasTrack
         HStack(spacing: 10) {
             ItemCover(item: item, radius: 0).frame(width: 56, height: 56)
             Text(item.name).font(.footnote.weight(.bold)).lineLimit(2).multilineTextAlignment(.leading)
+                .foregroundStyle(isPlaying ? theme.switchOn : theme.text)
             Spacer(minLength: 0)
+            if isPlaying {
+                Image(systemName: "speaker.wave.2.fill").font(.caption).foregroundStyle(theme.switchOn).padding(.trailing, 8)
+            }
         }
         .frame(height: 56)
         .background(theme.tile)

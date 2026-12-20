@@ -104,8 +104,9 @@ struct SearchView: View {
                 .padding(.horizontal, 16).padding(.vertical, 6)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressRowStyle())
             .simultaneousGesture(TapGesture().onEnded { rememberTyped() })
+            .itemMenu(item)
         }
     }
 

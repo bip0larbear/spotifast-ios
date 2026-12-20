@@ -1,3 +1,4 @@
+import AVKit
 import SwiftUI
 
 struct NowPlayingView: View {
@@ -8,6 +9,8 @@ struct NowPlayingView: View {
     @State private var showQueue = false
     @State private var showLyrics = false
     @State private var drag: CGFloat = 0
+    /// How far the screen has been pulled down to close.
+    @State private var pull: CGFloat = 0
     @State private var liked: Bool?
     @EnvironmentObject private var api: SpotifyAPI
     @EnvironmentObject private var auth: SpotifyAuth
@@ -18,18 +21,36 @@ struct NowPlayingView: View {
             topBar
             Cover(url: model.coverUrl, radius: theme.coverRadius)
                 .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: 320)
+                .frame(maxWidth: 360)
                 .padding(.horizontal, 24).padding(.top, 20)
                 .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
+                .scaleEffect(model.playing || model.loading ? 1 : 0.9)
+                .animation(.spring(duration: 0.35), value: model.playing)
                 .offset(x: drag)
+                .opacity(1 - min(0.6, Double(abs(drag)) / 600))
                 .onTapGesture { if let track = currentTrack, track.albumId != nil { showGo { model.goToAlbum(track) } } }
                 .gesture(
                     DragGesture(minimumDistance: 20)
-                        .onChanged { drag = $0.translation.width / 3 }
+                        .onChanged { value in
+                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                            drag = value.translation.width
+                        }
                         .onEnded { value in
-                            if value.translation.width < -80 { model.next() }
-                            else if value.translation.width > 80 { model.previous() }
-                            withAnimation(.spring()) { drag = 0 }
+                            let width = value.translation.width
+                            let forward = width < -90 || value.predictedEndTranslation.width < -220
+                            let back = width > 90 || value.predictedEndTranslation.width > 220
+                            guard forward && model.canNext || back else {
+                                withAnimation(.spring(duration: 0.3)) { drag = 0 }
+                                return
+                            }
+                            // The cover slides off, the song changes, the next cover slides in.
+                            let out: CGFloat = forward ? -420 : 420
+                            withAnimation(.easeIn(duration: 0.14)) { drag = out }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                                if forward { model.next() } else { model.previous() }
+                                drag = -out
+                                withAnimation(.spring(duration: 0.35, bounce: 0.15)) { drag = 0 }
+                            }
                         }
                 )
             titleRow
@@ -47,10 +68,22 @@ struct NowPlayingView: View {
                 .ignoresSafeArea()
         )
         .background(theme.background.ignoresSafeArea())
+        .clipShape(RoundedRectangle(cornerRadius: pull > 0 ? 28 : 0, style: .continuous))
+        .offset(y: pull)
         .simultaneousGesture(
-            DragGesture(minimumDistance: 30).onEnded { value in
-                if value.translation.height > 120, abs(value.translation.width) < value.translation.height / 2 { dismiss() }
-            }
+            // The screen follows your finger down, and closes if you pull far enough.
+            DragGesture(minimumDistance: 30)
+                .onChanged { value in
+                    guard value.translation.height > 0, abs(value.translation.width) < value.translation.height / 2 else { return }
+                    pull = value.translation.height
+                }
+                .onEnded { value in
+                    if pull > 140 || (pull > 40 && value.predictedEndTranslation.height > 400) {
+                        dismiss()
+                    } else {
+                        withAnimation(.spring(duration: 0.3)) { pull = 0 }
+                    }
+                }
         )
         .overlay(alignment: .top) {
             if let text = model.toast {
@@ -220,6 +253,8 @@ struct NowPlayingView: View {
                 .hitTarget()
             }
             Spacer()
+            // Where the sound goes: AirPlay, Bluetooth, the phone.
+            RoutePicker().frame(width: 44, height: 44).padding(.trailing, 6)
             if let track = currentTrack, let id = track.uri.split(separator: ":").last, let url = URL(string: "https://open.spotify.com/track/" + id) {
                 ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.title3).hitTarget() }
                     .padding(.trailing, 6)
@@ -297,4 +332,17 @@ struct LyricsPreview: View {
         .buttonStyle(.plain)
         .task(id: model.uri) { await lyrics.load(model: model) }
     }
+}
+
+
+/// Apple's AirPlay / Bluetooth picker button.
+struct RoutePicker: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView {
+        let view = AVRoutePickerView()
+        view.tintColor = .white
+        view.activeTintColor = UIColor(red: 0.12, green: 0.84, blue: 0.38, alpha: 1)
+        view.prioritizesVideoDevices = false
+        return view
+    }
+    func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
 }

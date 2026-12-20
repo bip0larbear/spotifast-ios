@@ -21,6 +21,8 @@ struct RootView: View {
     @State private var tab: RootTab = .home
     @State private var showNow = false
     @State private var showSettings = false
+    /// Tapping the tab you're on starts it over at its top, as in Spotify.
+    @State private var resets: [RootTab: Int] = [:]
 
     var body: some View {
         ZStack {
@@ -33,6 +35,7 @@ struct RootView: View {
                     case .library: LibraryView(showSettings: $showSettings)
                     }
                 }
+                .id(resets[item, default: 0])
                 .opacity(tab == item ? 1 : 0)
                 .allowsHitTesting(tab == item)
             }
@@ -43,7 +46,7 @@ struct RootView: View {
                     MiniPlayer { showNow = true }
                         .padding(.horizontal, 8).padding(.bottom, 6)
                 }
-                TabBar(tab: $tab)
+                TabBar(tab: $tab) { resets[$0, default: 0] += 1 }
             }
         }
         .overlay(alignment: .bottom) {
@@ -74,16 +77,22 @@ struct RootView: View {
 struct TabBar: View {
     @Environment(\.theme) private var theme
     @Binding var tab: RootTab
+    var again: (RootTab) -> Void = { _ in }
     var body: some View {
         HStack {
             ForEach(RootTab.allCases, id: \.self) { item in
-                Button { tab = item } label: {
+                Button {
+                    if tab == item { again(item) } else { tab = item }
+                } label: {
                     VStack(spacing: 2) {
                         Image(systemName: item.symbol).font(.system(size: 22))
                         Text(item.rawValue).font(.system(size: 10, weight: .medium))
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
                     .foregroundStyle(tab == item ? theme.text : theme.dim)
+                    .scaleEffect(tab == item ? 1 : 0.94)
+                    .animation(.spring(duration: 0.25), value: tab)
                 }
                 .buttonStyle(.plain)
             }

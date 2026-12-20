@@ -77,4 +77,25 @@ final class TrackLoads: ObservableObject {
             AppModel.current?.finishLoading(source: item)
         }
     }
+
+    /// Takes a song off a page you changed (removed from a playlist or Liked Songs).
+    func remove(_ uri: String, from item: MusicItem) {
+        let key = Self.key(item)
+        guard var list = lists[key] else { return }
+        list.removeAll { $0.uri == uri }
+        lists[key] = list
+        if whole.contains(key) { TrackCache.write(key, list) }
+    }
+
+    /// Waits until the page has songs to play (the saved copy or the first page).
+    func firstSongs(_ item: MusicItem, api: SpotifyAPI) async -> [Track]? {
+        let key = Self.key(item)
+        if lists[key] == nil { load(item, api: api) }
+        for _ in 0..<80 {
+            if let list = lists[key], !list.isEmpty { return list }
+            if errors[key] != nil, !loading.contains(key) { return nil }
+            try? await Task.sleep(nanoseconds: 250_000_000)
+        }
+        return lists[key]
+    }
 }

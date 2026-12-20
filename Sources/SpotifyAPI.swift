@@ -185,6 +185,14 @@ extension SpotifyAPI {
         }
     }
 
+    func removeFromPlaylist(_ playlistId: String, uri: String) async throws {
+        do {
+            try await send("DELETE", "/playlists/\(playlistId)/items", body: ["items": [["uri": uri]]])
+        } catch {
+            try await send("DELETE", "/playlists/\(playlistId)/tracks", body: ["tracks": [["uri": uri]]])
+        }
+    }
+
     func addToPlaylist(_ playlistId: String, uri: String) async throws {
         do {
             try await send("POST", "/playlists/\(playlistId)/items", body: ["uris": [uri]])

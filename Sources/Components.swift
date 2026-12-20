@@ -195,6 +195,8 @@ struct TrackRow: View {
     var showCover = true
     /// Off in the queue screen, whose own swipe removes songs.
     var swipes = true
+    /// The playlist or Liked Songs this row is in, for "Remove from…".
+    var context: MusicItem? = nil
     @State private var slide: CGFloat = 0
     @State private var armed = false
 
@@ -268,8 +270,41 @@ struct TrackRow: View {
             }
             Spacer(minLength: 0)
             if model.loading, model.currentUri == track.uri { ProgressView().tint(theme.switchOn) }
+            // The same menu as press-and-hold, where you can see it.
+            Menu { menu } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(theme.dim)
+                    .frame(width: 36, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
         .contentShape(Rectangle())
+    }
+
+    private func canEdit(_ list: MusicItem) -> Bool {
+        guard let me = Library.current?.userId, !me.isEmpty else { return false }
+        return list.ownerId == me || list.collaborative == true
+    }
+
+    private func removeIt() {
+        guard let context else { return }
+        Task {
+            do {
+                if context.kind == .liked {
+                    try await api.setLiked(track.uri, false)
+                } else {
+                    try await api.removeFromPlaylist(context.id, uri: track.uri)
+                }
+                TrackLoads.shared.remove(track.uri, from: context)
+                Haptics.tick()
+                model.say(context.kind == .liked ? "Removed from Liked Songs" : "Removed from \(context.name)", icon: "minus.circle")
+            } catch {
+                Haptics.warning()
+                model.say(error.localizedDescription, icon: "exclamationmark.circle")
+            }
+        }
     }
 
     private func queueIt() {
@@ -298,7 +333,14 @@ struct TrackRow: View {
     @ViewBuilder private var menu: some View {
         Button { Haptics.tick(); model.addToQueue(track) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
         Button { Haptics.tick(); model.playNext(track) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
-        Button { likeIt() } label: { Label("Like", systemImage: "heart") }
+        if context?.kind == .liked {
+            Button(role: .destructive) { removeIt() } label: { Label("Remove from Liked Songs", systemImage: "heart.slash") }
+        } else {
+            Button { likeIt() } label: { Label("Like", systemImage: "heart") }
+        }
+        if let context, context.kind == .playlist, canEdit(context) {
+            Button(role: .destructive) { removeIt() } label: { Label("Remove from this playlist", systemImage: "minus.circle") }
+        }
         Button { model.addTarget = track } label: { Label("Add to playlist…", systemImage: "music.note.list") }
         if track.albumId != nil { Button { model.goToAlbum(track) } label: { Label("Go to album", systemImage: "square.stack") } }
         if track.artistId != nil { Button { model.goToArtist(track) } label: { Label("Go to artist", systemImage: "music.mic") } }

@@ -14,6 +14,10 @@ struct ItemView: View {
     @State private var filter = ""
     /// The artist's picture, fetched when the page was opened from a song.
     @State private var artistCover: String?
+    /// A colour from the cover, behind the header.
+    @State private var headerTint: Color?
+    /// The title moves into the bar once the header scrolls away.
+    @State private var titleInBar = false
 
     private var shared: Bool { item.kind == .liked || item.kind == .playlist }
     private var key: String { TrackLoads.key(item) }
@@ -32,24 +36,7 @@ struct ItemView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                ItemCover(item: headerItem, radius: item.kind == .artist ? 1000 : 6)
-                    .frame(width: 220, height: 220)
-                    .padding(.top, 8)
-                Text(item.name).font(.title2.weight(.bold)).multilineTextAlignment(.center).padding(.top, 14).padding(.horizontal, 24)
-                Text(item.subtitle).font(.subheadline).foregroundStyle(theme.dim).padding(.top, 2)
-                HStack(spacing: 12) {
-                    Button { model.play(tracks: tracks, start: 0, from: item.name, source: item, more: loadingMore) } label: {
-                        Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent).tint(theme.switchOn).foregroundStyle(.black)
-                    Button { model.play(tracks: tracks, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item, more: loadingMore) } label: {
-                        Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered).tint(theme.text)
-                }
-                .controlSize(.large)
-                .disabled(tracks.isEmpty)
-                .padding(16)
+                header
                 if loading {
                     ProgressView().padding(32)
                 } else if let error, tracks.isEmpty {
@@ -77,7 +64,7 @@ struct ItemView: View {
                         // row's swipe or menu onto another song.
                         ForEach(Self.keyed(shown), id: \.key) { offset, track, _ in
                             Button { model.play(tracks: shown, start: offset, shuffled: model.shuffle, from: item.name, source: item, more: loadingMore && filter.isEmpty) } label: {
-                                TrackRow(track: track, showCover: item.kind != .album)
+                                TrackRow(track: track, showCover: item.kind != .album, context: shared ? item : nil)
                                     .padding(.horizontal, 16).padding(.vertical, 6)
                             }
                             .buttonStyle(PressRowStyle())
@@ -88,9 +75,98 @@ struct ItemView: View {
             }
         }
         .background(theme.background)
+        .coordinateSpace(name: "page")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(item.name).font(.headline).lineLimit(1).opacity(titleInBar ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.2), value: titleInBar)
+            }
+        }
         .task { await load() }
+        .task(id: headerItem.cover) { await loadTint() }
         .searchable(text: $filter, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Find in \(item.kind == .album ? "album" : "playlist")")
+    }
+
+    /// Playing this page right now.
+    private var isThisPlaying: Bool { model.playingSource?.id == item.id && model.hasTrack }
+
+    private var meta: String {
+        guard !tracks.isEmpty else { return "" }
+        let minutes = tracks.reduce(0) { $0 + $1.durationMs } / 60_000
+        let length = minutes >= 60 ? "\(minutes / 60) hr \(minutes % 60) min" : "\(minutes) min"
+        let count = "\(tracks.count) song\(tracks.count == 1 ? "" : "s")"
+        return loadingMore ? "\(count) so far" : "\(count) · \(length)"
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ItemCover(item: headerItem, radius: item.kind == .artist ? 1000 : 6)
+                .frame(width: 240, height: 240)
+                .shadow(color: .black.opacity(0.45), radius: 18, y: 10)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
+            Text(item.name)
+                .font(.title.weight(.bold))
+                .lineLimit(2)
+                .padding(.top, 18)
+                .background(GeometryReader { geo in
+                    Color.clear.preference(key: TitleBottom.self, value: geo.frame(in: .named("page")).maxY)
+                })
+            Text(item.subtitle).font(.subheadline.weight(.semibold)).foregroundStyle(theme.dim).padding(.top, 4)
+            if !meta.isEmpty {
+                Text(meta).font(.footnote).foregroundStyle(theme.dim).padding(.top, 2).monospacedDigit()
+            }
+            HStack(spacing: 18) {
+                if let url = ItemPlayer.shareURL(item) {
+                    ShareLink(item: url) {
+                        Image(systemName: "square.and.arrow.up").font(.title3).foregroundStyle(theme.dim).hitTarget()
+                    }
+                }
+                Spacer()
+                Button {
+                    model.play(tracks: tracks, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item, more: loadingMore)
+                } label: {
+                    Image(systemName: "shuffle").font(.title2.weight(.semibold))
+                        .foregroundStyle(isThisPlaying && model.shuffle ? theme.switchOn : theme.dim)
+                        .hitTarget()
+                }
+                Button {
+                    if isThisPlaying { model.togglePause() }
+                    else { model.play(tracks: tracks, start: 0, from: item.name, source: item, more: loadingMore) }
+                } label: {
+                    Image(systemName: isThisPlaying && model.playing ? "pause.fill" : "play.fill")
+                        .font(.title2.weight(.bold))
+                        .foregroundStyle(.black)
+                        .frame(width: 56, height: 56)
+                        .background(theme.switchOn, in: Circle())
+                        .contentTransition(.symbolEffect(.replace))
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(tracks.isEmpty)
+            .padding(.top, 8)
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+        .background(alignment: .top) {
+            LinearGradient(colors: [((theme.tintsFromCover ? headerTint : nil) ?? theme.tile).opacity(0.95), theme.background], startPoint: .top, endPoint: .bottom)
+                .frame(height: 520)
+                .offset(y: -200)
+                .animation(.easeInOut(duration: 0.5), value: headerTint)
+        }
+        .onPreferenceChange(TitleBottom.self) { bottom in
+            titleInBar = bottom < 60
+        }
+    }
+
+    private func loadTint() async {
+        guard item.kind != .liked else {
+            headerTint = Color(red: 0.29, green: 0.18, blue: 0.62)
+            return
+        }
+        guard let url = headerItem.cover, let image = await CoverCache.image(url, pixels: 384) else { return }
+        headerTint = image.averageColor.map { Color(uiColor: $0.darkened()) }
     }
 
     private var headerItem: MusicItem {
@@ -184,4 +260,10 @@ struct DiscographyView: View {
         catch { self.error = error.localizedDescription; albums = [] }
         loading = false
     }
+}
+
+/// Where the page title ends on screen, to know when it scrolls under the bar.
+private struct TitleBottom: PreferenceKey {
+    static var defaultValue: CGFloat = .infinity
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = min(value, nextValue()) }
 }

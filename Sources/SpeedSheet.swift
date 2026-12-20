@@ -8,14 +8,34 @@ struct SpeedSheet: View {
     @State private var naming = false
     @State private var newName = ""
 
+    /// A big round − or + that changes the speed by 0.05.
+    private func step(_ by: Double, _ symbol: String) -> some View {
+        Button {
+            model.setSpeed(min(2, max(0.25, ((model.speed + by) * 20).rounded() / 20)))
+        } label: {
+            Image(systemName: symbol)
+                .font(.title2.weight(.bold))
+                .frame(width: 56, height: 56)
+                .background(Color.white.opacity(0.12), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(by < 0 ? model.speed <= 0.25 : model.speed >= 2)
+    }
+
     var body: some View {
         NavigationStack {
             List {
                 Section {
                     VStack(spacing: 6) {
-                        Text(speedText + "×")
-                            .font(.system(size: 56, weight: .bold)).monospacedDigit()
-                            .frame(maxWidth: .infinity)
+                        HStack {
+                            step(-0.05, "minus")
+                            Text(speedText + "×")
+                                .font(.system(size: 56, weight: .bold)).monospacedDigit()
+                                .frame(maxWidth: .infinity)
+                                .contentTransition(.numericText())
+                                .animation(.snappy, value: model.speed)
+                            step(0.05, "plus")
+                        }
                         HStack(spacing: 10) {
                             Text("0.25×").font(.footnote).foregroundStyle(theme.dim)
                             Slider(value: Binding(get: { model.speed }, set: { model.setSpeed($0) }), in: 0.25...2, step: 0.05)
@@ -78,7 +98,8 @@ struct SpeedSheet: View {
                 Text("Saves \(speedText)× with reverb \(model.reverb ? "on" : "off").")
             }
         }
-        .presentationDetents([.large])
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .preferredColorScheme(.dark)
     }
 
