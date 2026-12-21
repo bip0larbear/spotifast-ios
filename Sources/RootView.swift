@@ -164,7 +164,7 @@ struct MiniPlayer: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("miniPlayer")
         .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
-        .sheet(isPresented: $showSpeed) { SpeedSheet() }
+        .sheet(isPresented: $showSpeed) { SpeedSheet().environment(\.theme, theme.scheme == .dark ? theme : .spotify) }
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
         .gesture(

@@ -67,6 +67,7 @@ struct QueueView: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .tint(theme.text)
     }
 
     /// A section title on a solid background, so rows don't show through it

@@ -64,10 +64,13 @@ struct NowPlayingView: View {
         }
         .foregroundStyle(.white)
         .background(
-            LinearGradient(colors: [base, theme.background], startPoint: .top, endPoint: .init(x: 0.5, y: 0.8))
+            LinearGradient(colors: [base, floor], startPoint: .top, endPoint: .init(x: 0.5, y: 0.8))
                 .ignoresSafeArea()
         )
-        .background(theme.background.ignoresSafeArea())
+        .background(floor.ignoresSafeArea())
+        // Now Playing is always dark like Spotify's (white text, light status
+        // bar), whatever the theme or the phone's light/dark setting.
+        .preferredColorScheme(.dark)
         // The rounded corners while pulling down; the mask reaches the top edge so
         // the background stays behind the status bar and Dynamic Island.
         .mask { RoundedRectangle(cornerRadius: pull > 0 ? 28 : 0, style: .continuous).ignoresSafeArea() }
@@ -98,8 +101,11 @@ struct NowPlayingView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: model.toast)
-        .sheet(isPresented: $showSpeed) { SpeedSheet() }
-        .sheet(isPresented: $showQueue) { QueueView() }
+        // Sheets over the dark Now Playing use dark colours (white text) even
+        // on a light theme; reading the light theme's dark text there made
+        // rows look disabled.
+        .sheet(isPresented: $showSpeed) { SpeedSheet().environment(\.theme, darkTheme) }
+        .sheet(isPresented: $showQueue) { QueueView().environment(\.theme, darkTheme) }
         .fullScreenCover(isPresented: $showLyrics) { LyricsView() }
     }
 
@@ -285,6 +291,12 @@ struct NowPlayingView: View {
         let text = String(format: "%.2f", model.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression)
         return "\(text)×" + (model.reverb ? " · reverb" : "")
     }
+
+    /// The bottom of the gradient: the theme's own background on dark themes,
+    /// near-black on light ones so the white text and buttons stay readable.
+    private var darkTheme: Theme { theme.scheme == .dark ? theme : .spotify }
+
+    private var floor: Color { theme.scheme == .dark ? theme.background : Color(white: 0.07) }
 }
 
 /// The bar under the cover: drag to seek.

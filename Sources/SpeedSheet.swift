@@ -23,8 +23,6 @@ struct SpeedSheet: View {
         .disabled(by < 0 ? model.speed <= 0.25 : model.speed >= 2)
     }
 
-    private var sheetTheme: Theme { theme.scheme == .dark ? theme : .spotify }
-
     var body: some View {
         NavigationStack {
             List {
@@ -112,10 +110,7 @@ struct SpeedSheet: View {
         }
         .presentationDetents([.fraction(0.75), .large])
         .presentationDragIndicator(.visible)
-        // This sheet is always dark, so on a light theme it uses the dark
-        // colours (white text) instead of the light theme's dark text.
-        .environment(\.theme, sheetTheme)
-        .tint(sheetTheme.text)
+        .tint(theme.text)
         .preferredColorScheme(.dark)
     }
 
