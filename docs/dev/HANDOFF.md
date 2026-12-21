@@ -258,6 +258,12 @@ before calling a UI change done.
   1. Actions → newest green run → download Spotifast-ipa → unzip.
   2. Sideloadly → Start.
   3. What to try, and what to report.
+- **Every bug he reports is a class, not a one-off.** Before fixing, find
+  every similar control, screen and gesture in the app, fix them all, and
+  add tests that cover all of them (like `SwipeSafetyTests`, which swipes
+  on every button of every screen). Tell him how far the fix reached. He
+  counts these as major: they are constant, and fixing one at a time means
+  he finds the same bug again on the next button.
 
 ## Known bugs and open questions
 
