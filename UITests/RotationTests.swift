@@ -60,6 +60,10 @@ final class RotationTests: XCTestCase {
             XCTAssertTrue(app.buttons["closeNowPlaying"].exists, "Now Playing closed on turning to \(turn.rawValue)")
             if play.exists { XCTAssertEqual(play.label, before, "play/pause changed on turning to \(turn.rawValue)") }
             nothingCutOff("Now Playing, turned \(turn.rawValue)")
+            let window = app.windows.firstMatch.frame
+            if window.width > window.height, window.width >= 600, play.exists {
+                XCTAssertGreaterThan(play.frame.midX, window.width * 0.5, "wide: the controls should sit beside the cover")
+            }
             picture("rotate-nowplaying-\(turn.rawValue)")
         }
     }

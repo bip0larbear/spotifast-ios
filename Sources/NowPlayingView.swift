@@ -34,17 +34,30 @@ struct NowPlayingView: View {
 
     var body: some View {
         let base = (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase
-        VStack(spacing: 0) {
-            topBar
-            coverArea
-            titleRow
-            ScrubBar(clock: model.clock)
-                .padding(.horizontal, 24).padding(.top, 16)
-            controls
-            footer
-            Spacer(minLength: 8)
-            LyricsPreview(clock: model.clock) { showLyrics = true }
-                .padding(.horizontal, 12).padding(.bottom, 12)
+        GeometryReader { geo in
+            // Sideways or on a wide screen (iPad, an unfolded phone), the cover
+            // sits beside the controls instead of above them. AnyLayout keeps
+            // the same views, so turning mid-song doesn't reload anything.
+            let wide = geo.size.width > geo.size.height && geo.size.width >= 600
+            let layout = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 8)) : AnyLayout(VStackLayout(spacing: 0))
+            VStack(spacing: 0) {
+                topBar
+                layout {
+                    coverArea
+                        .frame(maxHeight: wide ? geo.size.height - 120 : nil)
+                    VStack(spacing: 0) {
+                        titleRow
+                        ScrubBar(clock: model.clock)
+                            .padding(.horizontal, 24).padding(.top, 16)
+                        controls
+                        footer
+                        Spacer(minLength: 8)
+                        LyricsPreview(clock: model.clock) { showLyrics = true }
+                            .padding(.horizontal, 12).padding(.bottom, 12)
+                    }
+                    .frame(maxWidth: wide ? 520 : .infinity)
+                }
+            }
         }
         .foregroundStyle(.white)
         .background {
