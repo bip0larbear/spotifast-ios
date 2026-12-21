@@ -367,3 +367,65 @@ struct PressRowStyle: ButtonStyle {
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
+
+/// A one-line title that, when it doesn't fit, waits, slides left to show the
+/// rest, waits again and starts over, like Spotify's song titles. Short
+/// titles just sit still. Off when Reduce Motion is on (then it truncates).
+struct Marquee: View {
+    let text: String
+    var font: Font
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var textWidth: CGFloat = 0
+    @State private var boxWidth: CGFloat = 0
+    @State private var shift: CGFloat = 0
+    @State private var runner: Task<Void, Never>?
+
+    var body: some View {
+        let overflow = textWidth - boxWidth
+        Text(text).font(font).lineLimit(1).hidden()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .leading) {
+                GeometryReader { box in
+                    Text(text).font(font).lineLimit(1).fixedSize()
+                        .background(GeometryReader { t in Color.clear.onAppear { textWidth = t.size.width }.onChange(of: text) { textWidth = t.size.width } })
+                        .offset(x: shift)
+                        .onAppear { boxWidth = box.size.width }
+                        .onChange(of: box.size.width) { boxWidth = box.size.width }
+                }
+                .opacity(overflow > 1 && !reduceMotion ? 1 : 0)
+            }
+            .overlay(alignment: .leading) {
+                if overflow <= 1 || reduceMotion { Text(text).font(font).lineLimit(1) }
+            }
+            .mask(LinearGradient(stops: overflow > 1 && !reduceMotion
+                                 ? [.init(color: .clear, location: 0), .init(color: .black, location: 0.03),
+                                    .init(color: .black, location: 0.94), .init(color: .clear, location: 1)]
+                                 : [.init(color: .black, location: 0), .init(color: .black, location: 1)],
+                                 startPoint: .leading, endPoint: .trailing))
+            .clipped()
+            .accessibilityElement().accessibilityLabel(text).accessibilityAddTraits(.isStaticText)
+            .onChange(of: text) { restart() }
+            .onChange(of: textWidth) { restart() }
+            .onChange(of: boxWidth) { restart() }
+            .onDisappear { runner?.cancel() }
+    }
+
+    private func restart() {
+        runner?.cancel()
+        shift = 0
+        let distance = textWidth - boxWidth + 16
+        guard distance > 17, !reduceMotion else { return }
+        runner = Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2.5))
+                if Task.isCancelled { return }
+                let seconds = Double(distance) / 30
+                withAnimation(.linear(duration: seconds)) { shift = -distance }
+                try? await Task.sleep(for: .seconds(seconds + 2))
+                if Task.isCancelled { return }
+                withAnimation(.easeOut(duration: 0.3)) { shift = 0 }
+                try? await Task.sleep(for: .seconds(0.3))
+            }
+        }
+    }
+}

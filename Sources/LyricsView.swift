@@ -170,10 +170,10 @@ struct LyricsView: View {
             // there never reaches a lyric line, and pulling it down closes the page.
             .background(base)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .highPriorityGesture(DragGesture(minimumDistance: 6, coordinateSpace: .global)
                 .onChanged { pull = max(0, $0.translation.height) }
                 .onEnded { value in
-                    if value.translation.height > 120 || value.predictedEndTranslation.height > 300 { dismiss() }
+                    if value.translation.height > 90 || value.predictedEndTranslation.height > 220 { dismiss() }
                     else { withAnimation(.spring(duration: 0.3)) { pull = 0 } }
                 })
             .zIndex(1)

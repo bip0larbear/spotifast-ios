@@ -121,7 +121,7 @@ struct NowPlayingView: View {
     private var titleRow: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.title).font(.title2.weight(.bold)).lineLimit(1)
+                Marquee(text: model.title, font: .title2.weight(.bold))
                 Button {
                     if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } }
                 } label: {
@@ -254,7 +254,16 @@ struct NowPlayingView: View {
                 .hitTarget()
             }
             .accessibilityIdentifier("speedButton")
-            Spacer()
+            // Like Spotify: the device the sound is going to, in green.
+            if let device = model.outputDevice {
+                Label(device.name, systemImage: device.icon)
+                    .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn)
+                    .lineLimit(1).truncationMode(.tail)
+                    .padding(.leading, 10)
+                    .layoutPriority(-1)
+                    .accessibilityIdentifier("outputDevice")
+            }
+            Spacer(minLength: 8)
             // Where the sound goes: AirPlay, Bluetooth, the phone.
             RoutePicker().frame(width: 44, height: 44).padding(.trailing, 6)
             if let track = currentTrack, let id = track.uri.split(separator: ":").last, let url = URL(string: "https://open.spotify.com/track/" + id) {
@@ -266,14 +275,6 @@ struct NowPlayingView: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 24).padding(.top, 18)
-        .overlay(alignment: .bottom) {
-            if let device = model.outputDevice {
-                Label(device.name, systemImage: device.icon)
-                    .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn).lineLimit(1)
-                    .offset(y: 22)
-                    .accessibilityIdentifier("outputDevice")
-            }
-        }
     }
 
     private var speedText: String {
@@ -289,22 +290,49 @@ struct ScrubBar: View {
     @State private var dragging = false
     @State private var value: Double = 0
 
+    /// Spotify's scrubber: a thin bar with a small dot that grows while you
+    /// drag. The whole 44 pt tall strip takes the finger, not just the dot.
     var body: some View {
-        VStack(spacing: 4) {
-            Slider(
-                value: Binding(get: { dragging ? value : clock.ms }, set: { value = $0 }),
-                in: 0...max(1, model.durationMs)
-            ) { editing in
-                if editing { value = clock.ms; dragging = true }
-                else { model.seek(toMs: value); dragging = false }
+        let total = max(1, model.durationMs)
+        let shown = dragging ? value : clock.ms
+        VStack(spacing: 2) {
+            GeometryReader { geo in
+                let width = geo.size.width
+                let x = width * min(1, max(0, shown / total))
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.25)).frame(height: dragging ? 6 : 4)
+                    Capsule().fill(.white).frame(width: x, height: dragging ? 6 : 4)
+                    Circle().fill(.white)
+                        .frame(width: dragging ? 18 : 12, height: dragging ? 18 : 12)
+                        .offset(x: x - (dragging ? 9 : 6))
+                }
+                .frame(height: 44)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { g in
+                        if !dragging { withAnimation(.easeOut(duration: 0.12)) { dragging = true } }
+                        value = total * min(1, max(0, g.location.x / width))
+                    }
+                    .onEnded { _ in
+                        model.seek(toMs: value)
+                        withAnimation(.easeOut(duration: 0.12)) { dragging = false }
+                    })
             }
-            .tint(.white)
+            .frame(height: 44)
+            .accessibilityElement()
+            .accessibilityLabel("Song position")
+            .accessibilityValue(Int(shown).clock)
+            .accessibilityAdjustableAction { direction in
+                let step = 10_000.0
+                model.seek(toMs: min(total, max(0, clock.ms + (direction == .increment ? step : -step))))
+            }
             HStack {
-                Text(Int(dragging ? value : clock.ms).clock)
+                Text(Int(shown).clock)
                 Spacer()
-                Text("-" + Int(max(0, model.durationMs - (dragging ? value : clock.ms))).clock)
+                Text("-" + Int(max(0, model.durationMs - shown)).clock)
             }
             .font(.caption).foregroundStyle(.white.opacity(0.72)).monospacedDigit()
+            .offset(y: -8)
         }
     }
 }

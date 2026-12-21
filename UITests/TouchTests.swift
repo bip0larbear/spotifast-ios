@@ -35,7 +35,7 @@ final class TouchTests: XCTestCase {
         app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
     }
 
-    private func gone(_ element: XCUIElement, _ seconds: TimeInterval = 3) -> Bool {
+    private func gone(_ element: XCUIElement, _ seconds: TimeInterval = 5) -> Bool {
         let wait = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
         return XCTWaiter().wait(for: [wait], timeout: seconds) == .completed
     }

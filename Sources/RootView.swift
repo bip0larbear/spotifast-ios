@@ -127,7 +127,7 @@ struct MiniPlayer: View {
         HStack(spacing: 10) {
             Cover(url: model.coverUrl, radius: 4).frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 1) {
-                Text(model.title).font(.footnote.weight(.semibold)).lineLimit(1)
+                Marquee(text: model.title, font: .footnote.weight(.semibold))
                 if let device = model.outputDevice {
                     // Like Spotify: the device in green instead of the artist.
                     Label(device.name, systemImage: device.icon)
