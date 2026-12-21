@@ -88,7 +88,7 @@ struct SearchView: View {
                 try? await Task.sleep(nanoseconds: 450_000_000)
                 if !Task.isCancelled { await run() }
             }
-            .navigationDestination(for: MusicItem.self) { ItemView(item: $0) }
+            .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
         }
     }
 

@@ -78,7 +78,7 @@ struct SpeedSheet: View {
                     Toggle("Save speed for this song", isOn: Binding(get: { model.songKeepsSpeed }, set: { model.setSongKeepsSpeed($0) }))
                         .disabled(model.title.isEmpty)
                         .tint(theme.switchOn)
-                    NavigationLink { EqualizerView() } label: { Label("Equalizer", systemImage: "slider.vertical.3").foregroundStyle(theme.text) }
+                    NavigationLink { EqualizerView().cleanBack() } label: { Label("Equalizer", systemImage: "slider.vertical.3").foregroundStyle(theme.text) }
                 } footer: {
                     Text(model.perSongSpeed ? "Every song remembers its own speed (Remember speed for each song is on in Settings)."
                          : model.title.isEmpty ? "Everything plays at this speed."

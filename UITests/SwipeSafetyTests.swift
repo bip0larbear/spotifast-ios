@@ -42,7 +42,8 @@ final class SwipeSafetyTests: XCTestCase {
     func testPlaylist() {
         launch()
         app.buttons["tab-Library"].tap()
-        app.staticTexts["Playlist 1"].firstMatch.tap()
+        let row = app.staticTexts["Playlist 1"].firstMatch
+        (row.waitForExistence(timeout: 3) ? row : app.buttons.containing(.staticText, identifier: "Playlist 1").firstMatch).tap()
         sleep(1)
         walk("Playlist")
     }

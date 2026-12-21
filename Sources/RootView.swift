@@ -79,7 +79,7 @@ struct RootView: View {
         .sheet(item: $model.openItem) { item in
             NavigationStack {
                 ItemView(item: item)
-                    .navigationDestination(for: MusicItem.self) { ItemView(item: $0) }
+                    .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
                     .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { model.openItem = nil } } }
             }
             .cleanTaps()

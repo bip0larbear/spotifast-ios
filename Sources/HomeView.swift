@@ -115,7 +115,7 @@ struct HomeView: View {
                         .accessibilityIdentifier("settingsButton")
                 }
             }
-            .navigationDestination(for: MusicItem.self) { ItemView(item: $0) }
+            .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
         }
     }
 }

@@ -132,7 +132,7 @@ struct LibraryView: View {
                     BarIcon(systemName: "gearshape", label: "Settings") { showSettings = true }
                 }
             }
-            .navigationDestination(for: MusicItem.self) { ItemView(item: $0) }
+            .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
         }
     }
 }

@@ -21,7 +21,7 @@ struct SettingsView: View {
             List {
                 Section("Appearance") {
                     NavigationLink {
-                        ThemesView()
+                        ThemesView().cleanBack()
                     } label: {
                         HStack {
                             Label("Themes", systemImage: "paintpalette")
@@ -50,7 +50,7 @@ struct SettingsView: View {
                     Text("One time: at developer.spotify.com/dashboard open your Spotify app, add this redirect URI and save: \(SpotifyAuth.redirect). Then paste the app's client ID here (the same one Spotifast on the computer uses).")
                 }
                 Section {
-                    NavigationLink { EqualizerView() } label: { Label("Equalizer", systemImage: "slider.vertical.3") }
+                    NavigationLink { EqualizerView().cleanBack() } label: { Label("Equalizer", systemImage: "slider.vertical.3") }
                     Toggle("Remember speed for each song", isOn: $perSongSpeed)
                 } header: {
                     Text("Playback")
