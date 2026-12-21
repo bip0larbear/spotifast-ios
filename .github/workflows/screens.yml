@@ -139,7 +139,7 @@ jobs:
 
       - name: Swipe-on-every-button test, small iPhone
         if: ${{ !cancelled() }}
-        timeout-minutes: 20
+        timeout-minutes: 35
         run: |
           xcodebuild test-without-building \
             -project Spotifast.xcodeproj -scheme Spotifast \

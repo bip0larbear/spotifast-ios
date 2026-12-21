@@ -19,7 +19,7 @@ final class TouchTests: XCTestCase {
     // MARK: Helpers
 
     private func openNowPlaying() {
-        let mini = app.staticTexts[miniTitle].firstMatch
+        let mini = app.text(miniTitle).firstMatch
         XCTAssertTrue(mini.waitForExistence(timeout: 5), "mini player missing")
         mini.tap()
         XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5), "Now Playing didn't open")
@@ -42,7 +42,7 @@ final class TouchTests: XCTestCase {
 
     private func openLyrics() {
         openNowPlaying()
-        let card = app.staticTexts["Lyrics"].firstMatch
+        let card = app.text("Lyrics").firstMatch
         if !card.isHittable { app.swipeUp() }
         card.tap()
         XCTAssertTrue(app.buttons["closeLyrics"].waitForExistence(timeout: 5), "full lyrics didn't open")
@@ -56,7 +56,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(gone(app.buttons["closeLyrics"]), "chevron didn't close lyrics")
 
         // A sloppy tap just right of the chevron, between it and the title.
-        app.staticTexts["Lyrics"].firstMatch.tap()
+        app.text("Lyrics").firstMatch.tap()
         XCTAssertTrue(app.buttons["closeLyrics"].waitForExistence(timeout: 5))
         let chevron = app.buttons["closeLyrics"].frame
         // the owner's case: it must close, not act on the lyrics.
@@ -79,7 +79,7 @@ final class TouchTests: XCTestCase {
         openNowPlaying()
         pullDown(from: screen(0.5, 0.25))
         XCTAssertTrue(gone(app.buttons["closeNowPlaying"]), "pulling Now Playing down didn't close it")
-        XCTAssertTrue(app.staticTexts[miniTitle].firstMatch.exists)
+        XCTAssertTrue(app.text(miniTitle).firstMatch.exists)
     }
 
     /// A skip swipe on the cover whose thumb drifts down: it must skip (or do
@@ -137,12 +137,12 @@ final class TouchTests: XCTestCase {
     func testLastLibraryRowCanBeTapped() {
         app.buttons["tab-Library"].tap()
         for _ in 0..<12 { app.swipeUp(velocity: .fast) }
-        let last = app.staticTexts["Last playlist"]
+        let last = app.text("Last playlist")
         XCTAssertTrue(last.waitForExistence(timeout: 3))
-        let mini = app.staticTexts[miniTitle].firstMatch
+        let mini = app.text(miniTitle).firstMatch
         XCTAssertLessThan(last.frame.maxY, mini.frame.minY, "last playlist is under the mini player")
         last.tap()
-        XCTAssertTrue(app.staticTexts["Last playlist song 1 with a fairly long title"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.text("Last playlist song 1 with a fairly long title").waitForExistence(timeout: 5),
                       "tapping the last playlist didn't open it")
     }
 
@@ -150,7 +150,7 @@ final class TouchTests: XCTestCase {
         for _ in 0..<6 { app.swipeUp(velocity: .fast) }
         let mini = app.otherElements["miniPlayer"].firstMatch.frame
         let tabTop = app.buttons["tab-Home"].frame.minY
-        let below = app.staticTexts.allElementsBoundByIndex.filter {
+        let below = app.labelled.allElementsBoundByIndex.filter {
             $0.isHittable && !$0.label.isEmpty && !mini.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY))
                 && $0.frame.maxY > mini.minY + 4 && $0.frame.minY < tabTop
         }
@@ -162,8 +162,8 @@ final class TouchTests: XCTestCase {
     func testSwipeRightQueuesTheSong() {
         app.buttons["tab-Library"].tap()
         // Home and Library both have a "Playlist 2"; tap the visible one.
-        app.staticTexts.matching(identifier: "Playlist 2").allElementsBoundByIndex.first { $0.isHittable }!.tap()
-        let song = app.staticTexts["Playlist 2 song 3 with a fairly long title"]
+        app.texts("Playlist 2").allElementsBoundByIndex.first { $0.isHittable }!.tap()
+        let song = app.text("Playlist 2 song 3 with a fairly long title")
         XCTAssertTrue(song.waitForExistence(timeout: 5))
         let start = song.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 220, dy: 4)), withVelocity: .default, thenHoldForDuration: 0.1)
@@ -171,7 +171,7 @@ final class TouchTests: XCTestCase {
         openNowPlaying()
         app.buttons["queueButton"].tap()
         XCTAssertTrue(app.navigationBars["Queue"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Playlist 2 song 3 with a fairly long title"].waitForExistence(timeout: 3),
+        XCTAssertTrue(app.text("Playlist 2 song 3 with a fairly long title").waitForExistence(timeout: 3),
                       "swiped song isn't in the queue")
     }
 
@@ -220,14 +220,14 @@ final class TouchTests: XCTestCase {
         openNowPlaying()
         app.buttons["speedButton"].tap()
         XCTAssertTrue(app.buttons["Save as preset…"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Nightcore"].exists, "built-in presets should be gone")
+        XCTAssertFalse(app.text("Nightcore").exists, "built-in presets should be gone")
 
         app.buttons["Save as preset…"].tap()
         let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 3))
         field.typeText("Mine")
         app.alerts.buttons["Save"].tap()
-        let mine = app.staticTexts["Mine"]
+        let mine = app.text("Mine")
         XCTAssertTrue(mine.waitForExistence(timeout: 3), "saved preset not listed")
 
         app.buttons["Edit"].tap()
@@ -263,7 +263,7 @@ final class ThemeEdgeTests: XCTestCase {
             let app = XCUIApplication()
             app.launchArguments = ["-demo", "-theme", theme]
             app.launch()
-            let mini = app.staticTexts["Queue song 1 with a fairly long title"].firstMatch
+            let mini = app.text("Queue song 1 with a fairly long title").firstMatch
             guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
             mini.tap()
             let close = app.buttons["closeNowPlaying"]

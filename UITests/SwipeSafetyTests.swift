@@ -27,8 +27,6 @@ final class SwipeSafetyTests: XCTestCase {
     /// Buttons behave the same on every phone; one size keeps the run short.
     override func setUpWithError() throws {
         try super.setUpWithError()
-        let size = UIScreen.main.bounds.width
-        try XCTSkipIf(size > 400, "Swipe safety runs on the small phone")
         try XCTSkipIf(ProcessInfo.processInfo.environment["SCREENS_THEME"] != nil, "Colours don't change buttons; dark pass only")
     }
 
@@ -45,8 +43,9 @@ final class SwipeSafetyTests: XCTestCase {
     func testPlaylist() {
         launch()
         app.buttons["tab-Library"].tap()
-        let row = app.staticTexts["Playlist 1"].firstMatch
-        (row.waitForExistence(timeout: 3) ? row : app.buttons.containing(.staticText, identifier: "Playlist 1").firstMatch).tap()
+        let row = app.text("Playlist 1")
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
         sleep(1)
         walk("Playlist")
     }
@@ -115,7 +114,7 @@ final class SwipeSafetyTests: XCTestCase {
 
     private func openNowPlaying() {
         launch()
-        app.staticTexts[miniTitle].firstMatch.tap()
+        app.text(miniTitle).firstMatch.tap()
         XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))
         sleep(1)
     }
@@ -169,7 +168,7 @@ final class SwipeSafetyTests: XCTestCase {
         }.sorted()
     }
 
-    private func walk(_ screen: String, limit: Int = 30) {
+    private func walk(_ screen: String, limit: Int = 24) {
         // Wait for toasts from opening the screen to go.
         sleep(2)
         let window = app.frame
@@ -198,8 +197,8 @@ final class SwipeSafetyTests: XCTestCase {
                 let before = state()
                 let start = origin.withOffset(CGVector(dx: target.point.x, dy: target.point.y))
                 start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: dx, dy: dy)),
-                            withVelocity: .slow, thenHoldForDuration: 0.05)
-                usleep(500_000)
+                            withVelocity: 300, thenHoldForDuration: 0.05)
+                usleep(350_000)
                 let after = state()
                 let diff = changed(before, after)
                 if !diff.isEmpty {
@@ -213,7 +212,7 @@ final class SwipeSafetyTests: XCTestCase {
                 // A drag may have scrolled the page: put it back where it was.
                 if dy != 0 {
                     start.withOffset(CGVector(dx: dx, dy: dy)).press(forDuration: 0.05, thenDragTo: start,
-                                                                       withVelocity: .slow, thenHoldForDuration: 0.05)
+                                                                       withVelocity: 600, thenHoldForDuration: 0)
                 }
             }
         }

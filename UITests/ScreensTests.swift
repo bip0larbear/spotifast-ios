@@ -35,19 +35,19 @@ final class ScreensTests: XCTestCase {
         shot("library-top")
         scrollToBottom(times: 12)
         shot("library-bottom")
-        let last = app.staticTexts["Last playlist"]
+        let last = app.text("Last playlist")
         clearOfBar(last, "Library last row")
         if last.exists && last.isHittable {
             last.tap()
         } else {
             scrollToTop()
-            tap(app.staticTexts["Playlist 1"], "Playlist 1")
+            tap(app.text("Playlist 1"), "Playlist 1")
         }
         sleep(1)
         shot("playlist-top")
         scrollToBottom(times: 10)
         shot("playlist-bottom")
-        clearOfBar(app.staticTexts["Last playlist song 60 with a fairly long title"], "Playlist last song")
+        clearOfBar(app.text("Last playlist song 60 with a fairly long title"), "Playlist last song")
         back()
 
         scrollToTop()
@@ -66,13 +66,13 @@ final class ScreensTests: XCTestCase {
             shot("search-results")
             scrollToBottom()
             shot("search-bottom")
-            clearOfBar(app.staticTexts["Found song 10 with a fairly long title"], "Search last song")
+            clearOfBar(app.text("Found song 10 with a fairly long title"), "Search last song")
         } else {
             note("Search: no search field")
         }
 
         tap(app.buttons["tab-Home"], "Home tab")
-        tap(app.staticTexts["Queue song 1 with a fairly long title"].firstMatch, "mini player")
+        tap(app.text("Queue song 1 with a fairly long title").firstMatch, "mini player")
         sleep(1)
         shot("nowplaying")
 
@@ -96,8 +96,10 @@ final class ScreensTests: XCTestCase {
         }
         tapBack("Equalizer back")
         tap(app.buttons["Close"].firstMatch, "speed Close")
+        // Let the sheet finish closing before the next tap.
+        sleep(1)
 
-        tap(app.staticTexts["Lyrics"].firstMatch, "lyrics card")
+        tap(app.text("Lyrics").firstMatch, "lyrics card")
         sleep(1)
         shot("lyrics")
         tap(app.buttons["closeLyrics"], "close lyrics")
@@ -166,7 +168,7 @@ final class ScreensTests: XCTestCase {
     /// After scrolling to the bottom, the last row must sit above the mini player
     /// (whose song title is known), or it can't really be tapped.
     private func clearOfBar(_ row: XCUIElement, _ what: String) {
-        let mini = app.staticTexts["Queue song 1 with a fairly long title"].firstMatch
+        let mini = app.text("Queue song 1 with a fairly long title").firstMatch
         guard row.exists else { note("FAIL \(what): not found"); return }
         guard mini.exists else { note("\(what): no mini player to compare"); return }
         let clear = row.frame.maxY <= mini.frame.minY - 8

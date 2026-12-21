@@ -219,36 +219,35 @@ private struct CleanTapButton: View {
     }
 }
 
-/// Acts on a clean tap only: once the finger moves 8 pt during the touch,
-/// the press does nothing. (SwiftUI's own tap and buttons still fire after
-/// the finger drifts, if it lifts on the view; a swipe off the screen edge
-/// does.) To VoiceOver and the tests it is an ordinary button.
+/// Acts on a clean tap only: if the finger moved 8 pt or more in the last
+/// half second, the press does nothing. (SwiftUI's own tap and buttons still
+/// fire after the finger drifts, if it lifts on the view; a swipe off the
+/// screen edge does.) Timed rather than a flag, so a scroll that takes the
+/// touch over can't leave the button dead for the next tap.
 struct CleanTap: ViewModifier {
     var pressedOpacity: Double = 0.55
     let action: () -> Void
     @GestureState private var pressed = false
-    @State private var moved = false
+    @State private var movedAt = Date.distantPast
 
     func body(content: Content) -> some View {
         content
             .contentShape(Rectangle())
             .opacity(pressed ? pressedOpacity : 1)
             .animation(.easeOut(duration: 0.12), value: pressed)
-            // Each new touch starts clean (a scroll that took the touch over may
-            // never have ended the drag below).
-            .onChange(of: pressed) { _, down in if down { moved = false } }
+            // A new touch starts clean.
+            .onChange(of: pressed) { _, down in if down { movedAt = .distantPast } }
             .simultaneousGesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
-                .onChanged { _ in if !moved { moved = true } })
+                .onChanged { _ in movedAt = Date() })
             .onTapGesture {
-                guard !moved else { return }
+                guard Date().timeIntervalSince(movedAt) > 0.5 else { return }
                 action()
             }
             // Only for the dimmed "pressed" look; it never acts.
             .simultaneousGesture(LongPressGesture(minimumDuration: 30, maximumDistance: 8)
                 .updating($pressed) { pressing, state, _ in state = pressing })
-            .accessibilityRepresentation {
-                Button(action: action) { content }.buttonStyle(.plain)
-            }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { action() }
     }
 }
 
