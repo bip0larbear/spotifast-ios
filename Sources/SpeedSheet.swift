@@ -19,7 +19,7 @@ struct SpeedSheet: View {
                 .frame(width: 56, height: 56)
                 .background(Color.white.opacity(0.12), in: Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         .disabled(by < 0 ? model.speed <= 0.25 : model.speed >= 2)
     }
 

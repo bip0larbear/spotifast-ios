@@ -84,7 +84,7 @@ struct QueueView: View {
 
     private func row(_ track: Track, at offset: Int) -> some View {
         Button { model.jump(to: offset) } label: { TrackRow(track: track, swipes: false) }
-            .buttonStyle(.plain)
+            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
             .listRowBackground(theme.background)
     }
 }

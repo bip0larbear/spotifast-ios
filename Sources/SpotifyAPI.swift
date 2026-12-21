@@ -198,6 +198,34 @@ extension SpotifyAPI {
         return ((try? JSONSerialization.jsonObject(with: data)) as? [Bool])?.first ?? false
     }
 
+    /// When a song was added to Liked Songs (newest first, up to `pages` × 50 songs
+    /// deep), so an undo can put it back in its place instead of at the top.
+    func likedDate(_ uri: String, pages: Int = 30) async -> String? {
+        var path: String? = "/me/tracks?limit=50"
+        var left = pages
+        while let current = path, left > 0 {
+            guard let page = try? await get(current) else { return nil }
+            for item in Json.dicts(page["items"]) {
+                if let track = item["track"] as? Json.Dict, track["uri"] as? String == uri {
+                    return item["added_at"] as? String
+                }
+            }
+            left -= 1
+            if let next = page["next"] as? String, let url = URL(string: next) {
+                path = url.path.replacingOccurrences(of: "/v1", with: "") + (url.query.map { "?\($0)" } ?? "")
+            } else {
+                path = nil
+            }
+        }
+        return nil
+    }
+
+    /// Likes a song again with its original date, so it goes back where it was.
+    func relike(_ uri: String, addedAt: String?) async throws {
+        guard let addedAt else { return try await setLiked(uri, true) }
+        try await send("PUT", "/me/tracks", body: ["timestamped_ids": [["id": spotifyId(uri), "added_at": addedAt]]])
+    }
+
     func setLiked(_ uri: String, _ liked: Bool) async throws {
         let method = liked ? "PUT" : "DELETE"
         do {

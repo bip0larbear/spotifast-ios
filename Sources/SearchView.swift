@@ -41,7 +41,7 @@ struct SearchView: View {
                                     .padding(.horizontal, 16).padding(.vertical, 10)
                                     .contentShape(Rectangle())
                                 }
-                                .buttonStyle(PressRowStyle())
+                                .buttonStyle(CleanTapStyle())
                             }
                         }
                     }
@@ -66,7 +66,7 @@ struct SearchView: View {
                                 } label: {
                                     TrackRow(track: track).padding(.horizontal, 16).padding(.vertical, 6)
                                 }
-                                .buttonStyle(PressRowStyle())
+                                .buttonStyle(CleanTapStyle())
                             }
                         case "Albums": itemRows(results.albums)
                         case "Artists": itemRows(results.artists)
@@ -106,7 +106,7 @@ struct SearchView: View {
                 .padding(.horizontal, 16).padding(.vertical, 6)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(PressRowStyle())
+            .buttonStyle(CleanTapStyle())
             .simultaneousGesture(TapGesture().onEnded { rememberTyped() })
             .itemMenu(item)
         }

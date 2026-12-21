@@ -112,7 +112,7 @@ struct LibraryView: View {
                                 .padding(.horizontal, 16).padding(.vertical, 7)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(PressRowStyle())
+                            .buttonStyle(CleanTapStyle())
                             .itemMenu(item)
                         }
                     }

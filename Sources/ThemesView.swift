@@ -27,7 +27,7 @@ struct ThemesView: View {
                             Text(item.detail).font(.caption).foregroundStyle(theme.dim).lineLimit(2)
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(CleanTapStyle(pressedOpacity: 1))
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("\(item.name). \(item.detail)")
                     .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)

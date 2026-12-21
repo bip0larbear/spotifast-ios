@@ -73,15 +73,16 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: model.toast)
-        .fullScreenCover(isPresented: $showNow) { NowPlayingView() }
-        .sheet(isPresented: $showSettings) { SettingsView() }
-        .sheet(item: $model.addTarget) { track in AddToPlaylistSheet(track: track) }
+        .fullScreenCover(isPresented: $showNow) { NowPlayingView().cleanTaps() }
+        .sheet(isPresented: $showSettings) { SettingsView().cleanTaps() }
+        .sheet(item: $model.addTarget) { track in AddToPlaylistSheet(track: track).cleanTaps() }
         .sheet(item: $model.openItem) { item in
             NavigationStack {
                 ItemView(item: item)
                     .navigationDestination(for: MusicItem.self) { ItemView(item: $0) }
                     .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { model.openItem = nil } } }
             }
+            .cleanTaps()
         }
         .task(id: auth.connected) { await library.load(api: api, force: true) }
     }
@@ -107,7 +108,7 @@ struct TabBar: View {
                     .scaleEffect(tab == item ? 1 : 0.94)
                     .animation(.spring(duration: 0.25), value: tab)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CleanTapStyle(pressedOpacity: 1))
                 .accessibilityIdentifier("tab-\(item.rawValue)")
             }
         }
@@ -147,7 +148,7 @@ struct MiniPlayer: View {
                     .foregroundStyle(offSpeed ? Color.black : Color.white)
                     .hitTarget()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
             Button { model.togglePause() } label: {
                 Group {
                     if model.loading { ProgressView().tint(.white) } else { Image(systemName: model.playing ? "pause.fill" : "play.fill").font(.title3) }
@@ -155,7 +156,7 @@ struct MiniPlayer: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         }
         .foregroundStyle(.white)
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 8)
@@ -165,7 +166,7 @@ struct MiniPlayer: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("miniPlayer")
         .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
-        .sheet(isPresented: $showSpeed) { SpeedSheet().environment(\.theme, theme.scheme == .dark ? theme : .midnight) }
+        .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, theme.scheme == .dark ? theme : .midnight) }
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
         .gesture(

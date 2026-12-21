@@ -20,6 +20,8 @@ struct SpotifastApp: App {
             // A theme saved under its old name moves to the new one.
             let _ = Theme.renamed[themeId].map { new in DispatchQueue.main.async { themeId = new } }
             RootView()
+                // Buttons act only on a clean tap, never from a swipe that starts on them.
+                .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
                 .environmentObject(model)
                 .environmentObject(auth)
                 .environmentObject(api)

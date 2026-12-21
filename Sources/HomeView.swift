@@ -47,7 +47,7 @@ struct HomeView: View {
                                 }
                             } else {
                                 ForEach(tiles) { item in
-                                    NavigationLink(value: item) { Tile(item: item) }.buttonStyle(PressRowStyle()).itemMenu(item)
+                                    NavigationLink(value: item) { Tile(item: item) }.buttonStyle(CleanTapStyle()).itemMenu(item)
                                 }
                             }
                         }
@@ -60,7 +60,7 @@ struct HomeView: View {
                                         NavigationLink(value: item) {
                                             ShelfCard(cover: item.cover, title: item.name, subtitle: item.subtitle.replacingOccurrences(of: "Album · ", with: ""))
                                         }
-                                        .buttonStyle(PressRowStyle())
+                                        .buttonStyle(CleanTapStyle())
                                         .itemMenu(item)
                                     }
                                 }
@@ -77,7 +77,7 @@ struct HomeView: View {
                                         } label: {
                                             ShelfCard(cover: track.cover, title: track.name, subtitle: track.artists)
                                         }
-                                        .buttonStyle(.plain)
+                                        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
                                     }
                                 }
                                 .padding(.horizontal, 16)
@@ -91,7 +91,7 @@ struct HomeView: View {
                                         NavigationLink(value: item) {
                                             ShelfCard(cover: item.cover, title: item.name, subtitle: item.subtitle)
                                         }
-                                        .buttonStyle(PressRowStyle())
+                                        .buttonStyle(CleanTapStyle())
                                         .itemMenu(item)
                                     }
                                 }

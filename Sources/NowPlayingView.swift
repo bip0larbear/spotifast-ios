@@ -107,9 +107,9 @@ struct NowPlayingView: View {
         // Sheets over the dark Now Playing use dark colours (white text) even
         // on a light theme; reading the light theme's dark text there made
         // rows look disabled.
-        .sheet(isPresented: $showSpeed) { SpeedSheet().environment(\.theme, darkTheme) }
-        .sheet(isPresented: $showQueue) { QueueView().environment(\.theme, darkTheme) }
-        .fullScreenCover(isPresented: $showLyrics) { LyricsView() }
+        .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, darkTheme) }
+        .sheet(isPresented: $showQueue) { QueueView().cleanTaps().environment(\.theme, darkTheme) }
+        .fullScreenCover(isPresented: $showLyrics) { LyricsView().cleanTaps() }
     }
 
     private var topBar: some View {
@@ -140,7 +140,7 @@ struct NowPlayingView: View {
                 } label: {
                     Text(model.artist).font(.body).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CleanTapStyle(pressedOpacity: 1))
             }
             Spacer(minLength: 8)
             Button { Task { await toggleLike() } } label: {
@@ -150,6 +150,8 @@ struct NowPlayingView: View {
                     .opacity(liked == nil ? 0.5 : 1)
                     .hitTarget()
             }
+            .accessibilityLabel(liked == true ? "Remove from Liked Songs" : "Add to Liked Songs")
+            .accessibilityIdentifier("likeButton")
         }
         .padding(.horizontal, 24).padding(.top, 18)
         .task(id: model.uri) { await loadLike() }
@@ -215,10 +217,26 @@ struct NowPlayingView: View {
             model.say("Couldn't reach Spotify. Try again in a moment.", icon: "wifi.exclamationmark")
             return
         }
+        let uri = model.uri
         liked = !was
         Haptics.success()
-        model.say(was ? "Removed from Liked Songs" : "Added to Liked Songs", icon: was ? "heart.slash" : "heart.fill")
-        do { try await api.setLiked(model.uri, !was) }
+        if !was {
+            model.say("Added to Liked Songs", icon: "heart.fill")
+            do { try await api.setLiked(uri, true) } catch { liked = was; model.say(error.localizedDescription) }
+            return
+        }
+        // Unliking: remember when it was liked, so Undo puts it back in its place.
+        let date = await api.likedDate(uri)
+        model.say("Removed from Liked Songs", icon: "heart.slash") { [api, model] in
+            Task { @MainActor in
+                do {
+                    try await api.relike(uri, addedAt: date)
+                    if model.uri == uri { liked = true }
+                    Haptics.tick()
+                } catch { model.say(error.localizedDescription) }
+            }
+        }
+        do { try await api.setLiked(uri, false) }
         catch {
             liked = was
             model.say(error.localizedDescription)
@@ -313,7 +331,7 @@ struct NowPlayingView: View {
             }
         }
         .font(.title3)
-        .buttonStyle(.plain)
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         .padding(.horizontal, 24).padding(.top, 10)
     }
 
@@ -366,7 +384,7 @@ struct NowPlayingView: View {
             Button { showQueue = true } label: { Image(systemName: "list.bullet").font(.title3).hitTarget() }
                 .accessibilityLabel("Queue").accessibilityIdentifier("queueButton")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         .padding(.horizontal, 24).padding(.top, 18)
     }
 
@@ -469,7 +487,7 @@ struct LyricsPreview: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .background(.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         .task(id: model.uri) { await lyrics.load(model: model) }
     }
 }

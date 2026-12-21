@@ -197,7 +197,7 @@ struct LyricsView: View {
                 Button { model.next() } label: { Image(systemName: "forward.fill") }
                     .disabled(!model.canNext)
             }
-            .font(.title).buttonStyle(.plain)
+            .font(.title).buttonStyle(CleanTapStyle(pressedOpacity: 1))
             .padding(.horizontal, 48).padding(.vertical, 12)
         }
         .foregroundStyle(.white)

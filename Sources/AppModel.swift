@@ -75,6 +75,8 @@ final class AppModel: ObservableObject {
     @Published var outputDevice: OutputDevice?
     @Published var toast: String?
     @Published var toastIcon: String?
+    @Published var toastHasUndo = false
+    private var undoAction: (() -> Void)?
     /// The page the queue came from is still loading; its later songs join the queue as they arrive.
     var expectsMore = false
     var sourceCount = 0
@@ -311,13 +313,26 @@ final class AppModel: ObservableObject {
         playCurrent()
     }
 
-    func say(_ text: String, icon: String? = nil) {
+    func say(_ text: String, icon: String? = nil, undo: (() -> Void)? = nil) {
         toastIcon = icon
         toast = text
+        undoAction = undo
+        toastHasUndo = undo != nil
+        // Longer when there is an Undo to reach for.
+        let wait: UInt64 = undo == nil ? 1_600_000_000 : 5_000_000_000
         Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 1_600_000_000)
-            if self?.toast == text { self?.toast = nil }
+            try? await Task.sleep(nanoseconds: wait)
+            if self?.toast == text { self?.toast = nil; self?.toastHasUndo = false; self?.undoAction = nil }
         }
+    }
+
+    /// The toast's Undo button.
+    func undoLast() {
+        let action = undoAction
+        undoAction = nil
+        toastHasUndo = false
+        toast = nil
+        action?()
     }
 
     func playNext(_ track: Track) {

@@ -67,7 +67,7 @@ struct ItemView: View {
                                 TrackRow(track: track, showCover: item.kind != .album, context: shared ? item : nil)
                                     .padding(.horizontal, 16).padding(.vertical, 6)
                             }
-                            .buttonStyle(PressRowStyle())
+                            .buttonStyle(CleanTapStyle())
                         }
                     }
                 }
@@ -145,7 +145,7 @@ struct ItemView: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
             .disabled(tracks.isEmpty)
             .padding(.top, 8)
         }
@@ -248,7 +248,7 @@ struct DiscographyView: View {
                         .padding(.horizontal, 16).padding(.vertical, 6)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(PressRowStyle())
+                    .buttonStyle(CleanTapStyle())
                 }
             }
         }

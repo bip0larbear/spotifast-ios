@@ -8,18 +8,20 @@ struct EqualizerView: View {
 
     var body: some View {
         GeometryReader { geo in
-            // Sliders as tall as the room allows, so there's no blank half page.
-            let length = max(140, min(320, geo.size.height - 120))
+            // The presets wrap onto lines (none cut off at an edge), and the
+            // sliders take all the height left, so the page has no blank half.
+            let chipsHeight: CGFloat = 96
+            let length = max(140, geo.size.height - chipsHeight - 80)
             VStack(spacing: 16) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(AppModel.eqPresets, id: \.name) { preset in
-                            Chip(title: preset.name, on: preset.gains == model.eqGains) { model.setEQ(preset.gains) }
-                        }
+                FlowLayout(spacing: 8) {
+                    ForEach(AppModel.eqPresets, id: \.name) { preset in
+                        Chip(title: preset.name, on: preset.gains == model.eqGains) { model.setEQ(preset.gains) }
                     }
-                    .padding(.horizontal, 16)
                 }
-                .frame(width: geo.size.width)
+                .padding(.horizontal, 16)
+                .frame(width: geo.size.width, height: chipsHeight, alignment: .topLeading)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("eqPresets")
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(0..<10, id: \.self) { band in
                         VStack(spacing: 6) {
@@ -51,5 +53,47 @@ struct EqualizerView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Color.sheetDark, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+}
+
+/// Lays its items out left to right, starting a new line when one is full.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews)
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(0, rows.count - 1))
+        return CGSize(width: proposal.width ?? rows.map(\.width).max() ?? 0, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(width: bounds.width, subviews) {
+            var x = bounds.minX
+            for index in row.items {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row { var items: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
+
+    private func arrange(width: CGFloat, _ subviews: Subviews) -> [Row] {
+        var rows: [Row] = [Row()]
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            if !rows[rows.count - 1].items.isEmpty, rows[rows.count - 1].width + spacing + size.width > width {
+                rows.append(Row())
+            }
+            var row = rows[rows.count - 1]
+            row.width += (row.items.isEmpty ? 0 : spacing) + size.width
+            row.height = max(row.height, size.height)
+            row.items.append(index)
+            rows[rows.count - 1] = row
+        }
+        return rows
     }
 }

@@ -146,7 +146,7 @@ struct Chip: View {
                 .background(on ? theme.text : theme.tile, in: Capsule())
                 .foregroundStyle(on ? theme.background : theme.text)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
     }
 }
 
@@ -178,13 +178,53 @@ enum Haptics {
 
 /// The confirmation pill: an icon and what just happened.
 struct ToastLabel: View {
+    @EnvironmentObject private var model: AppModel
     let text: String
     let icon: String?
     var body: some View {
         HStack(spacing: 8) {
             if let icon { Image(systemName: icon) }
             Text(text)
+            if model.toastHasUndo {
+                Button("Undo") { model.undoLast() }
+                    .fontWeight(.bold)
+                    .padding(.leading, 4)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("toastUndo")
+            }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("toast")
+    }
+}
+
+/// Every button in the app acts only on a clean tap: a touch that moves (a
+/// swipe or scroll that starts on it or passes over it) never sets it off.
+/// SwiftUI's own buttons still fire if the finger drifts but lifts nearby.
+struct CleanTapStyle: PrimitiveButtonStyle {
+    var pressedOpacity: Double = 0.55
+    func makeBody(configuration: Configuration) -> some View {
+        CleanTapButton(configuration: configuration, pressedOpacity: pressedOpacity)
+    }
+}
+
+private struct CleanTapButton: View {
+    let configuration: PrimitiveButtonStyleConfiguration
+    let pressedOpacity: Double
+    @GestureState private var pressed = false
+
+    var body: some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .opacity(pressed ? pressedOpacity : 1)
+            .animation(.easeOut(duration: 0.12), value: pressed)
+            // A tap fails as soon as the finger moves more than a few points.
+            .onTapGesture { configuration.trigger() }
+            // Only for the dimmed "pressed" look; it never acts.
+            .simultaneousGesture(LongPressGesture(minimumDuration: 30, maximumDistance: 8)
+                .updating($pressed) { pressing, state, _ in state = pressing })
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { configuration.trigger() }
     }
 }
 
@@ -280,7 +320,7 @@ struct TrackRow: View {
                     .frame(width: 36, height: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         }
         .contentShape(Rectangle())
     }
@@ -294,14 +334,27 @@ struct TrackRow: View {
         guard let context else { return }
         Task {
             do {
+                var date: String?
                 if context.kind == .liked {
+                    // Remember when it was liked, so Undo puts it back in its place.
+                    date = await api.likedDate(track.uri)
                     try await api.setLiked(track.uri, false)
                 } else {
                     try await api.removeFromPlaylist(context.id, uri: track.uri)
                 }
                 TrackLoads.shared.remove(track.uri, from: context)
                 Haptics.tick()
-                model.say(context.kind == .liked ? "Removed from Liked Songs" : "Removed from \(context.name)", icon: "minus.circle")
+                if context.kind == .liked {
+                    let uri = track.uri
+                    model.say("Removed from Liked Songs", icon: "minus.circle") { [api, model] in
+                        Task { @MainActor in
+                            do { try await api.relike(uri, addedAt: date); model.say("Back in Liked Songs", icon: "heart.fill") }
+                            catch { model.say(error.localizedDescription) }
+                        }
+                    }
+                } else {
+                    model.say("Removed from \(context.name)", icon: "minus.circle")
+                }
             } catch {
                 Haptics.warning()
                 model.say(error.localizedDescription, icon: "exclamationmark.circle")
@@ -428,4 +481,10 @@ struct Marquee: View {
             }
         }
     }
+}
+
+extension View {
+    /// Buttons inside act only on a clean tap (see `CleanTapStyle`). Set on
+    /// every sheet too, so it never depends on what a sheet inherits.
+    func cleanTaps() -> some View { buttonStyle(CleanTapStyle(pressedOpacity: 0.6)) }
 }
