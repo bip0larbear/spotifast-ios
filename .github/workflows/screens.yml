@@ -1,18 +1,43 @@
 name: Screens
 
-# Runs the app in the iPhone Simulator with made-up data (-demo) and
-# screenshots every main screen on a small and a large iPhone, so layout
-# problems can be seen without a phone. Runs only when started by hand or
-# when the `screens` branch is pushed: Mac minutes count 10x in a private repo.
+# Runs the app in the iPhone Simulator with made-up data (-demo): screenshots
+# of every main screen, touch tests and the swipe-on-every-button test, on a
+# small and a large iPhone. The tests are split into five shares that run on
+# five Macs at the same time (free: the repo is public), so a full run takes
+# about 20 minutes instead of 80. Each share builds the app itself (2.5 min).
+#
+# Runs when the `screens` branch is pushed (all five shares), or by hand with
+# `only` set to rerun just some tests, e.g.
+#   gh workflow run screens.yml --ref main -f only="SwipeSafetyTests/testEqualizer"
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Run just these tests (space separated), e.g. SwipeSafetyTests/testEqualizer TouchTests"
+        required: false
+        default: ""
+      phone:
+        description: "small, large or light (for only)"
+        required: false
+        default: small
   push:
     branches: [screens]
 
+# A newer push makes the older run pointless: stop it.
+concurrency:
+  group: screens-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   screens:
+    name: ${{ matrix.shard }}
     runs-on: macos-15
-    timeout-minutes: 120
+    timeout-minutes: 45
+    strategy:
+      # One share failing doesn't stop the others: each one's pictures matter.
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.only != '' && inputs.only != null && '["only"]' || '["unit-screens","touch-swipe-a","swipe-b","swipe-c","large"]') }}
     env:
       IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     steps:
@@ -55,134 +80,25 @@ jobs:
           brew install xcodegen
           xcodegen generate
 
-      - name: Pick a small and a large iPhone
-        id: sims
-        run: |
-          xcrun simctl list devices available -j > sims.json
-          python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import json
-          devices = [d for runtime, list_ in json.load(open("sims.json"))["devices"].items()
-                     if "iOS" in runtime for d in list_ if d["name"].startswith("iPhone")]
-          def find(prefs):
-              for p in prefs:
-                  for d in devices:
-                      if d["name"] == p:
-                          return d["udid"], d["name"]
-              return devices[0]["udid"], devices[0]["name"]
-          small = find(["iPhone SE (3rd generation)", "iPhone 16e", "iPhone 13 mini", "iPhone 16", "iPhone 15"])
-          large = find(["iPhone 16 Pro Max", "iPhone 17 Pro Max", "iPhone 15 Pro Max", "iPhone 16 Plus"])
-          print(f"small={small[0]}")
-          print(f"small_name={small[1]}")
-          print(f"large={large[0]}")
-          print(f"large_name={large[1]}")
-          PY
-          cat "$GITHUB_OUTPUT"
-
       - name: Build for testing
         run: |
           xcodebuild build-for-testing \
             -project Spotifast.xcodeproj -scheme Spotifast \
-            -destination "id=${{ steps.sims.outputs.small }}" \
+            -destination "generic/platform=iOS Simulator" \
             -derivedDataPath dd \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO
 
-      # Each group of tests is its own step with its own time limit, so the run
-      # page shows which one is going, and a stuck one stops on its own and
-      # names itself instead of holding up the rest. Every single test also
-      # has a time limit (-default-test-execution-time-allowance): one that
-      # hangs fails after 4 minutes, named, and the next test goes on.
-      # A failed group doesn't stop the others; the last step fails the run.
-      - name: Get ready to test
-        run: |
-          mkdir -p results
-          echo "failed=0" >> "$GITHUB_ENV"
-
-      - name: Unit tests
-        if: ${{ !cancelled() }}
-        timeout-minutes: 10
-        run: |
-          xcodebuild test-without-building \
-            -project Spotifast.xcodeproj -scheme Spotifast \
-            -destination "id=${{ steps.sims.outputs.small }}" -derivedDataPath dd \
-            -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 240 \
-            -maximum-test-execution-time-allowance 600 \
-            -only-testing:SpotifastTests \
-            -resultBundlePath "results/unit.xcresult" || echo "failed=1" >> "$GITHUB_ENV"
-
-      - name: Screenshots, small iPhone
-        if: ${{ !cancelled() }}
-        timeout-minutes: 12
-        run: |
-          xcodebuild test-without-building \
-            -project Spotifast.xcodeproj -scheme Spotifast \
-            -destination "id=${{ steps.sims.outputs.small }}" -derivedDataPath dd \
-            -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 240 \
-            -maximum-test-execution-time-allowance 600 \
-            -only-testing:SpotifastUITests/ScreensTests \
-            -only-testing:SpotifastUITests/ThemeEdgeTests \
-            -resultBundlePath "results/small-screens.xcresult" || echo "failed=1" >> "$GITHUB_ENV"
-
-      - name: Touch tests, small iPhone
-        if: ${{ !cancelled() }}
-        timeout-minutes: 25
-        run: |
-          xcodebuild test-without-building \
-            -project Spotifast.xcodeproj -scheme Spotifast \
-            -destination "id=${{ steps.sims.outputs.small }}" -derivedDataPath dd \
-            -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 240 \
-            -maximum-test-execution-time-allowance 600 \
-            -only-testing:SpotifastUITests/TouchTests \
-            -resultBundlePath "results/small-touch.xcresult" || echo "failed=1" >> "$GITHUB_ENV"
-
-      - name: Swipe-on-every-button test, small iPhone
-        if: ${{ !cancelled() }}
-        timeout-minutes: 55
-        run: |
-          xcodebuild test-without-building \
-            -project Spotifast.xcodeproj -scheme Spotifast \
-            -destination "id=${{ steps.sims.outputs.small }}" -derivedDataPath dd \
-            -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 240 \
-            -maximum-test-execution-time-allowance 600 \
-            -only-testing:SpotifastUITests/SwipeSafetyTests \
-            -resultBundlePath "results/small-swipe.xcresult" || echo "failed=1" >> "$GITHUB_ENV"
-
-      - name: Screenshots and touch tests, large iPhone
-        if: ${{ !cancelled() }}
-        timeout-minutes: 35
-        run: |
-          xcodebuild test-without-building \
-            -project Spotifast.xcodeproj -scheme Spotifast \
-            -destination "id=${{ steps.sims.outputs.large }}" -derivedDataPath dd \
-            -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 240 \
-            -maximum-test-execution-time-allowance 600 \
-            -only-testing:SpotifastUITests/ScreensTests \
-            -only-testing:SpotifastUITests/TouchTests \
-            -only-testing:SpotifastUITests/ThemeEdgeTests \
-            -resultBundlePath "results/large.xcresult" || echo "failed=1" >> "$GITHUB_ENV"
-
-      # Once more on the small iPhone with the phone in light mode and the
-      # app's light theme, where sheets and text colours have gone wrong before.
-      - name: Light mode pass, small iPhone
-        if: ${{ !cancelled() }}
-        timeout-minutes: 12
-        run: |
-          udid="${{ steps.sims.outputs.small }}"
-          xcrun simctl boot "$udid" 2>/dev/null
-          xcrun simctl ui "$udid" appearance light
-          TEST_RUNNER_SCREENS_THEME=studio-day xcodebuild test-without-building \
-            -project Spotifast.xcodeproj -scheme Spotifast \
-            -destination "id=$udid" -derivedDataPath dd \
-            -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 240 \
-            -maximum-test-execution-time-allowance 600 \
-            -only-testing:SpotifastUITests/ScreensTests \
-            -only-testing:SpotifastUITests/ThemeEdgeTests \
-            -resultBundlePath "results/small-light.xcresult" || echo "failed=1" >> "$GITHUB_ENV"
+      # Each group of tests inside a share has its own time limit, and every
+      # single test has one too (-default-test-execution-time-allowance): one
+      # that hangs fails after 4 minutes, named, and the next goes on.
+      - name: Run the tests (${{ matrix.shard }})
+        timeout-minutes: 40
+        env:
+          SHARD: ${{ matrix.shard }}
+          ONLY: ${{ inputs.only }}
+          PHONE: ${{ inputs.phone }}
+        run: bash tools/ci-test.sh
 
       - name: Collect the pictures
         if: always()
@@ -218,7 +134,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screens
+          name: screens-${{ matrix.shard }}
           path: screens
           retention-days: 14
 
