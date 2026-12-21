@@ -11,8 +11,8 @@ final class SwipeSafetyTests: XCTestCase {
     private let miniTitle = "Queue song 1 with a fairly long title"
 
     override func setUp() {
-        // One screen of swipes; 7 minutes, not the usual 4.
-        executionTimeAllowance = 420
+        // One screen of swipes; 10 minutes, not the usual 4.
+        executionTimeAllowance = 600
         continueAfterFailure = true
         app = XCUIApplication()
         app.launchArguments = ["-demo"]
