@@ -11,6 +11,8 @@ struct SpotifastApp: App {
     @StateObject private var customThemes = CustomThemes.shared
 
     init() {
+        // UIKit controls ignore a swipe that starts on them, like the app's buttons.
+        SwipeGuard.shared.start()
         let auth = SpotifyAuth()
         _auth = StateObject(wrappedValue: auth)
         _api = StateObject(wrappedValue: SpotifyAPI(auth: auth))
@@ -24,6 +26,7 @@ struct SpotifastApp: App {
             RootView()
                 // Buttons act only on a clean tap, never from a swipe that starts on them.
                 .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
+                .toggleStyle(CleanSwitchStyle())
                 .environmentObject(model)
                 .environmentObject(auth)
                 .environmentObject(api)

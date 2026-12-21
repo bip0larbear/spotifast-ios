@@ -150,8 +150,11 @@ final class TouchTests: XCTestCase {
         for _ in 0..<6 { app.swipeUp(velocity: .fast) }
         let mini = app.otherElements["miniPlayer"].firstMatch.frame
         let tabTop = app.buttons["tab-Home"].frame.minY
+        let window = app.frame
         let below = app.labelled.allElementsBoundByIndex.filter {
-            $0.isHittable && !$0.label.isEmpty && !mini.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY))
+            // Off to the side (a row that scrolls sideways) isn't on screen at all.
+            window.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY))
+                && $0.isHittable && !$0.label.isEmpty && !mini.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY))
                 && $0.frame.maxY > mini.minY + 4 && $0.frame.minY < tabTop
         }
         XCTAssertTrue(below.isEmpty, "Home content under the mini player: \(below.map(\.label))")
@@ -234,7 +237,7 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(identifier: "Done").count, 1, "two Done buttons in edit mode")
         app.buttons["Done"].tap()
 
-        app.cells.containing(.staticText, identifier: "Mine").firstMatch.swipeLeft()
+        mine.swipeLeft()
         XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 3), "swipe left on a preset shows no Delete")
         app.buttons["Delete"].tap()
         XCTAssertTrue(gone(mine), "preset couldn't be deleted")

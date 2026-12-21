@@ -216,6 +216,71 @@ private struct CleanTapButton: View {
     var body: some View {
         configuration.label
             .modifier(CleanTap(pressedOpacity: pressedOpacity, action: configuration.trigger))
+            // One element, read as one label, like a real button (otherwise every
+            // text inside reads as a separate button).
+            .accessibilityElement(children: .combine)
+    }
+}
+
+/// Switches flip on a clean tap only, like buttons: a swipe that starts on
+/// one leaves it as it was. (A native switch flips if the finger lifts
+/// anywhere near it.) The switch still shows and reads as itself.
+struct CleanSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration)
+            .toggleStyle(.switch)
+            .overlay {
+                Color.clear
+                    .modifier(CleanTap(pressedOpacity: 1) {
+                        withAnimation(.easeInOut(duration: 0.2)) { configuration.isOn.toggle() }
+                    })
+                    .accessibilityHidden(true)
+            }
+    }
+}
+
+/// UIKit controls inside SwiftUI (colour wells, menu pickers, segmented
+/// pickers, the AirPlay button) act when the finger lifts anywhere near them,
+/// even after a swipe. This watches every touch that starts on one: once the
+/// finger moves, the control's touch is cancelled, so it does nothing.
+/// Sliders and text fields are left alone (dragging is how they work), and
+/// it never touches SwiftUI's own views.
+@MainActor final class SwipeGuard: NSObject, UIGestureRecognizerDelegate {
+    static let shared = SwipeGuard()
+    private var watching = false
+
+    func start() {
+        guard !watching else { return }
+        watching = true
+        NotificationCenter.default.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
+            guard let window = note.object as? UIWindow else { return }
+            MainActor.assumeIsolated { SwipeGuard.shared.add(to: window) }
+        }
+    }
+
+    private func add(to window: UIWindow) {
+        guard !(window.gestureRecognizers ?? []).contains(where: { $0.name == "swipeGuard" }) else { return }
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(moved))
+        pan.name = "swipeGuard"
+        pan.cancelsTouchesInView = true
+        pan.delaysTouchesBegan = false
+        pan.delaysTouchesEnded = false
+        pan.delegate = self
+        window.addGestureRecognizer(pan)
+    }
+
+    @objc private func moved(_ pan: UIPanGestureRecognizer) {}
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        var view = touch.view
+        while let v = view {
+            if v is UISlider || v is UITextField || v is UITextView { return false }
+            if v is UIControl { return true }
+            view = v.superview
+        }
+        return false
     }
 }
 
@@ -549,7 +614,7 @@ struct Marquee: View {
 extension View {
     /// Buttons inside act only on a clean tap (see `CleanTapStyle`). Set on
     /// every sheet too, so it never depends on what a sheet inherits.
-    func cleanTaps() -> some View { buttonStyle(CleanTapStyle(pressedOpacity: 0.6)) }
+    func cleanTaps() -> some View { buttonStyle(CleanTapStyle(pressedOpacity: 0.6)).toggleStyle(CleanSwitchStyle()) }
 }
 
 /// The back button of a pushed screen, with the clean tap. iOS's own back

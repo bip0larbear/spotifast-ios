@@ -45,7 +45,7 @@ final class SwipeSafetyTests: XCTestCase {
         app.buttons["tab-Library"].tap()
         let row = app.text("Playlist 1")
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        row.tap()
+        row.tapHere(in: app)
         sleep(1)
         walk("Playlist")
     }
@@ -104,12 +104,17 @@ final class SwipeSafetyTests: XCTestCase {
     }
 
     func testThemeEditor() {
+        executionTimeAllowance = 600
         launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
         app.buttons["newTheme"].tap()
         sleep(1)
         walk("Theme editor")
+        // The rest of the page: pickers, switches, colours, font.
+        for _ in 0..<3 { app.swipeUp() }
+        sleep(1)
+        walk("Theme editor, lower", limit: 30)
     }
 
     private func openNowPlaying() {
@@ -177,11 +182,16 @@ final class SwipeSafetyTests: XCTestCase {
         var targets: [(name: String, point: CGPoint, inMini: Bool)] = []
         let all = everything()
         let mini = all.first { $0.identifier == "miniPlayer" }?.frame ?? .null
-        for e in all where e.elementType == .button {
+        // A sheet covers what's above its grabber: those buttons can't be touched.
+        let sheetTop = all.first { $0.elementType == .button && $0.label == "Sheet Grabber" }?.frame.minY
+        for e in all where e.elementType == .button || e.elementType == .switch {
             let name = e.identifier.isEmpty ? e.label : e.identifier
             let mid = CGPoint(x: e.frame.midX, y: e.frame.midY)
             guard !name.isEmpty, !seen.contains(name), name != "Sheet Grabber",
                   e.isEnabled, !e.frame.isEmpty, safe.contains(mid) else { continue }
+            if let top = sheetTop, mid.y < top { continue }
+            // Hidden under the mini player and tab bar: a finger there touches the bar instead.
+            if sheetTop == nil, !mini.isNull, mid.y > mini.minY - 4, !mini.contains(mid), !e.identifier.hasPrefix("tab-") { continue }
             seen.insert(name)
             targets.append((name, mid, mini.contains(mid)))
             if targets.count >= limit { break }

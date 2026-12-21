@@ -139,7 +139,7 @@ jobs:
 
       - name: Swipe-on-every-button test, small iPhone
         if: ${{ !cancelled() }}
-        timeout-minutes: 35
+        timeout-minutes: 45
         run: |
           xcodebuild test-without-building \
             -project Spotifast.xcodeproj -scheme Spotifast \
@@ -208,6 +208,9 @@ jobs:
                       src = os.path.join(folder, a["exportedFileName"])
                       name = a.get("suggestedHumanReadableName") or a["exportedFileName"]
                       name = re.sub(r"_\d+_[0-9A-F-]{36}", "", name)
+                      # Only the pictures and the checks list, with names an upload accepts.
+                      if not (name.endswith(".png") or "checks" in name): continue
+                      name = re.sub(r'[^A-Za-z0-9._ ()-]', "_", name)
                       shutil.copy(src, os.path.join("screens", f"{which}-{name}"))
           print("\n".join(sorted(os.listdir("screens"))))
           PY

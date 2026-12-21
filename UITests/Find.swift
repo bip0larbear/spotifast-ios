@@ -20,3 +20,17 @@ extension XCUIApplication {
             XCUIElement.ElementType.staticText.rawValue, XCUIElement.ElementType.button.rawValue))
     }
 }
+
+extension XCUIElement {
+    /// Tap where it is, as a thumb would, when it's on screen (iOS's own
+    /// "scroll it into view first" step fails on some views); otherwise let
+    /// iOS scroll to it.
+    func tapHere(in app: XCUIApplication) {
+        let f = frame
+        if !f.isEmpty, app.frame.contains(CGPoint(x: f.midX, y: f.midY)) {
+            coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        } else {
+            tap()
+        }
+    }
+}
