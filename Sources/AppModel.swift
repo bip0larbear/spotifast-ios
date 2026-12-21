@@ -1057,6 +1057,10 @@ final class AppModel: ObservableObject {
             MPMediaItemPropertyPlaybackDuration: durationMs / 1000,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: positionMs / 1000,
             MPNowPlayingInfoPropertyPlaybackRate: playing ? speed : 0.0,
+            // CarPlay and the lock screen: this is music, and 1x is normal
+            // speed, so the car's speed button shows the real speed.
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
+            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
         if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
