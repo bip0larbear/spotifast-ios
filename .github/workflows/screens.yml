@@ -108,7 +108,7 @@ jobs:
           udid="${{ steps.sims.outputs.small }}"
           xcrun simctl boot "$udid" 2>/dev/null
           xcrun simctl ui "$udid" appearance light
-          TEST_RUNNER_SCREENS_THEME=itunes-day xcodebuild test-without-building \
+          TEST_RUNNER_SCREENS_THEME=studio-day xcodebuild test-without-building \
             -project Spotifast.xcodeproj -scheme Spotifast \
             -destination "id=$udid" -derivedDataPath dd \
             -only-testing:SpotifastUITests/ScreensTests \

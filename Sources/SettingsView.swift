@@ -9,7 +9,7 @@ struct SettingsView: View {
     @AppStorage("pairLink") private var pairLink = ""
     @AppStorage("songLink") private var songLink = ""
     @AppStorage("perSongSpeed") private var perSongSpeed = false
-    @AppStorage("theme") private var themeId = Theme.spotify.id
+    @AppStorage("theme") private var themeId = Theme.midnight.id
     @AppStorage(HelloLog.countKey) private var count = 0
     @AppStorage(HelloLog.lastKey) private var last = 0.0
     @State private var reach = ""
@@ -20,19 +20,16 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section("Appearance") {
-                    ForEach(Theme.all) { item in
-                        Button { themeId = item.id } label: {
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(item.name)
-                                    Text(item.detail).font(.footnote).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if themeId == item.id { Image(systemName: "checkmark").foregroundStyle(theme.link) }
-                            }
+                    NavigationLink {
+                        ThemesView()
+                    } label: {
+                        HStack {
+                            Label("Themes", systemImage: "paintpalette")
+                            Spacer()
+                            Text(Theme.named(themeId).name).foregroundStyle(theme.dim)
                         }
-                        .foregroundStyle(.primary)
                     }
+                    .accessibilityIdentifier("themesRow")
                 }
                 Section {
                     if auth.connected {

@@ -103,6 +103,12 @@ final class ScreensTests: XCTestCase {
         tap(app.buttons["settingsButton"], "settings button")
         sleep(1)
         shot("settings-top")
+        tap(app.buttons["themesRow"], "Themes row")
+        sleep(1)
+        shot("themes-top")
+        scrollToBottom(times: 4)
+        shot("themes-bottom")
+        tap(app.navigationBars.buttons.firstMatch, "Themes back")
         scrollToBottom(times: 10)
         shot("settings-bottom")
 

@@ -33,7 +33,7 @@ svg.f{fill:currentColor;stroke:none}
 .mini .tx small{font-size:12px}
 
 .home-ind{background:currentColor}
-/* ===== Click-wheel player (iPod-era) ===== */
+/* ===== Click-wheel player (classic) ===== */
 .ip{background:linear-gradient(#e7e8ea,#c4c6ca);color:#222}
 .ip .lcd{margin:6px 22px 0;height:408px;border-radius:10px;border:3px solid #8e9094;background:#fff;box-shadow:0 0 0 1px #fff,inset 0 0 0 1px #d8dde4;overflow:hidden;font-family:Helvetica,Arial,sans-serif;color:#111}
 .ip .lh{height:30px;background:linear-gradient(#f4f7fb,#b9c9de);border-bottom:1px solid #8896ab;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:15px;font-weight:700}
@@ -92,71 +92,6 @@ svg.f{fill:currentColor;stroke:none}
 .rb .tm{display:flex;justify-content:space-between;font-family:var(--font);font-size:13px;color:#a3a6ad;margin:6px 24px 0}
 .rb .ft{display:flex;justify-content:space-around;align-items:center;margin-top:14px;font-family:var(--font);font-size:14px;color:#c9ccd1}
 .rb .ft span{display:flex;gap:6px;align-items:center;border:1px solid #c9ccd1;border-radius:14px;padding:4px 12px}.rb .ft svg{width:18px;height:18px}
-/* ===== Pixel RPG-style ===== */
-.ut{background:#000;color:#fff;font-family:"Courier New","Lucida Console",monospace;font-weight:700}
-.ut .box{border:5px solid #fff;margin:0 16px;padding:14px 16px;font-size:22px;line-height:1.35}
-.ut .px{display:block;width:100%;height:100%;image-rendering:pixelated}
-.ut .artbox{width:250px;height:250px;border:5px solid #fff;margin:26px auto 0;background:#222}
-.ut .hp{display:flex;align-items:center;gap:10px;margin:16px 16px 0;font-size:20px}
-.ut .hpb{flex:1;height:26px;background:#bf0000;position:relative}.ut .hpb i{display:block;width:42%;height:100%;background:#ff0}
-.ut .btns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:40px 12px 0}
-.ut .btn{border:4px solid #ff7f27;color:#ff7f27;height:56px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:18px}
-.ut .btn.sel{border-color:#ff0;color:#ff0}
-.ut .heart{width:18px;height:16px;color:#f00}
-.ut .li{font-size:26px;display:flex;align-items:center;gap:12px;margin:12px 0}
-.ut .li .heart{width:22px;height:20px;visibility:hidden}.ut .li.sel .heart{visibility:visible}
-.ut .name{font-size:22px;margin:16px 16px 0;display:flex;justify-content:space-between}
-/* ===== Lab-readout style ===== */
-.bl{background:#0c0d0e;color:#e9ecef;font-family:Consolas,"Courier New",monospace}
-.bl .haz{height:14px;background:repeating-linear-gradient(-45deg,#ff9d1c 0 10px,#111 10px 20px)}
-.bl .pan{margin:0 16px;background:#14171a;border:1px solid #3a4046;position:relative;padding:12px}
-.bl .pan::before,.bl .pan::after{content:"";position:absolute;width:12px;height:12px;border:2px solid #ff9d1c}
-.bl .pan::before{left:-2px;top:-2px;border-right:0;border-bottom:0}.bl .pan::after{right:-2px;bottom:-2px;border-left:0;border-top:0}
-.bl .lab{font-size:12px;color:#8d969e;letter-spacing:.12em}
-.bl .tt{font-size:28px;font-weight:700;line-height:1.1;margin-top:2px}.bl .aa{font-size:16px;color:#ff9d1c;margin-top:4px}
-.bl .row{display:flex;gap:12px;margin:12px 16px 0}
-.bl .bigart{width:358px;height:358px;margin:12px 16px 0;border:1px solid #3a4046;position:relative;display:block;filter:saturate(.7) contrast(1.1)}
-.bl .seg{display:flex;gap:3px;margin-top:8px}.bl .seg i{flex:1;height:14px;background:#2a2f34}.bl .seg i.on{background:#ff9d1c}
-.bl .dial{width:108px;height:108px;border-radius:50%;background:conic-gradient(#ff9d1c 0 120deg,#2a2f34 120deg 270deg,transparent 270deg);display:grid;place-items:center;flex:none;-webkit-mask:radial-gradient(circle,transparent 0 38px,#000 39px);mask:radial-gradient(circle,transparent 0 38px,#000 39px)}
-.bl .dialwrap{position:relative;width:108px;height:108px;flex:none;display:grid;place-items:center;text-align:center}
-.bl .dialwrap b{position:absolute;font-size:24px}.bl .dialwrap small{position:absolute;top:66px;font-size:11px;color:#8d969e}
-.bl .ctl{display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr;gap:8px;margin:14px 16px 0}
-.bl .cb{height:56px;background:#14171a;border:1px solid #3a4046;display:grid;place-items:center;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);color:#e9ecef}
-.bl .cb.pl{background:#ff9d1c;color:#0c0d0e;border-color:#ff9d1c}.bl .cb svg{width:26px;height:26px}
-.bl .ls{font-size:15px;color:#c3c9cf;padding:6px 0;border-bottom:1px solid #262b30;display:flex;justify-content:space-between}
-.bl .ls.cur{color:#ff9d1c}
-.rb .gm{display:flex;gap:5px;margin:18px 24px 0}.rb .gm i{flex:1;aspect-ratio:1;max-width:14px;border-radius:50%;background:#d4122b;box-shadow:inset 0 -2px 3px #7b0415,inset 0 2px 2px #ff8f9c}.rb .gm i.r{background:#5a5d63;box-shadow:inset 0 -2px 3px #2c2e32,inset 0 2px 2px #9a9da4}
-.bl .bigart{width:300px;height:300px;margin:12px auto 0}
-.pc .tabbar{background:#000;border-top:3px solid #f4f2ea}.pc .tab{color:#f4f2ea;font-size:11px}.pc .tab.on{text-decoration:underline}
-.pc .mini{background:#000;border-top:3px solid #f4f2ea;color:#f4f2ea;bottom:83px}.pc .mini small{color:#f4f2ea;opacity:.8}
-/* ===== Cozy-style (cozy, pastel, rounded) ===== */
-.tl{background:linear-gradient(#bfe8fb,#e6f7ff 55%,#fff4df);color:#4a3f35;font-family:"Arial Rounded MT Bold","SF Pro Rounded",ui-rounded,"Trebuchet MS",var(--font);font-weight:700}
-.tl .card{background:#fffaf0;border:3px solid #fff;border-radius:24px;box-shadow:0 6px 14px #4a3f3517}
-.tl .hello{display:flex;align-items:flex-end;gap:10px;padding:10px 16px 0}
-.tl .bub{position:relative;background:#fffaf0;border-radius:22px;padding:12px 16px;font-size:17px;line-height:1.25;flex:1;box-shadow:0 6px 14px #4a3f3517}
-.tl .bub::before{content:"";position:absolute;left:-8px;bottom:16px;width:18px;height:18px;background:#fffaf0;transform:rotate(45deg);border-radius:3px}
-.tl .h2{font-size:20px;padding:20px 20px 10px}
-.tl .rooms{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 16px}
-.tl .room{padding:10px 10px 12px}.tl .room .art{width:100%;aspect-ratio:1;border-radius:16px;height:auto}
-.tl .room b{display:block;margin-top:8px;font-size:15px}.tl .room small{font-size:13px;color:#8a7a68;font-weight:700}
-.tl .tabbar{background:#fffaf0;border-top:3px solid #fff;border-radius:24px 24px 0 0;box-shadow:0 -6px 14px #4a3f3512}.tl .tab{color:#a8997f}.tl .tab.on{color:#e0734a}
-.tl .mini{left:12px;right:12px;bottom:91px;height:60px;border-radius:30px;background:#fffaf0;border:3px solid #fff;box-shadow:0 6px 14px #4a3f3520;padding:0 12px 0 8px;color:#4a3f35}
-.tl .mini .art{border-radius:50%;width:42px;height:42px}.tl .mini small{color:#8a7a68}
-.tl .bigart{width:272px;height:272px;margin:30px auto 0;display:block;border-radius:40px;border:7px solid #fffaf0;box-shadow:0 10px 20px #4a3f3526}
-.tl .sing{position:relative;margin:-8px 16px 0}
-.tl .says{margin:18px 24px 0;position:relative;background:#fffaf0;border-radius:22px;padding:12px 16px;font-size:18px;line-height:1.25;box-shadow:0 6px 14px #4a3f3517}
-.tl .says::after{content:"";position:absolute;left:36px;top:-8px;width:18px;height:18px;background:#fffaf0;transform:rotate(45deg);border-radius:3px}
-.tl .ti{padding:18px 28px 0}.tl .ti b{display:block;font-size:26px}.tl .ti small{font-size:17px;color:#8a7a68}
-.tl .pbar{margin:16px 28px 0;height:16px;border-radius:8px;background:#fffaf0;box-shadow:inset 0 2px 4px #4a3f3520;position:relative}
-.tl .pbar i{display:block;width:42%;height:100%;border-radius:8px;background:#7fd6b0}
-.tl .pbar svg{position:absolute;left:42%;top:-8px;width:32px;height:32px;margin-left:-16px}
-.tl .tm{display:flex;justify-content:space-between;padding:8px 30px 0;font-size:13px;color:#8a7a68}
-.tl .ctl{display:flex;justify-content:center;align-items:center;gap:22px;padding-top:14px}
-.tl .rb2{width:60px;height:60px;border-radius:50%;background:#ffb88c;display:grid;place-items:center;color:#4a3f35;box-shadow:0 6px 12px #4a3f3526}
-.tl .rb2.big{width:86px;height:86px;background:#ffe27a}.tl .rb2 svg{width:26px;height:26px}.tl .rb2.big svg{width:38px;height:38px}
-.tl .ft{display:flex;justify-content:center;gap:12px;padding-top:20px}
-.tl .ft span{display:flex;gap:6px;align-items:center;background:#fffaf0;border-radius:20px;padding:8px 14px;font-size:14px;box-shadow:0 4px 10px #4a3f3517}
-.tl .ft svg{width:20px;height:20px}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="home" viewBox="0 0 24 24"><path d="M3.5 10.6 12 3.6l8.5 7V20a1 1 0 0 1-1 1H15v-6.2H9V21H4.5a1 1 0 0 1-1-1z"/></symbol>
@@ -186,13 +121,10 @@ svg.f{fill:currentColor;stroke:none}
 </defs></svg>
 
 <p class="page-title">Spotifast for iPhone: more themes</p>
-<p class="page-sub">Looks inspired by an iPod, a couple of fashion looks, Pixel RPG, Lab readout and cozy pastel. No logos, names or art from any of them. Same songs and speed in every theme. The Pixel RPG and lab looks are drawn from memory, so photos or screenshots would make them closer.</p>
-<div class="group-h">Click-wheel player (iPod-era)</div><div class="row" id="r1"></div>
+<p class="page-sub">A click-wheel player, a photocopy look and a red-and-black look. Same songs and speed in every theme.</p>
+<div class="group-h">Click-wheel player (classic)</div><div class="row" id="r1"></div>
 <div class="group-h">Photocopy: white on black</div><div class="row" id="r3"></div>
 <div class="group-h">Red and black</div><div class="row" id="r4"></div>
-<div class="group-h">Pixel RPG-style</div><div class="row" id="r5"></div>
-<div class="group-h">Lab readout-style</div><div class="row" id="r6"></div>
-<div class="group-h">Cozy-style</div><div class="row" id="r7"></div>
 <script>
 const ART={a:"1795224066509-f4256d0dc797",b:"1671098575979-a6346b910460",c:"1678756336602-27d560bf4d04",d:"1603502738504-fa3ea05fd7bc",e:"1759787550916-f43fb7e8dc70",f:"1635169852185-37f90ac07189",g:"1673234757864-e9e0761292b0",h:"1766036387907-b998239851f3",i:"1628478754003-ebe627bd78ac",j:"1712621720121-82eb1d85c0cd",k:"1766036388042-2b02c7aab931"};
 const art=(k,c="",s="")=>`<div class="art ${c}" style="${s}" data-p="${ART[k]}"></div>`;
@@ -218,30 +150,8 @@ function pcNow(){return `<div class="body"><div style="position:relative">${art(
 function rbNow(){const g=Array.from({length:21},(_,i)=>`<i class="${i<9?"":"r"}"></i>`).join("");return `<div class="body"><div class="gemrow" style="margin-top:6px"></div><div class="chain"></div>${art("a","bigart")}<div class="bt">Afterglow</div><div class="ba">${star}Mara Quill${star}</div><div class="gm">${g}</div><div class="tm"><span>1:24</span><span>3:43</span></div>
 <div class="ctl">${ic("shuffle")}${fi("prev")}<div class="gem">${fi("pause")}</div>${fi("next")}${ic("repeat")}</div>
 <div class="ft"><span>${ic("gauge")}0.85×</span><span>${ic("lyrics")}Lyrics</span><span>${ic("queue")}Queue</span></div><div class="chain" style="margin-top:10px"></div></div>`}
-/* pixelrpg-style */
-function utHome(){const l=["Liked Songs","Night drive","Slowed + reverb","Gym","Road trip"];return `<div class="body"><div class="name"><span>OWNER</span><span>1,204 SONGS</span></div><div class="box" style="margin-top:14px">${l.map((t,i)=>`<div class="li ${i===0?"sel":""}">${pxheart()}<span>* ${t}</span></div>`).join("")}</div>
-<div class="btns" style="position:absolute;left:0;right:0;bottom:30px;margin:0 12px"><div class="btn sel">${pxheart()}HOME</div><div class="btn">FIND</div><div class="btn">LIB</div><div class="btn">NOW</div></div></div>`}
-function utNow(){return `<div class="body"><div class="name"><span>OWNER</span><span>0.85x</span></div><div class="artbox"><canvas class="px" data-pix="${ART.a}" width="32" height="32"></canvas></div>
-<div class="box" style="margin-top:16px">* Afterglow plays.<br>* Mara Quill.</div>
-<div class="hp"><span>POS</span><div class="hpb"><i></i></div><span>1:24</span></div>
-<div class="btns"><div class="btn">BACK</div><div class="btn sel">${pxheart()}PLAY</div><div class="btn">NEXT</div><div class="btn">SPEED</div></div></div>`}
-/* lab-readout style */
-function blNow(){const s=Array.from({length:30},(_,i)=>`<i class="${i<13?"on":""}"></i>`).join("");return `<div class="body"><div class="haz"></div>
-<div class="pan" style="margin-top:12px"><div class="lab">NOW PLAYING // TRK 03</div><div class="tt">Afterglow</div><div class="aa">Mara Quill</div></div>
-${art("a","bigart")}
-<div class="pan" style="margin-top:14px"><div class="lab">POSITION 1:24 / 3:43</div><div class="seg">${s}</div></div>
-<div class="row"><div class="dialwrap"><div class="dial"></div><b>0.85</b><small>SPEED</small></div><div style="flex:1" class="pan"><div class="ls"><span>REVERB</span><span>ON</span></div><div class="ls cur"><span>LYRICS</span><span>SYNC</span></div><div class="ls"><span>QUEUE</span><span>41</span></div></div></div>
-<div class="ctl"><div class="cb">${fi("prev")}</div><div class="cb pl">${fi("pause")}</div><div class="cb">${fi("next")}</div><div class="cb">${ic("gauge")}</div></div></div>`}
-function pixAll(){document.querySelectorAll("canvas[data-pix]").forEach(c=>{const im=new Image();im.onload=()=>{c.getContext("2d").drawImage(im,0,0,32,32)};im.src="https://images.unsplash.com/photo-"+c.dataset.pix+"?auto=format&fit=crop&w=64&h=64&q=60"})}
-const face=(s,c="#ffd9b3")=>`<svg width="${s}" height="${s}" viewBox="0 0 40 40" style="flex:none"><circle cx="20" cy="20" r="18" fill="${c}" stroke="#4a3f35" stroke-width="2"/><circle cx="14" cy="18" r="2.2" fill="#4a3f35"/><circle cx="26" cy="18" r="2.2" fill="#4a3f35"/><path d="M13 25q7 6 14 0" fill="none" stroke="#4a3f35" stroke-width="2" stroke-linecap="round"/></svg>`;
-function tlHome(){const r=[["b","Night drive","42 songs"],["c","Slowed + reverb","88 songs"],["d","Gym","61 songs"],["e","Road trip","30 songs"]];return `<div class="body"><div class="hello">${face(58)}<div class="bub">Good evening, the owner! What should we play?</div></div><div class="h2">Your rooms</div><div class="rooms">${r.map(x=>`<div class="room card">${art(x[0])}<b>${x[1]}</b><small>${x[2]}</small></div>`).join("")}</div></div>${mini(`<div style="display:flex;gap:10px">${fi("pause")}${fi("next")}</div>`)}${tabs(0)}`}
-function tlNow(){return `<div class="body">${art("a","bigart")}<div class="says">You left the radio on low and the whole city sighed</div><div class="ti"><b>Afterglow</b><small>Mara Quill</small></div><div class="pbar"><i></i>${face(32,"#ffe27a")}</div><div class="tm"><span>1:24</span><span>3:43</span></div><div class="ctl"><div class="rb2">${fi("prev")}</div><div class="rb2 big">${fi("pause")}</div><div class="rb2">${fi("next")}</div></div><div class="ft"><span>${ic("gauge")}Speed 0.85×</span><span>${ic("lyrics")}Lyrics</span><span>${ic("queue")}Queue</span></div></div>`}
 document.getElementById("r1").innerHTML=dev("ip",ipMenu(),"<b>Menu</b>A plain list. The on-screen wheel scrubs and skips")+dev("ip",ipNow(),"<b>Now Playing</b>Fixed colors, like the original, no cover tint");
 document.getElementById("r3").innerHTML=dev("pc",pcHome(),"<b>Library</b>Grainy, cut-and-paste, thick lines")+dev("pc",pcNow(),"<b>Now Playing</b>Black and white cover, taped on, lyric as a label strip");
 document.getElementById("r4").innerHTML=dev("rb",rbNow(),"<b>Now Playing</b>Rhinestone progress, silver stars and chain, red gem play button");
-document.getElementById("r5").innerHTML=dev("ut",utHome(),"<b>Home</b>Boxes, a heart cursor, \"*\" lines")+dev("ut",utNow(),"<b>Now Playing</b>A pixel cover and a dialogue box");
-document.getElementById("r6").innerHTML=dev("bl",blNow(),"<b>Now Playing</b>Readout panels, hazard stripe, a speed dial");
 document.querySelectorAll("[data-p]").forEach(e=>{e.style.backgroundImage="url(https://images.unsplash.com/photo-"+e.dataset.p+"?auto=format&fit=crop&w=300&h=300&q=70)"});
-document.getElementById("r7").innerHTML=dev("tl",tlHome(),"<b>Home</b>Rooms, a friendly greeting, soft pastels")+dev("tl",tlNow(),"<b>Now Playing</b>A round cover, the lyric as a speech bubble");
-pixAll();
 </script></body></html>

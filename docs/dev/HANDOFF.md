@@ -284,8 +284,7 @@ before calling a UI change done.
    building from it. They read code only.
 3. CarPlay: tell the owner which controls CarPlay really shows versus only the
    lock screen.
-4. Later: themes with special layouts (Media Player, iPod, Pixel RPG, Lab readout,
-   cozy pastel), artist top songs, stats, device control, Spotify Connect,
+4. Later: themes with special layouts (Media Player, click-wheel), artist top songs, stats, device control, Spotify Connect,
    playlist song removal, offline favourites, PC speed sync (only if the owner says).
 
 ## Rules still in force

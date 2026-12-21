@@ -54,7 +54,7 @@ svg.f{fill:currentColor;stroke:none}
 .sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px #0004}
 .sw.on{background:#30d158}.sw.on::after{transform:translateX(20px)}
 
-/* ===== SoundCloud-style ===== */
+/* ===== Ember ===== */
 .sc{background:#fff;color:#111;font-family:var(--font)}
 .sc .status{color:#111}.sc .home-ind{background:#111}
 .sc .tabbar{background:#fff;border-top:1px solid #e5e5e5}.sc .tab{color:#999}.sc .tab.on{color:#f50}
@@ -147,7 +147,7 @@ svg.f{fill:currentColor;stroke:none}
 .sf.q .qr .d{color:#a9b1bc;font-size:14px;font-variant-numeric:tabular-nums}
 .sf.q .qr.cur b{color:#1ed760}
 .sf.q .vis{height:70px;bottom:0}
-/* ===== iTunes-style ===== */
+/* ===== Studio ===== */
 .it{background:#fff;color:#1c1c1e}
 .it .status{color:#000}.it .home-ind{background:#000}
 .it .tabbar{background:rgba(249,249,249,.94);border-top:.5px solid #c6c6c8;backdrop-filter:blur(20px)}
@@ -271,15 +271,15 @@ svg.f{fill:currentColor;stroke:none}
 </defs></svg>
 
 <p class="page-title">Spotifast for iPhone: theme mockup</p>
-<p class="page-sub">One app, switchable looks. The Spotify-style layout (the earlier mockup) stays as one theme. These are looks inspired by other players, with no logos or brand marks. Same songs and speed in every theme.</p>
+<p class="page-sub">One app, switchable looks. The Midnight layout (the earlier mockup) stays as one theme. These are looks inspired by other players, with no logos or brand marks. Same songs and speed in every theme.</p>
 
 <div class="group-h">Choosing a theme</div>
 <div class="row" id="r0"></div>
 <div class="group-h">Spotifast desktop-style</div>
 <div class="row" id="r4"></div>
-<div class="group-h">SoundCloud-style</div>
+<div class="group-h">Ember</div>
 <div class="row" id="r1"></div>
-<div class="group-h">iTunes-style</div>
+<div class="group-h">Studio</div>
 <div class="row" id="r2"></div>
 <div class="group-h">Windows Media Player-style</div>
 <div class="row" id="r3"></div>
@@ -298,8 +298,8 @@ const mini=(play)=>`<div class="mini">${art("a")}<div class="tx"><b>Afterglow</b
 
 /* switcher */
 function pv(bg,acc,tile){return `<div class="pv" style="background:${bg}"><i style="left:8px;top:8px;width:24px;height:24px;border-radius:3px;background:${tile}"></i><i style="left:36px;top:10px;width:18px;height:4px;border-radius:2px;background:${acc}"></i><i style="left:36px;top:18px;width:12px;height:4px;border-radius:2px;background:${acc};opacity:.5"></i><i style="left:8px;bottom:8px;right:8px;height:10px;border-radius:5px;background:${acc}"></i></div>`}
-const VAR={"Spotifast desktop-style":1,"SoundCloud-style":2,"iTunes-style":1};
-const THEMES=[["Spotify-style","Dark, big art, tiles",pv("#121212","#fff","#2a2a2a"),0],["Spotifast desktop-style","Blue-black, green accent, visualizer",pv("#0f1114","#1ed760","#1d2127"),0],["SoundCloud-style","White, orange, waveforms",pv("#fff","#f50","#ddd"),1],["iTunes-style","Light, red, lists and chevrons",pv("#f2f2f7","#fa243c","#d1d1d6"),0],["Windows Media Player-style","Deep blue, glossy, visualizer",pv("linear-gradient(#0b1b30,#14305a)","#3f9d4f","#2f5287"),0]];
+const VAR={"Spotifast desktop-style":1,"Ember":2,"Studio":1};
+const THEMES=[["Midnight","Dark, big art, tiles",pv("#121212","#fff","#2a2a2a"),0],["Spotifast desktop-style","Blue-black, green accent, visualizer",pv("#0f1114","#1ed760","#1d2127"),0],["Ember","White, orange, waveforms",pv("#fff","#f50","#ddd"),1],["Studio","Light, red, lists and chevrons",pv("#f2f2f7","#fa243c","#d1d1d6"),0],["Windows Media Player-style","Deep blue, glossy, visualizer",pv("linear-gradient(#0b1b30,#14305a)","#3f9d4f","#2f5287"),0]];
 function switcher(sel){return `<div class="body">
 <div class="back">${ic("chev-l")}Settings</div><div class="nav-t">Appearance</div>
 <div class="head-s">Theme</div>
@@ -309,7 +309,7 @@ function switcher(sel){return `<div class="body">
 <div class="foot">Tints Now Playing with colors from the album art, in themes that support it.</div>
 </div>`}
 
-/* SoundCloud */
+/* Ember */
 function scHome(){const rows=[["b","Neon Rain","Pale Harbor","1.2M",1,.4],["f","Slow Orbit","Mara Quill","804K",5,.0],["g","Greenhouse","Ode to Ash","2.4M",9,.7]];
 return `<div class="body"><div class="h1">Home<div class="sp"></div>${ic("search")}</div>
 <div class="h2">Your playlists</div><div class="shelf"><div class="card">${art("b")}<p>Night drive</p><span>42 tracks</span></div><div class="card">${art("c")}<p>Slowed + reverb</p><span>88 tracks</span></div><div class="card">${art("d")}<p>Gym</p><span>61 tracks</span></div></div>
@@ -322,7 +322,7 @@ ${art("a","bigart")}<div class="ti"><small>Mara Quill</small><b>Afterglow</b></d
 <div class="ctl">${ic("shuffle")}${fi("prev")}<div class="pl">${fi("pause")}</div>${fi("next")}${ic("repeat")}</div>
 <div class="ft">${ic("heart")}<span class="pill">${ic("gauge")}0.85×</span>${ic("lyrics")}${ic("queue")}</div></div>`}
 
-/* iTunes */
+/* Studio */
 function itHome(){return `<div class="body"><div class="big">Listen Now</div>
 <div class="h2">Recently played<span>See all</span></div><div class="shelf"><div class="card">${art("f")}<p>Daily Mix 1</p><span>Pale Harbor</span></div><div class="card">${art("i")}<p>Sundial</p><span>Mara Quill</span></div><div class="card">${art("j")}<p>Static Bloom</p><span>Ode to Ash</span></div></div>
 <div class="h2">Playlists<span>See all</span></div>

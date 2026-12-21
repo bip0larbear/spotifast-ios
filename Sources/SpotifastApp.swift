@@ -6,7 +6,7 @@ struct SpotifastApp: App {
     @StateObject private var auth: SpotifyAuth
     @StateObject private var api: SpotifyAPI
     @StateObject private var library = Library()
-    @AppStorage("theme") private var themeId = Theme.spotify.id
+    @AppStorage("theme") private var themeId = Theme.midnight.id
 
     init() {
         let auth = SpotifyAuth()
@@ -17,6 +17,8 @@ struct SpotifastApp: App {
     var body: some Scene {
         WindowGroup {
             let theme = Theme.named(themeId)
+            // A theme saved under its old name moves to the new one.
+            let _ = Theme.renamed[themeId].map { new in DispatchQueue.main.async { themeId = new } }
             RootView()
                 .environmentObject(model)
                 .environmentObject(auth)

@@ -294,7 +294,7 @@ struct NowPlayingView: View {
 
     /// The bottom of the gradient: the theme's own background on dark themes,
     /// near-black on light ones so the white text and buttons stay readable.
-    private var darkTheme: Theme { theme.scheme == .dark ? theme : .spotify }
+    private var darkTheme: Theme { theme.scheme == .dark ? theme : .midnight }
 
     private var floor: Color { theme.scheme == .dark ? theme.background : Color(white: 0.07) }
 }

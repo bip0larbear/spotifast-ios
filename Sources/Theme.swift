@@ -24,10 +24,10 @@ struct Theme: Identifiable, Equatable {
     let coverRadius: CGFloat
     let scheme: ColorScheme
 
-    /// Spotify's layout in stock iOS parts. The default.
-    static let spotify = Theme(
-        id: "spotify",
-        name: "Spotify-style",
+    /// The default: dark, big art, tiles.
+    static let midnight = Theme(
+        id: "midnight",
+        name: "Midnight",
         detail: "Dark, big art, tiles",
         background: Color(red: 0.07, green: 0.07, blue: 0.07),
         tile: Color(red: 0.165, green: 0.165, blue: 0.165),
@@ -59,23 +59,28 @@ struct Theme: Identifiable, Equatable {
 
     static let spotifast = make("spotifast", "Spotifast", "Like the PC app, green on charcoal", bg: 0x0E0F12, tile: 0x1A1C21, text: 0xF2F3F5,
                                 dim: 0x9AA0A6, accent: 0x1ED760, cover: true, radius: 8, dark: true)
-    static let soundcloudNight = make("soundcloud-night", "SoundCloud · Night", "Orange on black", bg: 0x111111, tile: 0x222222, text: 0xFFFFFF,
+    static let emberNight = make("ember-night", "Ember · Night", "Orange on black", bg: 0x111111, tile: 0x222222, text: 0xFFFFFF,
                                       dim: 0xA0A0A0, accent: 0xFF5500, cover: false, radius: 4, dark: true)
-    static let soundcloudDay = make("soundcloud-day", "SoundCloud · Day", "Orange on white", bg: 0xFFFFFF, tile: 0xF2F2F2, text: 0x222222,
+    static let emberDay = make("ember-day", "Ember · Day", "Orange on white", bg: 0xFFFFFF, tile: 0xF2F2F2, text: 0x222222,
                                     dim: 0x888888, accent: 0xFF5500, cover: false, radius: 4, dark: false)
-    static let itunesNight = make("itunes-night", "iTunes · Night", "Graphite and blue", bg: 0x1C1C1E, tile: 0x2C2C2E, text: 0xFFFFFF,
+    static let studioNight = make("studio-night", "Studio · Night", "Graphite and blue", bg: 0x1C1C1E, tile: 0x2C2C2E, text: 0xFFFFFF,
                                   dim: 0x98989F, accent: 0x0A84FF, cover: false, radius: 6, dark: true)
-    static let itunesDay = make("itunes-day", "iTunes · Day", "Light grey and blue", bg: 0xF5F5F7, tile: 0xE5E5EA, text: 0x1C1C1E,
+    static let studioDay = make("studio-day", "Studio · Day", "Light grey and blue", bg: 0xF5F5F7, tile: 0xE5E5EA, text: 0x1C1C1E,
                                 dim: 0x6E6E73, accent: 0x007AFF, cover: false, radius: 6, dark: false)
     static let photocopy = make("photocopy", "Photocopy", "White on black, no colour", bg: 0x000000, tile: 0x141414, text: 0xFFFFFF,
                                 dim: 0xAAAAAA, accent: 0xFFFFFF, cover: false, radius: 0, dark: true)
     static let redBlack = make("redblack", "Red and black", "Black with red", bg: 0x0A0505, tile: 0x1F0A0C, text: 0xF5E9E9,
                                dim: 0xA88A8C, accent: 0xE11D2E, cover: false, radius: 2, dark: true)
 
-    static let all: [Theme] = [spotify, spotifast, soundcloudNight, soundcloudDay, itunesNight, itunesDay, photocopy, redBlack]
+    static let all: [Theme] = [midnight, spotifast, emberNight, emberDay, studioNight, studioDay, photocopy, redBlack]
+
+    /// Ids the themes had before they were renamed, so a saved choice keeps working.
+    static let renamed = ["spotify": "midnight", "soundcloud-night": "ember-night", "soundcloud-day": "ember-day",
+                          "itunes-night": "studio-night", "itunes-day": "studio-day"]
 
     static func named(_ id: String) -> Theme {
-        all.first { $0.id == id } ?? spotify
+        let current = renamed[id] ?? id
+        return all.first { $0.id == current } ?? midnight
     }
 }
 

@@ -33,7 +33,7 @@ downloaded there, because iOS locks those inside Spotify's app.
    - a reverb toggle for slowed + reverb
    - speed remembered per song
    - speed kept in sync with the PC Spotifast and SpotiPad (see below)
-4. **Switchable themes:** the Spotify-style look plus looks inspired by other players (see below)
+4. **Switchable themes:** the Midnight look plus looks inspired by other players (see below)
 
 Later (not 1.0):
 - saving favorites for offline
@@ -140,7 +140,7 @@ in Firefox for iOS).
 - I checked: none of these use egui. `backend.rs` and `model.rs` do, so only
   pieces of them are taken.
 - The desktop-only parts are left out: fastframe audio, the tray, MilkDrop,
-  Winamp skins, Soloist and Cast.
+  classic desktop player skins, Soloist and Cast.
 
 ## Signing in (biggest risk 1)
 
@@ -302,8 +302,8 @@ other players. The plan:
 - A theme is colors, type sizes, row style and a few layout choices (how Now
   Playing and the mini player are laid out). The app's screens read all of
   that from one theme, so adding a look is one new file, not a new app.
-- **Spotify-style stays as one theme**, and is the first one built.
-- The others are looks **inspired by** SoundCloud, iTunes and Windows Media
+- **Midnight stays as one theme**, and is the first one built.
+- The others are looks **inspired by** Ember, Studio and Windows Media
   Player, with no logos, names or icons from those products.
 - **Spotifast desktop-style:** the PC app's own look: blue-black surfaces
   (`#0f1114`, `#15181c`, `#1d2127`), green accent `#1ed760`, Inter type, the
@@ -314,30 +314,21 @@ other players. The plan:
   sound output to draw the spectrum (the PC app does this already; on the
   phone it is extra work in phase 6).
 - **More looks the owner asked for (19 Dec), in `docs/mockup-themes-2.html`:**
-  - an iPod-era click-wheel player: a small LCD with a list or Now Playing,
+  - an classic click-wheel player: a small LCD with a list or Now Playing,
     and an on-screen wheel that scrubs and skips
-  - a fashion look: a white-on-black photocopy look, and a red-and-black
+  - a white-on-black photocopy look, and a red-and-black
     version with rhinestone dots, silver stars and chain, and a red gem
     play button
-  - an Pixel RPG-style look and a Lab readout-style look, as looks inspired by
-    the games, with no logos or art from them
-  - These were drawn from memory and from a short description of his
-    reference photos, so photos or reference images
-    and the games would make them closer.
-- **Cover colors depend on the theme.** Modern themes (Spotify-style,
+- **Cover colors depend on the theme.** Modern themes (Midnight,
   Spotifast desktop-style) take their colors from the album cover. Older or
-  fixed-look themes (iPod, photocopy, red and black, Pixel RPG,
-  Lab readout) keep their own colors. Each theme says which it does.
+  fixed-look themes (click-wheel, photocopy, red and black) keep their own colors. Each theme says which it does.
 - **Themes never switch on their own, and the phone keeps its own choice.**
   the owner picks, Day or Night included. No automatic day/night or car/gym
   switching, and the phone does not
   follow the PC or SpotiPad theme.
-- **cozy pastel-style** ("COZY"): a cozy pastel look with rounded shapes,
-  a friendly greeting, rooms for playlists and the lyric as a speech bubble.
-  A look inspired by the game, with no logos or art from it.
 - **Day and night versions.** Themes that have both in their real counterpart
   offer both in Settings > Appearance, with a Day / Night switch on the theme:
-  SoundCloud-style and iTunes-style (night versions mocked up), and
+  Ember and Studio (night versions mocked up), and
   Spotifast desktop-style (the PC app already has a light palette). The
   dark-only looks stay dark.
 - **Settings > Appearance** lists the themes with a small preview of each. The
@@ -355,7 +346,7 @@ other players. The plan:
 | 2 | Pairing from the PC, then play a song by link through AVAudioEngine at 320 kbps, locked, with a rough UI | A song plays with the phone locked (your "first build" goal) |
 | 3 | Car basics: queue, next/previous, seek, interruptions, Now Playing, disk cache and preloading, reconnects | 30 minutes of driving with no gaps, and calls resume at the exact spot |
 | 4 | Siri: speed, play, pause, skip | All of them work hands-free in CarPlay |
-| 5 | UI mockup for your approval, then the theme system (Spotify-style first), Home, Library, Search, Queue, Now Playing with lyrics, editing playlists, smarter shuffle | You can do everything without the Spotify app |
+| 5 | UI mockup for your approval, then the theme system (Midnight first), Home, Library, Search, Queue, Now Playing with lyrics, editing playlists, smarter shuffle | You can do everything without the Spotify app |
 | 6 | Speed panel: slider, presets you save, reverb, per-song memory; speed sync with the PC; the other themes; Spotify Connect; the icon; polish | 1.0 |
 | 7 (later) | Offline favorites (then your Spotify cache can go), sign-in on the phone, radio, optional paid extras | |
 
