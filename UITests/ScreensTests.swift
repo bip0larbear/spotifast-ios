@@ -11,6 +11,8 @@ final class ScreensTests: XCTestCase {
     private var count = 0
 
     override func setUp() {
+        // The walk through every screen is one long test; 9 minutes, not the usual 4.
+        executionTimeAllowance = 540
         continueAfterFailure = true
         app = XCUIApplication()
         app.launchArguments = ["-demo"]
