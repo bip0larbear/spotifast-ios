@@ -25,16 +25,16 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         # The Spotifast logo (Sources/Assets.xcassets).
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Plain-text Info.plist, so the PC shortcut can give the app a private
+        # name before installing (that name is never stored online).
+        INFOPLIST_OUTPUT_FORMAT: XML
     info:
       path: Sources/Info.plist
       properties:
         CFBundleDisplayName: Spotifast
-        # Siri kept hearing "Spotifast" as Spotify. These tell it how the
-        # name sounds and give it a second name that can't be mistaken.
+        # Siri kept hearing "Spotifast" as Spotify. This tells it how the
+        # name sounds.
         CFBundleSpokenName: Spoti Fast
-        INAlternativeAppNames:
-          - INAlternativeAppName: Spotifast
-            INAlternativeAppNamePronunciationHint: spotifast
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}

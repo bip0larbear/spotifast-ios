@@ -25,6 +25,34 @@ if ((Test-Path $stamp) -and (Get-Content $stamp) -eq "$id" -and (Test-Path (Join
 }
 
 $ipaPath = Join-Path $out 'Spotifast.ipa'
+
+# Your private app name lives only on this PC, in a file in your user folder
+# (one line, e.g. the name you say to Siri). GitHub only ever builds "Spotifast".
+$nameFile = Join-Path $env:USERPROFILE '.spotifast-app-name'
+if (Test-Path $nameFile) {
+    $name = (Get-Content $nameFile -TotalCount 1).Trim()
+    if ($name) {
+        Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+        $zip = [System.IO.Compression.ZipFile]::Open($ipaPath, 'Update')
+        try {
+            $entry = $zip.Entries | Where-Object { $_.FullName -match '^Payload/[^/]+\.app/Info\.plist$' } | Select-Object -First 1
+            $reader = New-Object System.IO.StreamReader($entry.Open())
+            $plist = $reader.ReadToEnd(); $reader.Close()
+            if ($plist.StartsWith('bplist')) {
+                Write-Host 'This build has a binary Info.plist; installing it as Spotifast.'
+            } else {
+                $safe = [System.Security.SecurityElement]::Escape($name)
+                $plist = $plist -replace '(<key>CFBundleDisplayName</key>\s*<string>)[^<]*', "`${1}$safe"
+                $plist = $plist -replace '(<key>CFBundleSpokenName</key>\s*<string>)[^<]*', "`${1}$safe"
+                $entry.Delete()
+                $new = $zip.CreateEntry($entry.FullName)
+                $writer = New-Object System.IO.StreamWriter($new.Open())
+                $writer.Write($plist); $writer.Close()
+                Write-Host "App name set to $name."
+            }
+        } finally { $zip.Dispose() }
+    }
+}
 Set-Clipboard -Value $ipaPath
 Start-Process (Join-Path $env:LOCALAPPDATA 'Sideloadly\sideloadly.exe')
 Start-Process explorer.exe "/select,`"$ipaPath`""

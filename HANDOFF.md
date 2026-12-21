@@ -62,6 +62,24 @@ the ranked list is `docs/REVIEW-2026-12-20.md`. Built so far:
 - **Hold Next/Previous (car):** one speed preset per hold (with its reverb),
   repeats within 0.8 s ignored; the title shows "· 0.85× + reverb".
 
+- **Waiting on GitHub billing (21 Dec):** the `screens` branch has, on top
+  of main: presets are only the owner's own and all deletable, one Done button
+  (speed sheet and queue), fine 0.75×–1.5× slider, the lyrics header closes
+  on a tap by the chevron or a pull down, output device (AirPods etc.) on the
+  mini player and Now Playing, `UITests/TouchTests.swift` (touch tests that
+  fail the Screens run), a thin Spotify-style scrubber and scrolling long
+  titles. Everything up to the touch tests passed in the Simulator (one
+  lyrics pull test was intermittent and was then hardened); the last commit
+  (scrubber, scrolling titles) has NOT been built, because GitHub stopped
+  starting jobs: "recent account payments have failed or your spending limit
+  needs to be increased". Once the owner fixes that: run Screens on `screens`,
+  check, merge into main, build.
+- **Spotify comparison:** `docs/SPOTIFY-CHECKLIST.md`, every screen element
+  marked present/missing/different, with a ranked build order. Next up from
+  it: Search browse tiles, About-the-artist/credits on Now Playing, animated
+  playing bars, playlist save button and sheet menus, Library pins/grid,
+  create/edit playlists, artist Follow and top 5.
+
 Unsure until tried on the phone: the "…" menu inside a tappable row (should
 open the menu, not play the song); removing from a playlist (2026 API body
 `{"items":[{"uri"}]}`, falls back to `/tracks`); the header colour on light themes.

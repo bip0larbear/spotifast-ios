@@ -47,14 +47,6 @@ jobs:
           cp gen/spotifast_core.swift Sources/Generated/
           xcodebuild -create-xcframework -library "$lib" -headers gen/include -output SpotifastCore.xcframework
 
-      - name: Private app name (repo variable APP_NAME, unset in a public copy)
-        if: ${{ vars.APP_NAME != '' }}
-        env:
-          APP_NAME: ${{ vars.APP_NAME }}
-        run: |
-          sed -i '' "s|CFBundleDisplayName: Spotifast|CFBundleDisplayName: $APP_NAME|; s|CFBundleSpokenName: Spoti Fast|CFBundleSpokenName: $APP_NAME|" project.yml
-          grep -n "CFBundleDisplayName\|CFBundleSpokenName" project.yml
-
       - name: Generate the Xcode project
         run: |
           brew install xcodegen
