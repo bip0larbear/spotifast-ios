@@ -41,7 +41,7 @@ jobs:
       # Leave Macs free so an app build never waits behind the tests.
       max-parallel: 3
       matrix:
-        shard: ${{ fromJSON(inputs.only != '' && inputs.only != null && '["only"]' || '["unit-screens","touch-swipe-a","swipe-b","swipe-c","large","scroll-new-ios"]') }}
+        shard: ${{ fromJSON(inputs.only != '' && inputs.only != null && '["only"]' || '["unit-screens","touch-swipe-a","swipe-b","swipe-c","large","scroll-new-ios","ipad"]') }}
     env:
       IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     steps:

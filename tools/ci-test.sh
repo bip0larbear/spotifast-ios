@@ -9,29 +9,39 @@ set -u
 mkdir -p results
 failed=0
 
-# A small and a large iPhone from what this Mac has.
+# A small and a large iPhone, an iPad mini (or the nearest iPad) and a
+# foldable iPhone if this Mac's Xcode has one, from what this Mac has.
 xcrun simctl list devices available -j > sims.json
-read -r SMALL LARGE < <(python3 - <<'PY'
+read -r SMALL LARGE IPAD FOLD < <(python3 - <<'PY'
 import json
 devices = [d for runtime, list_ in json.load(open("sims.json"))["devices"].items()
-           if "iOS" in runtime for d in list_ if d["name"].startswith("iPhone")]
-def find(prefs):
+           if "iOS" in runtime for d in list_]
+phones = [d for d in devices if d["name"].startswith("iPhone")]
+def find(prefs, pool, fallback=True):
     for p in prefs:
-        for d in devices:
-            if d["name"] == p:
+        for d in pool:
+            if d["name"] == p or (p.endswith("*") and d["name"].startswith(p[:-1])):
                 return d["udid"]
-    return devices[0]["udid"]
-print(find(["iPhone SE (3rd generation)", "iPhone 16e", "iPhone 13 mini", "iPhone 16", "iPhone 15"]),
-      find(["iPhone 16 Pro Max", "iPhone 17 Pro Max", "iPhone 15 Pro Max", "iPhone 16 Plus"]))
+    return pool[0]["udid"] if fallback and pool else "-"
+ipads = [d for d in devices if d["name"].startswith("iPad")]
+folds = [d for d in phones if "fold" in d["name"].lower()]
+print(find(["iPhone SE (3rd generation)", "iPhone 16e", "iPhone 13 mini", "iPhone 16", "iPhone 15"], phones),
+      find(["iPhone 16 Pro Max", "iPhone 17 Pro Max", "iPhone 15 Pro Max", "iPhone 16 Plus"], phones),
+      find(["iPad mini*", "iPad (*", "iPad Air*", "iPad*"], ipads, fallback=False),
+      folds[0]["udid"] if folds else "-")
 PY
 )
-echo "small=$SMALL large=$LARGE"
+echo "small=$SMALL large=$LARGE ipad=$IPAD fold=$FOLD"
+[ "$FOLD" = "-" ] && echo "No foldable iPhone simulator on this Mac's Xcode yet."
 
 # group NAME PHONE(small|large|light) MINUTES TEST...
 group() {
   local name=$1 phone=$2 minutes=$3; shift 3
   local udid=$SMALL theme=""
   [ "$phone" = large ] && udid=$LARGE
+  [ "$phone" = ipad ] && udid=$IPAD
+  [ "$phone" = fold ] && udid=$FOLD
+  if [ "$udid" = "-" ]; then echo "No $phone simulator here: skipping $name"; return; fi
   if [ "$phone" = light ]; then
     xcrun simctl boot "$udid" 2>/dev/null
     xcrun simctl ui "$udid" appearance light
@@ -74,7 +84,7 @@ case "$SHARD" in
     group small-screens small 12 ScreensTests ThemeEdgeTests
     group small-light light 12 ScreensTests ThemeEdgeTests ;;
   touch-swipe-a)
-    group small-touch small 15 TouchTests
+    group small-touch small 15 TouchTests RotationTests
     group small-swipe-a small 15 SwipeSafetyTests/testHome SwipeSafetyTests/testSettings SwipeSafetyTests/testEqualizer ;;
   swipe-b)
     group small-scroll small 10 ScrollFromButtonTests
@@ -86,6 +96,10 @@ case "$SHARD" in
   swipe-c)
     group small-resources small 12 ResourceTests
     group small-swipe-c small 20 SwipeSafetyTests/testPlaylist SwipeSafetyTests/testSpeedSheet SwipeSafetyTests/testThemes SwipeSafetyTests/testNowPlaying SwipeSafetyTests/testThemeEditor ;;
+  ipad)
+    # iPad and the foldable come after iPhone: screens, touch, scroll and turning.
+    group ipad ipad 25 ScreensTests TouchTests ScrollFromButtonTests RotationTests
+    group fold fold 25 ScreensTests TouchTests ScrollFromButtonTests RotationTests ;;
   large)
     group large large 25 ScreensTests TouchTests ThemeEdgeTests ;;
   only)

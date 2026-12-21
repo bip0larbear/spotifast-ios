@@ -22,7 +22,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.spotifast.remote
-        TARGETED_DEVICE_FAMILY: "1"
+        # iPhone and iPad (iPhone first; see docs/dev/HANDOFF.md).
+        TARGETED_DEVICE_FAMILY: "1,2"
         # The Spotifast logo (Sources/Assets.xcassets).
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Plain-text Info.plist, so the PC shortcut can give the app a private
@@ -38,7 +39,10 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        # iPhone stays upright. iPad turns any way, and runs beside other apps
+        # (Split View, Slide Over), so every screen must fit any width.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIBackgroundModes: [audio]
         # The set-up link comes from Spotifast on the PC over Tailscale (http).
         NSAppTransportSecurity:
@@ -71,4 +75,4 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: app.spotifast.uitests
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
