@@ -83,7 +83,7 @@ final class ScreensTests: XCTestCase {
         sleep(1)
         shot("equalizer")
         clearInside(app.otherElements["eqBands"], "Equalizer bands")
-        tap(app.navigationBars.buttons.firstMatch, "Equalizer back")
+        tapBack("Equalizer back")
         tap(app.buttons["Close"].firstMatch, "speed Close")
 
         tap(app.staticTexts["Lyrics"].firstMatch, "lyrics card")
@@ -108,7 +108,7 @@ final class ScreensTests: XCTestCase {
         shot("themes-top")
         scrollToBottom(times: 4)
         shot("themes-bottom")
-        tap(app.navigationBars.buttons.firstMatch, "Themes back")
+        tapBack("Themes back")
         scrollToBottom(times: 10)
         shot("settings-bottom")
 
@@ -157,6 +157,19 @@ final class ScreensTests: XCTestCase {
             element.tap()
         } else {
             note("Couldn't tap \(what) (exists \(element.exists))")
+            // Every picture after a missed tap would show the wrong screen.
+            XCTFail("Couldn't tap \(what)")
+        }
+    }
+
+    /// The visible back button: a sheet's own bar, not a hidden one behind it.
+    private func tapBack(_ what: String) {
+        let backs = app.navigationBars.buttons.matching(NSPredicate(format: "label == 'Back' OR identifier == 'BackButton'"))
+        _ = backs.firstMatch.waitForExistence(timeout: 4)
+        if let visible = backs.allElementsBoundByIndex.last(where: { $0.isHittable }) {
+            visible.tap()
+        } else {
+            tap(app.navigationBars.buttons.firstMatch, what)
         }
     }
 
