@@ -187,7 +187,10 @@ struct DiscCover: View {
             let fraction = dragFraction ?? min(1, max(0, clock.ms / total))
             ZStack {
                 TimelineView(.animation(paused: !spinning || reduceMotion)) { context in
-                    let angle = (context.date.timeIntervalSinceReferenceDate * 18).truncatingRemainder(dividingBy: 360)
+                    // Turns with the song itself: faster or slower with the speed,
+                    // still when paused, and along with you while you scrub.
+                    let at = dragFraction.map { $0 * total } ?? clock.now(context.date, playing: spinning, speed: model.speed)
+                    let angle = MusicMotion.discAngle(atMs: at)
                     Cover(url: url, radius: side)
                         .clipShape(Circle())
                         .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 1))
