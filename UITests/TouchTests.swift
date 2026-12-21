@@ -101,6 +101,27 @@ final class TouchTests: XCTestCase {
         add(shot)
     }
 
+    /// Shuffle turns on AND off; repeat goes through all three and back.
+    /// Each tap changes the state exactly once.
+    func testShuffleAndRepeatTurnOnAndOff() {
+        openNowPlaying()
+        let shuffle = app.buttons["shuffleButton"], loop = app.buttons["repeatButton"]
+        XCTAssertTrue(shuffle.waitForExistence(timeout: 5))
+        let start = shuffle.value as? String
+        for round in 1...3 {
+            shuffle.tap(); usleep(400_000)
+            XCTAssertNotEqual(shuffle.value as? String, start, "shuffle didn't change (round \(round))")
+            shuffle.tap(); usleep(400_000)
+            XCTAssertEqual(shuffle.value as? String, start, "shuffle didn't change back (round \(round))")
+        }
+        var seen: [String] = []
+        for _ in 0..<3 {
+            loop.tap(); usleep(400_000)
+            seen.append(loop.value as? String ?? "")
+        }
+        XCTAssertEqual(Set(seen), ["Off", "All", "One"], "repeat should go through every state: \(seen)")
+    }
+
     func testNowPlayingChevronCloses() {
         openNowPlaying()
         app.buttons["closeNowPlaying"].tap()

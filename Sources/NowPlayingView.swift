@@ -329,8 +329,11 @@ struct NowPlayingView: View {
     private var controls: some View {
         HStack {
             Button { model.toggleShuffle() } label: {
-                Image(systemName: "shuffle").foregroundStyle(model.shuffle ? theme.switchOn : .white).hitTarget()
+                ModeIcon(symbol: "shuffle", on: model.shuffle, color: theme.switchOn)
             }
+            .accessibilityIdentifier("shuffleButton")
+            .accessibilityLabel("Shuffle")
+            .accessibilityValue(model.shuffle ? "On" : "Off")
             Spacer()
             Button { model.previous() } label: { Image(systemName: "backward.fill").font(.title).hitTarget(56) }
             Spacer()
@@ -340,8 +343,11 @@ struct NowPlayingView: View {
                 .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)
             Spacer()
             Button { model.cycleRepeat() } label: {
-                Image(systemName: model.repeatMode == 2 ? "repeat.1" : "repeat").foregroundStyle(model.repeatMode == 0 ? .white : theme.switchOn).hitTarget()
+                ModeIcon(symbol: model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, color: theme.switchOn)
             }
+            .accessibilityIdentifier("repeatButton")
+            .accessibilityLabel("Repeat")
+            .accessibilityValue(["Off", "All", "One"][model.repeatMode])
         }
         .font(.title3)
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
@@ -516,4 +522,21 @@ struct RoutePicker: UIViewRepresentable {
         return view
     }
     func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
+}
+
+/// Shuffle or repeat: coloured and with a dot under it when on, so "on" shows
+/// even on a theme whose accent is white.
+private struct ModeIcon: View {
+    let symbol: String
+    let on: Bool
+    let color: Color
+
+    var body: some View {
+        Image(systemName: symbol)
+            .foregroundStyle(on ? color : .white)
+            .overlay(alignment: .bottom) {
+                Circle().fill(on ? color : .clear).frame(width: 4, height: 4).offset(y: 9)
+            }
+            .hitTarget()
+    }
 }

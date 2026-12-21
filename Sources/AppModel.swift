@@ -1074,6 +1074,12 @@ final class AppModel: ObservableObject {
         // Tell the lock screen and CarPlay which modes are on.
         center.changeShuffleModeCommand.currentShuffleType = shuffle ? .items : .off
         center.changeRepeatModeCommand.currentRepeatType = repeatMode == 1 ? .all : (repeatMode == 2 ? .one : .off)
+        // The car's speed button steps from the speed it is told; make sure
+        // that speed is in its list, or it can't step from it.
+        let rates = RemoteRules.rates(current: speed, presets: presetList.map(\.speed))
+        if center.changePlaybackRateCommand.supportedPlaybackRates.map(\.doubleValue) != rates {
+            center.changePlaybackRateCommand.supportedPlaybackRates = rates.map { NSNumber(value: $0) }
+        }
     }
 
     /// The song name with its speed beside it, like the old web player: "Phlegm · 0.85×".
@@ -1309,17 +1315,22 @@ extension AppModel {
 
         // CarPlay shows a speed button when this is on.
         center.changePlaybackRateCommand.isEnabled = true
-        center.changePlaybackRateCommand.supportedPlaybackRates = [0.5, 0.75, 0.85, 1, 1.1, 1.25, 1.5, 2]
+        center.changePlaybackRateCommand.supportedPlaybackRates = RemoteRules.rates(current: speed, presets: presetList.map(\.speed)).map { NSNumber(value: $0) }
         center.changePlaybackRateCommand.addTarget { [weak self] event in
             guard let self, let e = event as? MPChangePlaybackRateCommandEvent else { return .commandFailed }
-            self.setSpeed(Double(e.playbackRate))
+            // A car that sends the speed already playing means "the next one".
+            let target = RemoteRules.speed(requested: Double(e.playbackRate), current: self.speed,
+                                           rates: RemoteRules.rates(current: self.speed, presets: self.presetList.map(\.speed)))
+            self.setSpeed(target)
+            self.updateLockScreen()
+            self.say(String(format: "Speed %g×", self.speed), icon: "speedometer")
             return .success
         }
 
         center.changeShuffleModeCommand.isEnabled = true
         center.changeShuffleModeCommand.addTarget { [weak self] event in
             guard let self else { return .commandFailed }
-            let wanted = (event as? MPChangeShuffleModeCommandEvent).map { $0.shuffleType != .off } ?? !self.shuffle
+            let wanted = RemoteRules.shuffle(requested: (event as? MPChangeShuffleModeCommandEvent)?.shuffleType, isOn: self.shuffle)
             if wanted != self.shuffle { self.toggleShuffle() }
             self.updateLockScreen()
             return .success
@@ -1327,11 +1338,7 @@ extension AppModel {
         center.changeRepeatModeCommand.isEnabled = true
         center.changeRepeatModeCommand.addTarget { [weak self] event in
             guard let self else { return .commandFailed }
-            if let type = (event as? MPChangeRepeatModeCommandEvent)?.repeatType {
-                self.repeatMode = type == .all ? 1 : (type == .one ? 2 : 0)
-            } else {
-                self.cycleRepeat()
-            }
+            self.repeatMode = RemoteRules.repeatMode(requested: (event as? MPChangeRepeatModeCommandEvent)?.repeatType, current: self.repeatMode)
             self.updateLockScreen()
             return .success
         }
@@ -1443,6 +1450,48 @@ struct OutputDevice: Equatable {
 
 /// When music that should be playing has gone quiet. Kept apart so it can be
 /// tested: a pause by the user is never a stall.
+/// How lock screen, Control Center and CarPlay buttons map onto the app's
+/// own state, so both always agree.
+enum RemoteRules {
+    /// Shuffle after a system request. CarPlay cycles its own kinds (songs,
+    /// albums, off): any request that differs from what we report while on is
+    /// that cycle moving on, so it turns shuffle off. No kind given: toggle.
+    static func shuffle(requested: MPShuffleType?, isOn: Bool) -> Bool {
+        guard let requested else { return !isOn }
+        if requested == .off { return false }
+        if !isOn { return true }
+        // On, reported as .items: asking for .items again changes nothing;
+        // asking for another kind is the car's cycle, which means off.
+        return requested == .items
+    }
+
+    /// Repeat after a system request: 0 off, 1 all, 2 one. No kind given: cycle.
+    static func repeatMode(requested: MPRepeatType?, current: Int) -> Int {
+        guard let requested else { return (current + 1) % 3 }
+        switch requested {
+        case .all: return 1
+        case .one: return 2
+        default: return 0
+        }
+    }
+
+    /// The speeds the car's button steps through: the usual ones, your
+    /// presets, and always the speed playing now.
+    static func rates(current: Double, presets: [Double]) -> [Double] {
+        let all = [0.5, 0.75, 1, 1.25, 1.5, 2] + presets + [current]
+        let rounded = all.map { ($0 * 100).rounded() / 100 }.filter { $0 >= 0.25 && $0 <= 2 }
+        return Array(Set(rounded)).sorted()
+    }
+
+    /// The speed to play after the car asks for `requested`. Asking for the
+    /// speed already playing means the next one up (round to the slowest).
+    static func speed(requested: Double, current: Double, rates: [Double]) -> Double {
+        let wanted = (requested * 100).rounded() / 100
+        guard abs(wanted - current) < 0.005 else { return wanted }
+        return rates.first { $0 > current + 0.005 } ?? rates.first ?? 1
+    }
+}
+
 /// Lets each song's end move to the next song once. Reset when a song plays.
 struct EndGuard {
     private var movedOnFrom: String?
