@@ -22,8 +22,6 @@ pub const CHANNELS: usize = 2;
 /// About two seconds of sound between the player and iOS.
 const RING_SAMPLES: usize = RATE as usize * CHANNELS * 2;
 
-/// Asks the reading side to throw away what it holds (skip, seek, new song).
-static FLUSH: AtomicBool = AtomicBool::new(false);
 /// Counts flushes, so a write waiting for room drops old sound too.
 static FLUSHES: AtomicU64 = AtomicU64::new(0);
 /// Asks the writing side to stop waiting for room (the player is stopping).
@@ -49,9 +47,21 @@ fn ring() -> &'static Ring {
 }
 
 /// Drops the sound still waiting, so a change is heard at once.
+///
+/// The old sound is thrown away here, at once. It used to be thrown away the
+/// next time iOS asked for sound, which could be after the new song's first
+/// seconds were already decoded into the ring (a preloaded next song, or the
+/// audio output just starting): they were thrown away too, and songs began up
+/// to two seconds in.
 pub fn flush() {
     FLUSHES.fetch_add(1, Ordering::AcqRel);
-    FLUSH.store(true, Ordering::Release);
+    // The audio thread only ever try_locks, so this never makes it wait: it
+    // plays a moment of silence instead.
+    if let Ok(mut slot) = ring().consumer.lock() {
+        if let Some(consumer) = slot.as_mut() {
+            consumer.clear();
+        }
+    }
     PLAYED.store(0, Ordering::Relaxed);
 }
 
@@ -149,9 +159,6 @@ pub unsafe extern "C" fn spotifast_render(out: *mut f32, frames: u32) -> u32 {
         out.fill(0.0);
         return 0;
     };
-    if FLUSH.swap(false, Ordering::AcqRel) {
-        consumer.clear();
-    }
     // Whole frames only, so left and right never swap.
     let ready = consumer.occupied_len() / CHANNELS * CHANNELS;
     let got = consumer.pop_slice(&mut out[..ready.min(wanted)]);
@@ -164,4 +171,39 @@ pub unsafe extern "C" fn spotifast_render(out: *mut f32, frames: u32) -> u32 {
 /// Lets a waiting write give up, when the player stops.
 pub fn stop_waiting() {
     STOP.store(true, Ordering::Relaxed);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn render(frames: u32) -> Vec<f32> {
+        let mut out = vec![9.0f32; frames as usize * CHANNELS];
+        unsafe { spotifast_render(out.as_mut_ptr(), frames) };
+        out
+    }
+
+    /// A new song's start, decoded before iOS asks for sound again, is heard
+    /// from its very first sample (it used to be thrown away with the old song).
+    #[test]
+    fn a_new_song_starts_at_its_first_sample() {
+        let mut producer = ring().producer.lock().unwrap().take().unwrap();
+        // The old song, still waiting in the ring.
+        producer.push_slice(&vec![0.5f32; 4000]);
+        // Skip: flush, then the new song is decoded at once (preloaded).
+        flush();
+        let new_song: Vec<f32> = (1..=2000).map(|i| i as f32).collect();
+        producer.push_slice(&new_song);
+        // Only now does iOS ask for sound.
+        let out = render(1000);
+        assert_eq!(&out[..], &new_song[..], "the new song's start was lost or mixed with the old one");
+        assert_eq!(played_frames(), 1000);
+        // A seek works the same way.
+        producer.push_slice(&vec![0.25f32; 2000]);
+        flush();
+        producer.push_slice(&[7.0, 7.0, 8.0, 8.0]);
+        let out = render(2);
+        assert_eq!(out, vec![7.0, 7.0, 8.0, 8.0], "a seek lost the sound at the new spot");
+        *ring().producer.lock().unwrap() = Some(producer);
+    }
 }
