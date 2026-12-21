@@ -216,7 +216,7 @@ final class TouchTests: XCTestCase {
 /// status bar with the colour just below it, beside the close button.
 final class ThemeEdgeTests: XCTestCase {
     private let themes = ["midnight", "spotifast", "ember-night", "ember-day",
-                          "studio-night", "studio-day", "photocopy", "redblack"]
+                          "studio-night", "studio-day", "photocopy", "redblack", "glass", "disc"]
 
     func testNowPlayingBackgroundReachesTheTop() {
         continueAfterFailure = true
