@@ -69,6 +69,9 @@ final class AppModel: ObservableObject {
     /// A song waiting for "Add to playlist".
     @Published var addTarget: Track?
     @Published var playingFrom = ""
+    /// Where the sound goes when it isn't the phone's own speaker, like
+    /// Spotify's green device line: AirPods, a Bluetooth speaker, the car, AirPlay.
+    @Published var outputDevice: OutputDevice?
     @Published var toast: String?
     @Published var toastIcon: String?
     /// The page the queue came from is still loading; its later songs join the queue as they arrive.
@@ -91,7 +94,7 @@ final class AppModel: ObservableObject {
     var hasTrack: Bool { !uri.isEmpty }
     var canNext: Bool { index + 1 < queue.count || (repeatAll && !queue.isEmpty) }
     var canPrevious: Bool { hasTrack }
-    @Published var presetList: [SpeedPreset] = SpeedPreset.builtIn
+    @Published var presetList: [SpeedPreset] = []
     var presets: [SpeedPreset] { presetList }
 
     private let events = EngineEvents()
@@ -723,8 +726,8 @@ final class AppModel: ObservableObject {
     }
 
     func deleteCustomPreset(_ preset: SpeedPreset) {
-        guard !SpeedPreset.builtIn.contains(preset) else { return }
         presetList.removeAll { $0 == preset }
+        customPresets.removeAll { $0 == preset }
         savePresets()
     }
 
@@ -762,10 +765,17 @@ final class AppModel: ObservableObject {
            let saved = try? JSONDecoder().decode([SpeedPreset].self, from: data) {
             customPresets = saved
         }
-        if let data = defaults.data(forKey: "presetOrder"), let saved = try? JSONDecoder().decode([SpeedPreset].self, from: data), !saved.isEmpty {
+        if let data = defaults.data(forKey: "presetOrder"), let saved = try? JSONDecoder().decode([SpeedPreset].self, from: data) {
             presetList = saved
         } else {
-            presetList = SpeedPreset.builtIn + customPresets
+            presetList = customPresets
+        }
+        // Only presets you saved yourself: the app's own (Slowed + reverb, Normal,
+        // Nightcore) are taken out once. Yours stay, in your order.
+        if !defaults.bool(forKey: "presetsWithoutBuiltIns") {
+            presetList.removeAll { SpeedPreset.builtIn.contains($0) }
+            defaults.set(true, forKey: "presetsWithoutBuiltIns")
+            savePresets()
         }
         speed = defaults.object(forKey: Self.lastSpeedKey) as? Double ?? 1.0
         reverb = defaults.bool(forKey: Self.lastSpeedKey + "Reverb")
@@ -825,6 +835,10 @@ final class AppModel: ObservableObject {
 
     /// Unplugging headphones pauses, as every music app does.
     private func watchHeadphones() {
+        outputDevice = OutputDevice.current()
+        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.outputDevice = OutputDevice.current() }
+        }
         NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
             guard let self,
                   let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
@@ -1101,7 +1115,10 @@ extension AppModel {
     /// (speed and reverb together), stopping at the ends of the list.
     func stepPreset(forward: Bool) {
         let list = presets
-        guard !list.isEmpty else { return }
+        guard !list.isEmpty else {
+            say("No speed presets yet. Save one in the speed sheet.", icon: "speedometer")
+            return
+        }
         let target: SpeedPreset
         if let at = list.firstIndex(where: { abs($0.speed - speed) < 0.001 && $0.reverb == reverb }) {
             let next = forward ? at + 1 : at - 1
@@ -1254,6 +1271,40 @@ extension AppModel {
         } else {
             status = "Picking up where it stopped…"
             startEngine(link: link, from: at)
+        }
+    }
+}
+
+/// The current audio output, when it isn't the built-in speaker or receiver.
+struct OutputDevice: Equatable {
+    var name: String
+    var icon: String
+
+    static func current() -> OutputDevice? {
+        if Demo.on { return OutputDevice(name: "Demo AirPods Pro", icon: "airpodspro") }
+        guard let port = AVAudioSession.sharedInstance().currentRoute.outputs.first else { return nil }
+        let name = port.portName
+        let lower = name.lowercased()
+        switch port.portType {
+        case .builtInSpeaker, .builtInReceiver:
+            return nil
+        case .carAudio:
+            return OutputDevice(name: name, icon: "car.fill")
+        case .airPlay:
+            return OutputDevice(name: name, icon: "airplayaudio")
+        case .HDMI:
+            return OutputDevice(name: name, icon: "tv")
+        case .headphones, .usbAudio, .lineOut:
+            return OutputDevice(name: name, icon: "headphones")
+        default:
+            let icon = lower.contains("airpods max") ? "airpodsmax"
+                : lower.contains("airpods pro") ? "airpodspro"
+                : lower.contains("airpods") ? "airpods"
+                : lower.contains("beats") ? "beats.headphones"
+                : (lower.contains("car") || lower.contains("sync") || lower.contains("uconnect")) ? "car.fill"
+                : port.portType == .bluetoothLE || port.portType == .bluetoothHFP || port.portType == .bluetoothA2DP ? "hifispeaker.fill"
+                : "speaker.wave.2.fill"
+            return OutputDevice(name: name, icon: icon)
         }
     }
 }

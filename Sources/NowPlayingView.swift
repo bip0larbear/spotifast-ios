@@ -266,6 +266,14 @@ struct NowPlayingView: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 24).padding(.top, 18)
+        .overlay(alignment: .bottom) {
+            if let device = model.outputDevice {
+                Label(device.name, systemImage: device.icon)
+                    .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn).lineLimit(1)
+                    .offset(y: 22)
+                    .accessibilityIdentifier("outputDevice")
+            }
+        }
     }
 
     private var speedText: String {

@@ -7,6 +7,7 @@ struct SpeedSheet: View {
     @EnvironmentObject private var model: AppModel
     @State private var naming = false
     @State private var newName = ""
+    @State private var editing = false
 
     /// A big round − or + that changes the speed by 0.05.
     private func step(_ by: Double, _ symbol: String) -> some View {
@@ -36,11 +37,13 @@ struct SpeedSheet: View {
                                 .animation(.snappy, value: model.speed)
                             step(0.05, "plus")
                         }
+                        // Fine steps (0.01) where you actually listen, 0.75× to 1.5×;
+                        // the - / + buttons reach the whole 0.25× to 2× range.
                         HStack(spacing: 10) {
-                            Text("0.25×").font(.footnote).foregroundStyle(theme.dim)
-                            Slider(value: Binding(get: { model.speed }, set: { model.setSpeed($0) }), in: 0.25...2, step: 0.05)
+                            Text("0.75×").font(.footnote).foregroundStyle(theme.dim)
+                            Slider(value: Binding(get: { min(1.5, max(0.75, model.speed)) }, set: { model.setSpeed($0) }), in: 0.75...1.5, step: 0.01)
                                 .tint(.white)
-                            Text("2×").font(.footnote).foregroundStyle(theme.dim)
+                            Text("1.5×").font(.footnote).foregroundStyle(theme.dim)
                         }
                     }
                     .listRowBackground(Color.clear)
@@ -58,12 +61,14 @@ struct SpeedSheet: View {
                         }
                         .foregroundStyle(theme.text)
                         .swipeActions {
-                            if !SpeedPreset.builtIn.contains(preset) {
-                                Button("Delete", role: .destructive) { model.deleteCustomPreset(preset) }
-                            }
+                            Button("Delete", role: .destructive) { model.deleteCustomPreset(preset) }
                         }
                     }
                     .onMove { model.movePreset(from: $0, to: $1) }
+                    .onDelete { offsets in offsets.map { model.presets[$0] }.forEach(model.deleteCustomPreset) }
+                    if model.presets.isEmpty {
+                        Text("No presets yet. Set a speed, then save it here.").foregroundStyle(theme.dim)
+                    }
                     Button("Save as preset…") { newName = ""; naming = true }
                         .foregroundStyle(theme.link)
                 } footer: {
@@ -75,20 +80,27 @@ struct SpeedSheet: View {
                     Toggle("Save speed for this song", isOn: Binding(get: { model.songKeepsSpeed }, set: { model.setSongKeepsSpeed($0) }))
                         .disabled(model.title.isEmpty)
                         .tint(theme.switchOn)
-                    NavigationLink { EqualizerView() } label: { Label("Equalizer", systemImage: "slider.vertical.3") }
+                    NavigationLink { EqualizerView() } label: { Label("Equalizer", systemImage: "slider.vertical.3").foregroundStyle(theme.text) }
                 } footer: {
                     Text(model.perSongSpeed ? "Every song remembers its own speed (Remember speed for each song is on in Settings)."
                          : model.title.isEmpty ? "Everything plays at this speed."
                          : (model.songKeepsSpeed ? "\(model.title) always plays at this speed. Other songs use the speed you last picked." : "Everything plays at this speed. Turn on Save speed for this song to give \(model.title) its own."))
                 }
             }
+            .environment(\.editMode, .constant(editing ? .active : .inactive))
             .scrollContentBackground(.hidden)
             .background(Color(red: 0.11, green: 0.11, blue: 0.118))
             .navigationTitle("Playback speed")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { EditButton() }
-                ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.fontWeight(.semibold) }
+                // One button at a time: Edit / Done for the list, Close for the sheet.
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(editing ? "Done" : "Edit") { withAnimation { editing.toggle() } }
+                        .disabled(model.presets.isEmpty && !editing)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    if !editing { Button("Close") { dismiss() }.fontWeight(.semibold) }
+                }
             }
             .alert("Save as preset", isPresented: $naming) {
                 TextField("Name", text: $newName)

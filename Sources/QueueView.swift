@@ -5,6 +5,7 @@ struct QueueView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var model: AppModel
     @State private var confirmClear = false
+    @State private var editing = false
 
     var body: some View {
         NavigationStack {
@@ -47,14 +48,15 @@ struct QueueView: View {
                 }
             }
             .listStyle(.plain)
+            .environment(\.editMode, .constant(editing ? .active : .inactive))
             .scrollContentBackground(.hidden)
             .background(theme.background)
             .navigationTitle("Queue")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { EditButton() }
+                ToolbarItem(placement: .topBarLeading) { Button(editing ? "Done" : "Edit") { withAnimation { editing.toggle() } } }
                 ToolbarItem(placement: .bottomBar) { Button("Clear upcoming", role: .destructive) { confirmClear = true }.disabled(model.index + 1 >= model.queue.count) }
-                ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) { if !editing { Button("Close") { dismiss() } } }
             }
         }
         .confirmationDialog("Remove every song after this one?", isPresented: $confirmClear, titleVisibility: .visible) {

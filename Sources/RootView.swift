@@ -128,7 +128,15 @@ struct MiniPlayer: View {
             Cover(url: model.coverUrl, radius: 4).frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.title).font(.footnote.weight(.semibold)).lineLimit(1)
-                Text(model.artist).font(.caption).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+                if let device = model.outputDevice {
+                    // Like Spotify: the device in green instead of the artist.
+                    Label(device.name, systemImage: device.icon)
+                        .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn).lineLimit(1)
+                        .labelStyle(.titleAndIcon)
+                        .accessibilityLabel("Playing on \(device.name)")
+                } else {
+                    Text(model.artist).font(.caption).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
             Button { showSpeed = true } label: {

@@ -145,22 +145,41 @@ struct LyricsView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var model: AppModel
     @StateObject private var lyrics = LyricsStore()
+    /// How far the page is pulled down by a drag that started on the header.
+    @State private var pull: CGFloat = 0
 
     var body: some View {
         let base = (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase
         VStack(spacing: 0) {
             HStack {
-                Button { dismiss() } label: { Image(systemName: "chevron.down").font(.title3.weight(.semibold)).frame(width: 44, height: 44) }
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.down").font(.title3.weight(.semibold))
+                        .frame(width: 56, height: 56).contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("closeLyrics")
                 Spacer()
                 VStack(spacing: 1) {
                     Text(model.title).font(.footnote.weight(.bold)).lineLimit(1)
                     Text(model.artist).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
                 }
                 Spacer()
-                Color.clear.frame(width: 44, height: 44)
+                Color.clear.frame(width: 56, height: 56)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 8)
+            // The whole header band is its own touch area, above the lyrics: a tap
+            // there never reaches a lyric line, and pulling it down closes the page.
+            .background(base)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                .onChanged { pull = max(0, $0.translation.height) }
+                .onEnded { value in
+                    if value.translation.height > 120 || value.predictedEndTranslation.height > 300 { dismiss() }
+                    else { withAnimation(.spring(duration: 0.3)) { pull = 0 } }
+                })
+            .zIndex(1)
             LyricsBody(lyrics: lyrics, clock: model.clock)
+                .clipped()
+                .contentShape(Rectangle())
             ScrubBar(clock: model.clock).padding(.horizontal, 24)
             HStack {
                 Button { model.previous() } label: { Image(systemName: "backward.fill") }
@@ -179,6 +198,7 @@ struct LyricsView: View {
         }
         .foregroundStyle(.white)
         .background(base.ignoresSafeArea())
+        .offset(y: pull)
         .task(id: model.uri) { await lyrics.load(model: model) }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }

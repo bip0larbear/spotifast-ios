@@ -113,9 +113,14 @@ struct SetPresetIntent: AppIntent {
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         withPlayer { [preset] model in
-            guard let found = model.preset(named: preset.name) else { return "I couldn't find that preset." }
-            model.apply(found)
-            return "\(found.name)."
+            // Your own preset of that name, or else the speed it stands for.
+            if let found = model.preset(named: preset.name) {
+                model.apply(found)
+                return "\(found.name)."
+            }
+            let fallback = SpeedPreset.builtIn.first { $0.name == preset.name }!
+            model.apply(fallback)
+            return "\(fallback.name)."
         }
     }
 }

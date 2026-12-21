@@ -86,9 +86,10 @@ jobs:
             -derivedDataPath dd \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO
 
-      - name: Screenshots on both iPhones
+      - name: Screenshots and touch tests on both iPhones
         run: |
           set +e
+          failed=0
           for which in small large; do
             if [ "$which" = small ]; then udid="${{ steps.sims.outputs.small }}"; name="${{ steps.sims.outputs.small_name }}"
             else udid="${{ steps.sims.outputs.large }}"; name="${{ steps.sims.outputs.large_name }}"; fi
@@ -96,7 +97,8 @@ jobs:
               -project Spotifast.xcodeproj -scheme Spotifast \
               -destination "id=$udid" -derivedDataPath dd \
               -only-testing:SpotifastUITests/ScreensTests \
-              -resultBundlePath "result-$which.xcresult"
+              -only-testing:SpotifastUITests/TouchTests \
+              -resultBundlePath "result-$which.xcresult" || failed=1
             mkdir -p "raw/$which"
             xcrun xcresulttool export attachments --path "result-$which.xcresult" --output-path "raw/$which"
           done
@@ -116,9 +118,15 @@ jobs:
                       shutil.copy(src, os.path.join("screens", f"{which}-{name}"))
           print("\n".join(sorted(os.listdir("screens"))))
           PY
+          echo "failed=$failed" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
           name: screens
           path: screens
           retention-days: 14
+
+      # The touch tests are real checks: a broken tap or swipe fails the run
+      # (after the pictures are saved, so they can be looked at).
+      - name: Fail if a touch test failed
+        run: test "$failed" = 0
