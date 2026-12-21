@@ -29,6 +29,7 @@ struct RootView: View {
     var body: some View {
         ZStack {
             theme.background.ignoresSafeArea()
+            ResourceMeter().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             ForEach(RootTab.allCases, id: \.self) { item in
                 Group {
                     switch item {

@@ -40,6 +40,7 @@ struct SpeedSheet: View {
                         HStack(spacing: 10) {
                             Text("0.25×").font(.footnote).foregroundStyle(theme.dim)
                             Slider(value: Binding(get: { model.speed }, set: { model.setSpeed($0) }), in: 0.25...2, step: 0.05)
+                                .accessibilityIdentifier("speedSlider")
                                 .tint(.white)
                             Text("2×").font(.footnote).foregroundStyle(theme.dim)
                         }

@@ -84,6 +84,7 @@ case "$SHARD" in
     group new-ios-scroll small 10 ScrollFromButtonTests
     group new-ios-touch small 15 TouchTests ;;
   swipe-c)
+    group small-resources small 12 ResourceTests
     group small-swipe-c small 20 SwipeSafetyTests/testPlaylist SwipeSafetyTests/testSpeedSheet SwipeSafetyTests/testThemes SwipeSafetyTests/testNowPlaying SwipeSafetyTests/testThemeEditor ;;
   large)
     group large large 25 ScreensTests TouchTests ThemeEdgeTests ;;

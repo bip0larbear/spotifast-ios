@@ -131,6 +131,8 @@ final class AppModel: ObservableObject {
     }
     private var originalOrder: [Track] = []
     private var ticker: Task<Void, Never>?
+    /// Saves and lock screen updates waiting for a drag to settle (see `settle`).
+    private var settling: [String: Task<Void, Never>] = [:]
     private var endWait: Task<Void, Never>?
     private var needsLoad = false
     private var interruptedAt = Date.distantPast
@@ -747,20 +749,40 @@ final class AppModel: ObservableObject {
     // MARK: Speed
 
     /// Sets the speed for the song playing now; it keeps it from here on.
+    /// Live while a slider drags: only what changed reaches the audio (a rate
+    /// change is cheap; reverb is touched only when it flips). Saving and the
+    /// lock screen wait until the dragging settles, so a fast drag never
+    /// floods the phone with writes and lock screen updates.
     func setSpeed(_ value: Double, reverb on: Bool? = nil) {
-        speed = (value * 100).rounded() / 100
-        if let on { reverb = on }
-        audio.setSpeed(speed)
-        audio.setReverb(reverb)
+        let next = min(2, max(0.25, (value * 100).rounded() / 100))
+        let reverbNext = on ?? reverb
+        let speedChanged = abs(next - speed) > 0.0001
+        let reverbChanged = reverbNext != reverb
+        guard speedChanged || reverbChanged else { return }
+        if speedChanged { speed = next; audio.setSpeed(next) }
+        if reverbChanged { reverb = reverbNext; audio.setReverb(reverbNext) }
         if !uri.isEmpty, perSongSpeed || songSpeeds[uri] != nil {
             songSpeeds[uri] = SpeedPreset(name: "", speed: speed, reverb: reverb)
         }
-        UserDefaults.standard.set(speed, forKey: Self.lastSpeedKey)
-        UserDefaults.standard.set(reverb, forKey: Self.lastSpeedKey + "Reverb")
-        saveSongSpeeds()
-        // The lock screen's clock runs at the new speed.
+        settle("speed") { [weak self] in
+            guard let self else { return }
+            UserDefaults.standard.set(self.speed, forKey: Self.lastSpeedKey)
+            UserDefaults.standard.set(self.reverb, forKey: Self.lastSpeedKey + "Reverb")
+            self.saveSongSpeeds()
+            // The lock screen's clock runs at the new speed.
+            self.updateLockScreen()
+        }
+    }
 
-        updateLockScreen()
+    /// Runs `work` once, a moment after the last call with the same name.
+    func settle(_ name: String, after seconds: Double = 0.35, _ work: @escaping @MainActor () -> Void) {
+        settling[name]?.cancel()
+        settling[name] = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.settling[name] = nil
+            work()
+        }
     }
 
     func setReverb(_ on: Bool) {
@@ -1136,9 +1158,11 @@ extension AppModel {
     ]
 
     func setEQ(_ gains: [Double]) {
+        guard gains != eqGains else { return }
+        let before = eqGains
         eqGains = gains
-        audio.setEQ(gains)
-        UserDefaults.standard.set(gains, forKey: "eqGains")
+        audio.setEQ(gains, changedFrom: before)
+        settle("eq") { UserDefaults.standard.set(gains, forKey: "eqGains") }
     }
 
     func loadEQ() {

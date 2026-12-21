@@ -108,7 +108,9 @@ final class AudioOut {
     }
 
     /// Ten band gains in decibels, -12 to 12.
-    func setEQ(_ gains: [Double]) {
-        for (band, gain) in gains.prefix(10).enumerated() { eq.bands[band].gain = Float(min(12, max(-12, gain))) }
+    func setEQ(_ gains: [Double], changedFrom old: [Double]? = nil) {
+        for (band, gain) in gains.prefix(10).enumerated() where old == nil || band >= old!.count || old![band] != gain {
+            eq.bands[band].gain = Float(min(12, max(-12, gain)))
+        }
     }
 }

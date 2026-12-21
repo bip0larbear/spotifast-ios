@@ -33,7 +33,8 @@ final class TrackLoads: ObservableObject {
     func load(_ item: MusicItem, api: SpotifyAPI) {
         let key = Self.key(item)
         if Demo.on {
-            lists[key] = Demo.tracks(item.name, count: 60)
+            // Liked Songs as big as a real library (about 550), for the scroll and memory tests.
+            lists[key] = Demo.tracks(item.name, count: item.kind == .liked ? 600 : 60)
             whole.insert(key)
             return
         }
