@@ -8,10 +8,10 @@ final class RemoteRulesTests: XCTestCase {
     func testShuffleTurnsOffFromTheCar() {
         // CarPlay cycles songs → albums → off. Each press must move it on.
         XCTAssertTrue(RemoteRules.shuffle(requested: .items, isOn: false))
-        XCTAssertFalse(RemoteRules.shuffle(requested: .collection, isOn: true), "the car's next press left shuffle on")
+        XCTAssertFalse(RemoteRules.shuffle(requested: .collections, isOn: true), "the car's next press left shuffle on")
         XCTAssertFalse(RemoteRules.shuffle(requested: .off, isOn: true))
         XCTAssertFalse(RemoteRules.shuffle(requested: .off, isOn: false))
-        XCTAssertTrue(RemoteRules.shuffle(requested: .collection, isOn: false))
+        XCTAssertTrue(RemoteRules.shuffle(requested: .collections, isOn: false))
         // The same request twice changes nothing.
         XCTAssertTrue(RemoteRules.shuffle(requested: .items, isOn: true))
         // No kind given: a plain toggle, both ways.
