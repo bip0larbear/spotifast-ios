@@ -73,6 +73,8 @@ struct ItemView: View {
                 }
                 if item.kind == .artist { DiscographyView(artistId: item.id) }
             }
+            // Room for the mini player and tab bar, so the last row can scroll clear of them.
+            BarSpacer()
         }
         .background(theme.background)
         .coordinateSpace(name: "page")

@@ -101,6 +101,8 @@ struct HomeView: View {
                     }
                 }
                 .padding(.bottom, 16)
+                // Room for the mini player and tab bar, so the last row can scroll clear of them.
+                BarSpacer()
             }
             .refreshable { await library.load(api: api, force: true) }
             .background(theme.background)

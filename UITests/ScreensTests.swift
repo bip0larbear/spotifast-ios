@@ -30,7 +30,7 @@ final class ScreensTests: XCTestCase {
         scrollToBottom(times: 12)
         shot("library-bottom")
         let last = app.staticTexts["Last playlist"]
-        note("Library: last row exists \(last.exists), hittable \(last.exists && last.isHittable)")
+        clearOfBar(last, "Library last row")
         if last.exists && last.isHittable {
             last.tap()
         } else {
@@ -41,6 +41,7 @@ final class ScreensTests: XCTestCase {
         shot("playlist-top")
         scrollToBottom(times: 10)
         shot("playlist-bottom")
+        clearOfBar(app.staticTexts["Last playlist song 60 with a fairly long title"], "Playlist last song")
         back()
 
         scrollToTop()
@@ -59,6 +60,7 @@ final class ScreensTests: XCTestCase {
             shot("search-results")
             scrollToBottom()
             shot("search-bottom")
+            clearOfBar(app.staticTexts["Found song 10 with a fairly long title"], "Search last song")
         } else {
             note("Search: no search field")
         }
@@ -109,6 +111,16 @@ final class ScreensTests: XCTestCase {
     }
 
     private func note(_ text: String) { notes.append(text) }
+
+    /// After scrolling to the bottom, the last row must sit above the mini player
+    /// (whose song title is known), or it can't really be tapped.
+    private func clearOfBar(_ row: XCUIElement, _ what: String) {
+        let mini = app.staticTexts["Queue song 1 with a fairly long title"].firstMatch
+        guard row.exists else { note("FAIL \(what): not found"); return }
+        guard mini.exists else { note("\(what): no mini player to compare"); return }
+        let clear = row.frame.maxY <= mini.frame.minY - 8
+        note("\(clear ? "OK" : "FAIL") \(what): bottom \(Int(row.frame.maxY)), mini player top \(Int(mini.frame.minY))")
+    }
 
     private func tap(_ element: XCUIElement, _ what: String) {
         if element.waitForExistence(timeout: 4), element.isHittable {

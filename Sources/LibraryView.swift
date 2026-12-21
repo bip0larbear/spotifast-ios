@@ -111,6 +111,8 @@ struct LibraryView: View {
                         }
                     }
                 }
+                // Room for the mini player and tab bar, so the last row can scroll clear of them.
+                BarSpacer()
             }
             .refreshable {
                 await library.load(api: api, force: true)

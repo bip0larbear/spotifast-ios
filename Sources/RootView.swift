@@ -23,6 +23,8 @@ struct RootView: View {
     @State private var showSettings = false
     /// Tapping the tab you're on starts it over at its top, as in Spotify.
     @State private var resets: [RootTab: Int] = [:]
+    /// Height of the mini player plus tab bar, for the lists' bottom room.
+    @State private var barHeight: CGFloat = 0
 
     var body: some View {
         ZStack {
@@ -35,6 +37,7 @@ struct RootView: View {
                     case .library: LibraryView(showSettings: $showSettings)
                     }
                 }
+                .environment(\.barHeight, barHeight)
                 .id(resets[item, default: 0])
                 .opacity(tab == item ? 1 : 0)
                 .allowsHitTesting(tab == item)
@@ -48,6 +51,10 @@ struct RootView: View {
                 }
                 TabBar(tab: $tab) { resets[$0, default: 0] += 1 }
             }
+            .background(GeometryReader { geo in
+                Color.clear.preference(key: BarHeightKey.self, value: geo.size.height)
+            })
+            .onPreferenceChange(BarHeightKey.self) { barHeight = $0 }
         }
         .overlay(alignment: .bottom) {
             if let text = model.toast {
@@ -201,5 +208,31 @@ struct AddToPlaylistSheet: View {
             .overlay { if library.editablePlaylists.isEmpty { Text("No playlists you can add to").foregroundStyle(theme.dim) } }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+private struct BarHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+private struct BarHeightEnvironment: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    /// Height of the mini player and tab bar over the tabs (0 in sheets).
+    var barHeight: CGFloat {
+        get { self[BarHeightEnvironment.self] }
+        set { self[BarHeightEnvironment.self] = newValue }
+    }
+}
+
+/// Empty room at the end of a tab's list, as tall as the mini player and tab
+/// bar, so its last row can always be scrolled above them and tapped.
+struct BarSpacer: View {
+    @Environment(\.barHeight) private var barHeight
+    var body: some View {
+        Color.clear.frame(height: barHeight + 12).accessibilityHidden(true)
     }
 }
