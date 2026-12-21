@@ -54,6 +54,14 @@ the ranked list is `docs/REVIEW-2026-12-20.md`. Built so far:
 - **Batch 3:** Siri "Spotifast like this song" (replaced the Hello shortcut;
   Apple allows 10); plain-language network and server errors.
 
+- **Layout (21 Dec):** lists now leave room for the mini player and tab bar
+  (the owner couldn't tap the last playlist); found and checked with the Screens
+  workflow. Also: chips don't wrap on small iPhones, lists fade behind the
+  mini player, buttons use the theme colour, solid queue headers, taller
+  speed sheet, single Home title.
+- **Hold Next/Previous (car):** one speed preset per hold (with its reverb),
+  repeats within 0.8 s ignored; the title shows "· 0.85× + reverb".
+
 Unsure until tried on the phone: the "…" menu inside a tappable row (should
 open the menu, not play the song); removing from a playlist (2026 API body
 `{"items":[{"uri"}]}`, falls back to `/tracks`); the header colour on light themes.
@@ -159,6 +167,19 @@ What was wrong, and what changed:
 6. **The app icon:** a 1024 px opaque PNG in `Sources/Assets.xcassets`.
 7. **Signing in a second time in one run:** `RingSink` takes the sound ring
    again if the old player let go of it late.
+
+## Screenshots of every screen (the "Screens" workflow)
+
+Code reading can't see layout, so `.github/workflows/screens.yml` runs the app
+in the iPhone Simulator with made-up data (`-demo`, `Sources/Demo.swift`; no
+Spotify, no network) on an iPhone SE and an iPhone 16 Pro Max.
+`UITests/ScreensTests.swift` walks Home, Library, a playlist, Search, Now
+Playing, the speed sheet, the queue and Settings, top and bottom, and saves a
+picture of each, plus `checks.txt` (the last rows must sit above the mini
+player). It runs only by hand (`gh workflow run screens.yml --ref <branch>`)
+or on a push to the `screens` branch, since Mac minutes count 10x. Download
+the `screens` artifact, look at every picture, and have reviewers do the same
+before calling a UI change done.
 
 ## How the build works
 
