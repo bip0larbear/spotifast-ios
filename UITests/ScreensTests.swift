@@ -1,0 +1,136 @@
+import XCTest
+
+/// Walks every main screen with made-up data (`-demo`) and saves a screenshot
+/// of each, at the top and scrolled to the bottom. The "Screens" workflow
+/// runs this on a small and a large iPhone and uploads the pictures, so
+/// layout problems (rows under the mini player, clipped text) can be seen.
+/// It never fails on a missing button: it notes it in checks.txt and goes on.
+final class ScreensTests: XCTestCase {
+    private var app: XCUIApplication!
+    private var notes: [String] = []
+    private var count = 0
+
+    override func setUp() {
+        continueAfterFailure = true
+        app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+        app.launch()
+    }
+
+    func testEveryScreen() {
+        _ = app.buttons["tab-Home"].waitForExistence(timeout: 10)
+        sleep(1)
+
+        shot("home-top")
+        scrollToBottom()
+        shot("home-bottom")
+
+        tap(app.buttons["tab-Library"], "Library tab")
+        shot("library-top")
+        scrollToBottom(times: 12)
+        shot("library-bottom")
+        let last = app.staticTexts["Last playlist"]
+        note("Library: last row exists \(last.exists), hittable \(last.exists && last.isHittable)")
+        if last.exists && last.isHittable {
+            last.tap()
+        } else {
+            scrollToTop()
+            tap(app.staticTexts["Playlist 1"], "Playlist 1")
+        }
+        sleep(1)
+        shot("playlist-top")
+        scrollToBottom(times: 10)
+        shot("playlist-bottom")
+        back()
+
+        scrollToTop()
+        tap(app.buttons["Albums"], "Albums chip")
+        sleep(1)
+        shot("library-albums")
+        tap(app.buttons["Playlists"], "Playlists chip")
+
+        tap(app.buttons["tab-Search"], "Search tab")
+        shot("search-empty")
+        let field = app.searchFields.firstMatch
+        if field.waitForExistence(timeout: 3) {
+            field.tap()
+            field.typeText("demo\n")
+            sleep(2)
+            shot("search-results")
+            scrollToBottom()
+            shot("search-bottom")
+        } else {
+            note("Search: no search field")
+        }
+
+        tap(app.buttons["tab-Home"], "Home tab")
+        tap(app.staticTexts["Queue song 1 with a fairly long title"].firstMatch, "mini player")
+        sleep(1)
+        shot("nowplaying")
+
+        tap(app.buttons["speedButton"], "speed button")
+        sleep(1)
+        shot("speed-sheet")
+        tap(app.buttons["Done"].firstMatch, "speed Done")
+
+        tap(app.buttons["queueButton"], "queue button")
+        sleep(1)
+        shot("queue-top")
+        scrollToBottom(times: 10)
+        shot("queue-bottom")
+        tap(app.buttons["Done"].firstMatch, "queue Done")
+
+        tap(app.buttons["closeNowPlaying"], "close Now Playing")
+        sleep(1)
+        tap(app.buttons["settingsButton"], "settings button")
+        sleep(1)
+        shot("settings-top")
+        scrollToBottom(times: 10)
+        shot("settings-bottom")
+
+        let checks = XCTAttachment(string: notes.joined(separator: "\n"))
+        checks.name = "\(device)-checks"
+        checks.lifetime = .keepAlways
+        add(checks)
+    }
+
+    // MARK: Helpers
+
+    private var device: String {
+        ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] ?? "iPhone"
+    }
+
+    private func shot(_ name: String) {
+        count += 1
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "\(device)-\(String(format: "%02d", count))-\(name)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func note(_ text: String) { notes.append(text) }
+
+    private func tap(_ element: XCUIElement, _ what: String) {
+        if element.waitForExistence(timeout: 4), element.isHittable {
+            element.tap()
+        } else {
+            note("Couldn't tap \(what) (exists \(element.exists))")
+        }
+    }
+
+    private func scrollToBottom(times: Int = 6) {
+        for _ in 0..<times { app.swipeUp(velocity: .fast) }
+        sleep(1)
+    }
+
+    private func scrollToTop() {
+        for _ in 0..<12 { app.swipeDown(velocity: .fast) }
+        sleep(1)
+    }
+
+    private func back() {
+        let button = app.navigationBars.buttons.element(boundBy: 0)
+        if button.exists { button.tap() } else { note("No back button") }
+        sleep(1)
+    }
+}

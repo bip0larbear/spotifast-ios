@@ -26,6 +26,12 @@ final class Library: ObservableObject {
     private var loadedFor: Date?
 
     func load(api: SpotifyAPI, force: Bool = false) async {
+        if Demo.on {
+            playlists = Demo.playlists
+            recent = Demo.tracks("Recent", count: 12)
+            userName = "Demo"; userId = "demo"
+            return
+        }
         guard api.auth.connected else {
             playlists = []
             recent = []
@@ -51,6 +57,7 @@ final class Library: ObservableObject {
 extension Library {
     /// Albums and artists load when the Library tab asks for them.
     func loadSections(api: SpotifyAPI, force: Bool = false) async {
+        if Demo.on { albums = Demo.albums; artists = Demo.artists; sectionsLoaded = true; return }
         guard api.auth.connected, force || !sectionsLoaded else { return }
         sectionError = nil
         do {

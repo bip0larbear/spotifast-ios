@@ -124,6 +124,7 @@ final class SpotifyAPI: ObservableObject {
     }
 
     func albumTracks(_ album: MusicItem) async throws -> [Track] {
+        if Demo.on { return Demo.tracks(album.name, count: 14) }
         let entries = try await pages("/albums/\(album.id)/tracks?limit=50", pages: 3)
         let artist = album.subtitle.replacingOccurrences(of: "Album · ", with: "")
         return entries.compactMap { entry in
@@ -140,6 +141,7 @@ final class SpotifyAPI: ObservableObject {
     }
 
     func search(_ text: String) async throws -> SearchResults {
+        if Demo.on { return Demo.search }
         let query = text.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)?
             .replacingOccurrences(of: "&", with: "%26") ?? text
         // Spotify allows at most 10 results per type.
@@ -174,6 +176,7 @@ extension SpotifyAPI {
     /// Spotify removed "top tracks" for apps like this one, so an artist page
     /// shows the songs search finds under their name.
     func artistTracks(_ name: String) async throws -> [Track] {
+        if Demo.on { return Demo.tracks(name, count: 10) }
         let found = try await search("artist:\"\(name)\"")
         return found.tracks
     }
@@ -253,6 +256,7 @@ extension SpotifyAPI {
 extension SpotifyAPI {
     /// An artist's releases. `groups` is Spotify's include_groups, such as "album" or "single,compilation".
     func artistAlbums(id: String, groups: String) async throws -> [MusicItem] {
+        if Demo.on { return Demo.albums }
         try await pages("/artists/\(id)/albums?include_groups=\(groups)&limit=50", pages: 2).compactMap(Json.album)
     }
 }

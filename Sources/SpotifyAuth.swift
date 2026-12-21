@@ -58,6 +58,7 @@ final class SpotifyAuth: ObservableObject {
     private let anchor = AnchorProvider()
 
     init() {
+        if Demo.on { connected = true; return }
         if let text = Keychain.load(account: Self.account),
            let saved = try? JSONDecoder().decode(Stored.self, from: Data(text.utf8)) {
             stored = saved

@@ -111,6 +111,7 @@ struct HomeView: View {
                     Button { showSettings = true } label: {
                         Image(systemName: "gearshape").foregroundStyle(theme.text)
                     }
+                    .accessibilityLabel("Settings").accessibilityIdentifier("settingsButton")
                 }
             }
             .navigationDestination(for: MusicItem.self) { ItemView(item: $0) }

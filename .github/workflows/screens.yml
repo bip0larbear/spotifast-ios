@@ -1,0 +1,124 @@
+name: Screens
+
+# Runs the app in the iPhone Simulator with made-up data (-demo) and
+# screenshots every main screen on a small and a large iPhone, so layout
+# problems can be seen without a phone. Runs only when started by hand or
+# when the `screens` branch is pushed: Mac minutes count 10x in a private repo.
+on:
+  workflow_dispatch:
+  push:
+    branches: [screens]
+
+jobs:
+  screens:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain with the Simulator target
+        working-directory: core
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-apple-ios-sim
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: sim
+          workspaces: |
+            core -> target
+            core/bindgen -> target
+
+      - name: Build the engine for the Simulator
+        working-directory: core
+        run: cargo build --release --lib --target aarch64-apple-ios-sim
+
+      - name: Generate the Swift bridge
+        run: |
+          set -e
+          lib=core/target/aarch64-apple-ios-sim/release/libspotifast_core.a
+          ls -la "$lib"
+          (cd core/bindgen && cargo run --release -- generate --library "../../$lib" --language swift --out-dir ../../gen) || {
+            (cd core && cargo build --release --lib)
+            (cd core/bindgen && cargo run --release -- generate --library ../target/release/libspotifast_core.dylib --language swift --out-dir ../../gen)
+          }
+          mkdir -p gen/include Sources/Generated
+          cp gen/spotifast_coreFFI.h gen/include/
+          cp core/include/spotifast_audio.h core/include/module.modulemap gen/include/
+          cp gen/spotifast_core.swift Sources/Generated/
+          xcodebuild -create-xcframework -library "$lib" -headers gen/include -output SpotifastCore.xcframework
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Pick a small and a large iPhone
+        id: sims
+        run: |
+          xcrun simctl list devices available -j > sims.json
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          devices = [d for runtime, list_ in json.load(open("sims.json"))["devices"].items()
+                     if "iOS" in runtime for d in list_ if d["name"].startswith("iPhone")]
+          def find(prefs):
+              for p in prefs:
+                  for d in devices:
+                      if d["name"] == p:
+                          return d["udid"], d["name"]
+              return devices[0]["udid"], devices[0]["name"]
+          small = find(["iPhone SE (3rd generation)", "iPhone 16e", "iPhone 13 mini", "iPhone 16", "iPhone 15"])
+          large = find(["iPhone 16 Pro Max", "iPhone 17 Pro Max", "iPhone 15 Pro Max", "iPhone 16 Plus"])
+          print(f"small={small[0]}")
+          print(f"small_name={small[1]}")
+          print(f"large={large[0]}")
+          print(f"large_name={large[1]}")
+          PY
+          cat "$GITHUB_OUTPUT"
+
+      - name: Build for testing
+        run: |
+          xcodebuild build-for-testing \
+            -project Spotifast.xcodeproj -scheme Spotifast \
+            -destination "id=${{ steps.sims.outputs.small }}" \
+            -derivedDataPath dd \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO
+
+      - name: Screenshots on both iPhones
+        run: |
+          set +e
+          for which in small large; do
+            if [ "$which" = small ]; then udid="${{ steps.sims.outputs.small }}"; name="${{ steps.sims.outputs.small_name }}"
+            else udid="${{ steps.sims.outputs.large }}"; name="${{ steps.sims.outputs.large_name }}"; fi
+            xcodebuild test-without-building \
+              -project Spotifast.xcodeproj -scheme Spotifast \
+              -destination "id=$udid" -derivedDataPath dd \
+              -only-testing:SpotifastUITests/ScreensTests \
+              -resultBundlePath "result-$which.xcresult"
+            mkdir -p "raw/$which"
+            xcrun xcresulttool export attachments --path "result-$which.xcresult" --output-path "raw/$which"
+          done
+          python3 - <<'PY'
+          import json, os, shutil, re
+          os.makedirs("screens", exist_ok=True)
+          for which in ("small", "large"):
+              folder = f"raw/{which}"
+              manifest = os.path.join(folder, "manifest.json")
+              if not os.path.exists(manifest):
+                  print("no attachments for", which); continue
+              for test in json.load(open(manifest)):
+                  for a in test.get("attachments", []):
+                      src = os.path.join(folder, a["exportedFileName"])
+                      name = a.get("suggestedHumanReadableName") or a["exportedFileName"]
+                      name = re.sub(r"_\d+_[0-9A-F-]{36}", "", name)
+                      shutil.copy(src, os.path.join("screens", f"{which}-{name}"))
+          print("\n".join(sorted(os.listdir("screens"))))
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: screens
+          retention-days: 14

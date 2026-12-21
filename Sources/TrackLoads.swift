@@ -32,6 +32,11 @@ final class TrackLoads: ObservableObject {
     /// Shows the saved copy at once (if any), then loads a fresh one.
     func load(_ item: MusicItem, api: SpotifyAPI) {
         let key = Self.key(item)
+        if Demo.on {
+            lists[key] = Demo.tracks(item.name, count: 60)
+            whole.insert(key)
+            return
+        }
         guard tasks[key] == nil else { return }
         errors[key] = nil
         if !whole.contains(key) {

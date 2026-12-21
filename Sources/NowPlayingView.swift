@@ -102,6 +102,7 @@ struct NowPlayingView: View {
     private var topBar: some View {
         HStack {
             Button { dismiss() } label: { Image(systemName: "chevron.down").font(.title3.weight(.semibold)).frame(width: 44, height: 44) }
+                .accessibilityLabel("Close").accessibilityIdentifier("closeNowPlaying")
             Spacer()
             VStack(spacing: 1) {
                 Text(model.playingFrom.isEmpty ? "NOW PLAYING" : "PLAYING FROM").font(.caption2).foregroundStyle(.white.opacity(0.7))
@@ -252,6 +253,7 @@ struct NowPlayingView: View {
                 .foregroundStyle(abs(model.speed - 1) > 0.001 ? Color.black : Color.white)
                 .hitTarget()
             }
+            .accessibilityIdentifier("speedButton")
             Spacer()
             // Where the sound goes: AirPlay, Bluetooth, the phone.
             RoutePicker().frame(width: 44, height: 44).padding(.trailing, 6)
@@ -260,6 +262,7 @@ struct NowPlayingView: View {
                     .padding(.trailing, 6)
             }
             Button { showQueue = true } label: { Image(systemName: "list.bullet").font(.title3).hitTarget() }
+                .accessibilityLabel("Queue").accessibilityIdentifier("queueButton")
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 24).padding(.top, 18)

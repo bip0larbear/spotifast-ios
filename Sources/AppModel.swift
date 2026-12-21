@@ -151,6 +151,19 @@ final class AppModel: ObservableObject {
         Self.current = self
         events.model = self
         loadSpeedMemory()
+        if Demo.on {
+            // Screenshots: a playing song and a queue, no engine, no sign-in.
+            queue = Demo.tracks("Queue", count: 40)
+            index = 0
+            userQueued = 2
+            let now = queue[0]
+            uri = now.uri; title = now.name; artist = now.artists; albumName = now.album
+            durationMs = Double(now.durationMs)
+            playingFrom = "Playlist 1"
+            playingSource = Demo.playlists.first
+            status = "Demo"
+            return
+        }
         do {
             let dir = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
                 .appendingPathComponent("Spotifast", isDirectory: true)

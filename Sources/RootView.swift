@@ -95,6 +95,7 @@ struct TabBar: View {
                     .animation(.spring(duration: 0.25), value: tab)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("tab-\(item.rawValue)")
             }
         }
         .padding(.top, 8).padding(.bottom, 4)
