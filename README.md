@@ -1,15 +1,59 @@
 # Spotifast for iPhone
 
-Native player for the Spotifast PC remote, replacing VLC. Plan: `contrib/remote/IOS_APP_PLAN.md` in the Spotifast repo.
+An unofficial iPhone music player for Spotify, with **playback speed, reverb
+and an equalizer** built in: slowed + reverb, nightcore, or any speed from
+0.25× to 2×, saved as your own presets. It is a companion to
+[Spotifast](https://github.com/crmne/spotifast), the desktop app, and plays
+through [librespot](https://github.com/librespot-org/librespot) instead of the
+Spotify app.
 
-**Phase 1 (this build):** app skeleton plus one Siri command, "Hey Siri, Spotifast hello" (Spotifast is a second name Siri can't mix up with Spotify), to check Siri runs it hands-free while driving.
+> **Not affiliated with Spotify.** "Spotify" is a trademark of Spotify AB. This
+> is a hobby project; Spotify may change things that break it at any time.
 
-## Get the app
-1. On GitHub: **Actions > Build >** the newest green run > **Spotifast-ipa** (downloads a zip). Unzip it to get `Spotifast.ipa`.
-2. Plug in the iPhone, open **Sideloadly**, drag `Spotifast.ipa` in, enter your Apple ID, click **Start**.
-3. First time only, on the iPhone: **Settings > General > VPN & Device Management >** your Apple ID **> Trust**, then **Settings > Privacy & Security > Developer Mode** on (restarts the phone).
+## What it does
 
-With a free Apple ID the app stops opening after 7 days. Install it again with Sideloadly to reset.
+- Home, Search and Your Library, with playlists, albums and artists
+- Now Playing with lyrics, queue, AirPlay/Bluetooth device, like and share
+- Speed (0.25×–2×), reverb and a 10-band equalizer; save your own presets;
+  hold Next / Previous (headphones, car, lock screen) to step through presets
+- Swipe a song right to queue it, left to like it
+- Siri and Shortcuts: play/pause, skip, speed, reverb, presets, queue a song
+- Lock screen and Control Center controls; several colour themes
 
-## How it builds
-`project.yml` is turned into the Xcode project by XcodeGen on a GitHub Mac runner. The `.ipa` is unsigned; Sideloadly signs it when it installs.
+## What you need
+
+- **Spotify Premium** (librespot can only play with Premium)
+- **An iPhone on iOS 17 or later**
+- **A Windows or Mac computer** with [Sideloadly](https://sideloadly.io) to
+  install the app, and a free Apple ID
+- **Spotifast on your computer**, once, to pair the phone (it hands the phone
+  a sign-in for playback)
+- **Your own Spotify developer app** (free, at developer.spotify.com) for the
+  library and search; the app shows the redirect URI to add
+
+## Install
+
+1. Open **Actions → Build** on this repo, pick the newest green run and
+   download **Spotifast-ipa** (you need to be signed in to GitHub). Unzip it to
+   get `Spotifast.ipa`.
+2. Plug in the iPhone, open **Sideloadly**, drag `Spotifast.ipa` in, enter
+   your Apple ID and press **Start**.
+3. First time only, on the iPhone: **Settings → General → VPN & Device
+   Management →** your Apple ID **→ Trust**, then **Settings → Privacy &
+   Security → Developer Mode** on (the phone restarts).
+4. Open the app, then **Settings**: paste your Spotify client ID, and pair
+   with Spotifast on the computer.
+
+With a free Apple ID the app stops opening after 7 days; install it again with
+Sideloadly to reset the clock (your settings stay).
+
+## Picking up development
+
+Start with **[docs/DEVELOPING.md](docs/DEVELOPING.md)**: how it is built, how
+the GitHub builds and simulator tests work, and where everything lives.
+Working notes from building it so far are in [`docs/dev/`](docs/dev/).
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). It builds on Spotifast and librespot, both MIT;
+their notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
