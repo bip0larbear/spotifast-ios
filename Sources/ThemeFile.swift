@@ -1,0 +1,169 @@
+import Foundation
+
+/// Themes shared as plain text: a small JSON object with a fixed set of keys,
+/// data only. Everything the app reads from outside (a shared theme pasted or
+/// opened from a file, and extra-themes.json packed in by the PC script) goes
+/// through `ThemeFile.read`, which:
+/// - refuses anything over `maxBytes` before reading it,
+/// - takes only the keys below and ignores every other one,
+/// - accepts colours only as six hex digits, and fonts, layouts, seek bars and
+///   play buttons only from the app's own lists,
+/// - clamps numbers to their range and trims names to a short length,
+///   dropping control characters,
+/// - never fetches anything: no addresses, pictures or scripts are read.
+/// A theme can only ever choose among things the app already draws.
+enum ThemeFile {
+    /// Far more than a theme needs (about 500 bytes) and small enough to read safely.
+    static let maxBytes = 8 * 1024
+    /// For extra-themes.json, which holds several.
+    static let maxPackBytes = 128 * 1024
+    static let maxThemesInPack = 50
+
+    /// Marks text as a Spotifast theme, and which version of the format.
+    static let marker = "spotifastTheme"
+
+    static let colourKeys = ["background", "tile", "text", "dim", "accent"]
+    static let fonts = ["default", "rounded", "serif", "monospaced"]
+
+    struct Result {
+        var spec: ThemeSpec
+        /// What was left out (unknown keys, values out of range), for the preview.
+        var ignored: [String]
+    }
+
+    enum Problem: Error, Equatable {
+        case tooBig, notText, notATheme, missingColour(String)
+
+        var message: String {
+            switch self {
+            case .tooBig: "That's too big to be a theme."
+            case .notText: "That isn't a theme. Copy the whole theme text and try again."
+            case .notATheme: "That isn't a Spotifast theme."
+            case .missingColour(let key): "The theme's \(key) colour is missing or isn't a colour like #1DB954."
+            }
+        }
+    }
+
+    /// The plain text to share for a theme: known keys only.
+    static func text(for spec: ThemeSpec) -> String {
+        var fields: [String: Any] = [
+            marker: 1, "name": spec.name, "background": spec.background, "tile": spec.tile,
+            "text": spec.text, "dim": spec.dim, "accent": spec.accent,
+        ]
+        if let v = spec.detail, !v.isEmpty { fields["detail"] = v }
+        if let v = spec.dark { fields["dark"] = v }
+        if let v = spec.coverTint { fields["coverTint"] = v }
+        if let v = spec.radius { fields["radius"] = v }
+        if let v = spec.font { fields["font"] = v }
+        if let v = spec.seekBar { fields["seekBar"] = v }
+        if let v = spec.layout { fields["layout"] = v }
+        if let v = spec.playButton { fields["playButton"] = v }
+        if let v = spec.glass { fields["glass"] = v }
+        guard let data = try? JSONSerialization.data(withJSONObject: fields, options: [.prettyPrinted, .sortedKeys]),
+              let text = String(data: data, encoding: .utf8) else { return "" }
+        return text
+    }
+
+    /// Reads one shared theme. `id` is made here, never taken from the text,
+    /// so a theme can't replace a built-in one or another of yours.
+    static func read(_ text: String, id: String = "own-" + UUID().uuidString.prefix(8).lowercased()) -> Swift.Result<Result, Problem> {
+        guard text.utf8.count <= maxBytes else { return .failure(.tooBig) }
+        guard let data = text.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data, options: []),
+              let fields = object as? [String: Any] else { return .failure(.notText) }
+        return read(fields: fields, id: id, needsMarker: true)
+    }
+
+    /// Reads the PC script's extra-themes.json: `{"themes": [ ... ]}`. Bad
+    /// themes are skipped; the rest still load.
+    static func readPack(_ data: Data) -> [ThemeSpec] {
+        guard data.count <= maxPackBytes,
+              let object = try? JSONSerialization.jsonObject(with: data, options: []),
+              let list = (object as? [String: Any])?["themes"] as? [Any] else { return [] }
+        var specs: [ThemeSpec] = []
+        var seen = Set<String>()
+        for case let fields as [String: Any] in list.prefix(maxThemesInPack) {
+            // Packed themes keep their own id (a saved choice points at it), cleaned to safe letters.
+            let raw = (fields["id"] as? String) ?? ""
+            let id = String(raw.lowercased().unicodeScalars.filter { CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789-").contains($0) }.prefix(40))
+            guard !id.isEmpty, seen.insert(id).inserted,
+                  case .success(let result) = read(fields: fields, id: id, needsMarker: false) else { continue }
+            specs.append(result.spec)
+        }
+        return specs
+    }
+
+    private static let known: Set<String> = Set([marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
+                                                 "seekBar", "layout", "playButton", "glass"] + colourKeys)
+
+    private static func read(fields: [String: Any], id: String, needsMarker: Bool) -> Swift.Result<Result, Problem> {
+        if needsMarker {
+            guard fields[marker] is NSNumber || fields[marker] is String else { return .failure(.notATheme) }
+        }
+        var ignored = fields.keys.filter { !known.contains($0) }.sorted().map { "\"\(clean($0, max: 30))\" (not a theme setting)" }
+
+        var colours: [String: String] = [:]
+        for key in colourKeys {
+            guard let value = fields[key] as? String, let hex = hex(value) else { return .failure(.missingColour(key)) }
+            colours[key] = hex
+        }
+
+        func flag(_ key: String) -> Bool? {
+            guard let value = fields[key] else { return nil }
+            // JSON true/false only, not numbers or text.
+            if let n = value as? NSNumber, CFGetTypeID(n) == CFBooleanGetTypeID() { return n.boolValue }
+            ignored.append("\(key) (not true or false)")
+            return nil
+        }
+        func pick(_ key: String, from allowed: [String]) -> String? {
+            guard let value = fields[key] else { return nil }
+            if let s = value as? String, allowed.contains(s) { return s }
+            ignored.append("\(key) (not one of the app's own)")
+            return nil
+        }
+
+        var radius: Double?
+        if let value = fields["radius"] {
+            if let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite {
+                radius = min(20, max(0, n.doubleValue.rounded()))
+            } else {
+                ignored.append("radius (not a number)")
+            }
+        }
+
+        let rawName = (fields["name"] as? String) ?? ""
+        let name = clean(rawName, max: 30)
+        let detail = (fields["detail"] as? String).map { clean($0, max: 80) }
+
+        let spec = ThemeSpec(
+            id: id, name: name.isEmpty ? "Shared theme" : name, detail: detail?.isEmpty == false ? detail : nil,
+            background: colours["background"]!, tile: colours["tile"]!, text: colours["text"]!,
+            dim: colours["dim"]!, accent: colours["accent"]!,
+            dark: flag("dark"), coverTint: flag("coverTint"), radius: radius,
+            font: pick("font", from: fonts),
+            seekBar: pick("seekBar", from: SeekBarStyle.allCases.map(\.rawValue)),
+            layout: pick("layout", from: PlayerLayout.allCases.map(\.rawValue)),
+            playButton: pick("playButton", from: PlayButtonStyle.allCases.map(\.rawValue)),
+            glass: flag("glass"))
+        return .success(Result(spec: spec, ignored: ignored))
+    }
+
+    /// "#RRGGBB" from "#RRGGBB" or "RRGGBB"; nothing else.
+    static func hex(_ value: String) -> String? {
+        let trimmed = value.trimmingCharacters(in: .whitespaces)
+        let digits = trimmed.hasPrefix("#") ? String(trimmed.dropFirst()) : trimmed
+        guard digits.count == 6, digits.allSatisfy(\.isHexDigit) else { return nil }
+        return "#" + digits.uppercased()
+    }
+
+    /// Plain words only: no control or invisible characters, no line breaks, short.
+    static func clean(_ text: String, max: Int) -> String {
+        // Control, invisible and direction-flipping characters become spaces.
+        let kept = text.unicodeScalars.map { s -> Character in
+            CharacterSet.controlCharacters.contains(s) || CharacterSet.illegalCharacters.contains(s)
+                || s.properties.generalCategory == .format ? " " : Character(s)
+        }
+        let words = String(kept).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return String(words.prefix(max))
+    }
+}

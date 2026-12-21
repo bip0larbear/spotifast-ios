@@ -167,6 +167,16 @@ struct ThemeEditor: View {
                 }
                 if !isNew {
                     Section {
+                        // Plain text: anyone can paste it into Themes > Add a shared theme.
+                        ShareLink(item: ThemeFile.text(for: spec), subject: Text(spec.name),
+                                  preview: SharePreview("\(spec.name) – a Spotifast theme")) {
+                            Label("Share theme", systemImage: "square.and.arrow.up")
+                        }
+                        .accessibilityIdentifier("shareTheme")
+                    } footer: {
+                        Text("Shares the theme as plain text: its colours and parts, nothing else.")
+                    }
+                    Section {
                         Button("Delete theme", role: .destructive) { confirmDelete = true }
                             .accessibilityIdentifier("deleteTheme")
                     }

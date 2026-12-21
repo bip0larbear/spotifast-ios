@@ -38,6 +38,8 @@ jobs:
     strategy:
       # One share failing doesn't stop the others: each one's pictures matter.
       fail-fast: false
+      # Leave Macs free so an app build never waits behind the tests.
+      max-parallel: 3
       matrix:
         shard: ${{ fromJSON(inputs.only != '' && inputs.only != null && '["only"]' || '["unit-screens","touch-swipe-a","swipe-b","swipe-c","large","scroll-new-ios"]') }}
     env:

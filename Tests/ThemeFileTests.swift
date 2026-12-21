@@ -1,0 +1,130 @@
+import XCTest
+@testable import Spotifast
+
+/// Shared themes are plain text read by ThemeFile: only known keys, checked
+/// values, a size cap, and nothing fetched. Bad, huge and hostile input must
+/// be refused or trimmed without crashing.
+final class ThemeFileTests: XCTestCase {
+    private let good = """
+    {"spotifastTheme": 1, "name": "Sunset", "background": "#101014", "tile": "#1E1E26",
+     "text": "#FFFFFF", "dim": "#9A9AA8", "accent": "#FF7A3D", "dark": true, "radius": 12,
+     "font": "rounded", "seekBar": "wave", "layout": "disc", "playButton": "bigRound", "glass": false}
+    """
+
+    private func spec(_ text: String) -> ThemeSpec? {
+        if case .success(let r) = ThemeFile.read(text, id: "own-test") { return r.spec }
+        return nil
+    }
+    private func problem(_ text: String) -> ThemeFile.Problem? {
+        if case .failure(let p) = ThemeFile.read(text, id: "own-test") { return p }
+        return nil
+    }
+
+    func testAGoodThemeReadsBack() {
+        let s = try! XCTUnwrap(spec(good))
+        XCTAssertEqual(s.name, "Sunset")
+        XCTAssertEqual(s.accent, "#FF7A3D")
+        XCTAssertEqual(s.layout, "disc")
+        XCTAssertNotNil(s.theme())
+    }
+
+    func testShareThenAddGivesTheSameTheme() {
+        let s = try! XCTUnwrap(spec(good))
+        let again = try! XCTUnwrap(spec(ThemeFile.text(for: s)))
+        XCTAssertEqual(again, s)
+    }
+
+    func testTheIdNeverComesFromTheText() {
+        // A shared theme can't take over a built-in theme or one of yours.
+        let hostile = good.replacingOccurrences(of: "\"name\"", with: "\"id\": \"midnight\", \"name\"")
+        XCTAssertEqual(spec(hostile)?.id, "own-test")
+    }
+
+    func testTooBigIsRefusedBeforeReading() {
+        let huge = good.replacingOccurrences(of: "Sunset", with: String(repeating: "A", count: 20_000))
+        XCTAssertEqual(problem(huge), .tooBig)
+    }
+
+    func testNotJSONOrNotAnObject() {
+        for text in ["", "hello", "[1, 2, 3]", "\"just text\"", "42", "{", "{\"a\": }", "null",
+                     "<script>alert(1)</script>", String(repeating: "[", count: 5000)] {
+            XCTAssertNotNil(problem(text), "accepted: \(text.prefix(40))")
+        }
+    }
+
+    func testOtherJSONIsNotATheme() {
+        XCTAssertEqual(problem(#"{"background": "#000000", "tile": "#000000", "text": "#FFFFFF", "dim": "#888888", "accent": "#FF0000"}"#),
+                       .notATheme)
+    }
+
+    func testBadColoursAreRefused() {
+        for bad in ["red", "#FFF", "#GGGGGG", "#1234567", "rgb(1,2,3)", "url(http://x)", "", "#12 456"] {
+            let text = good.replacingOccurrences(of: "#FF7A3D", with: bad)
+            XCTAssertEqual(problem(text), .missingColour("accent"), "accepted colour \(bad)")
+        }
+        let notString = good.replacingOccurrences(of: "\"#FF7A3D\"", with: "16711680")
+        XCTAssertEqual(problem(notString), .missingColour("accent"))
+    }
+
+    func testUnknownKeysAndAddressesAreIgnored() {
+        let hostile = good.replacingOccurrences(of: "\"name\"", with: """
+        "script": "fetch('https://evil.example')", "image": "https://evil.example/x.png",
+        "url": "https://evil.example", "code": {"run": true}, "name"
+        """)
+        guard case .success(let r) = ThemeFile.read(hostile, id: "own-test") else { return XCTFail("refused") }
+        XCTAssertEqual(r.ignored.count, 4)
+        XCTAssertNotNil(r.spec.theme())
+    }
+
+    func testPartsOnlyFromTheAppsOwnLists() {
+        var text = good.replacingOccurrences(of: "\"rounded\"", with: "\"Comic Sans\"")
+        text = text.replacingOccurrences(of: "\"wave\"", with: "\"../../etc/passwd\"")
+        text = text.replacingOccurrences(of: "\"disc\"", with: "1")
+        text = text.replacingOccurrences(of: "\"bigRound\"", with: "\"https://x\"")
+        let s = try! XCTUnwrap(spec(text))
+        XCTAssertNil(s.font); XCTAssertNil(s.seekBar); XCTAssertNil(s.layout); XCTAssertNil(s.playButton)
+    }
+
+    func testNumbersAndFlagsAreChecked() {
+        XCTAssertEqual(spec(good.replacingOccurrences(of: "\"radius\": 12", with: "\"radius\": 1e308"))?.radius, 20)
+        XCTAssertEqual(spec(good.replacingOccurrences(of: "\"radius\": 12", with: "\"radius\": -50"))?.radius, 0)
+        XCTAssertNil(spec(good.replacingOccurrences(of: "\"radius\": 12", with: "\"radius\": \"big\""))?.radius)
+        XCTAssertNil(spec(good.replacingOccurrences(of: "\"dark\": true", with: "\"dark\": 1"))?.dark)
+        XCTAssertNil(spec(good.replacingOccurrences(of: "\"dark\": true", with: "\"dark\": \"yes\""))?.dark)
+    }
+
+    func testNamesArePlainAndShort() {
+        let long = String(repeating: "x", count: 500)
+        XCTAssertEqual(spec(good.replacingOccurrences(of: "Sunset", with: long))?.name.count, 30)
+        let sneaky = spec(good.replacingOccurrences(of: "Sunset", with: "Sun\\u0000set\\n\\u202Eevil\\t"))
+        XCTAssertEqual(sneaky?.name, "Sun set evil")
+        XCTAssertEqual(spec(good.replacingOccurrences(of: "Sunset", with: "   "))?.name, "Shared theme")
+    }
+
+    func testPackSkipsBadThemesAndKeepsGoodOnes() {
+        let pack = """
+        {"themes": [
+          {"id": "Good One!", "name": "A", "background": "#000000", "tile": "#111111", "text": "#FFFFFF", "dim": "#888888", "accent": "#FF0000"},
+          {"id": "bad", "name": "B", "background": "nope"},
+          "not a theme",
+          {"id": "good-one", "name": "duplicate id", "background": "#000000", "tile": "#111111", "text": "#FFFFFF", "dim": "#888888", "accent": "#FF0000"}
+        ]}
+        """
+        let specs = ThemeFile.readPack(Data(pack.utf8))
+        XCTAssertEqual(specs.map(\.id), ["goodone", "good-one"])
+    }
+
+    func testPackTooBigLoadsNothing() {
+        let big = Data(repeating: 0x20, count: ThemeFile.maxPackBytes + 1)
+        XCTAssertTrue(ThemeFile.readPack(big).isEmpty)
+    }
+
+    func testRandomGarbageNeverCrashes() {
+        var rng = SystemRandomNumberGenerator()
+        let pieces = ["{", "}", "[", "]", ",", ":", "\"", "spotifastTheme", "1", "true", "null", "#FFFFFF", "name", "\\u0000", " "]
+        for _ in 0..<2000 {
+            let text = (0..<Int.random(in: 0...60, using: &rng)).map { _ in pieces.randomElement(using: &rng)! }.joined()
+            _ = ThemeFile.read(text)
+        }
+    }
+}

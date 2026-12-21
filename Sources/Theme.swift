@@ -112,10 +112,10 @@ struct Theme: Identifiable, Equatable {
     /// one there before installing (the PC update script can). Colours, corner
     /// shapes and type style only. The format is in docs/DEVELOPING.md.
     static let extras: [Theme] = {
+        // Checked like a shared theme (see ThemeFile): data only, size capped.
         guard let url = Bundle.main.url(forResource: "extra-themes", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let file = try? JSONDecoder().decode(ExtraThemeFile.self, from: data) else { return [] }
-        return file.themes.compactMap { $0.theme(prefix: "extra-") }
+              let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return [] }
+        return ThemeFile.readPack(data).compactMap { $0.theme(prefix: "extra-") }
     }()
 
     /// Every theme there is to pick: built in, packed in, then the owner's own.
@@ -140,11 +140,6 @@ extension EnvironmentValues {
         get { self[ThemeKey.self] }
         set { self[ThemeKey.self] = newValue }
     }
-}
-
-/// The shape of `extra-themes.json`: `{"themes": [ ... ]}`.
-private struct ExtraThemeFile: Decodable {
-    let themes: [ThemeSpec]
 }
 
 /// A theme written down: colours as hex, parts by name. Packed-in themes
