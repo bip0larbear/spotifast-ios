@@ -53,6 +53,22 @@ if (Test-Path $nameFile) {
         } finally { $zip.Dispose() }
     }
 }
+# Extra themes that live only on this PC (same idea as the name above):
+# %USERPROFILE%\.spotifast-themes.json is packed into the app as extra-themes.json.
+$themesFile = Join-Path $env:USERPROFILE '.spotifast-themes.json'
+if (Test-Path $themesFile) {
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $zip = [System.IO.Compression.ZipFile]::Open($ipaPath, 'Update')
+    try {
+        $plist = $zip.Entries | Where-Object { $_.FullName -match '^Payload/[^/]+\.app/Info\.plist$' } | Select-Object -First 1
+        $appDir = $plist.FullName.Substring(0, $plist.FullName.Length - 'Info.plist'.Length)
+        $old = $zip.GetEntry($appDir + 'extra-themes.json')
+        if ($old) { $old.Delete() }
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $themesFile, $appDir + 'extra-themes.json') | Out-Null
+        Write-Host 'Your extra themes were added.'
+    } finally { $zip.Dispose() }
+}
+
 Set-Clipboard -Value $ipaPath
 Start-Process (Join-Path $env:LOCALAPPDATA 'Sideloadly\sideloadly.exe')
 Start-Process explorer.exe "/select,`"$ipaPath`""

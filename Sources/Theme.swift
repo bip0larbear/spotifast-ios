@@ -23,6 +23,8 @@ struct Theme: Identifiable, Equatable {
     let tileRadius: CGFloat
     let coverRadius: CGFloat
     let scheme: ColorScheme
+    /// The app's type style: default, rounded, serif or monospaced.
+    var fontDesign: Font.Design = .default
 
     /// The default: dark, big art, tiles.
     static let midnight = Theme(
@@ -72,7 +74,20 @@ struct Theme: Identifiable, Equatable {
     static let redBlack = make("redblack", "Red and black", "Black with red", bg: 0x0A0505, tile: 0x1F0A0C, text: 0xF5E9E9,
                                dim: 0xA88A8C, accent: 0xE11D2E, cover: false, radius: 2, dark: true)
 
-    static let all: [Theme] = [midnight, spotifast, emberNight, emberDay, studioNight, studioDay, photocopy, redBlack]
+    static let builtIn: [Theme] = [midnight, spotifast, emberNight, emberDay, studioNight, studioDay, photocopy, redBlack]
+
+    /// The built-in themes, then any extra ones packed into the app (see below).
+    static let all: [Theme] = builtIn + extras
+
+    /// Extra themes from `extra-themes.json` inside the app, if someone put
+    /// one there before installing (the PC update script can). Colours, corner
+    /// shapes and type style only. The format is in docs/DEVELOPING.md.
+    static let extras: [Theme] = {
+        guard let url = Bundle.main.url(forResource: "extra-themes", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let file = try? JSONDecoder().decode(ExtraThemeFile.self, from: data) else { return [] }
+        return file.themes.compactMap { $0.theme }
+    }()
 
     /// Ids the themes had before they were renamed, so a saved choice keeps working.
     static let renamed = ["spotify": "midnight", "soundcloud-night": "ember-night", "soundcloud-day": "ember-day",
@@ -92,5 +107,51 @@ extension EnvironmentValues {
     var theme: Theme {
         get { self[ThemeKey.self] }
         set { self[ThemeKey.self] = newValue }
+    }
+}
+
+/// The shape of `extra-themes.json`: `{"themes": [ ... ]}`.
+private struct ExtraThemeFile: Decodable {
+    let themes: [ExtraTheme]
+}
+
+private struct ExtraTheme: Decodable {
+    let id: String
+    let name: String
+    var detail: String?
+    let background: String
+    let tile: String
+    let text: String
+    let dim: String
+    let accent: String
+    var dark: Bool?
+    var coverTint: Bool?
+    var radius: Double?
+    /// "default", "rounded", "serif" or "monospaced".
+    var font: String?
+
+    var theme: Theme? {
+        guard let bg = Self.color(background), let tile = Self.color(tile), let text = Self.color(text),
+              let dim = Self.color(dim), let accent = Self.color(accent) else { return nil }
+        let isDark = dark ?? true
+        let corner = CGFloat(radius ?? 6)
+        let design: Font.Design = switch font?.lowercased() {
+            case "rounded": .rounded
+            case "serif": .serif
+            case "monospaced", "mono": .monospaced
+            default: .default
+        }
+        return Theme(id: "extra-" + id, name: name, detail: detail ?? "", background: bg, tile: tile, group: tile,
+                     text: text, dim: dim, tabBar: bg.opacity(0.94), link: accent, switchOn: accent,
+                     tintsFromCover: coverTint ?? false, tileRadius: corner, coverRadius: corner,
+                     scheme: isDark ? .dark : .light, fontDesign: design)
+    }
+
+    /// "#RRGGBB" or "RRGGBB".
+    private static func color(_ hex: String) -> Color? {
+        let clean = hex.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "#", with: "")
+        guard clean.count == 6, let value = UInt32(clean, radix: 16) else { return nil }
+        return Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255,
+                     blue: Double(value & 0xFF) / 255)
     }
 }

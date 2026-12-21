@@ -27,6 +27,7 @@ struct SpotifastApp: App {
                 .environment(\.theme, theme)
                 .tint(theme.text)
                 .preferredColorScheme(theme.scheme)
+                .fontDesign(theme.fontDesign)
         }
     }
 }

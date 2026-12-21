@@ -33,6 +33,24 @@ SwiftUI app (Sources/)  ──UniFFI──>  Rust engine (core/)  ──>  libre
   it renames the app on the PC before installing (a private name never stored
   online).
 
+## Extra themes from a file
+
+Themes are colours, corner shapes and a type style. Besides the built-in ones
+(`Sources/Theme.swift`), the app loads `extra-themes.json` from inside the app
+bundle if it's there. The PC script packs `%USERPROFILE%\.spotifast-themes.json`
+in before installing, so private themes never go online. Format:
+
+```json
+{"themes": [
+  {"id": "sunset", "name": "Sunset", "detail": "Warm orange on plum",
+   "background": "#2B1B2E", "tile": "#3A2540", "text": "#FFF4E8", "dim": "#C9A9B8",
+   "accent": "#FF8A3D", "dark": true, "coverTint": false, "radius": 10, "font": "rounded"}
+]}
+```
+
+`font` is `default`, `rounded`, `serif` or `monospaced`; `dark`, `coverTint`,
+`radius`, `detail` and `font` are optional. A theme with a bad colour is skipped.
+
 ## GitHub builds
 
 - **Build** (`.github/workflows/build.yml`) runs on every push to `main` that
