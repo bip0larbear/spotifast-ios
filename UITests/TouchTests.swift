@@ -191,3 +191,56 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(device.exists, "mini player doesn't show the device")
     }
 }
+
+/// On every theme, Now Playing's background must run up behind the status bar
+/// (no white strip around the Dynamic Island). Compares the colour in the
+/// status bar with the colour just below it, beside the close button.
+final class ThemeEdgeTests: XCTestCase {
+    private let themes = ["spotify", "spotifast", "soundcloud-night", "soundcloud-day",
+                          "itunes-night", "itunes-day", "photocopy", "redblack"]
+
+    func testNowPlayingBackgroundReachesTheTop() {
+        continueAfterFailure = true
+        for theme in themes {
+            let app = XCUIApplication()
+            app.launchArguments = ["-demo", "-theme", theme]
+            app.launch()
+            let mini = app.staticTexts["Queue song 1 with a fairly long title"].firstMatch
+            guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
+            mini.tap()
+            let close = app.buttons["closeNowPlaying"]
+            guard close.waitForExistence(timeout: 5) else { XCTFail("\(theme): Now Playing didn't open"); continue }
+            sleep(1)
+            let shot = XCUIScreen.main.screenshot()
+            let attachment = XCTAttachment(screenshot: shot)
+            attachment.name = "theme-\(theme)-nowplaying"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+
+            let window = app.windows.firstMatch.frame
+            // A spot in the status bar away from the clock and icons, and one
+            // just under it on the same side.
+            let top = CGPoint(x: window.width * 0.3, y: 2)
+            let below = CGPoint(x: window.width * 0.3, y: close.frame.minY - 4)
+            guard let a = pixel(shot.image, top, window.width), let b = pixel(shot.image, below, window.width) else {
+                XCTFail("\(theme): couldn't read pixels"); continue
+            }
+            let diff = abs(a.0 - b.0) + abs(a.1 - b.1) + abs(a.2 - b.2)
+            XCTAssertLessThan(diff, 60, "\(theme): status bar \(a) vs page \(b) — background stops below the status bar")
+            app.terminate()
+        }
+    }
+
+    private func pixel(_ image: UIImage, _ point: CGPoint, _ width: CGFloat) -> (Int, Int, Int)? {
+        guard let cg = image.cgImage else { return nil }
+        let scale = CGFloat(cg.width) / width
+        let x = Int(point.x * scale), y = Int(max(0, point.y) * scale)
+        guard x < cg.width, y < cg.height,
+              let crop = cg.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)) else { return nil }
+        var data = [UInt8](repeating: 0, count: 4)
+        let ctx = CGContext(data: &data, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        ctx?.draw(crop, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return (Int(data[0]), Int(data[1]), Int(data[2]))
+    }
+}

@@ -98,6 +98,7 @@ jobs:
               -destination "id=$udid" -derivedDataPath dd \
               -only-testing:SpotifastUITests/ScreensTests \
               -only-testing:SpotifastUITests/TouchTests \
+              -only-testing:SpotifastUITests/ThemeEdgeTests \
               -resultBundlePath "result-$which.xcresult" || failed=1
             mkdir -p "raw/$which"
             xcrun xcresulttool export attachments --path "result-$which.xcresult" --output-path "raw/$which"

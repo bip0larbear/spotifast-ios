@@ -37,13 +37,11 @@ struct SpeedSheet: View {
                                 .animation(.snappy, value: model.speed)
                             step(0.05, "plus")
                         }
-                        // Fine steps (0.01) where you actually listen, 0.75× to 1.5×;
-                        // the - / + buttons reach the whole 0.25× to 2× range.
                         HStack(spacing: 10) {
-                            Text("0.75×").font(.footnote).foregroundStyle(theme.dim)
-                            Slider(value: Binding(get: { min(1.5, max(0.75, model.speed)) }, set: { model.setSpeed($0) }), in: 0.75...1.5, step: 0.01)
+                            Text("0.25×").font(.footnote).foregroundStyle(theme.dim)
+                            Slider(value: Binding(get: { model.speed }, set: { model.setSpeed($0) }), in: 0.25...2, step: 0.05)
                                 .tint(.white)
-                            Text("1.5×").font(.footnote).foregroundStyle(theme.dim)
+                            Text("2×").font(.footnote).foregroundStyle(theme.dim)
                         }
                     }
                     .listRowBackground(Color.clear)

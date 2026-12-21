@@ -68,7 +68,10 @@ struct NowPlayingView: View {
                 .ignoresSafeArea()
         )
         .background(theme.background.ignoresSafeArea())
-        .clipShape(RoundedRectangle(cornerRadius: pull > 0 ? 28 : 0, style: .continuous))
+        // The rounded corners while pulling down; the mask reaches the top edge so
+        // the background stays behind the status bar and Dynamic Island.
+        .mask { RoundedRectangle(cornerRadius: pull > 0 ? 28 : 0, style: .continuous).ignoresSafeArea() }
+        .accessibilityIdentifier("nowPlaying")
         .offset(y: pull)
         .simultaneousGesture(
             // The screen follows your finger down, and closes if you pull far enough.
