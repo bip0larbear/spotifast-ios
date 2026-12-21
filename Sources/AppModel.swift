@@ -164,6 +164,7 @@ final class AppModel: ObservableObject {
             durationMs = Double(now.durationMs)
             playingFrom = "Playlist 1"
             playingSource = Demo.playlists.first
+            outputDevice = OutputDevice.current()
             status = "Demo"
             return
         }

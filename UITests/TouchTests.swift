@@ -59,9 +59,9 @@ final class TouchTests: XCTestCase {
         app.staticTexts["Lyrics"].firstMatch.tap()
         XCTAssertTrue(app.buttons["closeLyrics"].waitForExistence(timeout: 5))
         let chevron = app.buttons["closeLyrics"].frame
+        // the owner's case: it must close, not act on the lyrics.
         screen(0, 0).withOffset(CGVector(dx: chevron.maxX + 6, dy: chevron.midY)).tap()
-        XCTAssertTrue(app.buttons["closeLyrics"].exists, "a tap beside the chevron must not do something else")
-        XCTAssertTrue(app.buttons["closeLyrics"].isHittable)
+        XCTAssertTrue(gone(app.buttons["closeLyrics"]), "a tap just beside the chevron didn't close lyrics")
     }
 
     func testLyricsPullDownFromHeaderCloses() {
@@ -129,9 +129,11 @@ final class TouchTests: XCTestCase {
 
     func testHomeBottomIsAboveMiniPlayer() {
         for _ in 0..<6 { app.swipeUp(velocity: .fast) }
-        let mini = app.staticTexts[miniTitle].firstMatch
+        let mini = app.otherElements["miniPlayer"].firstMatch.frame
+        let tabTop = app.buttons["tab-Home"].frame.minY
         let below = app.staticTexts.allElementsBoundByIndex.filter {
-            $0.isHittable && $0.frame.minY > mini.frame.minY - 4 && $0.frame.maxY < app.buttons["tab-Home"].frame.minY && $0.label != self.miniTitle && !$0.label.isEmpty && $0.label != "Demo AirPods Pro" && $0.label != "Playing on Demo AirPods Pro"
+            $0.isHittable && !$0.label.isEmpty && !mini.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY))
+                && $0.frame.maxY > mini.minY + 4 && $0.frame.minY < tabTop
         }
         XCTAssertTrue(below.isEmpty, "Home content under the mini player: \(below.map(\.label))")
     }
@@ -140,7 +142,8 @@ final class TouchTests: XCTestCase {
 
     func testSwipeRightQueuesTheSong() {
         app.buttons["tab-Library"].tap()
-        app.staticTexts["Playlist 2"].tap()
+        // Home and Library both have a "Playlist 2"; tap the visible one.
+        app.staticTexts.matching(identifier: "Playlist 2").allElementsBoundByIndex.first { $0.isHittable }!.tap()
         let song = app.staticTexts["Playlist 2 song 3 with a fairly long title"]
         XCTAssertTrue(song.waitForExistence(timeout: 5))
         let start = song.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
@@ -173,7 +176,8 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(identifier: "Done").count, 1, "two Done buttons in edit mode")
         app.buttons["Done"].tap()
 
-        mine.swipeLeft()
+        app.cells.containing(.staticText, identifier: "Mine").firstMatch.swipeLeft()
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 3), "swipe left on a preset shows no Delete")
         app.buttons["Delete"].tap()
         XCTAssertTrue(gone(mine), "preset couldn't be deleted")
     }
@@ -181,9 +185,9 @@ final class TouchTests: XCTestCase {
     // MARK: Output device shows like Spotify's
 
     func testMiniPlayerShowsOutputDevice() {
-        XCTAssertTrue(app.staticTexts["Demo AirPods Pro"].firstMatch.waitForExistence(timeout: 3)
-                      || app.otherElements["Playing on Demo AirPods Pro"].exists
-                      || app.staticTexts["Playing on Demo AirPods Pro"].exists,
-                      "mini player doesn't show the device")
+        let mini = app.otherElements["miniPlayer"].firstMatch
+        XCTAssertTrue(mini.waitForExistence(timeout: 5))
+        let device = mini.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Demo AirPods Pro'")).firstMatch
+        XCTAssertTrue(device.exists, "mini player doesn't show the device")
     }
 }
