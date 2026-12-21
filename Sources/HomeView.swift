@@ -107,6 +107,7 @@ struct HomeView: View {
             .refreshable { await library.load(api: api, force: true) }
             .background(theme.background)
             .navigationTitle("Home")
+            .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) } }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

@@ -58,7 +58,13 @@ struct LibraryView: View {
                                     Button { sortBy = name } label: { Label(name, systemImage: sortName == name ? "checkmark" : "") }
                                 }
                             } label: {
-                                Label(sortName, systemImage: "arrow.up.arrow.down").font(.subheadline.weight(.semibold))
+                                // On a narrow iPhone only the icon fits beside the chips.
+                                ViewThatFits(in: .horizontal) {
+                                    Label(sortName, systemImage: "arrow.up.arrow.down").lineLimit(1).fixedSize()
+                                    Image(systemName: "arrow.up.arrow.down").frame(width: 44, height: 44)
+                                }
+                                .font(.subheadline.weight(.semibold))
+                                .accessibilityLabel("Sort: \(sortName)")
                             }
                             .foregroundStyle(theme.text)
                         }

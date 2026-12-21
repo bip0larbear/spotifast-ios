@@ -51,7 +51,7 @@ struct SpeedSheet: View {
                             HStack {
                                 Text(preset.name)
                                 Spacer()
-                                Text(String(format: "%g×", preset.speed)).foregroundStyle(theme.dim)
+                                Text(String(format: "%.2f", preset.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×").foregroundStyle(theme.dim)
                                 Image(systemName: "checkmark").foregroundStyle(theme.link)
                                     .opacity(isOn(preset) ? 1 : 0)
                             }
@@ -98,7 +98,7 @@ struct SpeedSheet: View {
                 Text("Saves \(speedText)× with reverb \(model.reverb ? "on" : "off").")
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.fraction(0.75), .large])
         .presentationDragIndicator(.visible)
         .preferredColorScheme(.dark)
     }

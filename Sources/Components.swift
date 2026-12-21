@@ -140,6 +140,8 @@ struct Chip: View {
         Button(action: action) {
             Text(title)
                 .font(.subheadline.weight(.medium))
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 14).padding(.vertical, 7)
                 .background(on ? theme.text : theme.tile, in: Capsule())
                 .foregroundStyle(on ? theme.background : theme.text)

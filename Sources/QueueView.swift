@@ -14,14 +14,14 @@ struct QueueView: View {
                         .foregroundStyle(theme.dim).listRowBackground(Color.clear)
                 } else {
                     if model.queue.indices.contains(model.index) {
-                        Section("Now playing") {
+                        Section {
                             row(model.queue[model.index], at: model.index)
-                        }
+                        } header: { header("Now playing") }
                     }
                     let yours = model.index + 1
                     let rest = yours + model.userQueued
                     if model.userQueued > 0 {
-                        Section("Queued by you") {
+                        Section {
                             ForEach(Array(model.queue.enumerated()).filter { $0.offset >= yours && $0.offset < rest }, id: \.offset) { pair in
                                 row(pair.element, at: pair.offset)
                             }
@@ -31,9 +31,9 @@ struct QueueView: View {
                             .onDelete { offsets in
                                 model.removeFromQueue(at: IndexSet(offsets.map { $0 + yours }))
                             }
-                        }
+                        } header: { header("Queued by you") }
                     }
-                    Section(model.playingFrom.isEmpty ? "Next up" : "Next from \(model.playingFrom)") {
+                    Section {
                         ForEach(Array(model.queue.enumerated()).filter { $0.offset >= rest }, id: \.offset) { pair in
                             row(pair.element, at: pair.offset)
                         }
@@ -43,7 +43,7 @@ struct QueueView: View {
                         .onDelete { offsets in
                             model.removeFromQueue(at: IndexSet(offsets.map { $0 + rest }))
                         }
-                    }
+                    } header: { header(model.playingFrom.isEmpty ? "Next up" : "Next from \(model.playingFrom)") }
                 }
             }
             .listStyle(.plain)
@@ -64,6 +64,19 @@ struct QueueView: View {
             }
         }
         .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+
+    /// A section title on a solid background, so rows don't show through it
+    /// while it stays pinned at the top.
+    private func header(_ title: String) -> some View {
+        Text(title)
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(theme.text)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .background(theme.background)
+            .listRowInsets(EdgeInsets())
     }
 
     private func row(_ track: Track, at offset: Int) -> some View {

@@ -23,6 +23,7 @@ struct SpotifastApp: App {
                 .environmentObject(api)
                 .environmentObject(library)
                 .environment(\.theme, theme)
+                .tint(theme.link)
                 .preferredColorScheme(theme.scheme)
         }
     }

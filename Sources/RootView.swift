@@ -51,6 +51,12 @@ struct RootView: View {
                 }
                 TabBar(tab: $tab) { resets[$0, default: 0] += 1 }
             }
+            .background(alignment: .bottom) {
+                // Lists fade out behind the mini player instead of showing through the gap.
+                LinearGradient(colors: [theme.background.opacity(0), theme.background.opacity(0.92), theme.background],
+                               startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea(edges: .bottom)
+            }
             .background(GeometryReader { geo in
                 Color.clear.preference(key: BarHeightKey.self, value: geo.size.height)
             })
@@ -147,6 +153,7 @@ struct MiniPlayer: View {
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 8)
         .background((theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(alignment: .bottom) { MiniProgress(clock: model.clock) }
+        .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
         .sheet(isPresented: $showSpeed) { SpeedSheet() }
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
