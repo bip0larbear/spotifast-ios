@@ -9,3 +9,5 @@ gen/
 Sources/Generated/
 SpotifastCore.xcframework/
 latest/
+
+.impeccable/
