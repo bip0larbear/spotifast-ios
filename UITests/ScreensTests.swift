@@ -14,6 +14,10 @@ final class ScreensTests: XCTestCase {
         continueAfterFailure = true
         app = XCUIApplication()
         app.launchArguments = ["-demo"]
+        // The light-mode run sets SCREENS_THEME (via TEST_RUNNER_SCREENS_THEME).
+        if let theme = ProcessInfo.processInfo.environment["SCREENS_THEME"], !theme.isEmpty {
+            app.launchArguments += ["-theme", theme]
+        }
         app.launch()
     }
 
@@ -73,14 +77,26 @@ final class ScreensTests: XCTestCase {
         tap(app.buttons["speedButton"], "speed button")
         sleep(1)
         shot("speed-sheet")
-        tap(app.buttons["Done"].firstMatch, "speed Done")
+        let eq = app.buttons["Equalizer"].firstMatch
+        if !eq.isHittable { app.swipeUp() }
+        tap(eq, "Equalizer row")
+        sleep(1)
+        shot("equalizer")
+        clearInside(app.otherElements["eqBands"], "Equalizer bands")
+        tap(app.navigationBars.buttons.firstMatch, "Equalizer back")
+        tap(app.buttons["Close"].firstMatch, "speed Close")
+
+        tap(app.staticTexts["Lyrics"].firstMatch, "lyrics card")
+        sleep(1)
+        shot("lyrics")
+        tap(app.buttons["closeLyrics"], "close lyrics")
 
         tap(app.buttons["queueButton"], "queue button")
         sleep(1)
         shot("queue-top")
         scrollToBottom(times: 10)
         shot("queue-bottom")
-        tap(app.buttons["Done"].firstMatch, "queue Done")
+        tap(app.buttons["Close"].firstMatch, "queue Close")
 
         tap(app.buttons["closeNowPlaying"], "close Now Playing")
         sleep(1)
@@ -111,6 +127,14 @@ final class ScreensTests: XCTestCase {
     }
 
     private func note(_ text: String) { notes.append(text) }
+
+    /// An element must sit fully on screen, left to right.
+    private func clearInside(_ element: XCUIElement, _ what: String) {
+        guard element.exists else { note("FAIL \(what): not found"); return }
+        let screen = app.windows.firstMatch.frame
+        let ok = element.frame.minX >= screen.minX - 1 && element.frame.maxX <= screen.maxX + 1
+        note("\(ok ? "OK" : "FAIL") \(what): x \(Int(element.frame.minX))–\(Int(element.frame.maxX)) of \(Int(screen.width))")
+    }
 
     /// After scrolling to the bottom, the last row must sit above the mini player
     /// (whose song title is known), or it can't really be tapped.

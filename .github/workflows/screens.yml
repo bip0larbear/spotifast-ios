@@ -103,10 +103,23 @@ jobs:
             mkdir -p "raw/$which"
             xcrun xcresulttool export attachments --path "result-$which.xcresult" --output-path "raw/$which"
           done
+          # Once more on the small iPhone with the phone in light mode and the
+          # app's light theme, where sheets and text colours have gone wrong before.
+          udid="${{ steps.sims.outputs.small }}"
+          xcrun simctl boot "$udid" 2>/dev/null
+          xcrun simctl ui "$udid" appearance light
+          TEST_RUNNER_SCREENS_THEME=itunes-day xcodebuild test-without-building \
+            -project Spotifast.xcodeproj -scheme Spotifast \
+            -destination "id=$udid" -derivedDataPath dd \
+            -only-testing:SpotifastUITests/ScreensTests \
+            -only-testing:SpotifastUITests/ThemeEdgeTests \
+            -resultBundlePath "result-small-light.xcresult" || failed=1
+          mkdir -p "raw/small-light"
+          xcrun xcresulttool export attachments --path "result-small-light.xcresult" --output-path "raw/small-light"
           python3 - <<'PY'
           import json, os, shutil, re
           os.makedirs("screens", exist_ok=True)
-          for which in ("small", "large"):
+          for which in ("small", "large", "small-light"):
               folder = f"raw/{which}"
               manifest = os.path.join(folder, "manifest.json")
               if not os.path.exists(manifest):

@@ -23,6 +23,8 @@ struct SpeedSheet: View {
         .disabled(by < 0 ? model.speed <= 0.25 : model.speed >= 2)
     }
 
+    private var sheetTheme: Theme { theme.scheme == .dark ? theme : .spotify }
+
     var body: some View {
         NavigationStack {
             List {
@@ -87,7 +89,7 @@ struct SpeedSheet: View {
             }
             .environment(\.editMode, .constant(editing ? .active : .inactive))
             .scrollContentBackground(.hidden)
-            .background(Color(red: 0.11, green: 0.11, blue: 0.118))
+            .background(Color.sheetDark)
             .navigationTitle("Playback speed")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -110,6 +112,10 @@ struct SpeedSheet: View {
         }
         .presentationDetents([.fraction(0.75), .large])
         .presentationDragIndicator(.visible)
+        // This sheet is always dark, so on a light theme it uses the dark
+        // colours (white text) instead of the light theme's dark text.
+        .environment(\.theme, sheetTheme)
+        .tint(sheetTheme.text)
         .preferredColorScheme(.dark)
     }
 
@@ -120,4 +126,9 @@ struct SpeedSheet: View {
     private func isOn(_ preset: SpeedPreset) -> Bool {
         abs(preset.speed - model.speed) < 0.001 && preset.reverb == model.reverb
     }
+}
+
+extension Color {
+    /// The speed sheet's background (and the equalizer page inside it).
+    static let sheetDark = Color(red: 0.11, green: 0.11, blue: 0.118)
 }

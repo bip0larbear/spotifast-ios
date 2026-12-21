@@ -166,6 +166,10 @@ struct LyricsView: View {
                 Color.clear.frame(width: 56, height: 56)
             }
             .padding(.horizontal, 8)
+            // A tall band (well past the chevron) that belongs to closing, not
+            // to the lyrics: taps and drags here never reach a lyric line.
+            .frame(height: 76)
+            .padding(.bottom, 8)
             // The whole header band is its own touch area, above the lyrics: a tap
             // there never reaches a lyric line, and pulling it down closes the page.
             .background(base)
@@ -199,6 +203,8 @@ struct LyricsView: View {
         .foregroundStyle(.white)
         .background(base.ignoresSafeArea())
         .offset(y: pull)
+        // While pulled down, Now Playing shows behind, not a white page.
+        .presentationBackground(.clear)
         .task(id: model.uri) { await lyrics.load(model: model) }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }

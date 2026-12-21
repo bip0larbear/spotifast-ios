@@ -7,8 +7,10 @@ struct EqualizerView: View {
     private let labels = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
 
     var body: some View {
-        Group {
-            VStack(spacing: 18) {
+        GeometryReader { geo in
+            // Sliders as tall as the room allows, so there's no blank half page.
+            let length = max(140, min(320, geo.size.height - 120))
+            VStack(spacing: 16) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(AppModel.eqPresets, id: \.name) { preset in
@@ -17,6 +19,7 @@ struct EqualizerView: View {
                     }
                     .padding(.horizontal, 16)
                 }
+                .frame(width: geo.size.width)
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(0..<10, id: \.self) { band in
                         VStack(spacing: 6) {
@@ -27,21 +30,26 @@ struct EqualizerView: View {
                                 model.setEQ(next)
                             }), in: -12...12)
                             .tint(theme.switchOn)
-                            .frame(width: 190)
+                            .frame(width: length)
                             .rotationEffect(.degrees(-90))
-                            .frame(width: 30, height: 190)
+                            .frame(width: 30, height: length)
                             Text(labels[band]).font(.caption2).foregroundStyle(theme.dim)
                         }
                         .frame(maxWidth: .infinity)
                     }
                 }
-                .padding(.horizontal, 8)
-                Spacer(minLength: 0)
+                .frame(width: geo.size.width - 16)
+                .clipped()
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("eqBands")
             }
             .padding(.top, 12)
-            .background(theme.background)
-            .navigationTitle("Equalizer")
-            .navigationBarTitleDisplayMode(.inline)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
+        .background(Color.sheetDark.ignoresSafeArea())
+        .navigationTitle("Equalizer")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Color.sheetDark, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
     }
 }
