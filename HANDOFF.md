@@ -62,18 +62,21 @@ the ranked list is `docs/REVIEW-2026-12-20.md`. Built so far:
 - **Hold Next/Previous (car):** one speed preset per hold (with its reverb),
   repeats within 0.8 s ignored; the title shows "· 0.85× + reverb".
 
-- **Waiting on GitHub billing (21 Dec):** the `screens` branch has, on top
-  of main: presets are only the owner's own and all deletable, one Done button
-  (speed sheet and queue), fine 0.75×–1.5× slider, the lyrics header closes
-  on a tap by the chevron or a pull down, output device (AirPods etc.) on the
-  mini player and Now Playing, `UITests/TouchTests.swift` (touch tests that
-  fail the Screens run), a thin Spotify-style scrubber and scrolling long
-  titles. Everything up to the touch tests passed in the Simulator (one
-  lyrics pull test was intermittent and was then hardened); the last commit
-  (scrubber, scrolling titles) has NOT been built, because GitHub stopped
-  starting jobs: "recent account payments have failed or your spending limit
-  needs to be increased". Once the owner fixes that: run Screens on `screens`,
-  check, merge into main, build.
+- **Repo is public (21 Dec):** so Actions minutes are free. History was
+  rewritten first: no owner name, email, private app name or PC paths
+  anywhere; commits are by "Spotifast developer". Keep it that way: never
+  write the owner's name, the private app name, emails, paths or device
+  names into the repo, commit messages or build logs. GitHub builds plain
+  "Spotifast"; `tools/get-latest-ipa.ps1` renames the app on the PC from
+  `%USERPROFILE%\.spotifast-app-name` (one line, never committed).
+- **Build minutes:** before any macOS run on a private repo, check what's
+  left and warn first; the Screens run (~8 Mac min) only on request or on
+  the `screens` branch. (Ran out on 20 Dec while private: ~195 Mac min.)
+- **Merged 21 Dec, all 12 touch tests green on both iPhones:** own presets
+  only (all deletable), one Done/Close, fine 0.75–1.5× slider, lyrics header
+  closes on tap or pull, output device on mini player and Now Playing, thin
+  scrubber, scrolling long titles. Small follow-up: on the iPhone SE the
+  device name in the Now Playing row is cut to a few letters.
 - **Spotify comparison:** `docs/SPOTIFY-CHECKLIST.md`, every screen element
   marked present/missing/different, with a ranked build order. Next up from
   it: Search browse tiles, About-the-artist/credits on Now Playing, animated
