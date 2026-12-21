@@ -82,6 +82,7 @@ struct ItemView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text(item.name).font(.headline).lineLimit(1).opacity(titleInBar ? 1 : 0)
+                    .accessibilityHidden(!titleInBar)
                     .animation(.easeInOut(duration: 0.2), value: titleInBar)
             }
         }

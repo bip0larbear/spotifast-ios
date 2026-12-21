@@ -106,7 +106,11 @@ final class ScreensTests: XCTestCase {
 
         // On a small phone the card sits under the controls: scroll to it like a thumb.
         let lyricsCard = app.text("Lyrics").firstMatch
-        if lyricsCard.exists, !lyricsCard.isHittable { app.swipeUp(); sleep(1) }
+        if lyricsCard.exists, lyricsCard.frame.maxY > app.frame.maxY - 40 {
+            let from = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -250)))
+            sleep(1)
+        }
         tap(lyricsCard, "lyrics card")
         sleep(1)
         shot("lyrics")

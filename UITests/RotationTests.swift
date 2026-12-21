@@ -108,7 +108,9 @@ final class RotationTests: XCTestCase {
             sleep(1)
             let sideways = columns()
             print("Grid columns sideways: \(sideways)")
-            XCTAssertGreaterThan(sideways, upright, "turning sideways should add columns")
+            // Themes opens in Settings, a sheet that keeps one width on iPad:
+            // turning must never lose columns.
+            XCTAssertGreaterThanOrEqual(sideways, upright, "turning sideways lost columns")
             picture("grid-themes-landscape")
         }
     }

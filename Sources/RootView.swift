@@ -42,6 +42,9 @@ struct RootView: View {
                 .id(resets[item, default: 0])
                 .opacity(tab == item ? 1 : 0)
                 .allowsHitTesting(tab == item)
+                // Kept alive so each tab stays where you left it, but out of
+                // VoiceOver's reach (and the tests') while you can't see it.
+                .accessibilityHidden(tab != item)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
