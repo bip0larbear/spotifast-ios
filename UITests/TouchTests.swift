@@ -271,6 +271,11 @@ final class ThemeEdgeTests: XCTestCase {
             app.launch()
             let mini = app.text("Queue song 1 with a fairly long title").firstMatch
             guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
+            sleep(1)
+            let home = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            home.name = "theme-\(theme)-home"
+            home.lifetime = .keepAlways
+            add(home)
             mini.tap()
             let close = app.buttons["closeNowPlaying"]
             guard close.waitForExistence(timeout: 5) else { XCTFail("\(theme): Now Playing didn't open"); continue }
