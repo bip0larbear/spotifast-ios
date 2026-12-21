@@ -38,7 +38,9 @@ struct HomeView: View {
                         Notice(text: error) { Task { await library.load(api: api, force: true) } }
                     } else {
                         Text(greeting).font(.title.weight(.bold)).padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                        // Two columns on every iPhone (even the widest is under 3 x 168);
+                        // more on an unfolded phone or iPad.
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 8)], spacing: 8) {
                             if library.playlists.isEmpty, library.loading {
                                 // Grey placeholders while your playlists arrive.
                                 ForEach(0..<8, id: \.self) { _ in

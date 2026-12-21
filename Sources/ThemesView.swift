@@ -10,7 +10,8 @@ struct ThemesView: View {
     @State private var editing: ThemeEdit?
     @State private var adding = false
 
-    private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
+    /// Two columns on every iPhone, more on wider screens.
+    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 14)]
 
     var body: some View {
         ScrollView {

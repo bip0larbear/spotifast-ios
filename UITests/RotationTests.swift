@@ -82,4 +82,30 @@ final class RotationTests: XCTestCase {
             XCUIDevice.shared.orientation = .portrait
         }
     }
+
+    /// Grids use the width: exactly two columns on every iPhone, more on an
+    /// iPad or unfolded phone, and more again when an iPad turns sideways.
+    func testGridsFitTheWidth() {
+        launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        sleep(1)
+        func columns() -> Int {
+            let tiles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-'")).allElementsBoundByIndex
+            return Set(tiles.prefix(12).map { Int($0.frame.minX.rounded()) }).count
+        }
+        let upright = columns()
+        print("Grid columns upright: \(upright)")
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertEqual(upright, 2, "iPhone should show two theme columns")
+        } else {
+            XCTAssertGreaterThanOrEqual(upright, 3, "a wide screen should show more than two columns")
+            XCUIDevice.shared.orientation = .landscapeLeft
+            sleep(1)
+            let sideways = columns()
+            print("Grid columns sideways: \(sideways)")
+            XCTAssertGreaterThan(sideways, upright, "turning sideways should add columns")
+            picture("grid-themes-landscape")
+        }
+    }
 }
