@@ -112,11 +112,14 @@ final class TouchTests: XCTestCase {
         app.buttons["queueButton"].tap()
         let close = app.navigationBars["Queue"].buttons["Close"]
         XCTAssertTrue(close.waitForExistence(timeout: 5), "queue didn't open")
+        sleep(1)
         close.tap()
         XCTAssertTrue(gone(app.navigationBars["Queue"]), "Close didn't close the queue")
 
         app.buttons["queueButton"].tap()
         XCTAssertTrue(app.navigationBars["Queue"].waitForExistence(timeout: 5))
+        // Let the sheet finish rising: a pull while it's still moving doesn't count.
+        sleep(1)
         pullDown(from: app.navigationBars["Queue"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), by: 500)
         XCTAssertTrue(gone(app.navigationBars["Queue"]), "pulling the queue down didn't close it")
     }

@@ -129,7 +129,13 @@ final class SwipeSafetyTests: XCTestCase {
     /// Every element on screen, read in one go (asking element by element
     /// takes seconds per button).
     private func everything() -> [XCUIElementSnapshot] {
-        guard let root = try? app.snapshot() else { return [] }
+        var root: XCUIElementSnapshot?
+        for attempt in 0..<3 {
+            root = try? app.snapshot()
+            if root != nil { break }
+            if attempt < 2 { usleep(500_000) }
+        }
+        guard let root else { lastAll = []; return [] }
         var out: [XCUIElementSnapshot] = []
         var stack = [root]
         while let next = stack.popLast() {
@@ -192,9 +198,11 @@ final class SwipeSafetyTests: XCTestCase {
             // Find it again: earlier swipes may have moved the page a little.
             var all = everything()
             var found = all.first(where: { ($0.identifier.isEmpty ? $0.label : $0.identifier) == name && touchable($0, in: all) != nil })
-            if found == nil {
-                // A sheet may still be settling after the last drag: give it a moment.
-                sleep(1)
+            // Earlier drags may have scrolled it away or lowered a sheet: bring it back.
+            var tries = 0
+            while found == nil, tries < 4 {
+                tries += 1
+                bringBack(name, in: all)
                 all = everything()
                 found = all.first(where: { ($0.identifier.isEmpty ? $0.label : $0.identifier) == name && touchable($0, in: all) != nil })
             }
@@ -213,7 +221,7 @@ final class SwipeSafetyTests: XCTestCase {
                 let before = state()
                 let start = origin.withOffset(CGVector(dx: target.point.x, dy: target.point.y))
                 start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: dx, dy: dy)),
-                            withVelocity: 300, thenHoldForDuration: 0.05)
+                            withVelocity: 300, thenHoldForDuration: 0.2)
                 usleep(350_000)
                 let after = state()
                 let diff = changed(before, after)
@@ -230,7 +238,7 @@ final class SwipeSafetyTests: XCTestCase {
                 let end = CGPoint(x: target.point.x + dx, y: target.point.y + dy)
                 if dy != 0, target.mini.isNull || end.y < target.mini.minY - 8 {
                     start.withOffset(CGVector(dx: dx, dy: dy)).press(forDuration: 0.05, thenDragTo: start,
-                                                                       withVelocity: 600, thenHoldForDuration: 0)
+                                                                       withVelocity: 300, thenHoldForDuration: 0.2)
                 }
             }
         }
@@ -245,6 +253,43 @@ final class SwipeSafetyTests: XCTestCase {
         // Every button found on the screen must get the swipes, not just a few.
         XCTAssertLessThanOrEqual(skipped.count, names.count / 4,
                                  "\(screen): only \(tried) of \(names.count) buttons could be swiped: \(skipped.joined(separator: " | "))")
+    }
+
+    /// Moves the page so the named button is back in view: raises a sheet an
+    /// earlier drag lowered, and scrolls back a page or row that drifted.
+    /// Slow drags that stop before letting go, so nothing coasts.
+    private func bringBack(_ name: String, in all: [XCUIElementSnapshot]) {
+        // The screen couldn't be read: wait rather than drag blind.
+        guard !all.isEmpty else { sleep(1); return }
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let screen = app.frame
+        func drag(from a: CGPoint, by d: CGVector) {
+            let p = origin.withOffset(CGVector(dx: a.x, dy: a.y))
+            p.press(forDuration: 0.05, thenDragTo: p.withOffset(d), withVelocity: 300, thenHoldForDuration: 0.3)
+            usleep(400_000)
+        }
+        // A sheet sitting half way down: pull it back up by its grabber.
+        if let grab = all.first(where: { $0.elementType == .button && $0.label == "Sheet Grabber" })?.frame,
+           grab.minY > screen.height * 0.2 {
+            drag(from: CGPoint(x: grab.midX, y: grab.midY), by: CGVector(dx: 0, dy: 40 - grab.midY))
+            return
+        }
+        let mid = CGPoint(x: screen.midX, y: screen.midY)
+        guard let e = all.first(where: { ($0.identifier.isEmpty ? $0.label : $0.identifier) == name }) else {
+            // Not on the page at all: a list dropped it after it scrolled away (always
+            // upward here, since the drags drift pages down). Scroll back up a little.
+            drag(from: mid, by: CGVector(dx: 0, dy: 200))
+            return
+        }
+        let f = e.frame
+        if f.midX < 20 || f.midX > screen.width - 20 {
+            // A sideways row drifted: drag that row back.
+            let dx = max(-250, min(250, screen.midX - f.midX))
+            drag(from: CGPoint(x: screen.midX, y: f.midY), by: CGVector(dx: dx, dy: 0))
+        } else {
+            let dy = max(-250, min(250, screen.midY - f.midY))
+            drag(from: mid, by: CGVector(dx: 0, dy: dy))
+        }
     }
 
     /// Where a finger can touch this button or switch, or nil if it can't
