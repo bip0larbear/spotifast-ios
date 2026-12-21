@@ -1,11 +1,18 @@
 # Spotifast for iPhone
 
-An unofficial iPhone music player for Spotify, with **playback speed, reverb
-and an equalizer** built in: slowed + reverb, nightcore, or any speed from
-0.25× to 2×, saved as your own presets. It is a companion to
-[Spotifast](https://github.com/crmne/spotifast), the desktop app, and plays
-through [librespot](https://github.com/librespot-org/librespot) instead of the
-Spotify app.
+**A personal iPhone build of [Spotifast](https://github.com/crmne/spotifast),
+made mainly for changing playback speed on iPhone** (slowed, sped up, with
+reverb and EQ, saved as presets). It's shared as-is in case it's useful.
+
+**Looking for Spotifast on your phone?** The mobile version of Spotifast is
+[**Spotifast Mobile**](https://github.com/batatinhafcbatatinha-pixel/spotifast-mobile),
+an Android port of the desktop app. This repo is the separate iPhone build.
+
+What this one is: an unofficial iPhone music player for Spotify with
+**playback speed, reverb and an equalizer** built in: any speed from 0.25× to
+2×, saved as your own presets. It's a companion to the Spotifast desktop app,
+and plays through [librespot](https://github.com/librespot-org/librespot)
+instead of the Spotify app.
 
 > **Not affiliated with Spotify.** "Spotify" is a trademark of Spotify AB. This
 > is a hobby project; Spotify may change things that break it at any time.
