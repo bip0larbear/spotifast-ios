@@ -36,47 +36,7 @@ struct NowPlayingView: View {
         let base = (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase
         VStack(spacing: 0) {
             topBar
-            Cover(url: model.coverUrl, radius: theme.coverRadius)
-                .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: 360)
-                .padding(.horizontal, 24).padding(.top, 20)
-                .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
-                .scaleEffect(model.playing || model.loading ? 1 : 0.9)
-                .animation(.spring(duration: 0.35), value: model.playing)
-                .offset(x: drag)
-                .opacity(1 - min(0.6, Double(abs(drag)) / 600))
-                .onTapGesture { if let track = currentTrack, track.albumId != nil { showGo { model.goToAlbum(track) } } }
-                .gesture(
-                    DragGesture(minimumDistance: 20, coordinateSpace: .global)
-                        .updating($coverTouch) { _, touching, _ in touching = true }
-                        .onChanged { value in
-                            guard axis(for: value) == .horizontal, !skipping else { return }
-                            drag = value.translation.width
-                        }
-                        .onEnded { value in
-                            guard axis(for: value) == .horizontal, !skipping else {
-                                withAnimation(.spring(duration: 0.3)) { drag = 0 }
-                                return
-                            }
-                            let width = value.translation.width
-                            let forward = width < -90 || value.predictedEndTranslation.width < -220
-                            let back = width > 90 || value.predictedEndTranslation.width > 220
-                            guard forward && model.canNext || back else {
-                                withAnimation(.spring(duration: 0.3)) { drag = 0 }
-                                return
-                            }
-                            // The cover slides off, the song changes, the next cover slides in.
-                            let out: CGFloat = forward ? -420 : 420
-                            skipping = true
-                            withAnimation(.easeIn(duration: 0.14)) { drag = out }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
-                                if forward { model.next() } else { model.previous() }
-                                drag = -out
-                                withAnimation(.spring(duration: 0.35, bounce: 0.15)) { drag = 0 }
-                                skipping = false
-                            }
-                        }
-                )
+            coverArea
             titleRow
             ScrubBar(clock: model.clock)
                 .padding(.horizontal, 24).padding(.top, 16)
@@ -87,10 +47,16 @@ struct NowPlayingView: View {
                 .padding(.horizontal, 12).padding(.bottom, 12)
         }
         .foregroundStyle(.white)
-        .background(
-            LinearGradient(colors: [base, floor], startPoint: .top, endPoint: .init(x: 0.5, y: 0.8))
-                .ignoresSafeArea()
-        )
+        .background {
+            if theme.layout == .fullArt {
+                FullArtBackground(url: model.coverUrl, floor: floor)
+                    .offset(x: drag / 3)
+                    .ignoresSafeArea()
+            } else {
+                LinearGradient(colors: [base, floor], startPoint: .top, endPoint: .init(x: 0.5, y: 0.8))
+                    .ignoresSafeArea()
+            }
+        }
         .background(floor.ignoresSafeArea())
         // Now Playing is always dark like Spotify's (white text, light status
         // bar), whatever the theme or the phone's light/dark setting.
@@ -259,6 +225,76 @@ struct NowPlayingView: View {
         }
     }
 
+    /// Sideways on the cover skips; see `axis(for:)`.
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 20, coordinateSpace: .global)
+        .updating($coverTouch) { _, touching, _ in touching = true }
+        .onChanged { value in
+            guard axis(for: value) == .horizontal, !skipping else { return }
+            drag = value.translation.width
+        }
+        .onEnded { value in
+            guard axis(for: value) == .horizontal, !skipping else {
+                withAnimation(.spring(duration: 0.3)) { drag = 0 }
+                return
+            }
+            let width = value.translation.width
+            let forward = width < -90 || value.predictedEndTranslation.width < -220
+            let back = width > 90 || value.predictedEndTranslation.width > 220
+            guard forward && model.canNext || back else {
+                withAnimation(.spring(duration: 0.3)) { drag = 0 }
+                return
+            }
+            // The cover slides off, the song changes, the next cover slides in.
+            let out: CGFloat = forward ? -420 : 420
+            skipping = true
+            withAnimation(.easeIn(duration: 0.14)) { drag = out }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                if forward { model.next() } else { model.previous() }
+                drag = -out
+                withAnimation(.spring(duration: 0.35, bounce: 0.15)) { drag = 0 }
+                skipping = false
+            }
+        }
+    }
+
+    /// The cover, in the theme's layout. Full-art draws its cover behind
+    /// everything instead, and leaves this space for swiping.
+    @ViewBuilder private var coverArea: some View {
+        switch theme.layout {
+        case .classic:
+            Cover(url: model.coverUrl, radius: theme.coverRadius)
+                .aspectRatio(1, contentMode: .fit)
+                .frame(maxWidth: 360)
+                .padding(.horizontal, 24).padding(.top, 20)
+                .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
+                .scaleEffect(model.playing || model.loading ? 1 : 0.9)
+                .animation(.spring(duration: 0.35), value: model.playing)
+                .offset(x: drag)
+                .opacity(1 - min(0.6, Double(abs(drag)) / 600))
+                .onTapGesture { goToAlbum() }
+                .gesture(swipe)
+        case .disc:
+            DiscCover(url: model.coverUrl, spinning: model.playing, arc: theme.seekBar == .arc, clock: model.clock)
+                .frame(maxWidth: 320)
+                .padding(.horizontal, 36).padding(.top, 24)
+                .offset(x: drag)
+                .opacity(1 - min(0.6, Double(abs(drag)) / 600))
+                .onTapGesture { goToAlbum() }
+                .gesture(swipe)
+        case .fullArt:
+            Color.clear
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .onTapGesture { goToAlbum() }
+                .gesture(swipe)
+        }
+    }
+
+    private func goToAlbum() {
+        if let track = currentTrack, track.albumId != nil { showGo { model.goToAlbum(track) } }
+    }
+
     private var controls: some View {
         HStack {
             Button { model.toggleShuffle() } label: {
@@ -267,13 +303,7 @@ struct NowPlayingView: View {
             Spacer()
             Button { model.previous() } label: { Image(systemName: "backward.fill").font(.title).hitTarget(56) }
             Spacer()
-            Button { model.togglePause() } label: {
-                Group { if model.loading { ProgressView().tint(.black).scaleEffect(1.3) } else { Image(systemName: model.playing ? "pause.fill" : "play.fill") } }
-                    .font(.system(size: 32))
-                    .foregroundStyle(.black)
-                    .frame(width: 68, height: 68)
-                    .background(.white, in: Circle())
-            }
+            Button { model.togglePause() } label: { playButton }
             Spacer()
             Button { model.next() } label: { Image(systemName: "forward.fill").font(.title).hitTarget(56) }
                 .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)
@@ -285,6 +315,22 @@ struct NowPlayingView: View {
         .font(.title3)
         .buttonStyle(.plain)
         .padding(.horizontal, 24).padding(.top, 10)
+    }
+
+    /// The play button in the theme's style.
+    @ViewBuilder private var playButton: some View {
+        let big = theme.playButton == .bigRound
+        let symbol = big || theme.glass ? Color.white : Color.black
+        Group {
+            if model.loading { ProgressView().tint(symbol).scaleEffect(1.3) }
+            else { Image(systemName: model.playing ? "pause.fill" : "play.fill") }
+        }
+        .font(.system(size: big ? 36 : 32))
+        .foregroundStyle(symbol)
+        .frame(width: big ? 84 : 68, height: big ? 84 : 68)
+        .surface(theme.glass && !big, .white, in: Circle())
+        .background { if big { Circle().fill(theme.switchOn).shadow(color: theme.switchOn.opacity(0.45), radius: 14, y: 4) } }
+        .accessibilityLabel(model.playing ? "Pause" : "Play")
     }
 
     private var footer: some View {
@@ -349,13 +395,16 @@ struct ScrubBar: View {
     var body: some View {
         let total = max(1, model.durationMs)
         let shown = dragging ? value : clock.ms
+        // The arc is drawn around the disc; anywhere else it falls back to a line.
+        let style: SeekBarStyle = theme.seekBar == .arc && theme.layout != .disc ? .line : theme.seekBar
         VStack(spacing: 2) {
             GeometryReader { geo in
                 let width = geo.size.width
                 let x = width * min(1, max(0, shown / total))
-                SeekTrack(style: theme.seekBar, fraction: min(1, max(0, shown / total)), width: width,
-                          dragging: dragging, loading: model.loading, bars: model.waveform, accent: theme.switchOn)
-                    .frame(height: 44)
+                SeekTrack(style: style, fraction: min(1, max(0, shown / total)), width: width,
+                          dragging: dragging, loading: model.loading, bars: model.waveform, accent: theme.switchOn,
+                          label: "\(Int(shown).clock) / \(Int(total).clock)")
+                    .frame(height: style == .mirror ? 64 : 44)
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { g in
@@ -367,7 +416,8 @@ struct ScrubBar: View {
                         withAnimation(.easeOut(duration: 0.12)) { dragging = false }
                     })
             }
-            .frame(height: 44)
+            .frame(height: style == .mirror ? 64 : style == .arc ? 0 : 44)
+            .opacity(style == .arc ? 0 : 1)
             .accessibilityElement()
             .accessibilityLabel("Song position")
             .accessibilityValue(Int(shown).clock)
@@ -375,13 +425,15 @@ struct ScrubBar: View {
                 let step = 10_000.0
                 model.seek(toMs: min(total, max(0, clock.ms + (direction == .increment ? step : -step))))
             }
-            HStack {
-                Text(Int(shown).clock)
-                Spacer()
-                Text("-" + Int(max(0, model.durationMs - shown)).clock)
+            if style != .mirror {
+                HStack {
+                    Text(Int(shown).clock)
+                    Spacer()
+                    Text("-" + Int(max(0, model.durationMs - shown)).clock)
+                }
+                .font(.caption).foregroundStyle(.white.opacity(0.72)).monospacedDigit()
+                .offset(y: style == .arc ? 0 : -8)
             }
-            .font(.caption).foregroundStyle(.white.opacity(0.72)).monospacedDigit()
-            .offset(y: -8)
         }
     }
 }

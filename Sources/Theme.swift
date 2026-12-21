@@ -27,6 +27,12 @@ struct Theme: Identifiable, Equatable {
     var fontDesign: Font.Design = .default
     /// How the song position is drawn on Now Playing.
     var seekBar: SeekBarStyle = .line
+    /// How Now Playing is laid out.
+    var layout: PlayerLayout = .classic
+    /// The play button on Now Playing.
+    var playButton: PlayButtonStyle = .white
+    /// Frosted glass for the mini player, play button and pills (Liquid Glass on iOS 26).
+    var glass: Bool = false
 
     /// The same theme with some parts swapped.
     func with(_ change: (inout Theme) -> Void) -> Theme {
@@ -87,7 +93,17 @@ struct Theme: Identifiable, Equatable {
                                dim: 0xA88A8C, accent: 0xE11D2E, cover: false, radius: 2, dark: true)
         .with { $0.seekBar = .dots }
 
-    static let builtIn: [Theme] = [midnight, spotifast, emberNight, emberDay, studioNight, studioDay, photocopy, redBlack]
+    static let glassTheme = Theme(
+        id: "glass", name: "Glass", detail: "Full-screen art, frosted glass, mirrored waveform",
+        background: midnight.background, tile: midnight.tile, group: midnight.group, text: .white, dim: midnight.dim,
+        tabBar: midnight.tabBar, link: midnight.link, switchOn: Color(red: 1, green: 0.27, blue: 0.42), tintsFromCover: true,
+        tileRadius: 14, coverRadius: 18, scheme: .dark, fontDesign: .rounded,
+        seekBar: .mirror, layout: .fullArt, playButton: .bigRound, glass: true)
+    static let disc = make("disc", "Disc", "A spinning round cover with an arc seek bar", bg: 0x101014, tile: 0x1E1E26, text: 0xFFFFFF,
+                           dim: 0x9A9AA8, accent: 0x8B7CFF, cover: true, radius: 12, dark: true)
+        .with { $0.layout = .disc; $0.seekBar = .arc; $0.playButton = .bigRound }
+
+    static let builtIn: [Theme] = [midnight, spotifast, emberNight, emberDay, studioNight, studioDay, photocopy, redBlack, glassTheme, disc]
 
     /// The built-in themes, then any extra ones packed into the app (see below).
     static let all: [Theme] = builtIn + extras
@@ -142,8 +158,13 @@ private struct ExtraTheme: Decodable {
     var radius: Double?
     /// "default", "rounded", "serif" or "monospaced".
     var font: String?
-    /// "line", "wave", "blocks" or "dots".
+    /// "line", "wave", "mirror", "arc", "blocks" or "dots".
     var seekBar: String?
+    /// "classic", "fullArt" or "disc".
+    var layout: String?
+    /// "white" or "bigRound".
+    var playButton: String?
+    var glass: Bool?
 
     var theme: Theme? {
         guard let bg = Self.color(background), let tile = Self.color(tile), let text = Self.color(text),
@@ -160,7 +181,10 @@ private struct ExtraTheme: Decodable {
                      text: text, dim: dim, tabBar: bg.opacity(0.94), link: accent, switchOn: accent,
                      tintsFromCover: coverTint ?? false, tileRadius: corner, coverRadius: corner,
                      scheme: isDark ? .dark : .light, fontDesign: design,
-                     seekBar: SeekBarStyle(rawValue: seekBar?.lowercased() ?? "") ?? .line)
+                     seekBar: SeekBarStyle(rawValue: seekBar ?? "") ?? .line,
+                     layout: PlayerLayout(rawValue: layout ?? "") ?? .classic,
+                     playButton: PlayButtonStyle(rawValue: playButton ?? "") ?? .white,
+                     glass: glass ?? false)
     }
 
     /// "#RRGGBB" or "RRGGBB".
@@ -178,6 +202,10 @@ enum SeekBarStyle: String, CaseIterable, Identifiable {
     case line
     /// The song's real waveform, bars filling as it plays.
     case wave
+    /// A tall waveform mirrored above and below a line, the time at the playhead.
+    case mirror
+    /// A curved bar around a round cover (the Disc layout; a line elsewhere).
+    case arc
     /// Chunky square blocks, like an old display.
     case blocks
     /// A row of round beads.
@@ -188,8 +216,60 @@ enum SeekBarStyle: String, CaseIterable, Identifiable {
         switch self {
         case .line: "Line"
         case .wave: "Waveform"
+        case .mirror: "Mirrored waveform"
+        case .arc: "Arc"
         case .blocks: "Blocks"
         case .dots: "Beads"
+        }
+    }
+}
+
+/// How Now Playing is laid out.
+enum PlayerLayout: String, CaseIterable, Identifiable {
+    /// A big square cover above the title and controls.
+    case classic
+    /// The cover fills the screen behind the title and controls.
+    case fullArt
+    /// A round cover that spins while it plays.
+    case disc
+
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .classic: "Big cover"
+        case .fullArt: "Full-screen art"
+        case .disc: "Spinning disc"
+        }
+    }
+}
+
+/// The play button on Now Playing.
+enum PlayButtonStyle: String, CaseIterable, Identifiable {
+    /// A white circle with a black symbol.
+    case white
+    /// A bigger circle in the theme's colour.
+    case bigRound
+
+    var id: String { rawValue }
+    var name: String { self == .white ? "White circle" : "Big coloured circle" }
+}
+
+extension View {
+    /// A surface in the theme's material: Liquid Glass (iOS 26) or frosted glass
+    /// when the theme asks for glass, the given colour otherwise.
+    @ViewBuilder func surface<S: Shape>(_ glass: Bool, _ fill: Color, in shape: S) -> some View {
+        if glass {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                self.glassEffect(.regular, in: shape)
+            } else {
+                self.background(.ultraThinMaterial, in: shape)
+            }
+            #else
+            self.background(.ultraThinMaterial, in: shape)
+            #endif
+        } else {
+            self.background(fill, in: shape)
         }
     }
 }

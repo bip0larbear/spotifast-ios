@@ -11,6 +11,8 @@ struct SeekTrack: View {
     /// The song's real waveform (100 bars, 0–255), or nil until measured.
     let bars: [UInt8]?
     let accent: Color
+    /// "1:24 / 3:43", shown at the playhead by the mirrored waveform.
+    var label: String = ""
 
     var body: some View {
         let x = width * fraction
@@ -29,6 +31,24 @@ struct SeekTrack: View {
                 if dragging {
                     Capsule().fill(.white).frame(width: 2, height: 42).offset(x: x - 1)
                 }
+            case .mirror:
+                ZStack(alignment: .leading) {
+                    VStack(spacing: 2) {
+                        WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .bottom)
+                        WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .top)
+                            .frame(height: 20).opacity(0.55)
+                    }
+                    Text(label)
+                        .font(.caption2.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(.black.opacity(0.75), in: Capsule())
+                        .fixedSize()
+                        .position(x: min(max(x, 44), width - 44), y: 34)
+                }
+                .frame(height: 64)
+            case .arc:
+                EmptyView()
             case .blocks:
                 Segments(count: 28, fraction: fraction, accent: accent, round: false, loading: loading)
                     .frame(height: dragging ? 14 : 10)
@@ -47,13 +67,15 @@ struct WaveBars: View {
     let fraction: Double
     let accent: Color
     let loading: Bool
+    /// Where the bars stand: the middle, or the bottom/top edge (mirrored waveform).
+    var anchor: VerticalAlignment = .center
 
     var body: some View {
         GeometryReader { geo in
             let count = 64
             let gap: CGFloat = 1.5
             let barWidth = max(1, (geo.size.width - gap * CGFloat(count - 1)) / CGFloat(count))
-            let shape = HStack(alignment: .center, spacing: gap) {
+            let shape = HStack(alignment: anchor, spacing: gap) {
                 ForEach(0..<count, id: \.self) { i in
                     RoundedRectangle(cornerRadius: barWidth / 2)
                         .frame(width: barWidth, height: max(3, geo.size.height * height(i, of: count)))
@@ -138,6 +160,123 @@ struct LoadingSweep: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .transition(.opacity)
+        }
+    }
+}
+
+/// The Disc layout: a round cover that turns while it plays, with the arc
+/// seek bar around it when the theme uses one. Drag along the ring to seek.
+struct DiscCover: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.theme) private var theme
+    let url: String?
+    let spinning: Bool
+    let arc: Bool
+    @ObservedObject var clock: PlaybackClock
+    @State private var dragFraction: Double?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The ring leaves a gap at the bottom: it runs from 150° round to 390°.
+    private let start = 150.0, sweep = 240.0
+
+    var body: some View {
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            let ring: CGFloat = arc ? 22 : 0
+            let total = max(1, model.durationMs)
+            let fraction = dragFraction ?? min(1, max(0, clock.ms / total))
+            ZStack {
+                TimelineView(.animation(paused: !spinning || reduceMotion)) { context in
+                    let angle = (context.date.timeIntervalSinceReferenceDate * 18).truncatingRemainder(dividingBy: 360)
+                    Cover(url: url, radius: side)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 1))
+                        .overlay(Circle().fill(.black.opacity(0.85)).frame(width: side * 0.09))
+                        .rotationEffect(.degrees(reduceMotion ? 0 : angle))
+                }
+                .padding(ring + 8)
+                .shadow(color: .black.opacity(0.4), radius: 16, y: 8)
+                if arc {
+                    let r = side / 2 - ring / 2
+                    ArcShape(start: start, sweep: sweep).stroke(.white.opacity(0.22), style: .init(lineWidth: 5, lineCap: .round))
+                        .padding(ring / 2)
+                    ArcShape(start: start, sweep: sweep * fraction).stroke(theme.switchOn, style: .init(lineWidth: 5, lineCap: .round))
+                        .padding(ring / 2)
+                    let a = (start + sweep * fraction) * .pi / 180
+                    Circle().fill(.white).frame(width: dragFraction == nil ? 14 : 20)
+                        .position(x: side / 2 + r * cos(a), y: side / 2 + r * sin(a))
+                    if model.loading {
+                        LoadingSweep(active: true)
+                            .mask(ArcShape(start: start, sweep: sweep).stroke(style: .init(lineWidth: 5, lineCap: .round)).padding(ring / 2))
+                    }
+                }
+            }
+            .frame(width: side, height: side)
+            .contentShape(Circle())
+            .overlay {
+                // Seeking along the ring only; the middle of the disc still taps and swipes.
+                if arc {
+                    Color.clear
+                        .contentShape(Ring(width: ring * 2.2), eoFill: true)
+                        .gesture(DragGesture(minimumDistance: 0)
+                            .onChanged { g in
+                                var deg = atan2(g.location.y - side / 2, g.location.x - side / 2) * 180 / .pi
+                                if deg < start - 60 { deg += 360 }
+                                dragFraction = min(1, max(0, (deg - start) / sweep))
+                            }
+                            .onEnded { _ in
+                                if let f = dragFraction { model.seek(toMs: f * total) }
+                                dragFraction = nil
+                            })
+                        .accessibilityElement()
+                        .accessibilityLabel("Song position")
+                        .accessibilityValue(Int(fraction * total).clock)
+                        .accessibilityAdjustableAction { direction in
+                            model.seek(toMs: min(total, max(0, clock.ms + (direction == .increment ? 10_000 : -10_000))))
+                        }
+                }
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+}
+
+/// A ring at the edge of its frame, `width` thick (filled even-odd).
+struct Ring: Shape {
+    let width: CGFloat
+    func path(in rect: CGRect) -> Path {
+        var p = Path(ellipseIn: rect)
+        p.addEllipse(in: rect.insetBy(dx: width, dy: width))
+        return p
+    }
+}
+
+/// Part of a circle, angles in degrees clockwise from 3 o'clock.
+struct ArcShape: Shape {
+    let start: Double
+    let sweep: Double
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.addArc(center: CGPoint(x: rect.midX, y: rect.midY), radius: min(rect.width, rect.height) / 2,
+                 startAngle: .degrees(start), endAngle: .degrees(start + max(0.01, sweep)), clockwise: false)
+        return p
+    }
+}
+
+/// The Full-screen art layout's background: the cover filling the screen,
+/// darkening towards the controls so the text stays readable.
+struct FullArtBackground: View {
+    let url: String?
+    let floor: Color
+    var body: some View {
+        ZStack {
+            floor
+            Cover(url: url, radius: 0)
+            LinearGradient(stops: [.init(color: .black.opacity(0.25), location: 0),
+                                   .init(color: .clear, location: 0.25),
+                                   .init(color: floor.opacity(0.75), location: 0.55),
+                                   .init(color: floor, location: 0.8)],
+                           startPoint: .top, endPoint: .bottom)
         }
     }
 }

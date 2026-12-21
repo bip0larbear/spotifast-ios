@@ -16,6 +16,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Liquid Glass needs the iOS 26 tools; older Xcodes build frosted glass instead.
+      - name: Use Xcode 26 if this machine has it
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$x" ]; then sudo xcode-select -s "$x"; fi
+          xcodebuild -version
+
       - name: Rust toolchain (pinned in core/rust-toolchain.toml)
         working-directory: core
         run: rustup show active-toolchain || rustup toolchain install

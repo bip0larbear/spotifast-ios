@@ -75,7 +75,13 @@ struct ThemePreview: View {
                         Capsule().fill(Color.white.opacity(0.25)).frame(height: 3)
                         Capsule().fill(Color.white).frame(width: 50, height: 3)
                     }
-                case .wave: WaveBars(bars: Demo.waveform, fraction: 0.4, accent: look.switchOn, loading: false)
+                case .wave, .mirror: WaveBars(bars: Demo.waveform, fraction: 0.4, accent: look.switchOn, loading: false)
+                case .arc:
+                    ZStack {
+                        ArcShape(start: 150, sweep: 240).stroke(Color.white.opacity(0.25), lineWidth: 2)
+                        ArcShape(start: 150, sweep: 96).stroke(look.switchOn, lineWidth: 2)
+                    }
+                    .frame(width: 22, height: 22)
                 case .blocks: Segments(count: 16, fraction: 0.4, accent: look.switchOn, round: false, loading: false).frame(height: 7)
                 case .dots: Segments(count: 14, fraction: 0.4, accent: look.switchOn, round: true, loading: false).frame(height: 7)
                 }
