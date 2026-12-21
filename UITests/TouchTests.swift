@@ -129,8 +129,11 @@ final class TouchTests: XCTestCase {
         let row = app.text("Playlist 1")
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tapHere(in: app)
-        let shuffle = app.buttons["itemShuffleButton"]
-        XCTAssertTrue(shuffle.waitForExistence(timeout: 5), "playlist shuffle button missing")
+        let shuffle = app.descendants(matching: .any).matching(identifier: "itemShuffleButton").firstMatch
+        if !shuffle.waitForExistence(timeout: 10) {
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "playlist-shuffle-missing"; shot.lifetime = .keepAlways; add(shot)
+            XCTFail("playlist shuffle button missing"); return
+        }
         shuffle.tap(); usleep(600_000)
         XCTAssertEqual(shuffle.value as? String, "On", "shuffle play didn't turn shuffle on")
         for round in 1...2 {

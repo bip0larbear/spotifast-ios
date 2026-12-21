@@ -172,7 +172,7 @@ final class ScrollFromButtonTests: XCTestCase {
             let moved = after.map { before.midY - $0.midY } ?? .infinity
             if moved < 60 {
                 picture("scroll-stuck-\(screen)-\(name)")
-                XCTFail("\(screen): dragging up from \"\(name)\" didn't scroll the page (moved \(Int(moved)) pt; was at \(before), then \(after.map { "\($0)" } ?? "gone"); mini \(mini); screen \(screenFrame))")
+                XCTFail("\(screen): dragging up from \"\(name)\" didn't scroll the page (moved \(Int(moved)) pt; was at \(before), then \(after.map { "\($0)" } ?? "gone"); mini \(mini); screen \(screenFrame); type \(b.elementType.rawValue) id '\(b.identifier)' label '\(b.label)'; same name: \(all.filter { key($0) == name }.map { "\($0.elementType.rawValue)@\(Int($0.frame.minY))" }))")
             } else {
                 print("Scroll from a button \(screen): dragging from \"\(name)\" scrolled \(moved == .infinity ? "it off screen" : "\(Int(moved)) pt")")
             }
