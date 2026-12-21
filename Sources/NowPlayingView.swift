@@ -11,9 +11,26 @@ struct NowPlayingView: View {
     @State private var drag: CGFloat = 0
     /// How far the screen has been pulled down to close.
     @State private var pull: CGFloat = 0
+    /// Which way the current touch goes, decided once per touch: sideways skips,
+    /// down closes, never both (a skip swipe that drifts down stays a skip).
+    @State private var lock: (start: CGPoint, axis: Axis)?
+    /// True while the cover is sliding to the next song.
+    @State private var skipping = false
+    @State private var closing = false
+    /// Reset by SwiftUI when a touch ends or is cancelled, so nothing stays half-moved.
+    @GestureState private var coverTouch = false
+    @GestureState private var pullTouch = false
     @State private var liked: Bool?
     @EnvironmentObject private var api: SpotifyAPI
     @EnvironmentObject private var auth: SpotifyAuth
+
+    /// The direction of this touch, fixed by its first clear movement.
+    private func axis(for value: DragGesture.Value) -> Axis {
+        if let lock, lock.start == value.startLocation { return lock.axis }
+        let picked: Axis = abs(value.translation.width) > abs(value.translation.height) ? .horizontal : .vertical
+        lock = (value.startLocation, picked)
+        return picked
+    }
 
     var body: some View {
         let base = (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase
@@ -30,12 +47,17 @@ struct NowPlayingView: View {
                 .opacity(1 - min(0.6, Double(abs(drag)) / 600))
                 .onTapGesture { if let track = currentTrack, track.albumId != nil { showGo { model.goToAlbum(track) } } }
                 .gesture(
-                    DragGesture(minimumDistance: 20)
+                    DragGesture(minimumDistance: 20, coordinateSpace: .global)
+                        .updating($coverTouch) { _, touching, _ in touching = true }
                         .onChanged { value in
-                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                            guard axis(for: value) == .horizontal, !skipping else { return }
                             drag = value.translation.width
                         }
                         .onEnded { value in
+                            guard axis(for: value) == .horizontal, !skipping else {
+                                withAnimation(.spring(duration: 0.3)) { drag = 0 }
+                                return
+                            }
                             let width = value.translation.width
                             let forward = width < -90 || value.predictedEndTranslation.width < -220
                             let back = width > 90 || value.predictedEndTranslation.width > 220
@@ -45,11 +67,13 @@ struct NowPlayingView: View {
                             }
                             // The cover slides off, the song changes, the next cover slides in.
                             let out: CGFloat = forward ? -420 : 420
+                            skipping = true
                             withAnimation(.easeIn(duration: 0.14)) { drag = out }
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
                                 if forward { model.next() } else { model.previous() }
                                 drag = -out
                                 withAnimation(.spring(duration: 0.35, bounce: 0.15)) { drag = 0 }
+                                skipping = false
                             }
                         }
                 )
@@ -79,19 +103,32 @@ struct NowPlayingView: View {
         .offset(y: pull)
         .simultaneousGesture(
             // The screen follows your finger down, and closes if you pull far enough.
-            DragGesture(minimumDistance: 30)
+            DragGesture(minimumDistance: 20, coordinateSpace: .global)
+                .updating($pullTouch) { _, touching, _ in touching = true }
                 .onChanged { value in
-                    guard value.translation.height > 0, abs(value.translation.width) < value.translation.height / 2 else { return }
-                    pull = value.translation.height
+                    guard axis(for: value) == .vertical else { return }
+                    pull = max(0, value.translation.height)
                 }
                 .onEnded { value in
+                    guard axis(for: value) == .vertical else {
+                        withAnimation(.spring(duration: 0.3)) { pull = 0 }
+                        return
+                    }
                     if pull > 140 || (pull > 40 && value.predictedEndTranslation.height > 400) {
+                        closing = true
                         dismiss()
                     } else {
                         withAnimation(.spring(duration: 0.3)) { pull = 0 }
                     }
                 }
         )
+        // A touch that ended or was cancelled without its own end (iOS took it
+        // over): put the cover and the screen back where they belong.
+        .onChange(of: coverTouch || pullTouch) { _, touching in
+            guard !touching else { return }
+            if !skipping, drag != 0 { withAnimation(.spring(duration: 0.3)) { drag = 0 } }
+            if pull != 0, !closing { withAnimation(.spring(duration: 0.3)) { pull = 0 } }
+        }
         .overlay(alignment: .top) {
             if let text = model.toast {
                 ToastLabel(text: text, icon: model.toastIcon).font(.footnote.weight(.semibold))

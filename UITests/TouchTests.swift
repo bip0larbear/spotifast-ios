@@ -82,6 +82,25 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.staticTexts[miniTitle].firstMatch.exists)
     }
 
+    /// A skip swipe on the cover whose thumb drifts down: it must skip (or do
+    /// nothing), and Now Playing must end up fully open, never half pulled down.
+    func testSkipSwipeThatDriftsDownLeavesNowPlayingClean() {
+        openNowPlaying()
+        let close = app.buttons["closeNowPlaying"]
+        let before = close.frame
+        for (dx, dy) in [(220.0, 90.0), (-220.0, 110.0), (160.0, 140.0)] {
+            let cover = screen(0.5, 0.35)
+            cover.press(forDuration: 0.05, thenDragTo: cover.withOffset(CGVector(dx: dx, dy: dy)),
+                        withVelocity: .fast, thenHoldForDuration: 0)
+            sleep(1)
+            XCTAssertTrue(close.exists, "Now Playing closed on a sideways swipe (\(dx), \(dy))")
+            XCTAssertEqual(close.frame.minY, before.minY, accuracy: 2, "Now Playing stuck part way down after (\(dx), \(dy))")
+        }
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "nowplaying-after-skip-swipes"; shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     func testNowPlayingChevronCloses() {
         openNowPlaying()
         app.buttons["closeNowPlaying"].tap()
