@@ -1,0 +1,38 @@
+import XCTest
+@testable import Spotifast
+
+/// A song's end starts the next song exactly once: natural end, seeking to
+/// the very end, past it, or into the last second can all report "ended"
+/// more than once, and each repeat used to be able to start a song again.
+final class EndGuardTests: XCTestCase {
+    func testASongsEndMovesOnOnce() {
+        var guardian = EndGuard()
+        XCTAssertTrue(guardian.shouldMoveOn(after: "spotify:track:a"))
+        XCTAssertFalse(guardian.shouldMoveOn(after: "spotify:track:a"), "a second end started the next song again")
+        XCTAssertFalse(guardian.shouldMoveOn(after: "spotify:track:a"))
+    }
+
+    func testTheNextSongsEndStillMovesOn() {
+        var guardian = EndGuard()
+        _ = guardian.shouldMoveOn(after: "spotify:track:a")
+        guardian.started()
+        XCTAssertTrue(guardian.shouldMoveOn(after: "spotify:track:b"))
+    }
+
+    func testRepeatOneMovesOnEachTime() {
+        var guardian = EndGuard()
+        for round in 1...3 {
+            XCTAssertTrue(guardian.shouldMoveOn(after: "spotify:track:a"), "round \(round)")
+            XCTAssertFalse(guardian.shouldMoveOn(after: "spotify:track:a"))
+            guardian.started()
+        }
+    }
+
+    func testAnOldSongsLateEndDoesNotBlockTheNewOne() {
+        var guardian = EndGuard()
+        _ = guardian.shouldMoveOn(after: "spotify:track:a")
+        guardian.started()
+        // A different song's end before the new one plays still counts.
+        XCTAssertTrue(guardian.shouldMoveOn(after: "spotify:track:b"))
+    }
+}

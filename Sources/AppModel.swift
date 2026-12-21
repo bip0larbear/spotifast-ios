@@ -136,6 +136,7 @@ final class AppModel: ObservableObject {
     private var endWait: Task<Void, Never>?
     private var needsLoad = false
     private var interruptedAt = Date.distantPast
+    private var endGuard = EndGuard()
     /// Phone and FaceTime calls, so nothing plays while one is going on.
     private let calls = CallWatch()
     /// A call ended an interruption early; play again once the call is over.
@@ -636,6 +637,7 @@ final class AppModel: ObservableObject {
             status = "Loading…"
         case .playing(let uri, _):
             self.uri = uri
+            endGuard.started()
             if userPaused {
                 // A late start (a retry that finished after the pause): keep it paused.
                 engine?.pause()
@@ -673,8 +675,11 @@ final class AppModel: ObservableObject {
             if cover != coverUrl { setCover(cover) }
             applySpeed(for: uri)
             preloadNext()
-        case .ended:
-            finishWhenHeard()
+        case .ended(let uri):
+            // A song's end moves on once: a second "ended" for the same song
+            // (seeking to the very end can send more than one) must not start
+            // the next song again.
+            if endGuard.shouldMoveOn(after: uri) { finishWhenHeard() }
         case .unavailable:
             status = "That song isn't available"
             loading = false
@@ -1438,6 +1443,21 @@ struct OutputDevice: Equatable {
 
 /// When music that should be playing has gone quiet. Kept apart so it can be
 /// tested: a pause by the user is never a stall.
+/// Lets each song's end move to the next song once. Reset when a song plays.
+struct EndGuard {
+    private var movedOnFrom: String?
+
+    /// True the first time `uri` ends; false for repeats until a song plays again.
+    mutating func shouldMoveOn(after uri: String) -> Bool {
+        guard movedOnFrom != uri else { return false }
+        movedOnFrom = uri
+        return true
+    }
+
+    /// A song started playing (the next one, or the same one on repeat).
+    mutating func started() { movedOnFrom = nil }
+}
+
 enum StallWatch {
     enum Verdict: Equatable { case fine, silent, stuckLoading }
 
