@@ -54,6 +54,13 @@ instead of the Spotify app.
 With a free Apple ID the app stops opening after 7 days; install it again with
 Sideloadly to reset the clock (your settings stay).
 
+## A note on this repo's history
+
+This started as a private repo and went public later, because private builds
+on GitHub's Mac machines cost money and free ones don't (short version: broke).
+Older commits come from the private days, so some of the earlier code and
+notes may look rough, unfinished or written for one person.
+
 ## Picking up development
 
 Start with **[docs/DEVELOPING.md](docs/DEVELOPING.md)**: how it is built, how
