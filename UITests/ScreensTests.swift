@@ -155,6 +155,9 @@ final class ScreensTests: XCTestCase {
     private func tap(_ element: XCUIElement, _ what: String) {
         if element.waitForExistence(timeout: 4), element.isHittable {
             element.tap()
+        } else if element.exists, !element.frame.isEmpty, app.frame.contains(CGPoint(x: element.frame.midX, y: element.frame.midY)) {
+            // On screen but iOS says it can't be hit (a sheet's own bar): tap where it is, as a thumb would.
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         } else {
             note("Couldn't tap \(what) (exists \(element.exists))")
             // Every picture after a missed tap would show the wrong screen.
@@ -168,6 +171,8 @@ final class ScreensTests: XCTestCase {
         _ = backs.firstMatch.waitForExistence(timeout: 4)
         if let visible = backs.allElementsBoundByIndex.last(where: { $0.isHittable }) {
             visible.tap()
+        } else if let shown = backs.allElementsBoundByIndex.last(where: { $0.exists && $0.frame.minY > 0 }) {
+            shown.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         } else {
             tap(app.navigationBars.buttons.firstMatch, what)
         }
