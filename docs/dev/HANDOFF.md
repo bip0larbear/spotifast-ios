@@ -305,7 +305,19 @@ before calling a UI change done.
    following playback speed), backgrounds (gradient, blurred cover, grain),
    shapes and effects (rings, waves, particles, shadows), and the place and
    size of each piece. Design it before building; keep old theme files working.
-6. After those, CarPlay in two tiers, one build for both:
+6. Idea only, after layer themes (owner, 21 Dec): **local files.** Import
+   MP3, WAV, M4A/AAC, FLAC and AIFF from Files, by sharing to the app, or by
+   dragging on iPad (demos, live recordings). Edit the details in the app:
+   title, artist, album, and a cover picked from Photos or Files (PNG/JPG),
+   which iTunes only allowed on a PC. Local songs get speed, reverb, EQ,
+   themes, lyrics-free Now Playing and the queue like Spotify songs, and mix
+   into playlists and the queue. Treat every imported file as untrusted, as
+   theme files are: size caps, decode with Apple's frameworks only (no
+   custom parsers), covers re-encoded and shrunk, metadata text cleaned and
+   capped. Playback goes through the same speed/reverb/EQ chain
+   (AVAudioFile into the engine, beside the Spotify source). Stored only on
+   the phone, never uploaded.
+7. After those, CarPlay in two tiers, one build for both:
    - Tier 1, everyone (free Apple ID, sideloaded): CarPlay's own Now Playing
      screen, driven by the lock-screen info and remote commands already in
      `setUpExtraRemoteCommands` (play/pause, skip, speed button with rates,
@@ -317,10 +329,10 @@ before calling a UI change done.
      The scene is always in the app; CarPlay only shows it when the signing
      carries the entitlement, so tier 1 users lose nothing.
    - The remote commands are on `main` (the old `carplay` branch is deleted).
-7. Apple Watch (owner has a Watch SE 40 mm): a small remote first (song,
+8. Apple Watch (owner has a Watch SE 40 mm): a small remote first (song,
    play/pause, skip, like, speed presets on the Crown), after a tiny test app
    proves a sideloaded watch app installs with a free Apple ID.
-8. Later: themes with special layouts (Media Player, click-wheel), artist top songs, stats, device control, Spotify Connect,
+9. Later: themes with special layouts (Media Player, click-wheel), artist top songs, stats, device control, Spotify Connect,
    playlist song removal, offline favourites, PC speed sync (only if the owner says).
 
 ## Rules still in force
