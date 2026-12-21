@@ -16,6 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Nothing personal in the repo
+        run: bash tools/privacy-check.sh
+
       # Liquid Glass needs the iOS 26 tools; older Xcodes build frosted glass instead.
       - name: Use Xcode 26 if this machine has it
         run: |

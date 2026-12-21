@@ -33,7 +33,7 @@ struct SpotifastShortcuts: AppShortcutsProvider {
         AppShortcut(intent: LikeSongIntent(), phrases: ["\(.applicationName) like this song", "\(.applicationName) like", "\(.applicationName) save this song", "Like this song on \(.applicationName)"], shortTitle: "Like song", systemImageName: "heart.fill")
         // Each command also starts with the name ("<name> next song"): Siri
         // sends "Play X on <app>" to its own music handling, and hears
-        // "Spotifast" as Spotify, so the build's own name (repo variable APP_NAME) leads.
+        // "Spotifast" as Spotify, so the app's own name leads.
         AppShortcut(intent: PlayPauseIntent(), phrases: ["\(.applicationName) pause", "\(.applicationName) resume", "\(.applicationName) play or pause", "Pause \(.applicationName)", "Resume \(.applicationName)"], shortTitle: "Play or pause", systemImageName: "playpause.fill")
         AppShortcut(intent: NextSongIntent(), phrases: ["\(.applicationName) next song", "\(.applicationName) skip", "\(.applicationName) next", "Next song on \(.applicationName)", "Skip in \(.applicationName)"], shortTitle: "Next song", systemImageName: "forward.fill")
         AppShortcut(intent: PreviousSongIntent(), phrases: ["\(.applicationName) previous song", "\(.applicationName) go back", "\(.applicationName) previous", "Previous song on \(.applicationName)"], shortTitle: "Previous song", systemImageName: "backward.fill")

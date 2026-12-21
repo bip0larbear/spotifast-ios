@@ -389,7 +389,7 @@ The same as the earlier plan:
 
 ## Decisions made while you were away
 
-- **Siri second name "Spotifast"** (was "Speedy"; changed to a private name,: Siri hears "Spotifast" as Spotify and opens
+- **Siri name "Spotifast"**: Siri hears "Spotifast" as Spotify and opens
   Spotify. The app now also answers to "Spotifast" ("Hey Siri, Spotifast hello"),
   and tells Siri "Spotifast" is said "Spoti Fast". Every later Siri command
   (speed, play, skip) works with either name. Easy to rename if you prefer

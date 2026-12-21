@@ -25,7 +25,7 @@ so update both when the plan changes).
 | --- | --- |
 | Sign-in (pairing from the PC), playback, lock screen | Works on the phone |
 | UI: Home / Search / Library, Now Playing, queue, lyrics, themes, speed sheet, EQ | Built; used on the phone |
-| Siri / Shortcuts: play/pause, next, previous, speed, reverb, presets, play/queue a song | Built. Siri hears "Spotifast" as Spotify, so the app is built as **"Spotifast"** (repo variable `APP_NAME`; keep the name out of anything public) and every phrase also starts with the name ("Spotifast next song") |
+| Siri / Shortcuts: play/pause, next, previous, speed, reverb, presets, play/queue a song | Built. Siri hears "Spotifast" as Spotify, so the app is built as **"Spotifast"** and every phrase also starts with the name ("Spotifast next song") |
 | CarPlay / lock screen extras: hold Next/Previous changes speed, rate, shuffle, repeat | Built (`setUpExtraRemoteCommands`), not tried in the car. Which buttons CarPlay really shows is unknown |
 | Reliability batch (branch `fixes`) | On `main`. the owner tried it: works |
 | Review batches 1-3 (branches `review1`, `review2`, `review3`) | On `main`, CI green, **not tried on the phone yet**. List and status in `docs/dev/REVIEW-2026-12-20.md` |
@@ -307,9 +307,7 @@ before calling a UI change done.
      scene with browse lists (Home, Library, playlists, queue, speed presets).
      The scene is always in the app; CarPlay only shows it when the signing
      carries the entitlement, so tier 1 users lose nothing.
-   - The old `carplay` branch is superseded: its remote commands are on
-     `main`; its only other change printed the private app name into the
-     public build log, so it must not be merged.
+   - The remote commands are on `main` (the old `carplay` branch is deleted).
 6. Apple Watch (owner has a Watch SE 40 mm): a small remote first (song,
    play/pause, skip, like, speed presets on the Crown), after a tiny test app
    proves a sideloaded watch app installs with a free Apple ID.
@@ -317,6 +315,18 @@ before calling a UI change done.
    playlist song removal, offline favourites, PC speed sync (only if the owner says).
 
 ## Rules still in force
+
+- **Privacy (owner, 21 Dec): the repo is public.** Never write the owner's
+  name, the private app name, game theme names, emails, PC paths, device names,
+  Apple IDs or team IDs into the repo, commit messages, branch names, issues or
+  build logs, and add no setting or switch that would (no repo variables for
+  the app name, no build step that prints it). The private parts live only on
+  the PC, in `%USERPROFILE%\.spotifast-app-name` and
+  `%USERPROFILE%\.spotifast-themes.json`; `tools/get-latest-ipa.ps1` uses them
+  after downloading. Every build runs `tools/privacy-check.sh` and fails if
+  something personal shows up. Before pushing from the PC, run
+  `tools/privacy-check.ps1`, which also checks for the private words without
+  printing them. Don't remove or weaken either check.
 
 - the owner, 20 Dec: nothing builds unless it was checked first. Push only
   CI-green, checked batches; work on a branch, merge to `main` when green.

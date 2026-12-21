@@ -47,6 +47,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Nothing personal in the repo
+        run: bash tools/privacy-check.sh
+
       - name: Rust toolchain with the Simulator target
         working-directory: core
         run: |
