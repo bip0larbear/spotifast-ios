@@ -296,7 +296,16 @@ before calling a UI change done.
    layouts must use the space (not a stretched phone), and survive turning,
    Split View, Slide Over and folding mid-song without stopping. No foldable
    simulator exists yet; the test script uses one as soon as Xcode has it.
-5. After those, CarPlay in two tiers, one build for both:
+5. Idea only, after the iPad layouts (owner, 21 Dec): **layer themes.** The
+   editor feels too simple. A theme becomes a stack of layers the app already
+   knows how to draw, each with its own settings, still plain data with no
+   scripting, read by the same safe `ThemeFile` reader (known keys, checked
+   ranges, size caps): the disc (size, position, shape, border, spin), an
+   aura/glow around it (colour, size, blur, opacity, pulse with the music,
+   following playback speed), backgrounds (gradient, blurred cover, grain),
+   shapes and effects (rings, waves, particles, shadows), and the place and
+   size of each piece. Design it before building; keep old theme files working.
+6. After those, CarPlay in two tiers, one build for both:
    - Tier 1, everyone (free Apple ID, sideloaded): CarPlay's own Now Playing
      screen, driven by the lock-screen info and remote commands already in
      `setUpExtraRemoteCommands` (play/pause, skip, speed button with rates,
@@ -308,10 +317,10 @@ before calling a UI change done.
      The scene is always in the app; CarPlay only shows it when the signing
      carries the entitlement, so tier 1 users lose nothing.
    - The remote commands are on `main` (the old `carplay` branch is deleted).
-6. Apple Watch (owner has a Watch SE 40 mm): a small remote first (song,
+7. Apple Watch (owner has a Watch SE 40 mm): a small remote first (song,
    play/pause, skip, like, speed presets on the Crown), after a tiny test app
    proves a sideloaded watch app installs with a free Apple ID.
-7. Later: themes with special layouts (Media Player, click-wheel), artist top songs, stats, device control, Spotify Connect,
+8. Later: themes with special layouts (Media Player, click-wheel), artist top songs, stats, device control, Spotify Connect,
    playlist song removal, offline favourites, PC speed sync (only if the owner says).
 
 ## Rules still in force
