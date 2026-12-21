@@ -1,0 +1,204 @@
+import XCTest
+
+/// The other half of the swipe rule: a drag that starts on a button (a row, a
+/// chip, a cover) must still scroll whatever the button sits in. Only the
+/// button's own action is skipped, never the scroll. On every screen that
+/// scrolls, this drags from a button in the middle of the page and checks the
+/// page moved; and drags sideways from a button in each sideways row.
+final class ScrollFromButtonTests: XCTestCase {
+    private var app: XCUIApplication!
+    private let miniTitle = "Queue song 1 with a fairly long title"
+
+    override func setUp() {
+        executionTimeAllowance = 300
+        continueAfterFailure = true
+        app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+    }
+
+    private func launch() {
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 10))
+    }
+
+    // MARK: Screens
+
+    func testHome() { launch(); check("Home") }
+
+    func testLibrary() {
+        launch()
+        app.buttons["tab-Library"].tap()
+        sleep(1)
+        check("Library")
+    }
+
+    func testPlaylist() {
+        launch()
+        app.buttons["tab-Library"].tap()
+        let row = app.text("Playlist 1")
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tapHere(in: app)
+        sleep(1)
+        check("Playlist")
+    }
+
+    func testSearch() {
+        launch()
+        app.buttons["tab-Search"].tap()
+        let field = app.searchFields.firstMatch
+        if field.waitForExistence(timeout: 3) { field.tap(); field.typeText("demo\n"); sleep(2) }
+        check("Search")
+    }
+
+    /// The page from the bug report: an artist, every row a button.
+    func testArtist() {
+        launch()
+        app.buttons["tab-Search"].tap()
+        let field = app.searchFields.firstMatch
+        if field.waitForExistence(timeout: 3) { field.tap(); field.typeText("demo\n"); sleep(2) }
+        let artist = app.text("Artist 1").firstMatch
+        XCTAssertTrue(artist.waitForExistence(timeout: 5), "no artist in the search results")
+        artist.tapHere(in: app)
+        sleep(2)
+        check("Artist")
+    }
+
+    func testAlbum() {
+        launch()
+        app.buttons["tab-Library"].tap()
+        let chip = app.buttons["Albums"].firstMatch
+        if chip.waitForExistence(timeout: 3) { chip.tap(); sleep(1) }
+        let album = app.text("Album 1").firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 5))
+        album.tapHere(in: app)
+        sleep(1)
+        check("Album")
+    }
+
+    func testQueue() {
+        openNowPlaying()
+        app.buttons["queueButton"].tap()
+        sleep(1)
+        check("Queue")
+    }
+
+    func testSettings() {
+        launch()
+        app.buttons["settingsButton"].tap()
+        sleep(1)
+        check("Settings")
+    }
+
+    func testThemes() {
+        launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        sleep(1)
+        check("Themes")
+    }
+
+    func testThemeEditor() {
+        launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        app.buttons["newTheme"].tap()
+        sleep(1)
+        check("Theme editor")
+    }
+
+    private func openNowPlaying() {
+        launch()
+        app.text(miniTitle).firstMatch.tap()
+        XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))
+        sleep(1)
+    }
+
+    // MARK: The check
+
+    private func snapshotAll() -> [XCUIElementSnapshot] {
+        var root: XCUIElementSnapshot?
+        for _ in 0..<3 {
+            root = try? app.snapshot()
+            if root != nil { break }
+            usleep(500_000)
+        }
+        guard let root else { return [] }
+        var out: [XCUIElementSnapshot] = []
+        var stack = [root]
+        while let next = stack.popLast() { out.append(next); stack.append(contentsOf: next.children) }
+        return out
+    }
+
+    private func key(_ e: XCUIElementSnapshot) -> String { e.identifier.isEmpty ? e.label : e.identifier }
+
+    /// Where a named button is now, if it's on the page.
+    private func frame(of name: String) -> CGRect? {
+        snapshotAll().first { $0.elementType == .button && key($0) == name }?.frame
+    }
+
+    private func drag(from p: CGPoint, by d: CGVector) {
+        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: p.x, dy: p.y))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(d), withVelocity: 600, thenHoldForDuration: 0.2)
+        usleep(500_000)
+    }
+
+    private func picture(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    private func check(_ screen: String) {
+        let all = snapshotAll()
+        let screenFrame = app.frame
+        let mini = all.first { $0.identifier == "miniPlayer" }?.frame ?? .null
+        let grabber = all.first { $0.elementType == .button && $0.label == "Sheet Grabber" }?.frame
+        let top = max(screenFrame.minY + 120, (grabber?.maxY ?? 0) + 80)
+        let bottom = (mini.isNull ? screenFrame.maxY - 100 : mini.minY - 20)
+        let buttons = all.filter {
+            $0.elementType == .button && !key($0).isEmpty && $0.label != "Sheet Grabber"
+                && !$0.identifier.hasPrefix("tab-") && $0.identifier != "miniPlayer" && !$0.frame.isEmpty
+        }
+        func inMiddle(_ f: CGRect) -> Bool { f.midY > top && f.midY < bottom && f.midX > 40 && f.midX < screenFrame.maxX - 40 }
+
+        // Up and down: drag up from a button in the middle of the page.
+        if let b = buttons.first(where: { inMiddle($0.frame) && $0.frame.height < 200 }) {
+            let name = key(b), before = b.frame
+            drag(from: CGPoint(x: before.midX, y: before.midY), by: CGVector(dx: 0, dy: -220))
+            let after = frame(of: name)
+            let moved = after.map { before.midY - $0.midY } ?? .infinity
+            if moved < 60 {
+                picture("scroll-stuck-\(screen)-\(name)")
+                XCTFail("\(screen): dragging up from \"\(name)\" didn't scroll the page (moved \(Int(moved)) pt)")
+            } else {
+                print("Scroll from a button \(screen): dragging from \"\(name)\" scrolled \(moved == .infinity ? "it off screen" : "\(Int(moved)) pt")")
+            }
+            // Back to where it was, for the sideways check.
+            drag(from: CGPoint(x: screenFrame.midX, y: before.midY - 220 < top ? top : before.midY - 220), by: CGVector(dx: 0, dy: 220))
+        } else {
+            print("Scroll from a button \(screen): no button in the middle of the page to drag from")
+        }
+
+        // Sideways rows (chips, covers): a button wider rows push past the edge.
+        let rows = snapshotAll().filter { $0.elementType == .scrollView && $0.frame.height < 320
+            && $0.frame.width > screenFrame.width * 0.8 && inMiddle($0.frame) }
+        for row in rows {
+            let inside = buttons.filter { row.frame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+            // Only rows that run past the edge can scroll.
+            guard let last = inside.map({ $0.frame.maxX }).max(), last > screenFrame.maxX + 10,
+                  let b = inside.first(where: { $0.frame.midX > 40 && $0.frame.midX < screenFrame.maxX - 60 }) else { continue }
+            let name = key(b), before = b.frame
+            drag(from: CGPoint(x: before.midX, y: before.midY), by: CGVector(dx: -160, dy: 0))
+            let after = frame(of: name)
+            let moved = after.map { before.midX - $0.midX } ?? .infinity
+            if moved < 50 {
+                picture("scroll-stuck-\(screen)-row-\(name)")
+                XCTFail("\(screen): dragging left from \"\(name)\" didn't scroll its row (moved \(Int(moved)) pt)")
+            } else {
+                print("Scroll from a button \(screen): sideways from \"\(name)\" scrolled its row")
+            }
+        }
+    }
+}

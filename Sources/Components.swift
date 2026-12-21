@@ -260,14 +260,15 @@ private struct CleanSwitch: View {
     }
 }
 
-/// UIKit controls inside SwiftUI (colour wells, menu pickers, segmented
-/// pickers, the AirPlay button) act when the finger lifts anywhere near them,
-/// even after a swipe. This watches every touch that starts on one: once the
-/// finger moves, the control's touch is cancelled, so it does nothing.
-/// Sliders and text fields are left alone (dragging is how they work), and
-/// it never touches SwiftUI's own views.
-@MainActor final class SwipeGuard: NSObject, UIGestureRecognizerDelegate {
-    static let shared = SwipeGuard()
+/// Notes whether the finger has moved since it touched down, for the clean
+/// tap below. One watcher on each window that only looks: it never takes a
+/// touch, never cancels one and runs alongside every other gesture, so a
+/// drag that starts on a button still scrolls the list, page, sheet or row
+/// it sits in. Only the button's own action is skipped.
+@MainActor final class TouchWatch: NSObject, UIGestureRecognizerDelegate {
+    static let shared = TouchWatch()
+    /// The finger moved since the last touch down: a tap ending now isn't clean.
+    private(set) var moved = false
     private var watching = false
 
     func start() {
@@ -275,63 +276,50 @@ private struct CleanSwitch: View {
         watching = true
         NotificationCenter.default.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
             guard let window = note.object as? UIWindow else { return }
-            MainActor.assumeIsolated { SwipeGuard.shared.add(to: window) }
+            MainActor.assumeIsolated { TouchWatch.shared.add(to: window) }
         }
     }
 
     private func add(to window: UIWindow) {
-        guard !(window.gestureRecognizers ?? []).contains(where: { $0.name == "swipeGuard" }) else { return }
-        let pan = UIPanGestureRecognizer(target: self, action: #selector(moved))
-        pan.name = "swipeGuard"
-        pan.cancelsTouchesInView = true
+        guard !(window.gestureRecognizers ?? []).contains(where: { $0.name == "touchWatch" }) else { return }
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(panned))
+        pan.name = "touchWatch"
+        pan.cancelsTouchesInView = false
         pan.delaysTouchesBegan = false
         pan.delaysTouchesEnded = false
         pan.delegate = self
         window.addGestureRecognizer(pan)
     }
 
-    @objc private func moved(_ pan: UIPanGestureRecognizer) {}
+    @objc private func panned(_ pan: UIPanGestureRecognizer) {
+        if pan.state == .began || pan.state == .changed { moved = true }
+    }
+
+    // A new touch starts clean.
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if touch.phase == .began { moved = false }
+        return true
+    }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
-
-    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        var view = touch.view
-        while let v = view {
-            if v is UISlider || v is UITextField || v is UITextView { return false }
-            if v is UIControl { return true }
-            view = v.superview
-        }
-        return false
-    }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRequireFailureOf other: UIGestureRecognizer) -> Bool { false }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { false }
 }
 
-/// Acts on a clean tap only: if the finger moved 8 pt or more in the last
-/// half second, the press does nothing. (SwiftUI's own tap and buttons still
-/// fire after the finger drifts, if it lifts on the view; a swipe off the
-/// screen edge does.) Timed rather than a flag, so a scroll that takes the
-/// touch over can't leave the button dead for the next tap.
+/// Acts on a clean tap only: if the finger moved since it touched down (a
+/// swipe or scroll that lifts on the button), the press does nothing. It adds
+/// no drag or press gesture of its own, so scrolling is never held up.
 struct CleanTap: ViewModifier {
     var pressedOpacity: Double = 0.55
     let action: () -> Void
-    @GestureState private var pressed = false
-    @State private var movedAt = Date.distantPast
 
     func body(content: Content) -> some View {
         content
             .contentShape(Rectangle())
-            .opacity(pressed ? pressedOpacity : 1)
-            .animation(.easeOut(duration: 0.12), value: pressed)
-            // A new touch starts clean.
-            .onChange(of: pressed) { _, down in if down { movedAt = .distantPast } }
-            .simultaneousGesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
-                .onChanged { _ in movedAt = Date() })
             .onTapGesture {
-                guard Date().timeIntervalSince(movedAt) > 0.5 else { return }
+                guard !TouchWatch.shared.moved else { return }
                 action()
             }
-            // Only for the dimmed "pressed" look; it never acts.
-            .simultaneousGesture(LongPressGesture(minimumDuration: 30, maximumDistance: 8)
-                .updating($pressed) { pressing, state, _ in state = pressing })
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { action() }
     }

@@ -77,7 +77,12 @@ case "$SHARD" in
     group small-touch small 15 TouchTests
     group small-swipe-a small 15 SwipeSafetyTests/testHome SwipeSafetyTests/testSettings SwipeSafetyTests/testEqualizer ;;
   swipe-b)
+    group small-scroll small 10 ScrollFromButtonTests
     group small-swipe-b small 20 SwipeSafetyTests/testSearch SwipeSafetyTests/testQueue SwipeSafetyTests/testLibrary ;;
+  scroll-new-ios)
+    xcrun simctl list runtimes | grep -i ios
+    group new-ios-scroll small 10 ScrollFromButtonTests
+    group new-ios-touch small 15 TouchTests ;;
   swipe-c)
     group small-swipe-c small 20 SwipeSafetyTests/testPlaylist SwipeSafetyTests/testSpeedSheet SwipeSafetyTests/testThemes SwipeSafetyTests/testNowPlaying SwipeSafetyTests/testThemeEditor ;;
   large)

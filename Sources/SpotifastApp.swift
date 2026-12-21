@@ -11,8 +11,8 @@ struct SpotifastApp: App {
     @StateObject private var customThemes = CustomThemes.shared
 
     init() {
-        // UIKit controls ignore a swipe that starts on them, like the app's buttons.
-        SwipeGuard.shared.start()
+        // Buttons act on a clean tap only; the watcher never blocks a scroll.
+        TouchWatch.shared.start()
         let auth = SpotifyAuth()
         _auth = StateObject(wrappedValue: auth)
         _api = StateObject(wrappedValue: SpotifyAPI(auth: auth))
