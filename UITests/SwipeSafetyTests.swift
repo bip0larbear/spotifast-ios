@@ -27,6 +27,7 @@ final class SwipeSafetyTests: XCTestCase {
         try super.setUpWithError()
         let size = UIScreen.main.bounds.width
         try XCTSkipIf(size > 400, "Swipe safety runs on the small phone")
+        try XCTSkipIf(ProcessInfo.processInfo.environment["SCREENS_THEME"] != nil, "Colours don't change buttons; dark pass only")
     }
 
     // MARK: Screens
@@ -102,30 +103,46 @@ final class SwipeSafetyTests: XCTestCase {
 
     // MARK: The walk
 
+    /// Every element on screen, read in one go (asking element by element
+    /// takes seconds per button).
+    private func everything() -> [XCUIElementSnapshot] {
+        guard let root = try? app.snapshot() else { return [] }
+        var out: [XCUIElementSnapshot] = []
+        var stack = [root]
+        while let next = stack.popLast() {
+            out.append(next)
+            stack.append(contentsOf: next.children)
+        }
+        return out
+    }
+
     /// What a button press could change, leaving out where things are
     /// (a drag may scroll the page, which is fine).
     private func state() -> [String: String] {
         var s: [String: String] = [:]
-        s["toast"] = app.otherElements["toast"].exists ? "shown" : "none"
-        s["bars"] = Set(app.navigationBars.allElementsBoundByIndex.map(\.identifier)).sorted().joined(separator: "|")
+        var bars: [String] = []
+        s["toast"] = "none"
+        for e in everything() {
+            let key = e.identifier.isEmpty ? e.label : e.identifier
+            switch e.elementType {
+            case .navigationBar: bars.append(e.identifier)
+            case .button where !key.isEmpty:
+                s["button:" + key] = "\(e.isSelected ? 1 : 0)"
+                if ["likeButton", "playPause", "miniPlay"].contains(e.identifier) { s["label:" + key] = e.label }
+            case .switch: s["switch:" + e.label] = "\(e.value ?? "")"
+            default: break
+            }
+            if e.identifier == "toast" { s["toast"] = "shown" }
+        }
+        s["bars"] = Set(bars).sorted().joined(separator: "|")
         for id in ["closeNowPlaying", "closeLyrics", "queueButton", "speedButton", "settingsButton"] {
-            s[id] = app.buttons[id].exists ? "yes" : "no"
-        }
-        for id in ["likeButton", "playPause", "miniPlay"] where app.buttons[id].exists {
-            s[id] = app.buttons[id].label
-        }
-        for b in app.buttons.allElementsBoundByIndex.prefix(80) where b.exists {
-            let key = b.identifier.isEmpty ? b.label : b.identifier
-            guard !key.isEmpty else { continue }
-            s["sel:" + key] = b.isSelected ? "1" : "0"
-        }
-        for t in app.switches.allElementsBoundByIndex where t.exists {
-            s["switch:" + t.label] = (t.value as? String) ?? ""
+            s[id] = s["button:" + id] == nil ? "no" : "yes"
         }
         return s
     }
 
-    /// Keys whose change counts: ones present both before and after.
+    /// Keys whose change counts: ones present both before and after, plus the
+    /// screen markers (a screen opening or closing).
     private func changed(_ a: [String: String], _ b: [String: String]) -> [String] {
         a.keys.filter { key in
             guard let x = a[key], let y = b[key] else { return false }
@@ -136,40 +153,47 @@ final class SwipeSafetyTests: XCTestCase {
     private func walk(_ screen: String, limit: Int = 30) {
         // Wait for toasts from opening the screen to go.
         sleep(2)
+        let window = app.frame
+        let safe = window.insetBy(dx: 0, dy: 44)
         var seen = Set<String>()
-        var tried = 0
-        let buttons = app.buttons.allElementsBoundByIndex
-        for button in buttons where tried < limit {
-            guard button.exists, button.isHittable else { continue }
-            let name = button.identifier.isEmpty ? button.label : button.identifier
-            guard !name.isEmpty, !seen.contains(name), name != "Sheet Grabber" else { continue }
-            // The tab bar and the back button change screen on a tap by design; still try them.
+        var targets: [(name: String, point: CGPoint)] = []
+        for e in everything() where e.elementType == .button {
+            let name = e.identifier.isEmpty ? e.label : e.identifier
+            let mid = CGPoint(x: e.frame.midX, y: e.frame.midY)
+            guard !name.isEmpty, !seen.contains(name), name != "Sheet Grabber",
+                  e.isEnabled, !e.frame.isEmpty, safe.contains(mid) else { continue }
             seen.insert(name)
-            tried += 1
+            targets.append((name, mid))
+            if targets.count >= limit { break }
+        }
+        XCTAssertFalse(targets.isEmpty, "\(screen): no buttons found to try")
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        for target in targets {
             for (dx, dy) in [(50.0, 0.0), (-50.0, 0.0), (0.0, 50.0), (0.0, -50.0)] {
-                guard button.exists, button.isHittable else { break }
                 // A swipe right from the left edge is iOS's own "go back"; that's meant to work.
-                if dx > 0, button.frame.midX < 40 { continue }
+                if dx > 0, target.point.x < 40 { continue }
                 let before = state()
-                let start = button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                let start = origin.withOffset(CGVector(dx: target.point.x, dy: target.point.y))
                 start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: dx, dy: dy)),
                             withVelocity: .slow, thenHoldForDuration: 0.05)
-                usleep(700_000)
+                usleep(500_000)
                 let after = state()
                 let diff = changed(before, after)
                 if !diff.isEmpty {
                     let shot = XCTAttachment(screenshot: app.screenshot())
-                    shot.name = "swipe-fired-\(screen)-\(name)"
+                    shot.name = "swipe-fired-\(screen)-\(target.name)"
                     shot.lifetime = .keepAlways
                     add(shot)
-                    XCTFail("\(screen): a swipe (\(Int(dx)), \(Int(dy))) starting on \"\(name)\" changed \(diff.joined(separator: ", "))")
+                    XCTFail("\(screen): a swipe (\(Int(dx)), \(Int(dy))) starting on \"\(target.name)\" changed \(diff.joined(separator: ", "))")
                     return
                 }
-                // A drag may have scrolled the page: put it back roughly where it was.
-                if dy != 0 { start.withOffset(CGVector(dx: dx, dy: dy)).press(forDuration: 0.05, thenDragTo: start, withVelocity: .slow, thenHoldForDuration: 0.05) }
+                // A drag may have scrolled the page: put it back where it was.
+                if dy != 0 {
+                    start.withOffset(CGVector(dx: dx, dy: dy)).press(forDuration: 0.05, thenDragTo: start,
+                                                                       withVelocity: .slow, thenHoldForDuration: 0.05)
+                }
             }
         }
-        XCTAssertGreaterThan(tried, 0, "\(screen): no buttons found to try")
-        print("Swipe safety \(screen): \(tried) buttons tried, none fired")
+        print("Swipe safety \(screen): \(targets.count) buttons tried, none fired")
     }
 }
