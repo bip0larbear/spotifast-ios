@@ -135,15 +135,9 @@ struct ThemeEditor: View {
                     Text("Takes that theme's colours and parts. Change any of them below.")
                 }
                 Section("Now Playing") {
-                    Picker("Layout", selection: part(\.layout, PlayerLayout.classic)) {
-                        ForEach(PlayerLayout.allCases) { Text($0.name).tag($0) }
-                    }
-                    Picker("Seek bar", selection: part(\.seekBar, SeekBarStyle.line)) {
-                        ForEach(SeekBarStyle.allCases) { Text($0.name).tag($0) }
-                    }
-                    Picker("Play button", selection: part(\.playButton, PlayButtonStyle.white)) {
-                        ForEach(PlayButtonStyle.allCases) { Text($0.name).tag($0) }
-                    }
+                    choice("Layout", part(\.layout, PlayerLayout.classic), PlayerLayout.allCases) { $0.name }
+                    choice("Seek bar", part(\.seekBar, SeekBarStyle.line), SeekBarStyle.allCases) { $0.name }
+                    choice("Play button", part(\.playButton, PlayButtonStyle.white), PlayButtonStyle.allCases) { $0.name }
                     Toggle("Frosted glass", isOn: flag(\.glass))
                 }
                 Section {
@@ -162,13 +156,14 @@ struct ThemeEditor: View {
                         Text("Corners")
                         Slider(value: Binding(get: { spec.radius ?? 6 }, set: { spec.radius = $0.rounded() }), in: 0...20)
                     }
-                    Picker("Font", selection: Binding(get: { spec.font ?? "default" }, set: { spec.font = $0 })) {
-                        Text("Default").tag("default")
-                        Text("Rounded").tag("rounded")
-                        Text("Serif").tag("serif")
-                        Text("Mono").tag("monospaced")
+                    // Chips with the clean tap, not iOS's segmented picker (which
+                    // switches when a swipe ends on it).
+                    HStack(spacing: 8) {
+                        ForEach([("Default", "default"), ("Rounded", "rounded"), ("Serif", "serif"), ("Mono", "monospaced")], id: \.1) { title, key in
+                            Chip(title: title, on: (spec.font ?? "default") == key) { spec.font = key }
+                                .accessibilityIdentifier("font-\(key)")
+                        }
                     }
-                    .pickerStyle(.segmented)
                 }
                 if !isNew {
                     Section {
@@ -192,6 +187,26 @@ struct ThemeEditor: View {
         .confirmationDialog("Delete \(spec.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete theme", role: .destructive) { delete() }
         }
+    }
+
+    /// A row that opens a list of choices, on a clean tap only (iOS's own
+    /// picker opens when a swipe ends on it).
+    private func choice<T: Hashable & Identifiable>(_ title: String, _ value: Binding<T>, _ all: [T],
+                                                     name: @escaping (T) -> String) -> some View {
+        Menu {
+            Picker(title, selection: value) {
+                ForEach(all) { Text(name($0)).tag($0) }
+            }
+        } label: {
+            HStack {
+                Text(title).foregroundStyle(theme.text)
+                Spacer()
+                Text(name(value.wrappedValue)).foregroundStyle(theme.dim)
+                Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(theme.dim)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
     }
 
     private func templateChip(_ item: Theme) -> some View {

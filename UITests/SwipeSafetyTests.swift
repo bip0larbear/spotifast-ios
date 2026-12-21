@@ -136,8 +136,10 @@ final class SwipeSafetyTests: XCTestCase {
             out.append(next)
             stack.append(contentsOf: next.children)
         }
+        lastAll = out
         return out
     }
+    private var lastAll: [XCUIElementSnapshot] = []
 
     /// What a button press could change, leaving out where things are
     /// (a drag may scroll the page, which is fine).
@@ -152,7 +154,7 @@ final class SwipeSafetyTests: XCTestCase {
             case .button where !key.isEmpty:
                 s["button:" + key] = "\(e.isSelected ? 1 : 0)"
                 if ["likeButton", "playPause", "miniPlay"].contains(e.identifier) { s["label:" + key] = e.label }
-            case .switch: s["switch:" + e.label] = "\(e.value ?? "")"
+            case .switch, .toggle: s["switch:" + e.label] = "\(e.value ?? "")"
             default: break
             }
             if e.identifier == "toast" { s["toast"] = "shown" }
@@ -176,29 +178,21 @@ final class SwipeSafetyTests: XCTestCase {
     private func walk(_ screen: String, limit: Int = 24) {
         // Wait for toasts from opening the screen to go.
         sleep(2)
-        let window = app.frame
-        let safe = window.insetBy(dx: 0, dy: 44)
-        var seen = Set<String>()
-        var targets: [(name: String, point: CGPoint, inMini: Bool)] = []
-        let all = everything()
-        let mini = all.first { $0.identifier == "miniPlayer" }?.frame ?? .null
-        // A sheet covers what's above its grabber: those buttons can't be touched.
-        let sheetTop = all.first { $0.elementType == .button && $0.label == "Sheet Grabber" }?.frame.minY
-        for e in all where e.elementType == .button || e.elementType == .switch {
+        var names: [String] = []
+        for e in everything() where touchable(e) != nil {
             let name = e.identifier.isEmpty ? e.label : e.identifier
-            let mid = CGPoint(x: e.frame.midX, y: e.frame.midY)
-            guard !name.isEmpty, !seen.contains(name), name != "Sheet Grabber",
-                  e.isEnabled, !e.frame.isEmpty, safe.contains(mid) else { continue }
-            if let top = sheetTop, mid.y < top { continue }
-            // Hidden under the mini player and tab bar: a finger there touches the bar instead.
-            if sheetTop == nil, !mini.isNull, mid.y > mini.minY - 4, !mini.contains(mid), !e.identifier.hasPrefix("tab-") { continue }
-            seen.insert(name)
-            targets.append((name, mid, mini.contains(mid)))
-            if targets.count >= limit { break }
+            if !names.contains(name) { names.append(name) }
+            if names.count >= limit { break }
         }
-        XCTAssertFalse(targets.isEmpty, "\(screen): no buttons found to try")
+        XCTAssertFalse(names.isEmpty, "\(screen): no buttons found to try")
         let origin = app.coordinate(withNormalizedOffset: .zero)
-        for target in targets {
+        var tried = 0
+        for name in names {
+            // Find it again: earlier swipes may have moved the page a little.
+            let all = everything()
+            guard let e = all.first(where: { ($0.identifier.isEmpty ? $0.label : $0.identifier) == name && touchable($0, in: all) != nil }),
+                  let target = touchable(e, in: all) else { continue }
+            tried += 1
             for (dx, dy) in [(50.0, 0.0), (-50.0, 0.0), (0.0, 50.0), (0.0, -50.0)] {
                 // A swipe right from the left edge is iOS's own "go back"; that's meant to work.
                 if dx > 0, target.point.x < 40 { continue }
@@ -213,19 +207,40 @@ final class SwipeSafetyTests: XCTestCase {
                 let diff = changed(before, after)
                 if !diff.isEmpty {
                     let shot = XCTAttachment(screenshot: app.screenshot())
-                    shot.name = "swipe-fired-\(screen)-\(target.name)"
+                    shot.name = "swipe-fired-\(screen)-\(name)"
                     shot.lifetime = .keepAlways
                     add(shot)
-                    XCTFail("\(screen): a swipe (\(Int(dx)), \(Int(dy))) starting on \"\(target.name)\" changed \(diff.joined(separator: ", "))")
+                    XCTFail("\(screen): a swipe (\(Int(dx)), \(Int(dy))) starting on \"\(name)\" changed \(diff.joined(separator: ", "))")
                     return
                 }
-                // A drag may have scrolled the page: put it back where it was.
-                if dy != 0 {
+                // A drag may have scrolled the page: put it back where it was
+                // (not from on the mini player, where dragging up opens Now Playing).
+                let end = CGPoint(x: target.point.x + dx, y: target.point.y + dy)
+                if dy != 0, target.mini.isNull || end.y < target.mini.minY - 8 {
                     start.withOffset(CGVector(dx: dx, dy: dy)).press(forDuration: 0.05, thenDragTo: start,
                                                                        withVelocity: 600, thenHoldForDuration: 0)
                 }
             }
         }
-        print("Swipe safety \(screen): \(targets.count) buttons tried, none fired")
+        print("Swipe safety \(screen): \(tried) buttons tried, none fired")
+    }
+
+    /// Where a finger can touch this button or switch, or nil if it can't
+    /// (off screen, under a sheet, hidden under the mini player and tab bar).
+    private func touchable(_ e: XCUIElementSnapshot, in all: [XCUIElementSnapshot]? = nil)
+        -> (point: CGPoint, inMini: Bool, mini: CGRect)? {
+        guard [.button, .switch, .toggle, .colorWell].contains(e.elementType) else { return nil }
+        let name = e.identifier.isEmpty ? e.label : e.identifier
+        let mid = CGPoint(x: e.frame.midX, y: e.frame.midY)
+        guard !name.isEmpty, name != "Sheet Grabber", e.isEnabled, !e.frame.isEmpty,
+              app.frame.insetBy(dx: 0, dy: 44).contains(mid) else { return nil }
+        let all = all ?? lastAll
+        let mini = all.first { $0.identifier == "miniPlayer" }?.frame ?? .null
+        // A sheet covers what's above its grabber.
+        let sheetTop = all.first { $0.elementType == .button && $0.label == "Sheet Grabber" }?.frame.minY
+        if let top = sheetTop, mid.y < top { return nil }
+        // Hidden under the mini player and tab bar: a finger there touches the bar instead.
+        if sheetTop == nil, !mini.isNull, mid.y > mini.minY - 4, !mini.contains(mid), !e.identifier.hasPrefix("tab-") { return nil }
+        return (mid, mini.contains(mid), sheetTop == nil ? mini : .null)
     }
 }

@@ -223,19 +223,40 @@ private struct CleanTapButton: View {
 }
 
 /// Switches flip on a clean tap only, like buttons: a swipe that starts on
-/// one leaves it as it was. (A native switch flips if the finger lifts
-/// anywhere near it.) The switch still shows and reads as itself.
+/// one leaves it as it was. Drawn here rather than iOS's own switch, which
+/// flips when a swipe ends near it and can't be told not to.
 struct CleanSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
-        Toggle(configuration)
-            .toggleStyle(.switch)
-            .overlay {
-                Color.clear
-                    .modifier(CleanTap(pressedOpacity: 1) {
-                        withAnimation(.easeInOut(duration: 0.2)) { configuration.isOn.toggle() }
-                    })
-                    .accessibilityHidden(true)
+        CleanSwitch(configuration: configuration)
+    }
+}
+
+private struct CleanSwitch: View {
+    let configuration: ToggleStyleConfiguration
+    @Environment(\.theme) private var theme
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        let on = configuration.isOn
+        HStack {
+            configuration.label
+            Spacer(minLength: 12)
+            ZStack(alignment: on ? .trailing : .leading) {
+                Capsule().fill(on ? theme.switchOn : Color(.systemFill))
+                Circle().fill(.white).padding(2)
+                    .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
             }
+            .frame(width: 51, height: 31)
+            .opacity(enabled ? 1 : 0.45)
+        }
+        .accessibilityElement(children: .combine)
+        .modifier(CleanTap(pressedOpacity: 1) {
+            guard enabled else { return }
+            withAnimation(.snappy(duration: 0.2)) { configuration.isOn.toggle() }
+        })
+        .accessibilityRemoveTraits(.isButton)
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(on ? "1" : "0")
     }
 }
 

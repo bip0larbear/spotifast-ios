@@ -95,8 +95,13 @@ final class ScreensTests: XCTestCase {
             note("\(gap < 140 ? "OK" : "FAIL") Equalizer fills the page: \(Int(gap)) pt blank under the sliders")
         }
         tapBack("Equalizer back")
+        sleep(1)
         tap(app.buttons["Close"].firstMatch, "speed Close")
-        // Let the sheet finish closing before the next tap.
+        // Let the sheet finish closing before the next tap; every later picture depends on it.
+        if !gone(app.navigationBars["Playback speed"]) {
+            note("FAIL speed sheet didn't close on the first Close tap")
+            tap(app.buttons["Close"].firstMatch, "speed Close again")
+        }
         sleep(1)
 
         tap(app.text("Lyrics").firstMatch, "lyrics card")
@@ -173,6 +178,11 @@ final class ScreensTests: XCTestCase {
         guard mini.exists else { note("\(what): no mini player to compare"); return }
         let clear = row.frame.maxY <= mini.frame.minY - 8
         note("\(clear ? "OK" : "FAIL") \(what): bottom \(Int(row.frame.maxY)), mini player top \(Int(mini.frame.minY))")
+    }
+
+    private func gone(_ element: XCUIElement, _ seconds: TimeInterval = 4) -> Bool {
+        let wait = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        return XCTWaiter().wait(for: [wait], timeout: seconds) == .completed
     }
 
     private func tap(_ element: XCUIElement, _ what: String) {
