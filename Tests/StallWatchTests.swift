@@ -41,3 +41,19 @@ final class StallWatchTests: XCTestCase {
                                           lastRescue: .distantPast, busy: false), .fine)
     }
 }
+
+/// Calls, Siri and alarms: paused while they last, back on only when iOS says so.
+final class InterruptionRuleTests: XCTestCase {
+    func testNeverResumesDuringACall() {
+        XCTAssertEqual(InterruptionRule.afterEnd(wasPlaying: true, iosSaysResume: true, callGoingOn: true), .waitForCallToEnd)
+    }
+
+    func testPausedBeforeStaysPaused() {
+        XCTAssertEqual(InterruptionRule.afterEnd(wasPlaying: false, iosSaysResume: true, callGoingOn: false), .stayPaused)
+    }
+
+    func testOnlyWhenIOSSaysSo() {
+        XCTAssertEqual(InterruptionRule.afterEnd(wasPlaying: true, iosSaysResume: false, callGoingOn: false), .stayPaused)
+        XCTAssertEqual(InterruptionRule.afterEnd(wasPlaying: true, iosSaysResume: true, callGoingOn: false), .resume)
+    }
+}

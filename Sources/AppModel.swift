@@ -1,4 +1,5 @@
 import AVFoundation
+import CallKit
 import Foundation
 import MediaPlayer
 import Network
@@ -128,6 +129,10 @@ final class AppModel: ObservableObject {
     private var endWait: Task<Void, Never>?
     private var needsLoad = false
     private var interruptedAt = Date.distantPast
+    /// Phone and FaceTime calls, so nothing plays while one is going on.
+    private let calls = CallWatch()
+    /// A call ended an interruption early; play again once the call is over.
+    private var resumeWhenCallEnds = false
     /// For the stall watchdog: when the sound last moved, and when a song began loading.
     private var lastFrames: UInt64 = 0
     private var lastProgress = Date()
@@ -547,6 +552,9 @@ final class AppModel: ObservableObject {
     }
 
     func resume() {
+        // Pressing play yourself cancels any resume waiting for a call to end.
+        resumeWhenCallEnds = false
+        resumeAfterInterruption = false
         userPaused = false
         lastProgress = Date()
         if let pending = pendingPlay {
@@ -835,6 +843,12 @@ final class AppModel: ObservableObject {
     // MARK: Calls and Siri
 
     private func watchInterruptions() {
+        calls.onAllEnded = { [weak self] in
+            guard let self, self.resumeWhenCallEnds else { return }
+            self.resumeWhenCallEnds = false
+            self.resumeAfterInterruption = false
+            self.resume()
+        }
         NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             guard let self,
                   let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
@@ -845,14 +859,24 @@ final class AppModel: ObservableObject {
                     // iOS also reports "began" when the app was merely suspended; that is not a pause.
                     if (note.userInfo?[AVAudioSessionInterruptionWasSuspendedKey] as? Bool) == true { return }
                     self.interruptedAt = Date()
-                    self.resumeAfterInterruption = self.playing
+                    // Already paused by the user before it: keep it that way afterwards.
+                    // A second "began" during the same call keeps the first answer.
+                    if !(self.calls.active && self.resumeAfterInterruption) { self.resumeAfterInterruption = self.playing }
                     self.pause()
                 case .ended:
                     let options = (note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt).map(AVAudioSession.InterruptionOptions.init) ?? []
-                    // Spotify resumes after a short interruption even when iOS does not say so.
-                    let brief = Date().timeIntervalSince(self.interruptedAt) < 90
-                    if self.resumeAfterInterruption && (options.contains(.shouldResume) || brief) { self.resume() }
-                    self.resumeAfterInterruption = false
+                    // Only when iOS says so, and never while a call is still going on
+                    // (iOS can report "ended" mid-call, when the call's audio changes).
+                    switch InterruptionRule.afterEnd(wasPlaying: self.resumeAfterInterruption,
+                                                     iosSaysResume: options.contains(.shouldResume),
+                                                     callGoingOn: self.calls.active) {
+                    case .stayPaused:
+                        self.resumeAfterInterruption = false
+                    case .waitForCallToEnd:
+                        self.resumeWhenCallEnds = true
+                    case .resume:
+                        self.resume()
+                    }
                 @unknown default: break
                 }
             }
@@ -1349,5 +1373,33 @@ enum StallWatch {
         }
         if let since = loadingSince, now.timeIntervalSince(since) > 20 { return .stuckLoading }
         return .fine
+    }
+}
+
+/// Whether a phone or FaceTime call is going on, and a call back when the last one ends.
+final class CallWatch: NSObject, CXCallObserverDelegate {
+    private let observer = CXCallObserver()
+    var onAllEnded: (@MainActor () -> Void)?
+
+    override init() {
+        super.init()
+        observer.setDelegate(self, queue: .main)
+    }
+
+    var active: Bool { observer.calls.contains { !$0.hasEnded } }
+
+    func callObserver(_ callObserver: CXCallObserver, callChanged call: CXCall) {
+        guard !active else { return }
+        MainActor.assumeIsolated { onAllEnded?() }
+    }
+}
+
+/// What to do when iOS says an interruption (call, Siri, alarm) has ended.
+enum InterruptionRule {
+    enum Action: Equatable { case stayPaused, waitForCallToEnd, resume }
+
+    static func afterEnd(wasPlaying: Bool, iosSaysResume: Bool, callGoingOn: Bool) -> Action {
+        guard wasPlaying, iosSaysResume else { return .stayPaused }
+        return callGoingOn ? .waitForCallToEnd : .resume
     }
 }
