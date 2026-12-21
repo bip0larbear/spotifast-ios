@@ -96,11 +96,11 @@ final class ScreensTests: XCTestCase {
         }
         tapBack("Equalizer back")
         sleep(1)
-        tap(app.buttons["Close"].firstMatch, "speed Close")
+        tap(app.navigationBars["Playback speed"].buttons["Close"], "speed Close")
         // Let the sheet finish closing before the next tap; every later picture depends on it.
         if !gone(app.navigationBars["Playback speed"]) {
             note("FAIL speed sheet didn't close on the first Close tap")
-            tap(app.buttons["Close"].firstMatch, "speed Close again")
+            tap(app.navigationBars["Playback speed"].buttons["Close"], "speed Close again")
         }
         sleep(1)
 
@@ -114,7 +114,7 @@ final class ScreensTests: XCTestCase {
         shot("queue-top")
         scrollToBottom(times: 10)
         shot("queue-bottom")
-        tap(app.buttons["Close"].firstMatch, "queue Close")
+        tap(app.navigationBars["Queue"].buttons["Close"], "queue Close")
 
         tap(app.buttons["closeNowPlaying"], "close Now Playing")
         sleep(1)

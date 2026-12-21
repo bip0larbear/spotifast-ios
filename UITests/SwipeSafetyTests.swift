@@ -187,11 +187,23 @@ final class SwipeSafetyTests: XCTestCase {
         XCTAssertFalse(names.isEmpty, "\(screen): no buttons found to try")
         let origin = app.coordinate(withNormalizedOffset: .zero)
         var tried = 0
+        var skipped: [String] = []
         for name in names {
             // Find it again: earlier swipes may have moved the page a little.
-            let all = everything()
-            guard let e = all.first(where: { ($0.identifier.isEmpty ? $0.label : $0.identifier) == name && touchable($0, in: all) != nil }),
-                  let target = touchable(e, in: all) else { continue }
+            var all = everything()
+            var found = all.first(where: { ($0.identifier.isEmpty ? $0.label : $0.identifier) == name && touchable($0, in: all) != nil })
+            if found == nil {
+                // A sheet may still be settling after the last drag: give it a moment.
+                sleep(1)
+                all = everything()
+                found = all.first(where: { ($0.identifier.isEmpty ? $0.label : $0.identifier) == name && touchable($0, in: all) != nil })
+            }
+            guard let e = found, let target = touchable(e, in: all) else {
+                let same = all.filter { ($0.identifier.isEmpty ? $0.label : $0.identifier) == name }
+                let grab = all.first { $0.elementType == .button && $0.label == "Sheet Grabber" }?.frame
+                skipped.append("\(name) [\(same.map { "\($0.elementType.rawValue) \(Int($0.frame.minX)),\(Int($0.frame.minY)) \(Int($0.frame.width))x\(Int($0.frame.height)) enabled \($0.isEnabled)" }.joined(separator: "; ")); grabber \(grab.map { "\(Int($0.minY))" } ?? "none")]")
+                continue
+            }
             tried += 1
             for (dx, dy) in [(50.0, 0.0), (-50.0, 0.0), (0.0, 50.0), (0.0, -50.0)] {
                 // A swipe right from the left edge is iOS's own "go back"; that's meant to work.
@@ -222,7 +234,17 @@ final class SwipeSafetyTests: XCTestCase {
                 }
             }
         }
-        print("Swipe safety \(screen): \(tried) buttons tried, none fired")
+        print("Swipe safety \(screen): \(tried) of \(names.count) buttons tried, none fired")
+        for s in skipped { print("Swipe safety \(screen): couldn't reach \(s)") }
+        if !skipped.isEmpty {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "swipe-skipped-\(screen)"
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        // Every button found on the screen must get the swipes, not just a few.
+        XCTAssertLessThanOrEqual(skipped.count, names.count / 4,
+                                 "\(screen): only \(tried) of \(names.count) buttons could be swiped: \(skipped.joined(separator: " | "))")
     }
 
     /// Where a finger can touch this button or switch, or nil if it can't
