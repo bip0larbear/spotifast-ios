@@ -54,9 +54,9 @@ struct QueueView: View {
             .navigationTitle("Queue")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button(editing ? "Done" : "Edit") { withAnimation { editing.toggle() } } }
-                ToolbarItem(placement: .bottomBar) { Button("Clear upcoming", role: .destructive) { confirmClear = true }.disabled(model.index + 1 >= model.queue.count) }
-                ToolbarItem(placement: .topBarTrailing) { if !editing { Button("Close") { dismiss() } } }
+                ToolbarItem(placement: .topBarLeading) { BarButton(editing ? "Done" : "Edit") { withAnimation { editing.toggle() } } }
+                ToolbarItem(placement: .bottomBar) { BarButton("Clear upcoming", role: .destructive) { confirmClear = true }.disabled(model.index + 1 >= model.queue.count) }
+                ToolbarItem(placement: .topBarTrailing) { if !editing { BarButton("Close") { dismiss() } } }
             }
         }
         .confirmationDialog("Remove every song after this one?", isPresented: $confirmClear, titleVisibility: .visible) {

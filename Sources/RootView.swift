@@ -80,7 +80,7 @@ struct RootView: View {
             NavigationStack {
                 ItemView(item: item)
                     .navigationDestination(for: MusicItem.self) { ItemView(item: $0) }
-                    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { model.openItem = nil } } }
+                    .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { model.openItem = nil } } }
             }
             .cleanTaps()
         }
@@ -230,7 +230,7 @@ struct AddToPlaylistSheet: View {
             }
             .navigationTitle("Add to playlist")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Cancel") { dismiss() } } }
             .overlay { if library.editablePlaylists.isEmpty { Text("No playlists you can add to").foregroundStyle(theme.dim) } }
         }
         .presentationDetents([.medium, .large])

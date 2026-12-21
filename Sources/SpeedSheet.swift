@@ -93,11 +93,11 @@ struct SpeedSheet: View {
             .toolbar {
                 // One button at a time: Edit / Done for the list, Close for the sheet.
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(editing ? "Done" : "Edit") { withAnimation { editing.toggle() } }
+                    BarButton(editing ? "Done" : "Edit") { withAnimation { editing.toggle() } }
                         .disabled(model.presets.isEmpty && !editing)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    if !editing { Button("Close") { dismiss() }.fontWeight(.semibold) }
+                    if !editing { BarButton("Close", bold: true) { dismiss() } }
                 }
             }
             .alert("Save as preset", isPresented: $naming) {

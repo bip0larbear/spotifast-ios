@@ -211,275 +211,83 @@ struct CleanTapStyle: PrimitiveButtonStyle {
 private struct CleanTapButton: View {
     let configuration: PrimitiveButtonStyleConfiguration
     let pressedOpacity: Double
-    @GestureState private var pressed = false
 
     var body: some View {
         configuration.label
+            .modifier(CleanTap(pressedOpacity: pressedOpacity, action: configuration.trigger))
+    }
+}
+
+/// Acts on a clean tap only: once the finger moves 8 pt during the touch,
+/// the tap does nothing. (SwiftUI's tap alone still fires after the finger
+/// moves, if it lifts on the view, which a swipe off the screen edge does.)
+struct CleanTap: ViewModifier {
+    var pressedOpacity: Double = 0.55
+    let action: () -> Void
+    @GestureState private var pressed = false
+    @State private var moved = false
+
+    func body(content: Content) -> some View {
+        content
             .contentShape(Rectangle())
             .opacity(pressed ? pressedOpacity : 1)
             .animation(.easeOut(duration: 0.12), value: pressed)
-            // A tap fails as soon as the finger moves more than a few points.
-            .onTapGesture { configuration.trigger() }
+            .simultaneousGesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                .onChanged { _ in if !moved { moved = true } }
+                .onEnded { _ in DispatchQueue.main.async { moved = false } })
+            .onTapGesture {
+                guard !moved else { moved = false; return }
+                action()
+            }
             // Only for the dimmed "pressed" look; it never acts.
             .simultaneousGesture(LongPressGesture(minimumDuration: 30, maximumDistance: 8)
                 .updating($pressed) { pressing, state, _ in state = pressing })
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { configuration.trigger() }
     }
 }
 
-struct TrackRow: View {
+/// An icon button for toolbars, with the clean tap (see `BarButton`).
+struct BarIcon: View {
     @Environment(\.theme) private var theme
-    @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var api: SpotifyAPI
-    @EnvironmentObject private var auth: SpotifyAuth
-    let track: Track
-    var showCover = true
-    /// Off in the queue screen, whose own swipe removes songs.
-    var swipes = true
-    /// The playlist or Liked Songs this row is in, for "Remove from…".
-    var context: MusicItem? = nil
-    @State private var slide: CGFloat = 0
-    @State private var armed = false
-
-    private let reach: CGFloat = 80
-
-    private var queueColor: Color { Color(red: 0.12, green: 0.78, blue: 0.36) }
-    private var likeColor: Color { Color(red: 0.95, green: 0.25, blue: 0.45) }
+    let systemName: String
+    let label: String
+    let action: () -> Void
 
     var body: some View {
-        content
-            .padding(.vertical, 2)
-            .background(theme.background)
-            .offset(x: slide)
-            .background { actionBackdrop }
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 24)
-                    .onChanged { value in
-                        guard swipes, abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
-                        // Renewed while the finger moves, so a swipe that is cancelled
-                        // (the list scrolls, a menu opens) can't block taps for good.
-                        model.swipeUntil = Date().addingTimeInterval(1.5)
-                        slide = max(-140, min(value.translation.width, 140))
-                        let nowArmed = abs(slide) >= reach
-                        if nowArmed != armed {
-                            armed = nowArmed
-                            if nowArmed { Haptics.strong() } else { Haptics.tick() }
-                        }
-                    }
-                    .onEnded { _ in
-                        guard swipes else { return }
-                        let result = slide
-                        model.swipeUntil = Date().addingTimeInterval(0.4)
-                        withAnimation(.spring(duration: 0.28)) { slide = 0 }
-                        armed = false
-                        if result >= reach { queueIt() } else if result <= -reach { likeIt() }
-                    }
-            )
-            .contextMenu { menu }
-    }
-
-    /// Green fill and a queue icon on the right swipe, pink and a heart on the left.
-    private var actionBackdrop: some View {
-        let right = slide > 0
-        let progress = min(1, abs(slide) / reach)
-        return ZStack(alignment: right ? .leading : .trailing) {
-            Rectangle().fill(right ? queueColor : likeColor).opacity(slide == 0 ? 0 : 0.35 + 0.65 * progress)
-            VStack(spacing: 3) {
-                Image(systemName: right ? "text.badge.plus" : "heart.fill")
-                    .font(.title3.weight(.bold))
-                    .scaleEffect(armed ? 1.25 : 0.8 + 0.2 * progress)
-                Text(armed ? "Release" : (right ? "Queue" : "Like")).font(.caption2.weight(.bold))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 22)
-            .opacity(slide == 0 ? 0 : Double(progress))
-            .animation(.spring(duration: 0.2), value: armed)
-        }
-    }
-
-    private var content: some View {
-        HStack(spacing: 12) {
-            if showCover {
-                Cover(url: track.cover, radius: 4).frame(width: 48, height: 48)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(track.name)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(model.uri == track.uri ? theme.switchOn : theme.text)
-                    .lineLimit(1)
-                Text(track.artists).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            if model.loading, model.currentUri == track.uri { ProgressView().tint(theme.switchOn) }
-            // The same menu as press-and-hold, where you can see it.
-            Menu { menu } label: {
-                Image(systemName: "ellipsis")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(theme.dim)
-                    .frame(width: 36, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        }
-        .contentShape(Rectangle())
-    }
-
-    private func canEdit(_ list: MusicItem) -> Bool {
-        guard let me = Library.current?.userId, !me.isEmpty else { return false }
-        return list.ownerId == me || list.collaborative == true
-    }
-
-    private func removeIt() {
-        guard let context else { return }
-        Task {
-            do {
-                var date: String?
-                if context.kind == .liked {
-                    // Remember when it was liked, so Undo puts it back in its place.
-                    date = await api.likedDate(track.uri)
-                    try await api.setLiked(track.uri, false)
-                } else {
-                    try await api.removeFromPlaylist(context.id, uri: track.uri)
-                }
-                TrackLoads.shared.remove(track.uri, from: context)
-                Haptics.tick()
-                if context.kind == .liked {
-                    let uri = track.uri
-                    model.say("Removed from Liked Songs", icon: "minus.circle") { [api, model] in
-                        Task { @MainActor in
-                            do { try await api.relike(uri, addedAt: date); model.say("Back in Liked Songs", icon: "heart.fill") }
-                            catch { model.say(error.localizedDescription) }
-                        }
-                    }
-                } else {
-                    model.say("Removed from \(context.name)", icon: "minus.circle")
-                }
-            } catch {
-                Haptics.warning()
-                model.say(error.localizedDescription, icon: "exclamationmark.circle")
-            }
-        }
-    }
-
-    private func queueIt() {
-        Haptics.tick()
-        model.addToQueue(track)
-    }
-
-    private func likeIt() {
-        guard auth.connected else {
-            Haptics.warning()
-            model.say("Connect your library in Settings to like songs", icon: "exclamationmark.circle")
-            return
-        }
-        Task {
-            do {
-                try await api.setLiked(track.uri, true)
-                Haptics.tick()
-                model.say("Added to Liked Songs", icon: "heart.fill")
-            } catch {
-                Haptics.warning()
-                model.say(error.localizedDescription, icon: "exclamationmark.circle")
-            }
-        }
-    }
-
-    @ViewBuilder private var menu: some View {
-        Button { Haptics.tick(); model.addToQueue(track) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
-        Button { Haptics.tick(); model.playNext(track) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
-        if context?.kind == .liked {
-            Button(role: .destructive) { removeIt() } label: { Label("Remove from Liked Songs", systemImage: "heart.slash") }
-        } else {
-            Button { likeIt() } label: { Label("Like", systemImage: "heart") }
-        }
-        if let context, context.kind == .playlist, canEdit(context) {
-            Button(role: .destructive) { removeIt() } label: { Label("Remove from this playlist", systemImage: "minus.circle") }
-        }
-        Button { model.addTarget = track } label: { Label("Add to playlist…", systemImage: "music.note.list") }
-        if track.albumId != nil { Button { model.goToAlbum(track) } label: { Label("Go to album", systemImage: "square.stack") } }
-        if track.artistId != nil { Button { model.goToArtist(track) } label: { Label("Go to artist", systemImage: "music.mic") } }
-        ShareLink(item: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? ""))!) {
-            Label("Share", systemImage: "square.and.arrow.up")
-        }
+        Image(systemName: systemName)
+            .foregroundStyle(theme.text)
+            .frame(minWidth: 44, minHeight: 44)
+            .modifier(CleanTap(pressedOpacity: 0.4, action: action))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(action)
     }
 }
 
-extension View {
-    /// At least `size` points to tap, however small the icon looks (Apple's 44 pt minimum).
-    func hitTarget(_ size: CGFloat = 44) -> some View {
-        frame(minWidth: size, minHeight: size).contentShape(Rectangle())
-    }
-}
+/// A text button for navigation and toolbars. iOS draws toolbar `Button`s
+/// itself (they fire after a drag that lifts on them); this one is ours.
+struct BarButton: View {
+    let title: String
+    var role: ButtonRole?
+    var bold = false
+    let action: () -> Void
+    @Environment(\.isEnabled) private var enabled
 
-/// A row that dims while pressed, like Spotify's.
-struct PressRowStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.55 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    init(_ title: String, role: ButtonRole? = nil, bold: Bool = false, action: @escaping () -> Void) {
+        self.title = title; self.role = role; self.bold = bold; self.action = action
     }
-}
-
-/// A one-line title that, when it doesn't fit, waits, slides left to show the
-/// rest, waits again and starts over, like Spotify's song titles. Short
-/// titles just sit still. Off when Reduce Motion is on (then it truncates).
-struct Marquee: View {
-    let text: String
-    var font: Font
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var textWidth: CGFloat = 0
-    @State private var boxWidth: CGFloat = 0
-    @State private var shift: CGFloat = 0
-    @State private var runner: Task<Void, Never>?
 
     var body: some View {
-        let overflow = textWidth - boxWidth
-        Text(text).font(font).lineLimit(1).hidden()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .leading) {
-                GeometryReader { box in
-                    Text(text).font(font).lineLimit(1).fixedSize()
-                        .background(GeometryReader { t in Color.clear.onAppear { textWidth = t.size.width }.onChange(of: text) { textWidth = t.size.width } })
-                        .offset(x: shift)
-                        .onAppear { boxWidth = box.size.width }
-                        .onChange(of: box.size.width) { boxWidth = box.size.width }
-                }
-                .opacity(overflow > 1 && !reduceMotion ? 1 : 0)
-            }
-            .overlay(alignment: .leading) {
-                if overflow <= 1 || reduceMotion { Text(text).font(font).lineLimit(1) }
-            }
-            .mask(LinearGradient(stops: overflow > 1 && !reduceMotion
-                                 ? [.init(color: .clear, location: 0), .init(color: .black, location: 0.03),
-                                    .init(color: .black, location: 0.94), .init(color: .clear, location: 1)]
-                                 : [.init(color: .black, location: 0), .init(color: .black, location: 1)],
-                                 startPoint: .leading, endPoint: .trailing))
-            .clipped()
-            .accessibilityElement().accessibilityLabel(text).accessibilityAddTraits(.isStaticText)
-            .onChange(of: text) { restart() }
-            .onChange(of: textWidth) { restart() }
-            .onChange(of: boxWidth) { restart() }
-            .onDisappear { runner?.cancel() }
-    }
-
-    private func restart() {
-        runner?.cancel()
-        shift = 0
-        let distance = textWidth - boxWidth + 16
-        guard distance > 17, !reduceMotion else { return }
-        runner = Task { @MainActor in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2.5))
-                if Task.isCancelled { return }
-                let seconds = Double(distance) / 30
-                withAnimation(.linear(duration: seconds)) { shift = -distance }
-                try? await Task.sleep(for: .seconds(seconds + 2))
-                if Task.isCancelled { return }
-                withAnimation(.easeOut(duration: 0.3)) { shift = 0 }
-                try? await Task.sleep(for: .seconds(0.3))
-            }
-        }
+        Text(title)
+            .fontWeight(bold ? .semibold : .regular)
+            .foregroundStyle(role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(.tint))
+            .opacity(enabled ? 1 : 0.4)
+            .frame(minWidth: 44, minHeight: 44)
+            .modifier(CleanTap(pressedOpacity: 0.4) { if enabled { action() } })
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { if enabled { action() } }
     }
 }
 

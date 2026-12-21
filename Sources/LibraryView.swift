@@ -129,7 +129,7 @@ struct LibraryView: View {
             .searchable(text: $find, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Find in your library")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { Image(systemName: "gearshape").foregroundStyle(theme.text) }
+                    BarIcon(systemName: "gearshape", label: "Settings") { showSettings = true }
                 }
             }
             .navigationDestination(for: MusicItem.self) { ItemView(item: $0) }

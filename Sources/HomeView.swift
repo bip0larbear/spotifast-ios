@@ -111,10 +111,8 @@ struct HomeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { showSettings = true } label: {
-                        Image(systemName: "gearshape").foregroundStyle(theme.text)
-                    }
-                    .accessibilityLabel("Settings").accessibilityIdentifier("settingsButton")
+                    BarIcon(systemName: "gearshape", label: "Settings") { showSettings = true }
+                        .accessibilityIdentifier("settingsButton")
                 }
             }
             .navigationDestination(for: MusicItem.self) { ItemView(item: $0) }
