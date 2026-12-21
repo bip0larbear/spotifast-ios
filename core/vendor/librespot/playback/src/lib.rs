@@ -13,6 +13,7 @@ pub mod dither;
 pub mod local_file;
 pub mod mixer;
 pub mod player;
+pub mod waveform;
 mod resample;
 mod symphonia_util;
 

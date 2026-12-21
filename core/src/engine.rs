@@ -49,6 +49,8 @@ pub enum EngineEvent {
     Stopped,
     /// Spotify closed the connection (network change, idle); sign in again.
     Disconnected,
+    /// A song's real waveform has been measured; read it with `waveform(uri)`.
+    Waveform { uri: String },
 }
 
 /// Swift's side: told about every [`EngineEvent`].
@@ -93,6 +95,10 @@ impl Engine {
             .enable_all()
             .build()
             .map_err(failed)?;
+        let waves = listener.clone();
+        librespot_playback::waveform::set_sink(PathBuf::from(&data_dir).join("waveforms"), move |uri| {
+            waves.on_event(EngineEvent::Waveform { uri })
+        });
         Ok(Arc::new(Self {
             runtime,
             data_dir: PathBuf::from(data_dir),
@@ -219,6 +225,13 @@ impl Engine {
     pub fn saved_sign_in(&self) -> Option<String> {
         let credentials = self.cache().ok()?.credentials()?;
         serde_json::to_string(&serde_json::json!({ "credentials": credentials })).ok()
+    }
+
+    /// A song's real waveform (100 bars, 0–255), once it has been measured.
+    pub fn waveform(&self, uri: String) -> Option<Vec<u8>> {
+        let id = uri.rsplit(':').next()?;
+        let track = librespot_core::SpotifyId::from_base62(id).ok()?;
+        librespot_playback::waveform::stored(&track)
     }
 
     pub fn username(&self) -> Option<String> {

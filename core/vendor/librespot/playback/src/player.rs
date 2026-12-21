@@ -1381,6 +1381,9 @@ impl PlayerTrackLoader {
                 },
             };
 
+            // Spotifast: measure the real waveform once the whole file is in the cache.
+            crate::waveform::measure_when_cached(&self.session, track_id, file_id, format, key);
+
             let mut decrypted_file = AudioDecrypt::new(key, encrypted_file);
 
             let is_ogg_vorbis = AudioFiles::is_ogg_vorbis(format);
@@ -2985,7 +2988,7 @@ impl fmt::Debug for PlayerState {
     }
 }
 
-struct Subfile<T: Read + Seek> {
+pub(crate) struct Subfile<T: Read + Seek> {
     stream: T,
     offset: u64,
     length: u64,

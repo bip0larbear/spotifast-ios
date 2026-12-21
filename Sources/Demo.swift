@@ -42,4 +42,12 @@ enum Demo {
         result.playlists = Array(playlists.prefix(6))
         return result
     }
+
+    /// A made-up loudness shape for the screenshots: quiet intro, verses, louder choruses.
+    static let waveform: [UInt8] = (0..<100).map { i in
+        let x = Double(i)
+        let song = 0.55 + 0.25 * sin(x / 9) + 0.15 * sin(x * 1.7) + (i % 30 > 18 ? 0.2 : 0)
+        let intro = min(1, x / 8)
+        return UInt8(max(20, min(255, song * intro * 230)))
+    }
 }

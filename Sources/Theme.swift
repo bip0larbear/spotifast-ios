@@ -25,6 +25,15 @@ struct Theme: Identifiable, Equatable {
     let scheme: ColorScheme
     /// The app's type style: default, rounded, serif or monospaced.
     var fontDesign: Font.Design = .default
+    /// How the song position is drawn on Now Playing.
+    var seekBar: SeekBarStyle = .line
+
+    /// The same theme with some parts swapped.
+    func with(_ change: (inout Theme) -> Void) -> Theme {
+        var copy = self
+        change(&copy)
+        return copy
+    }
 
     /// The default: dark, big art, tiles.
     static let midnight = Theme(
@@ -61,18 +70,22 @@ struct Theme: Identifiable, Equatable {
 
     static let spotifast = make("spotifast", "Spotifast", "Like the PC app, green on charcoal", bg: 0x0E0F12, tile: 0x1A1C21, text: 0xF2F3F5,
                                 dim: 0x9AA0A6, accent: 0x1ED760, cover: true, radius: 8, dark: true)
-    static let emberNight = make("ember-night", "Ember · Night", "Orange on black", bg: 0x111111, tile: 0x222222, text: 0xFFFFFF,
+    static let emberNight = make("ember-night", "Ember · Night", "Orange on black, waveform", bg: 0x111111, tile: 0x222222, text: 0xFFFFFF,
                                       dim: 0xA0A0A0, accent: 0xFF5500, cover: false, radius: 4, dark: true)
-    static let emberDay = make("ember-day", "Ember · Day", "Orange on white", bg: 0xFFFFFF, tile: 0xF2F2F2, text: 0x222222,
+        .with { $0.seekBar = .wave }
+    static let emberDay = make("ember-day", "Ember · Day", "Orange on white, waveform", bg: 0xFFFFFF, tile: 0xF2F2F2, text: 0x222222,
                                     dim: 0x888888, accent: 0xFF5500, cover: false, radius: 4, dark: false)
+        .with { $0.seekBar = .wave }
     static let studioNight = make("studio-night", "Studio · Night", "Graphite and blue", bg: 0x1C1C1E, tile: 0x2C2C2E, text: 0xFFFFFF,
                                   dim: 0x98989F, accent: 0x0A84FF, cover: false, radius: 6, dark: true)
     static let studioDay = make("studio-day", "Studio · Day", "Light grey and blue", bg: 0xF5F5F7, tile: 0xE5E5EA, text: 0x1C1C1E,
                                 dim: 0x6E6E73, accent: 0x007AFF, cover: false, radius: 6, dark: false)
     static let photocopy = make("photocopy", "Photocopy", "White on black, no colour", bg: 0x000000, tile: 0x141414, text: 0xFFFFFF,
                                 dim: 0xAAAAAA, accent: 0xFFFFFF, cover: false, radius: 0, dark: true)
-    static let redBlack = make("redblack", "Red and black", "Black with red", bg: 0x0A0505, tile: 0x1F0A0C, text: 0xF5E9E9,
+        .with { $0.seekBar = .blocks }
+    static let redBlack = make("redblack", "Red and black", "Black with red, rhinestone bar", bg: 0x0A0505, tile: 0x1F0A0C, text: 0xF5E9E9,
                                dim: 0xA88A8C, accent: 0xE11D2E, cover: false, radius: 2, dark: true)
+        .with { $0.seekBar = .dots }
 
     static let builtIn: [Theme] = [midnight, spotifast, emberNight, emberDay, studioNight, studioDay, photocopy, redBlack]
 
@@ -129,6 +142,8 @@ private struct ExtraTheme: Decodable {
     var radius: Double?
     /// "default", "rounded", "serif" or "monospaced".
     var font: String?
+    /// "line", "wave", "blocks" or "dots".
+    var seekBar: String?
 
     var theme: Theme? {
         guard let bg = Self.color(background), let tile = Self.color(tile), let text = Self.color(text),
@@ -144,7 +159,8 @@ private struct ExtraTheme: Decodable {
         return Theme(id: "extra-" + id, name: name, detail: detail ?? "", background: bg, tile: tile, group: tile,
                      text: text, dim: dim, tabBar: bg.opacity(0.94), link: accent, switchOn: accent,
                      tintsFromCover: coverTint ?? false, tileRadius: corner, coverRadius: corner,
-                     scheme: isDark ? .dark : .light, fontDesign: design)
+                     scheme: isDark ? .dark : .light, fontDesign: design,
+                     seekBar: SeekBarStyle(rawValue: seekBar?.lowercased() ?? "") ?? .line)
     }
 
     /// "#RRGGBB" or "RRGGBB".
@@ -153,5 +169,27 @@ private struct ExtraTheme: Decodable {
         guard clean.count == 6, let value = UInt32(clean, radix: 16) else { return nil }
         return Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255,
                      blue: Double(value & 0xFF) / 255)
+    }
+}
+
+/// How the song position is drawn. Any theme can use any of them.
+enum SeekBarStyle: String, CaseIterable, Identifiable {
+    /// A thin line with a dot (Spotify-like).
+    case line
+    /// The song's real waveform, bars filling as it plays.
+    case wave
+    /// Chunky square blocks, like an old display.
+    case blocks
+    /// A row of round beads.
+    case dots
+
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .line: "Line"
+        case .wave: "Waveform"
+        case .blocks: "Blocks"
+        case .dots: "Beads"
+        }
     }
 }

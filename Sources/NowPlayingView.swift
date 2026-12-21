@@ -339,6 +339,7 @@ struct NowPlayingView: View {
 /// The bar under the cover: drag to seek.
 struct ScrubBar: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.theme) private var theme
     @ObservedObject var clock: PlaybackClock
     @State private var dragging = false
     @State private var value: Double = 0
@@ -352,14 +353,9 @@ struct ScrubBar: View {
             GeometryReader { geo in
                 let width = geo.size.width
                 let x = width * min(1, max(0, shown / total))
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.25)).frame(height: dragging ? 6 : 4)
-                    Capsule().fill(.white).frame(width: x, height: dragging ? 6 : 4)
-                    Circle().fill(.white)
-                        .frame(width: dragging ? 18 : 12, height: dragging ? 18 : 12)
-                        .offset(x: x - (dragging ? 9 : 6))
-                }
-                .frame(height: 44)
+                SeekTrack(style: theme.seekBar, fraction: min(1, max(0, shown / total)), width: width,
+                          dragging: dragging, loading: model.loading, bars: model.waveform, accent: theme.switchOn)
+                    .frame(height: 44)
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { g in

@@ -184,7 +184,14 @@ struct MiniProgress: View {
     var body: some View {
         GeometryReader { geo in
             let fraction = model.durationMs > 0 ? min(1, max(0, clock.ms / model.durationMs)) : 0
-            Capsule().fill(.white).frame(width: geo.size.width * fraction, height: 2)
+            ZStack(alignment: .leading) {
+                // While a song loads, the whole line shows and a glow sweeps along it.
+                if model.loading {
+                    Capsule().fill(.white.opacity(0.2)).frame(height: 2)
+                        .overlay { LoadingSweep(active: true).clipShape(Capsule()) }
+                }
+                Capsule().fill(.white).frame(width: geo.size.width * fraction, height: 2)
+            }
         }
         .frame(height: 2).padding(.horizontal, 8)
     }

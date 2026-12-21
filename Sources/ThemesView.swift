@@ -67,6 +67,22 @@ struct ThemePreview: View {
                 }
             }
             Spacer(minLength: 0)
+            // The theme's seek bar.
+            Group {
+                switch look.seekBar {
+                case .line:
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.25)).frame(height: 3)
+                        Capsule().fill(Color.white).frame(width: 50, height: 3)
+                    }
+                case .wave: WaveBars(bars: Demo.waveform, fraction: 0.4, accent: look.switchOn, loading: false)
+                case .blocks: Segments(count: 16, fraction: 0.4, accent: look.switchOn, round: false, loading: false).frame(height: 7)
+                case .dots: Segments(count: 14, fraction: 0.4, accent: look.switchOn, round: true, loading: false).frame(height: 7)
+                }
+            }
+            .frame(height: 16)
+            .padding(6)
+            .background(look.playerBase, in: RoundedRectangle(cornerRadius: 5))
             // Mini player and tab bar.
             HStack(spacing: 5) {
                 RoundedRectangle(cornerRadius: 2).fill(look.dim.opacity(0.5)).frame(width: 14, height: 14)

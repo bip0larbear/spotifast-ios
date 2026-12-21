@@ -83,6 +83,9 @@ final class AppModel: ObservableObject {
     @Published var eqGains: [Double] = Array(repeating: 0, count: 10)
     /// A song was asked for and has not started making sound yet.
     @Published var loading = false
+    /// The song's real loudness shape, 100 bars of 0–255, once the engine has
+    /// measured it (a few seconds into a new song, at once for one heard before).
+    @Published var waveform: [UInt8]?
     /// Set while a row is being swiped, so the tap that ends the swipe does not also play it.
     var swipeUntil = Date.distantPast
     var perSongSpeed: Bool { UserDefaults.standard.bool(forKey: "perSongSpeed") }
@@ -170,6 +173,7 @@ final class AppModel: ObservableObject {
             let now = queue[0]
             uri = now.uri; title = now.name; artist = now.artists; albumName = now.album
             durationMs = Double(now.durationMs)
+            waveform = Demo.waveform
             playingFrom = "Playlist 1"
             playingSource = Demo.playlists.first
             outputDevice = OutputDevice.current()
@@ -610,6 +614,7 @@ final class AppModel: ObservableObject {
                 pendingPlay = nil
             }
         case .loading(let uri):
+            if uri != self.uri { waveform = engine?.waveform(uri: uri).map { Array($0) } }
             self.uri = uri
             status = "Loading…"
         case .playing(let uri, _):
@@ -642,6 +647,7 @@ final class AppModel: ObservableObject {
         case .position:
             break // the heard position comes from the frames iOS played
         case .track(let uri, let title, let artist, let album, let duration, let cover):
+            if uri != self.uri || waveform == nil { waveform = engine?.waveform(uri: uri).map { Array($0) } }
             self.uri = uri
             self.title = title
             self.artist = artist
@@ -664,6 +670,9 @@ final class AppModel: ObservableObject {
             reconnect()
         case .stopped:
             playing = false
+        case .waveform(let uri):
+            guard uri == self.uri, let bars = engine?.waveform(uri: uri) else { return }
+            withAnimation(.easeOut(duration: 0.6)) { waveform = Array(bars) }
         }
         updateLockScreen()
     }
