@@ -85,7 +85,7 @@ struct Theme: Identifiable, Equatable {
 }
 
 private struct ThemeKey: EnvironmentKey {
-    static let defaultValue = Theme.spotify
+    static let defaultValue = Theme.midnight
 }
 
 extension EnvironmentValues {
