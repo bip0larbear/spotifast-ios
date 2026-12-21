@@ -75,8 +75,10 @@ struct Cover: View {
             ZStack {
                 theme.tile
                 if let url {
-                    if let image, shownFor == url {
-                        Image(uiImage: image).resizable().scaledToFill()
+                    // A picture already in memory shows on the very first
+                    // frame (no gray flash when a row scrolls back in).
+                    if let shown = (shownFor == url ? image : nil) ?? CoverCache.cached(url, pixels: pixels) {
+                        Image(uiImage: shown).resizable().scaledToFill()
                             .frame(width: geo.size.width, height: geo.size.height)
                             .transition(.opacity)
                     }
