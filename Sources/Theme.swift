@@ -115,8 +115,11 @@ struct Theme: Identifiable, Equatable {
         guard let url = Bundle.main.url(forResource: "extra-themes", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let file = try? JSONDecoder().decode(ExtraThemeFile.self, from: data) else { return [] }
-        return file.themes.compactMap { $0.theme }
+        return file.themes.compactMap { $0.theme(prefix: "extra-") }
     }()
+
+    /// Every theme there is to pick: built in, packed in, then the owner's own.
+    static var everything: [Theme] { all + CustomThemes.shared.themes }
 
     /// Ids the themes had before they were renamed, so a saved choice keeps working.
     static let renamed = ["spotify": "midnight", "soundcloud-night": "ember-night", "soundcloud-day": "ember-day",
@@ -124,7 +127,7 @@ struct Theme: Identifiable, Equatable {
 
     static func named(_ id: String) -> Theme {
         let current = renamed[id] ?? id
-        return all.first { $0.id == current } ?? midnight
+        return everything.first { $0.id == current } ?? midnight
     }
 }
 
@@ -141,18 +144,20 @@ extension EnvironmentValues {
 
 /// The shape of `extra-themes.json`: `{"themes": [ ... ]}`.
 private struct ExtraThemeFile: Decodable {
-    let themes: [ExtraTheme]
+    let themes: [ThemeSpec]
 }
 
-private struct ExtraTheme: Decodable {
-    let id: String
-    let name: String
+/// A theme written down: colours as hex, parts by name. Packed-in themes
+/// (extra-themes.json) and the owner's own themes (made in the app) use it.
+struct ThemeSpec: Codable, Equatable {
+    var id: String
+    var name: String
     var detail: String?
-    let background: String
-    let tile: String
-    let text: String
-    let dim: String
-    let accent: String
+    var background: String
+    var tile: String
+    var text: String
+    var dim: String
+    var accent: String
     var dark: Bool?
     var coverTint: Bool?
     var radius: Double?
@@ -166,7 +171,7 @@ private struct ExtraTheme: Decodable {
     var playButton: String?
     var glass: Bool?
 
-    var theme: Theme? {
+    func theme(prefix: String = "") -> Theme? {
         guard let bg = Self.color(background), let tile = Self.color(tile), let text = Self.color(text),
               let dim = Self.color(dim), let accent = Self.color(accent) else { return nil }
         let isDark = dark ?? true
@@ -177,7 +182,7 @@ private struct ExtraTheme: Decodable {
             case "monospaced", "mono": .monospaced
             default: .default
         }
-        return Theme(id: "extra-" + id, name: name, detail: detail ?? "", background: bg, tile: tile, group: tile,
+        return Theme(id: prefix + id, name: name, detail: detail ?? "", background: bg, tile: tile, group: tile,
                      text: text, dim: dim, tabBar: bg.opacity(0.94), link: accent, switchOn: accent,
                      tintsFromCover: coverTint ?? false, tileRadius: corner, coverRadius: corner,
                      scheme: isDark ? .dark : .light, fontDesign: design,
@@ -188,7 +193,7 @@ private struct ExtraTheme: Decodable {
     }
 
     /// "#RRGGBB" or "RRGGBB".
-    private static func color(_ hex: String) -> Color? {
+    static func color(_ hex: String) -> Color? {
         let clean = hex.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "#", with: "")
         guard clean.count == 6, let value = UInt32(clean, radix: 16) else { return nil }
         return Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255,

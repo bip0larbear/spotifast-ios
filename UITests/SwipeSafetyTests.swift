@@ -94,6 +94,23 @@ final class SwipeSafetyTests: XCTestCase {
         walk("Settings")
     }
 
+    func testThemes() {
+        launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        sleep(1)
+        walk("Themes")
+    }
+
+    func testThemeEditor() {
+        launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        app.buttons["newTheme"].tap()
+        sleep(1)
+        walk("Theme editor")
+    }
+
     private func openNowPlaying() {
         launch()
         app.staticTexts[miniTitle].firstMatch.tap()

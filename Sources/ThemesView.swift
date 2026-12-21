@@ -5,40 +5,86 @@ import SwiftUI
 struct ThemesView: View {
     @Environment(\.theme) private var theme
     @AppStorage("theme") private var themeId = Theme.midnight.id
+    @ObservedObject private var custom = CustomThemes.shared
+    @State private var editing: ThemeEdit?
 
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
 
     var body: some View {
         ScrollView {
             LazyVGrid(columns: columns, spacing: 18) {
-                ForEach(Theme.all) { item in
-                    let chosen = Theme.named(themeId).id == item.id
-                    Button { withAnimation(.easeInOut(duration: 0.25)) { themeId = item.id } } label: {
-                        VStack(alignment: .leading, spacing: 8) {
-                            ThemePreview(look: item)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                        .strokeBorder(chosen ? theme.switchOn : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1)
-                                )
-                            HStack(spacing: 6) {
-                                Text(item.name).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text)
-                                if chosen { Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.switchOn) }
-                            }
-                            Text(item.detail).font(.caption).foregroundStyle(theme.dim).lineLimit(2)
-                        }
-                    }
-                    .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(item.name). \(item.detail)")
-                    .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
-                    .accessibilityIdentifier("theme-\(item.id)")
-                }
+                newTile
+                ForEach(custom.themes) { item in tile(item, own: true) }
+                ForEach(Theme.all) { item in tile(item, own: false) }
             }
             .padding(16)
         }
         .background(theme.background.ignoresSafeArea())
         .navigationTitle("Themes")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $editing) { ThemeEditor(edit: $0).cleanBack() }
+    }
+
+    /// Opens the editor on a copy of the theme in use.
+    private var newTile: some View {
+        Button { editing = .new(from: Theme.named(themeId)) } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(theme.dim.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                    .frame(height: 220)
+                    .overlay {
+                        VStack(spacing: 8) {
+                            Image(systemName: "plus").font(.title.weight(.semibold))
+                            Text("New theme").font(.subheadline.weight(.semibold))
+                        }
+                        .foregroundStyle(theme.text)
+                    }
+                Text("Make your own").font(.subheadline.weight(.semibold)).foregroundStyle(theme.text)
+                Text("Start from any theme, then mix its parts").font(.caption).foregroundStyle(theme.dim).lineLimit(2)
+            }
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("New theme")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("newTheme")
+    }
+
+    private func tile(_ item: Theme, own: Bool) -> some View {
+        let chosen = Theme.named(themeId).id == item.id
+        return VStack(alignment: .leading, spacing: 8) {
+            Button { withAnimation(.easeInOut(duration: 0.25)) { themeId = item.id } } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    ThemePreview(look: item)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .strokeBorder(chosen ? theme.switchOn : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1)
+                        )
+                    HStack(spacing: 6) {
+                        Text(item.name).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).lineLimit(1)
+                        if chosen { Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.switchOn) }
+                    }
+                    Text(item.detail).font(.caption).foregroundStyle(theme.dim).lineLimit(2)
+                }
+            }
+            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(item.name). \(item.detail)")
+            .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
+            .accessibilityIdentifier("theme-\(item.id)")
+            if own, let spec = custom.spec(item.id) {
+                Button { editing = ThemeEdit(spec: spec, isNew: false) } label: {
+                    Label("Edit", systemImage: "slider.horizontal.3")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .frame(minHeight: 32)
+                        .background(theme.tile, in: Capsule())
+                        .foregroundStyle(theme.text)
+                }
+                .accessibilityLabel("Edit \(item.name)")
+                .accessibilityIdentifier("edit-\(item.id)")
+            }
+        }
     }
 }
 
@@ -69,21 +115,14 @@ struct ThemePreview: View {
             Spacer(minLength: 0)
             // The theme's seek bar.
             Group {
-                switch look.seekBar {
-                case .line:
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.25)).frame(height: 3)
-                        Capsule().fill(Color.white).frame(width: 50, height: 3)
-                    }
-                case .wave, .mirror: WaveBars(bars: Demo.waveform, fraction: 0.4, accent: look.switchOn, loading: false)
-                case .arc:
+                if look.seekBar == .arc {
                     ZStack {
                         ArcShape(start: 150, sweep: 240).stroke(Color.white.opacity(0.25), lineWidth: 2)
                         ArcShape(start: 150, sweep: 96).stroke(look.switchOn, lineWidth: 2)
                     }
                     .frame(width: 22, height: 22)
-                case .blocks: Segments(count: 16, fraction: 0.4, accent: look.switchOn, round: false, loading: false).frame(height: 7)
-                case .dots: Segments(count: 14, fraction: 0.4, accent: look.switchOn, round: true, loading: false).frame(height: 7)
+                } else {
+                    SeekPreview(look: look)
                 }
             }
             .frame(height: 16)

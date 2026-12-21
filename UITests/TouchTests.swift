@@ -175,6 +175,45 @@ final class TouchTests: XCTestCase {
                       "swiped song isn't in the queue")
     }
 
+    // MARK: Theme editor: make a theme from a template, use it, edit it, delete it
+
+    func testMakeEditAndDeleteATheme() {
+        app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 5))
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].tap()
+
+        let name = app.textFields["themeName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "editor didn't open")
+        app.buttons["template-ember-night"].tap()
+        name.tap()
+        name.press(forDuration: 1.0)
+        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
+        name.typeText(XCUIKeyboardKey.delete.rawValue + "Test mix")
+        app.buttons["saveTheme"].tap()
+
+        // Back on Themes, the new one is there and chosen.
+        let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-'")).firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 5), "saved theme not listed")
+        XCTAssertTrue(mine.label.hasPrefix("Test mix"), "name not saved: \(mine.label)")
+        XCTAssertTrue(mine.isSelected, "saved theme isn't the one in use")
+
+        // Edit it, then delete it.
+        let edit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'edit-custom-'")).firstMatch
+        XCTAssertTrue(edit.exists)
+        edit.tap()
+        let delete = app.buttons["deleteTheme"]
+        for _ in 0..<6 where !delete.isHittable { app.swipeUp() }
+        delete.tap()
+        let confirm = app.buttons.matching(identifier: "Delete theme").allElementsBoundByIndex.last { $0.isHittable }
+        XCTAssertNotNil(confirm, "no confirm button")
+        confirm?.tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        XCTAssertFalse(mine.exists, "deleted theme still listed")
+        XCTAssertTrue(app.buttons["theme-midnight"].isSelected, "didn't fall back to Midnight")
+    }
+
     // MARK: Speed sheet: own presets only, deletable, one Done
 
     func testPresetsSaveDeleteAndOneDone() {

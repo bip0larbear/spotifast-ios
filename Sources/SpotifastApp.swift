@@ -7,6 +7,8 @@ struct SpotifastApp: App {
     @StateObject private var api: SpotifyAPI
     @StateObject private var library = Library()
     @AppStorage("theme") private var themeId = Theme.midnight.id
+    /// So a change to the owner's own theme in use shows at once.
+    @StateObject private var customThemes = CustomThemes.shared
 
     init() {
         let auth = SpotifyAuth()
