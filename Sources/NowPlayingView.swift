@@ -526,14 +526,15 @@ struct RoutePicker: UIViewRepresentable {
 
 /// Shuffle or repeat: coloured and with a dot under it when on, so "on" shows
 /// even on a theme whose accent is white.
-private struct ModeIcon: View {
+struct ModeIcon: View {
     let symbol: String
     let on: Bool
     let color: Color
+    var off: Color = .white
 
     var body: some View {
         Image(systemName: symbol)
-            .foregroundStyle(on ? color : .white)
+            .foregroundStyle(on ? color : off)
             .overlay(alignment: .bottom) {
                 Circle().fill(on ? color : .clear).frame(width: 4, height: 4).offset(y: 9)
             }

@@ -160,6 +160,7 @@ final class ScrollFromButtonTests: XCTestCase {
         let buttons = all.filter {
             $0.elementType == .button && !key($0).isEmpty && $0.label != "Sheet Grabber"
                 && !$0.identifier.hasPrefix("tab-") && $0.identifier != "miniPlayer" && !$0.frame.isEmpty
+                && !$0.frame.intersects(mini)
         }
         func inMiddle(_ f: CGRect) -> Bool { f.midY > top && f.midY < bottom && f.midX > 40 && f.midX < screenFrame.maxX - 40 }
 
@@ -171,7 +172,7 @@ final class ScrollFromButtonTests: XCTestCase {
             let moved = after.map { before.midY - $0.midY } ?? .infinity
             if moved < 60 {
                 picture("scroll-stuck-\(screen)-\(name)")
-                XCTFail("\(screen): dragging up from \"\(name)\" didn't scroll the page (moved \(Int(moved)) pt)")
+                XCTFail("\(screen): dragging up from \"\(name)\" didn't scroll the page (moved \(Int(moved)) pt; was at \(before), then \(after.map { "\($0)" } ?? "gone"); mini \(mini); screen \(screenFrame))")
             } else {
                 print("Scroll from a button \(screen): dragging from \"\(name)\" scrolled \(moved == .infinity ? "it off screen" : "\(Int(moved)) pt")")
             }

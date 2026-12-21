@@ -122,6 +122,37 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(Set(seen), ["Off", "All", "One"], "repeat should go through every state: \(seen)")
     }
 
+    /// The owner: the playlist page's shuffle turned on but never off. It is a
+    /// switch once its list plays, and Now Playing shows the same state.
+    func testPlaylistShuffleTurnsOffAndMatchesNowPlaying() {
+        app.buttons["tab-Library"].tap()
+        let row = app.text("Playlist 1")
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tapHere(in: app)
+        let shuffle = app.buttons["itemShuffleButton"]
+        XCTAssertTrue(shuffle.waitForExistence(timeout: 5), "playlist shuffle button missing")
+        shuffle.tap(); usleep(600_000)
+        XCTAssertEqual(shuffle.value as? String, "On", "shuffle play didn't turn shuffle on")
+        for round in 1...2 {
+            shuffle.tap(); usleep(400_000)
+            XCTAssertEqual(shuffle.value as? String, "Off", "playlist shuffle didn't turn off (round \(round))")
+            shuffle.tap(); usleep(400_000)
+            XCTAssertEqual(shuffle.value as? String, "On", "playlist shuffle didn't turn back on (round \(round))")
+        }
+        shuffle.tap(); usleep(400_000)
+        // Off here: Now Playing must agree, and a change there must show here.
+        let mini = app.descendants(matching: .any)["miniPlayer"].firstMatch
+        XCTAssertTrue(mini.waitForExistence(timeout: 5), "mini player missing")
+        mini.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).tap()
+        let npShuffle = app.buttons["shuffleButton"]
+        XCTAssertTrue(npShuffle.waitForExistence(timeout: 5), "Now Playing didn't open")
+        XCTAssertEqual(npShuffle.value as? String, "Off", "Now Playing shows shuffle on after the playlist turned it off")
+        npShuffle.tap(); usleep(400_000)
+        app.buttons["closeNowPlaying"].tap()
+        XCTAssertTrue(gone(app.buttons["closeNowPlaying"]))
+        XCTAssertEqual(shuffle.value as? String, "On", "the playlist page didn't follow Now Playing's shuffle")
+    }
+
     func testNowPlayingChevronCloses() {
         openNowPlaying()
         app.buttons["closeNowPlaying"].tap()

@@ -104,7 +104,10 @@ final class ScreensTests: XCTestCase {
         }
         sleep(1)
 
-        tap(app.text("Lyrics").firstMatch, "lyrics card")
+        // On a small phone the card sits under the controls: scroll to it like a thumb.
+        let lyricsCard = app.text("Lyrics").firstMatch
+        if lyricsCard.exists, !lyricsCard.isHittable { app.swipeUp(); sleep(1) }
+        tap(lyricsCard, "lyrics card")
         sleep(1)
         shot("lyrics")
         tap(app.buttons["closeLyrics"], "close lyrics")

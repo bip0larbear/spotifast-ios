@@ -34,6 +34,8 @@ final class MusicMotionTests: XCTestCase {
 
     func testDiscFollowsAScrub() {
         // Scrubbing ten seconds ahead turns the disc as ten seconds of song would.
-        XCTAssertEqual(MusicMotion.discAngle(atMs: 40_000) - MusicMotion.discAngle(atMs: 30_000), 180, accuracy: 0.001)
+        // The angle wraps at a full turn, so compare it as a turn.
+        let turned = MusicMotion.discAngle(atMs: 40_000) - MusicMotion.discAngle(atMs: 30_000)
+        XCTAssertEqual((turned.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360), 180, accuracy: 0.001)
     }
 }

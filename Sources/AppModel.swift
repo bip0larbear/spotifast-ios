@@ -59,9 +59,11 @@ final class AppModel: ObservableObject {
     /// Add to queue, Play next, Siri). They play before the rest of the
     /// playlist, as in Spotify, and survive starting another playlist.
     @Published var userQueued = 0
-    @Published var shuffle = false
+    // Every change, from any button, a new play or a restored session, is
+    // shown on the lock screen and in the car straight away.
+    @Published var shuffle = false { didSet { if shuffle != oldValue { showModes() } } }
     /// 0 off, 1 repeat the queue, 2 repeat this song.
-    @Published var repeatMode = 0
+    @Published var repeatMode = 0 { didSet { if repeatMode != oldValue { showModes() } } }
     var repeatAll: Bool { repeatMode == 1 }
     /// A page to show over everything: set by Go to album and Go to artist.
     @Published var openItem: MusicItem?
@@ -1054,6 +1056,13 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Shuffle and repeat as the lock screen and CarPlay show them.
+    private func showModes() {
+        let center = MPRemoteCommandCenter.shared()
+        center.changeShuffleModeCommand.currentShuffleType = shuffle ? .items : .off
+        center.changeRepeatModeCommand.currentRepeatType = RemoteRules.repeatType(repeatMode)
+    }
+
     private func updateLockScreen() {
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: lockTitle,
@@ -1072,8 +1081,7 @@ final class AppModel: ObservableObject {
         let center = MPRemoteCommandCenter.shared()
         center.nextTrackCommand.isEnabled = canNext
         // Tell the lock screen and CarPlay which modes are on.
-        center.changeShuffleModeCommand.currentShuffleType = shuffle ? .items : .off
-        center.changeRepeatModeCommand.currentRepeatType = repeatMode == 1 ? .all : (repeatMode == 2 ? .one : .off)
+        showModes()
         // The car's speed button steps from the speed it is told; make sure
         // that speed is in its list, or it can't step from it.
         let rates = RemoteRules.rates(current: speed, presets: presetList.map(\.speed))
@@ -1456,6 +1464,11 @@ enum RemoteRules {
     /// Shuffle after a system request. CarPlay cycles its own kinds (songs,
     /// albums, off): any request that differs from what we report while on is
     /// that cycle moving on, so it turns shuffle off. No kind given: toggle.
+    /// The app's repeat (0 off, 1 all, 2 one) as the system names it.
+    static func repeatType(_ mode: Int) -> MPRepeatType {
+        mode == 1 ? .all : (mode == 2 ? .one : .off)
+    }
+
     static func shuffle(requested: MPShuffleType?, isOn: Bool) -> Bool {
         guard let requested else { return !isOn }
         if requested == .off { return false }

@@ -127,12 +127,17 @@ struct ItemView: View {
                 }
                 Spacer()
                 Button {
-                    model.play(tracks: tracks, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item, more: loadingMore)
+                    // Playing this list already: the button is a switch, like
+                    // the one on Now Playing, so it can turn shuffle off too.
+                    if isThisPlaying { model.toggleShuffle() }
+                    else { model.play(tracks: tracks, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item, more: loadingMore) }
                 } label: {
-                    Image(systemName: "shuffle").font(.title2.weight(.semibold))
-                        .foregroundStyle(isThisPlaying && model.shuffle ? theme.switchOn : theme.dim)
-                        .hitTarget()
+                    ModeIcon(symbol: "shuffle", on: isThisPlaying && model.shuffle, color: theme.switchOn, off: theme.dim)
+                        .font(.title2.weight(.semibold))
                 }
+                .accessibilityIdentifier("itemShuffleButton")
+                .accessibilityLabel("Shuffle")
+                .accessibilityValue(isThisPlaying && model.shuffle ? "On" : "Off")
                 Button {
                     if isThisPlaying { model.togglePause() }
                     else { model.play(tracks: tracks, start: 0, from: item.name, source: item, more: loadingMore) }
