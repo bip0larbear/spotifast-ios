@@ -133,6 +133,9 @@ final class AppModel: ObservableObject {
     private var lastProgress = Date()
     private var loadingSince: Date?
     private var lastRescue = Date.distantPast
+    /// Paused on purpose (app, lock screen, headphones, car, Siri, a call).
+    /// Nothing starts the music again on its own until play is pressed.
+    private var userPaused = false
     private var loadRescueUri = ""
     private var loadRescues = 0
     /// Times the watchdog had to pick the music up again, for Settings.
@@ -494,6 +497,7 @@ final class AppModel: ObservableObject {
     }
 
     private func startEngine(link: String, from ms: Double = 0) {
+        userPaused = false
         loading = true
         loadingSince = Date()
         if tapAt == nil { tapAt = Date() }
@@ -532,11 +536,27 @@ final class AppModel: ObservableObject {
     }
 
     func pause() {
+        // Say so at once: the safety timer must not read a pause as a stall,
+        // even before (or without) the engine's own "paused" event.
+        userPaused = true
+        playing = false
+        loading = false
+        loadingSince = nil
         engine?.pause()
         audio.pause()
     }
 
     func resume() {
+        userPaused = false
+        lastProgress = Date()
+        if let pending = pendingPlay {
+            // Paused while reconnecting: start it once signed in again.
+            if engine?.isConnected() == true {
+                pendingPlay = nil
+                startEngine(link: pending.link, from: pending.ms)
+            }
+            return
+        }
         if needsLoad {
             // Reopened: load the song where it was left.
             startEngine(link: uri, from: positionMs)
@@ -566,7 +586,7 @@ final class AppModel: ObservableObject {
             reconnectFailures = 0
             retryTask?.cancel()
             retryTask = nil
-            if let pending = pendingPlay {
+            if let pending = pendingPlay, !userPaused {
                 pendingPlay = nil
                 startEngine(link: pending.link, from: pending.ms)
             }
@@ -586,6 +606,11 @@ final class AppModel: ObservableObject {
             status = "Loading…"
         case .playing(let uri, _):
             self.uri = uri
+            if userPaused {
+                // A late start (a retry that finished after the pause): keep it paused.
+                engine?.pause()
+                return
+            }
             positionMs = heardNow()
             playing = true
             loading = false
@@ -1230,17 +1255,20 @@ extension AppModel {
     /// iOS), or a song has been loading for 20. Pick it up where it was.
     func watchForStalls() {
         let now = Date()
-        guard now.timeIntervalSince(lastRescue) > 20, !reconnecting, retryTask == nil else { return }
-        if playing, !loading {
-            let frames = engine?.playedFrames() ?? 0
-            if frames != lastFrames {
-                lastFrames = frames
-                lastProgress = now
-                return
-            }
-            guard now.timeIntervalSince(lastProgress) > 8 else { return }
-        } else if let since = loadingSince {
-            guard now.timeIntervalSince(since) > 20 else { return }
+        let frames = engine?.playedFrames() ?? 0
+        if frames != lastFrames {
+            lastFrames = frames
+            lastProgress = now
+        }
+        let verdict = StallWatch.verdict(now: now, userPaused: userPaused, playing: playing, loading: loading,
+                                         lastProgress: lastProgress, loadingSince: loadingSince,
+                                         lastRescue: lastRescue, busy: reconnecting || retryTask != nil)
+        switch verdict {
+        case .fine:
+            return
+        case .silent:
+            break
+        case .stuckLoading:
             if loadRescueUri == currentUri, loadRescues >= 2 {
                 // Tried twice already: this song won't come. Go on.
                 loadRescues = 0
@@ -1252,8 +1280,6 @@ extension AppModel {
             }
             if loadRescueUri != currentUri { loadRescueUri = currentUri; loadRescues = 0 }
             loadRescues += 1
-        } else {
-            return
         }
         rescue()
     }
@@ -1307,5 +1333,21 @@ struct OutputDevice: Equatable {
                 : "speaker.wave.2.fill"
             return OutputDevice(name: name, icon: icon)
         }
+    }
+}
+
+/// When music that should be playing has gone quiet. Kept apart so it can be
+/// tested: a pause by the user is never a stall.
+enum StallWatch {
+    enum Verdict: Equatable { case fine, silent, stuckLoading }
+
+    static func verdict(now: Date, userPaused: Bool, playing: Bool, loading: Bool, lastProgress: Date,
+                        loadingSince: Date?, lastRescue: Date, busy: Bool) -> Verdict {
+        if userPaused || busy || now.timeIntervalSince(lastRescue) <= 20 { return .fine }
+        if playing, !loading {
+            return now.timeIntervalSince(lastProgress) > 8 ? .silent : .fine
+        }
+        if let since = loadingSince, now.timeIntervalSince(since) > 20 { return .stuckLoading }
+        return .fine
     }
 }

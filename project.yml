@@ -47,7 +47,19 @@ targets:
               NSIncludesSubdomains: true
               NSExceptionAllowsInsecureHTTPLoads: true
     scheme:
-      testTargets: [SpotifastUITests]
+      testTargets: [SpotifastTests, SpotifastUITests]
+  # Plain logic tests (no screens), e.g. that a pause is never restarted on its own.
+  SpotifastTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: Spotifast
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Spotifast.app/Spotifast"
+        BUNDLE_LOADER: "$(TEST_HOST)"
   # Screenshots of every screen with made-up data (the "Screens" workflow).
   SpotifastUITests:
     type: bundle.ui-testing

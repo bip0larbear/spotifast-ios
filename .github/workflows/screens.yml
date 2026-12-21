@@ -96,6 +96,7 @@ jobs:
             xcodebuild test-without-building \
               -project Spotifast.xcodeproj -scheme Spotifast \
               -destination "id=$udid" -derivedDataPath dd \
+              -only-testing:SpotifastTests \
               -only-testing:SpotifastUITests/ScreensTests \
               -only-testing:SpotifastUITests/TouchTests \
               -only-testing:SpotifastUITests/ThemeEdgeTests \
