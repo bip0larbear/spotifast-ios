@@ -98,8 +98,11 @@ case "$SHARD" in
     group small-swipe-c small 20 SwipeSafetyTests/testPlaylist SwipeSafetyTests/testSpeedSheet SwipeSafetyTests/testThemes SwipeSafetyTests/testNowPlaying SwipeSafetyTests/testThemeEditor ;;
   ipad)
     # iPad and the foldable come after iPhone: screens, touch, scroll and turning.
-    group ipad ipad 25 ScreensTests TouchTests ScrollFromButtonTests RotationTests
-    group fold fold 25 ScreensTests TouchTests ScrollFromButtonTests RotationTests ;;
+    # Two parts each, so a long screens pass can't stop the rest unsaved.
+    group ipad ipad 22 ScreensTests TouchTests
+    group ipad-scroll ipad 15 ScrollFromButtonTests RotationTests
+    group fold fold 22 ScreensTests TouchTests
+    group fold-scroll fold 15 ScrollFromButtonTests RotationTests ;;
   large)
     group large large 25 ScreensTests TouchTests ThemeEdgeTests ;;
   only)
