@@ -53,7 +53,7 @@ final class ThemeFileTests: XCTestCase {
     }
 
     func testOtherJSONIsNotATheme() {
-        XCTAssertEqual(problem(#"{"background": "#000000", "tile": "#000000", "text": "#FFFFFF", "dim": "#888888", "accent": "#FF0000"}"#),
+        XCTAssertEqual(problem(##"{"background": "#000000", "tile": "#000000", "text": "#FFFFFF", "dim": "#888888", "accent": "#FF0000"}"##),
                        .notATheme)
     }
 

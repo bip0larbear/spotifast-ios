@@ -48,7 +48,7 @@ final class RotationTests: XCTestCase {
 
     func testTurningWhileNowPlayingKeepsPlaying() {
         launch()
-        app.text(miniTitle).firstMatch.tap()
+        app.text(miniTitle).tap()
         XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))
         sleep(1)
         let play = app.buttons["playPause"]
