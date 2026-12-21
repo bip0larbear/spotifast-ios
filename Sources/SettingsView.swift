@@ -13,6 +13,8 @@ struct SettingsView: View {
     @AppStorage(HelloLog.countKey) private var count = 0
     @AppStorage(HelloLog.lastKey) private var last = 0.0
     @State private var reach = ""
+    @State private var showThemes = false
+    @State private var showEqualizer = false
     @ObservedObject private var loads = TrackLoads.shared
     private var appName: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Spotifast" }
 
@@ -20,13 +22,14 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section("Appearance") {
-                    NavigationLink {
-                        ThemesView().cleanBack()
-                    } label: {
+                    // A button (with the clean tap) that opens the page, not a list
+                    // link: list links ignore the app's button rules.
+                    Button { showThemes = true } label: {
                         HStack {
-                            Label("Themes", systemImage: "paintpalette")
+                            Label("Themes", systemImage: "paintpalette").foregroundStyle(theme.text)
                             Spacer()
                             Text(Theme.named(themeId).name).foregroundStyle(theme.dim)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                         }
                     }
                     .accessibilityIdentifier("themesRow")
@@ -50,7 +53,13 @@ struct SettingsView: View {
                     Text("One time: at developer.spotify.com/dashboard open your Spotify app, add this redirect URI and save: \(SpotifyAuth.redirect). Then paste the app's client ID here (the same one Spotifast on the computer uses).")
                 }
                 Section {
-                    NavigationLink { EqualizerView().cleanBack() } label: { Label("Equalizer", systemImage: "slider.vertical.3") }
+                    Button { showEqualizer = true } label: {
+                        HStack {
+                            Label("Equalizer", systemImage: "slider.vertical.3").foregroundStyle(theme.text)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                    }
                     Toggle("Remember speed for each song", isOn: $perSongSpeed)
                 } header: {
                     Text("Playback")
@@ -95,6 +104,8 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .navigationDestination(isPresented: $showThemes) { ThemesView().cleanBack() }
+            .navigationDestination(isPresented: $showEqualizer) { EqualizerView().cleanBack() }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { dismiss() } } }
         }

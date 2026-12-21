@@ -234,10 +234,11 @@ struct CleanTap: ViewModifier {
             .contentShape(Rectangle())
             .opacity(pressed ? pressedOpacity : 1)
             .animation(.easeOut(duration: 0.12), value: pressed)
+            // Each new touch starts clean (a scroll that took the touch over may
+            // never have ended the drag below).
+            .onChange(of: pressed) { _, down in if down { moved = false } }
             .simultaneousGesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
-                .onChanged { _ in if !moved { moved = true } }
-                // Cleared just after the tap has seen the lift.
-                .onEnded { _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { moved = false } })
+                .onChanged { _ in if !moved { moved = true } })
             .onTapGesture {
                 guard !moved else { return }
                 action()

@@ -156,14 +156,16 @@ final class SwipeSafetyTests: XCTestCase {
         let window = app.frame
         let safe = window.insetBy(dx: 0, dy: 44)
         var seen = Set<String>()
-        var targets: [(name: String, point: CGPoint)] = []
-        for e in everything() where e.elementType == .button {
+        var targets: [(name: String, point: CGPoint, inMini: Bool)] = []
+        let all = everything()
+        let mini = all.first { $0.identifier == "miniPlayer" }?.frame ?? .null
+        for e in all where e.elementType == .button {
             let name = e.identifier.isEmpty ? e.label : e.identifier
             let mid = CGPoint(x: e.frame.midX, y: e.frame.midY)
             guard !name.isEmpty, !seen.contains(name), name != "Sheet Grabber",
                   e.isEnabled, !e.frame.isEmpty, safe.contains(mid) else { continue }
             seen.insert(name)
-            targets.append((name, mid))
+            targets.append((name, mid, mini.contains(mid)))
             if targets.count >= limit { break }
         }
         XCTAssertFalse(targets.isEmpty, "\(screen): no buttons found to try")
@@ -172,6 +174,8 @@ final class SwipeSafetyTests: XCTestCase {
             for (dx, dy) in [(50.0, 0.0), (-50.0, 0.0), (0.0, 50.0), (0.0, -50.0)] {
                 // A swipe right from the left edge is iOS's own "go back"; that's meant to work.
                 if dx > 0, target.point.x < 40 { continue }
+                // Swiping up on the mini player opens Now Playing; that's meant to work.
+                if dy < 0, target.inMini { continue }
                 let before = state()
                 let start = origin.withOffset(CGVector(dx: target.point.x, dy: target.point.y))
                 start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: dx, dy: dy)),
