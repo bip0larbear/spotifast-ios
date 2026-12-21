@@ -219,37 +219,35 @@ private struct CleanTapButton: View {
     }
 }
 
-/// Acts on a clean tap only: once the finger moves 8 pt during the touch, the
-/// press does nothing. It is still a real button underneath (so VoiceOver and
-/// the text inside work as before); a drag watcher alongside it vetoes the
-/// press, because a plain button still fires after the finger drifts if it
-/// lifts on the button (a swipe off the screen edge does).
+/// Acts on a clean tap only: once the finger moves 8 pt during the touch,
+/// the press does nothing. (SwiftUI's own tap and buttons still fire after
+/// the finger drifts, if it lifts on the view; a swipe off the screen edge
+/// does.) To VoiceOver and the tests it is an ordinary button.
 struct CleanTap: ViewModifier {
     var pressedOpacity: Double = 0.55
     let action: () -> Void
+    @GestureState private var pressed = false
     @State private var moved = false
 
     func body(content: Content) -> some View {
-        Button {
-            guard !moved else { return }
-            action()
-        } label: {
-            content.contentShape(Rectangle())
-        }
-        .buttonStyle(DimWhenPressed(opacity: pressedOpacity))
-        .simultaneousGesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
-            .onChanged { _ in if !moved { moved = true } }
-            // Cleared just after the button has seen the lift.
-            .onEnded { _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { moved = false } })
-    }
-}
-
-private struct DimWhenPressed: ButtonStyle {
-    let opacity: Double
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? opacity : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+        content
+            .contentShape(Rectangle())
+            .opacity(pressed ? pressedOpacity : 1)
+            .animation(.easeOut(duration: 0.12), value: pressed)
+            .simultaneousGesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                .onChanged { _ in if !moved { moved = true } }
+                // Cleared just after the tap has seen the lift.
+                .onEnded { _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { moved = false } })
+            .onTapGesture {
+                guard !moved else { return }
+                action()
+            }
+            // Only for the dimmed "pressed" look; it never acts.
+            .simultaneousGesture(LongPressGesture(minimumDuration: 30, maximumDistance: 8)
+                .updating($pressed) { pressing, state, _ in state = pressing })
+            .accessibilityRepresentation {
+                Button(action: action) { content }.buttonStyle(.plain)
+            }
     }
 }
 
