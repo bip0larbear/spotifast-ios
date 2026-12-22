@@ -324,13 +324,13 @@ final class AppModel: ObservableObject {
     /// The position you're hearing, for handing the song to another device.
     var heardMs: Int { Int(heardNow()) }
 
-    func play(link: String) {
+    func play(link: String, from ms: Double = 0) {
         queue = []
         index = 0
         userQueued = 0
         originalOrder = []
         playingFrom = ""
-        startEngine(link: link)
+        startEngine(link: link, from: ms)
     }
 
     /// Adds after the other songs you queued and before the rest of the
@@ -650,7 +650,56 @@ final class AppModel: ObservableObject {
         positionMs = clamped
         heardBaseMs = clamped
         engine?.seek(positionMs: UInt32(clamped))
+        engine?.connectSeek(uri: currentUri, positionMs: UInt32(clamped))
         updateLockScreen()
+    }
+
+    // MARK: Spotify Connect ("Spotifast" in Spotify's device list)
+
+    /// Whether Spotifast shows up in Spotify's device list (Settings).
+    static var showOnOtherDevices: Bool { UserDefaults.standard.object(forKey: "connectPresence") as? Bool ?? true }
+
+    func setShowOnOtherDevices(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: "connectPresence")
+        engine?.setConnect(on: on)
+    }
+
+    /// The playlist or album playing, for Spotify's device list, so the PC
+    /// carries on in it.
+    private var contextUri: String? {
+        guard let source = playingSource else { return nil }
+        switch source.kind {
+        case .playlist, .album: return "spotify:\(source.kind.rawValue):\(source.id)"
+        case .liked, .artist: return nil
+        }
+    }
+
+    private var lastConnectSync = Date.distantPast
+
+    /// At other speeds the silent copy drifts: put it back where the music is.
+    private func syncConnect(_ now: Date) {
+        guard playing, now.timeIntervalSince(lastConnectSync) > 10, !currentUri.isEmpty else { return }
+        lastConnectSync = now
+        engine?.connectSeek(uri: currentUri, positionMs: UInt32(heardNow()))
+    }
+
+    /// Another Spotify app sent a song to "Spotifast": play it for real here,
+    /// in its playlist or album when Spotify says which.
+    private func connectPlay(uri: String, positionMs: Int) {
+        if uri == currentUri {
+            if !playing { resume() }
+            return
+        }
+        engine?.connectAdopt(uri: uri)
+        say("Playing from your other device", icon: "iphone")
+        Task { @MainActor in
+            if let api = SpotifyAPI.current, let remote = await api.remotePlayback(), remote.track.uri == uri {
+                await continueHere(RemotePlayback(device: remote.device, track: remote.track, progressMs: positionMs,
+                                                  playing: true, context: remote.context), api: api)
+            } else {
+                play(link: uri, from: Double(positionMs))
+            }
+        }
     }
 
     // MARK: Engine events
@@ -670,6 +719,7 @@ final class AppModel: ObservableObject {
                 startEngine(link: pending.link, from: pending.ms)
             }
             if let saved = engine?.savedSignIn() { Keychain.save(saved) }
+            engine?.setConnect(on: Self.showOnOtherDevices)
         case .signInFailed(let message):
             reconnecting = false
             if canRetrySignIn {
@@ -703,8 +753,10 @@ final class AppModel: ObservableObject {
                 self.tapAt = nil
             }
             status = "Playing"
+            engine?.connectFollow(uri: uri, contextUri: contextUri, positionMs: UInt32(positionMs), playing: true)
         case .paused(let uri, _):
             self.uri = uri
+            engine?.connectPause(uri: uri)
             positionMs = heardNow()
             playing = false
             loading = false
@@ -744,6 +796,13 @@ final class AppModel: ObservableObject {
         case .waveform(let uri):
             guard uri == self.uri, let bars = engine?.waveform(uri: uri) else { return }
             withAnimation(.easeOut(duration: 0.6)) { waveform = Array(bars) }
+        case .connectPlay(let uri, let positionMs):
+            connectPlay(uri: uri, positionMs: Int(positionMs))
+        case .connectPause(let uri, _):
+            // The PC took the song (or paused Spotifast from there).
+            guard uri == currentUri, playing else { return }
+            pause()
+            say("Playing on another device", icon: "desktopcomputer")
         }
         updateLockScreen()
     }
@@ -1462,6 +1521,7 @@ extension AppModel {
     func watchForStalls() {
         let now = Date()
         noteGaps(now)
+        syncConnect(now)
         let frames = engine?.playedFrames() ?? 0
         if frames != lastFrames {
             lastFrames = frames

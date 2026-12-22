@@ -7,6 +7,7 @@ use std::time::Duration;
 
 pub mod audio;
 pub mod engine;
+pub mod presence;
 
 uniffi::setup_scaffolding!();
 

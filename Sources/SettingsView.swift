@@ -110,6 +110,13 @@ struct SettingsView: View {
                     .accessibilityIdentifier("canvasTest")
                     if !canvas.isEmpty { Text(canvas).accessibilityIdentifier("canvasResult") }
                 }
+                Section {
+                    Toggle("Show on your other devices", isOn: Binding(get: { AppModel.showOnOtherDevices },
+                                                                        set: { model.setShowOnOtherDevices($0) }))
+                        .accessibilityIdentifier("connectPresence")
+                } header: { Text("Spotify Connect") } footer: {
+                    Text("“Spotifast” shows up in Spotify’s device list on your PC: pick your PC there and the song carries on from this spot; pick Spotifast and the phone takes it over. Uses a little extra data while playing. Speed, reverb and EQ only work while Spotifast plays.")
+                }
                 Section("Developer: reliability") {
                     LabeledContent("Last songs took to start", value: model.startTimes.isEmpty ? "None yet" :
                         model.startTimes.suffix(5).map { String(format: "%.1f s", $0) }.joined(separator: ", "))

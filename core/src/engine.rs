@@ -5,7 +5,7 @@
 //! pause, resume and seek. Events go back to Swift through [`Listener`].
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use librespot_core::authentication::Credentials;
@@ -16,6 +16,7 @@ use librespot_playback::mixer::NoOpVolume;
 use librespot_playback::player::{Player, PlayerEvent};
 
 use crate::audio::{self, RingSink};
+use crate::presence::{Presence, Remote};
 
 /// The desktop identity Spotifast's PC sign-in was made with; the handed-over
 /// sign-in belongs to it.
@@ -51,6 +52,12 @@ pub enum EngineEvent {
     Disconnected,
     /// A song's real waveform has been measured; read it with `waveform(uri)`.
     Waveform { uri: String },
+    /// Spotify Connect: another Spotify app sent a song to "Spotifast";
+    /// play it for real from this spot.
+    ConnectPlay { uri: String, position_ms: u32 },
+    /// Spotify Connect: the song was taken to another device, or paused
+    /// from there.
+    ConnectPause { uri: String, position_ms: u32 },
 }
 
 /// Swift's side: told about every [`EngineEvent`].
@@ -83,6 +90,10 @@ pub struct Engine {
     live: Mutex<Option<Live>>,
     /// Counts sign-ins, so a watcher of an old session stays quiet.
     generation: Arc<AtomicU64>,
+    /// "Spotifast" in Spotify's device list, when on.
+    presence: Arc<Mutex<Option<Arc<Presence>>>>,
+    /// Whether to show up in Spotify's device list (a setting).
+    connect_on: Arc<AtomicBool>,
 }
 
 #[uniffi::export]
@@ -106,6 +117,8 @@ impl Engine {
             listener,
             live: Mutex::new(None),
             generation: Arc::new(AtomicU64::new(0)),
+            presence: Arc::new(Mutex::new(None)),
+            connect_on: Arc::new(AtomicBool::new(true)),
         }))
     }
 
@@ -247,12 +260,56 @@ impl Engine {
         audio::queued_frames()
     }
 
-    /// Frames iOS has played since the last song change, seek or skip.
+    /// Shows Spotifast in Spotify's device list, or stops showing it.
+    pub fn set_connect(&self, on: bool) {
+        self.connect_on.store(on, Ordering::SeqCst);
+        if on {
+            self.start_presence();
+        } else if let Some(p) = self.presence.lock().ok().and_then(|mut p| p.take()) {
+            p.stop();
+        }
+    }
+
+    /// The real player started or moved: Spotify's device list follows, with
+    /// the playlist or album (`context_uri`) so the PC can carry on from it.
+    pub fn connect_follow(&self, uri: String, context_uri: Option<String>, position_ms: u32, playing: bool) {
+        if let Some(p) = self.presence() {
+            let _guard = self.runtime.enter();
+            p.follow(&uri, context_uri, position_ms, playing);
+        }
+    }
+
+    pub fn connect_pause(&self, uri: String) {
+        if let Some(p) = self.presence() {
+            p.pause(&uri);
+        }
+    }
+
+    pub fn connect_resume(&self, uri: String) {
+        if let Some(p) = self.presence() {
+            p.resume(&uri);
+        }
+    }
+
+    pub fn connect_seek(&self, uri: String, position_ms: u32) {
+        if let Some(p) = self.presence() {
+            p.seek(&uri, position_ms);
+        }
+    }
+
+    /// A song the PC sent is playing for real now.
+    pub fn connect_adopt(&self, uri: String) {
+        if let Some(p) = self.presence() {
+            p.adopt(&uri);
+        }
+    }
+
     /// Times the sound ran dry mid-song and came back (not skips or seeks).
     pub fn gaps(&self) -> u64 {
         audio::gaps()
     }
 
+    /// Frames iOS has played since the last song change, seek or skip.
     pub fn played_frames(&self) -> u64 {
         audio::played_frames()
     }
@@ -278,6 +335,39 @@ impl Engine {
 }
 
 impl Engine {
+    fn presence(&self) -> Option<Arc<Presence>> {
+        self.presence.lock().ok()?.clone()
+    }
+
+    /// Starts "Spotifast" in Spotify's device list on a session of its own,
+    /// with the saved sign-in. Quietly does nothing if it can't: the music
+    /// doesn't depend on it.
+    fn start_presence(&self) {
+        if !self.connect_on.load(Ordering::SeqCst) || self.presence().is_some() {
+            return;
+        }
+        let Some(credentials) = self.cache().ok().and_then(|c| c.credentials()) else { return };
+        let slot = Arc::clone(&self.presence);
+        let listener = Arc::clone(&self.listener);
+        let on = Arc::clone(&self.connect_on);
+        self.runtime.spawn(async move {
+            let report = move |remote: Remote| {
+                listener.on_event(match remote {
+                    Remote::Play { uri, position_ms } => EngineEvent::ConnectPlay { uri, position_ms },
+                    Remote::Pause { uri, position_ms } => EngineEvent::ConnectPause { uri, position_ms },
+                })
+            };
+            let started = tokio::time::timeout(SIGN_IN_TIMEOUT, Presence::start(DESKTOP_CLIENT_ID.to_owned(), credentials, report)).await;
+            if let Ok(Ok(presence)) = started {
+                let presence = Arc::new(presence);
+                match slot.lock() {
+                    Ok(mut slot) if on.load(Ordering::SeqCst) && slot.is_none() => *slot = Some(presence),
+                    _ => presence.stop(),
+                }
+            }
+        });
+    }
+
     fn cache(&self) -> Result<Cache, EngineError> {
         Cache::new(
             Some(self.data_dir.join("sign-in")),
@@ -307,6 +397,9 @@ impl Engine {
                 return;
             }
         };
+        if let Some(p) = self.presence.lock().ok().and_then(|mut p| p.take()) {
+            p.stop();
+        }
         if let Ok(mut live) = self.live.lock() {
             if let Some(old) = live.take() {
                 audio::stop_waiting();

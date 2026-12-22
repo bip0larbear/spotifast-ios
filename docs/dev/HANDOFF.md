@@ -546,6 +546,25 @@ picker. Same source as the mini player's green device name.
 `OutputIconTests`. Next, if the owner agrees: one picker with this phone's
 outputs and Spotify Connect devices (`/me/player/devices`, transfer).
 
+## Spotifast in Spotify's device list (owner asked for both ways, 22 Dec)
+
+`core/src/presence.rs`: a second session (same saved sign-in, same client
+id) runs librespot's `Spirc` with a silent "shadow" `Player`
+(`PacedSilence` sink paces at real time, 96 kbps to save data), named
+"Spotifast", Smartphone. Isolated from the real player: if it fails, music
+doesn't. Swift: after sign-in `setConnect(on:)` (Settings > Spotify Connect,
+default on); `.playing` calls `connectFollow` (uri, playlist/album context,
+position), `.paused` `connectPause`, seeks `connectSeek`, and every 10 s
+while playing it re-syncs the position (speed changes drift). The shadow's
+own Playing/Paused events not answering us (`Ours.is_echo`, 4 s) become
+`ConnectPlay` (PC sent a song: play it for real here, with context via
+`/me/player` when allowed) or `ConnectPause` (PC took it: pause here).
+Doesn't carry over: songs you queued in Spotifast, smart shuffle order,
+Liked Songs as the context (the PC gets the song alone), speed/reverb.
+Known risk: at speeds below 1× the shadow can reach a song's end first and
+move on before the real player does; the next real song re-syncs it.
+Untested on a device: needs the owner to try PC ↔ phone.
+
 ## Editor: every option, other screens (owner, 22 Dec)
 
 `ThemeSpec` now carries every Theme option (titleTags, titleTicker, menus,
