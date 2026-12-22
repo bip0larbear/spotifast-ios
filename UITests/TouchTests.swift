@@ -506,6 +506,48 @@ final class ThemeEdgeTests: XCTestCase {
     private let themes = ["midnight", "spotifast", "ember-night", "ember-day",
                           "studio-night", "studio-day", "photocopy", "redblack", "glass", "disc"]
 
+    /// Dragging a seek bar, the disc's ring included, never pulls Now
+    /// Playing down, even when the finger moves mostly downward (the left of
+    /// the ring), on every theme.
+    func testSeekingNeverPullsNowPlayingDown() {
+        continueAfterFailure = true
+        for theme in themes {
+            let app = XCUIApplication()
+            app.launchArguments = ["-demo", "-theme", theme]
+            app.launch()
+            let mini = app.text("Queue song 1 with a fairly long title").firstMatch
+            guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
+            mini.tap()
+            let close = app.buttons["closeNowPlaying"]
+            guard close.waitForExistence(timeout: 5) else { XCTFail("\(theme): Now Playing didn't open"); continue }
+            sleep(1)
+            let bars = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Song position'"))
+            _ = bars.firstMatch.waitForExistence(timeout: 3)
+            // The disc theme also keeps a hidden flat bar; take the biggest.
+            guard let bar = bars.allElementsBoundByIndex.max(by: { $0.frame.height < $1.frame.height }), bar.frame.height > 10
+            else { XCTFail("\(theme): no seek bar"); continue }
+            let f = bar.frame
+            let from: CGVector, to: CGVector
+            if theme == "disc" {
+                // Along the left side of the ring, between 8 and 11 o'clock: the
+                // finger moves mostly up or down. Run both ways below.
+                from = CGVector(dx: 0.5 + 0.47 * cos(160 * .pi / 180), dy: 0.5 + 0.47 * sin(160 * .pi / 180))
+                to = CGVector(dx: 0.5 + 0.47 * cos(230 * .pi / 180), dy: 0.5 + 0.47 * sin(230 * .pi / 180))
+            } else {
+                from = CGVector(dx: 0.3, dy: 0.5)
+                to = CGVector(dx: 0.45, dy: 0.5 + 300 / max(1, f.height))
+            }
+            for (a, b) in [(to, from), (from, to)] {
+                let start = bar.coordinate(withNormalizedOffset: a)
+                start.press(forDuration: 0.15, thenDragTo: bar.coordinate(withNormalizedOffset: b), withVelocity: 600, thenHoldForDuration: 0.1)
+                sleep(1)
+                XCTAssertTrue(close.exists && close.isHittable, "\(theme): seeking pulled Now Playing down")
+                if !close.exists { break }
+            }
+            app.terminate()
+        }
+    }
+
     func testNowPlayingBackgroundReachesTheTop() {
         continueAfterFailure = true
         for theme in themes {

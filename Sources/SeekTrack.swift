@@ -257,6 +257,7 @@ struct DiscCover: View {
                         .contentShape(Ring(width: ring * 2.2), eoFill: true)
                         .gesture(DragGesture(minimumDistance: 0)
                             .onChanged { g in
+                                ControlDrag.active = true
                                 var deg = atan2(g.location.y - side / 2, g.location.x - side / 2) * 180 / .pi
                                 if deg < start - 60 { deg += 360 }
                                 dragFraction = min(1, max(0, (deg - start) / sweep))
@@ -264,6 +265,7 @@ struct DiscCover: View {
                             .onEnded { _ in
                                 if let f = dragFraction { model.seek(toMs: f * total) }
                                 dragFraction = nil
+                                ControlDrag.active = false
                             })
                         .accessibilityElement()
                         .accessibilityLabel("Song position")

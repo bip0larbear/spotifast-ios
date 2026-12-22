@@ -500,6 +500,16 @@ looping video behind or in place of the cover, tap the cover to switch
 video / art (remembered), Settings: Canvas on/off and Wi-Fi only, pauses
 with the music, follows playback speed, themes decide where it shows.
 
+## A control's drag is never the screen's swipe (owner, 22 Dec)
+
+Dragging the disc's ring pulled Now Playing down (the left of the ring runs
+up and down). Now any drag on a control sets `ControlDrag.active` (seek bar
+in every style, the ring; `.claimsDrag()` for anything new) and Now Playing's
+pull-down and swipe-to-skip ignore that touch. The lyrics page closes only
+from its header band; the queue and speed sheets are system sheets.
+`testSeekingNeverPullsNowPlayingDown` drags each theme's seek bar both ways,
+including mostly downward.
+
 ## No hidden gestures (owner, 22 Dec)
 
 A new user must see that something can be dragged, swiped or held. Rows that

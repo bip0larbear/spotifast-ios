@@ -18,6 +18,9 @@ struct NowPlayingView: View {
     /// Which way the current touch goes, decided once per touch: sideways skips,
     /// down closes, never both (a skip swipe that drifts down stays a skip).
     @State private var lock: (start: CGPoint, axis: Axis)?
+    /// The start of a touch that is working a control (seek bar, ring): the
+    /// screen's own swipes leave it alone.
+    @State private var blocked: CGPoint?
     /// True while the cover is sliding to the next song.
     @State private var skipping = false
     @State private var closing = false
@@ -29,7 +32,9 @@ struct NowPlayingView: View {
     @EnvironmentObject private var auth: SpotifyAuth
 
     /// The direction of this touch, fixed by its first clear movement.
-    private func axis(for value: DragGesture.Value) -> Axis {
+    private func axis(for value: DragGesture.Value) -> Axis? {
+        if blocked == value.startLocation { return nil }
+        if ControlDrag.active { blocked = value.startLocation; return nil }
         if let lock, lock.start == value.startLocation { return lock.axis }
         let picked: Axis = abs(value.translation.width) > abs(value.translation.height) ? .horizontal : .vertical
         lock = (value.startLocation, picked)
@@ -603,6 +608,7 @@ struct ScrubBar: View {
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { g in
+                        ControlDrag.active = true
                         if !dragging {
                             startMs = clock.ms
                             withAnimation(.easeOut(duration: 0.12)) { dragging = true }
@@ -617,6 +623,7 @@ struct ScrubBar: View {
                     .onEnded { _ in
                         model.seek(toMs: value)
                         withAnimation(.easeOut(duration: 0.12)) { dragging = false }
+                        ControlDrag.active = false
                     })
             }
             .frame(height: style == .mirror ? mirrorHeight : style == .arc ? 0 : 44)

@@ -302,7 +302,7 @@ private struct CleanSwitch: View {
 
     // A new touch starts clean.
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        if touch.phase == .began { moved = false }
+        if touch.phase == .began { moved = false; ControlDrag.active = false }
         return true
     }
 
@@ -768,5 +768,23 @@ struct GestureHint: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("hint-" + key)
         }
+    }
+}
+
+
+/// Set while a finger is working a control (a seek bar, the disc's ring, a
+/// slider), so the screen's own swipes (pull down to close, swipe to skip)
+/// leave that touch alone. Cleared when the next touch starts.
+@MainActor enum ControlDrag {
+    static var active = false
+}
+
+extension View {
+    /// Marks a drag on this view as working a control: Now Playing's pull
+    /// down and swipe to skip ignore that touch.
+    func claimsDrag() -> some View {
+        simultaneousGesture(DragGesture(minimumDistance: 0)
+            .onChanged { _ in ControlDrag.active = true }
+            .onEnded { _ in ControlDrag.active = false })
     }
 }
