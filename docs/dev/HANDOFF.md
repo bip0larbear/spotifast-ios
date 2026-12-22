@@ -535,6 +535,30 @@ the top of Themes; Auto follows the phone, checked each time the app comes
 back). A saved specific look ("ember-night", older choices, `-theme` in
 tests) stays that look. Custom and shared themes stay single tiles.
 
+## Saved ticks on rows; modern album, artist, playlist pages (owner, 22 Dec)
+
+Every `TrackRow` shows `SavedMark` (tick on `menus == .sheet` themes, heart
+on the rest) when the song is in Liked Songs; tapping it opens Save in.
+`LikedCache` gathers rows' asks for 150 ms and checks 40 per request
+(`likedMany`); `setLiked`/`relike` and `.savedPlacesChanged` keep it live.
+Demo: `-demoLiked` starts songs ending in 3 saved.
+
+Pages opened from elsewhere (`model.openItem`) push into the current tab's
+`PageStack` with a back button; no more sheet with Done. `ItemView`:
+- album/playlist: cover at 68% width (max 320) over the cover colour, title,
+  round artist/owner photo plus names (artists link), "Album · year · N
+  songs · length", then add to library (`itemSave`, not on your own
+  playlists or Liked Songs), more menu, shuffle, play. Find field only on
+  playlists and Liked Songs.
+- artist: picture 340 pt under the bar with the name over it, followers,
+  Follow/Following, Popular (5, See more for 10, numbered), then
+  `ArtistShelves` (Albums, Singles and EPs, Compilations, Appears On).
+- `api.pageInfo`, `isSaved`, `setSaved` (library URIs first, older
+  endpoints as fallback).
+Skipped: download (the app can't), related artists (Spotify closed that
+API to new apps), the mini cover preview button. Followers may be missing
+if Spotify stops sending them; the line then hides.
+
 ## Now Playing scrolls to the Lyrics card, as Spotify (owner, 22 Dec)
 
 Upright, Now Playing fills the screen less a 64 pt peek

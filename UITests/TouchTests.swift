@@ -244,6 +244,56 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 3), "no way back to the album")
     }
 
+    /// Album pages open as a full page with a back button (not a sheet): a
+    /// big cover, the artist with a photo, add to library, more, shuffle, play.
+    func testAlbumPageIsAFullPageWithModernHeader() {
+        openNowPlaying()
+        app.buttons["moreButton"].tap()
+        let album = app.buttons["action-goToAlbum"]
+        XCTAssertTrue(album.waitForExistence(timeout: 3), "no Go to album")
+        album.tap()
+        XCTAssertTrue(app.buttons["BackButton"].waitForExistence(timeout: 8), "the album page has no back button (still a sheet?)")
+        XCTAssertFalse(app.buttons["Done"].exists, "the album page still opens as a sheet with Done")
+        let window = app.windows.firstMatch.frame
+        let cover = app.descendants(matching: .any)["pageCover"]
+        XCTAssertTrue(cover.waitForExistence(timeout: 3))
+        XCTAssertGreaterThan(cover.frame.width, min(window.width * 0.6, 300), "the album cover is small (\(cover.frame.width))")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'albumArtist-'")).firstMatch.exists, "no artist link")
+        for id in ["itemMore", "itemShuffleButton", "itemPlayButton"] {
+            XCTAssertTrue(app.descendants(matching: .any)[id].exists, "no \(id) on the album page")
+        }
+        let save = app.buttons["itemSave"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "no add to library button")
+        XCTAssertEqual(save.label, "Add to Your Library")
+        save.tap()
+        XCTAssertTrue(app.buttons["Remove from Your Library"].waitForExistence(timeout: 3), "adding the album didn't take")
+        app.buttons["BackButton"].tap()
+        XCTAssertTrue(app.buttons["BackButton"].waitForNonExistence(timeout: 5) || !cover.exists, "back didn't leave the album page")
+    }
+
+    /// The artist page: their picture with the name over it, followers,
+    /// Follow, Popular songs (5, then more), and rows of releases.
+    func testArtistPageHasFollowPopularAndReleaseRows() {
+        openNowPlaying()
+        app.buttons["moreButton"].tap()
+        app.buttons["action-goToAlbum"].tap()
+        let artist = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'albumArtist-'")).firstMatch
+        XCTAssertTrue(artist.waitForExistence(timeout: 8))
+        artist.tap()
+        let follow = app.buttons["artistFollow"]
+        XCTAssertTrue(follow.waitForExistence(timeout: 8), "no Follow button")
+        XCTAssertTrue(app.staticTexts["artistFollowers"].exists, "no follower count")
+        XCTAssertTrue(app.staticTexts["Popular"].exists, "no Popular songs")
+        follow.tap()
+        XCTAssertTrue(app.buttons["Following"].waitForExistence(timeout: 3), "Follow didn't turn into Following")
+        let more = app.buttons["popularMore"]
+        for _ in 0..<3 where !more.isHittable { app.swipeUp() }
+        XCTAssertTrue(more.exists, "no See more under Popular")
+        let shelf = app.descendants(matching: .any)["shelf-Albums"]
+        for _ in 0..<5 where !shelf.exists { app.swipeUp() }
+        XCTAssertTrue(shelf.waitForExistence(timeout: 5), "no Albums row on the artist page")
+    }
+
     /// Saved songs show a tick (or heart) on their row, on every page, and
     /// tapping it opens Save in, as Spotify.
     func testSavedSongsShowATickThatOpensSaveIn() {

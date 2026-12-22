@@ -16,7 +16,7 @@ struct SearchView: View {
     private let kinds = ["Songs", "Albums", "Artists", "Playlists"]
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             ScrollView {
                 if !auth.connected {
                     Notice(text: "Connect your library in Settings to search.")

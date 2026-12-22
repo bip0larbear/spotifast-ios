@@ -37,7 +37,7 @@ struct LibraryView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             ScrollView {
                 if !auth.connected {
                     ConnectCard(showSettings: $showSettings)

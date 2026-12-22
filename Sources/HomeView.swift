@@ -29,7 +29,7 @@ struct HomeView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if !auth.connected {

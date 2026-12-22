@@ -87,14 +87,6 @@ struct RootView: View {
                 Button(artist.name) { model.artistChoice = nil; model.openItem = artist.item }
             }
         }
-        .sheet(item: $model.openItem) { item in
-            NavigationStack {
-                ItemView(item: item)
-                    .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
-                    .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { model.openItem = nil } } }
-            }
-            .cleanTaps()
-        }
         .task(id: auth.connected) { await library.load(api: api, force: true) }
     }
 }
@@ -298,5 +290,26 @@ extension MiniPlayer {
             catch { model.say(AppModel.plain(error)); return }
         }
         model.addTarget = track
+    }
+}
+
+
+/// A tab's page stack. Album, artist and playlist pages opened from
+/// elsewhere (Now Playing's Go to album, Go to artist) open here as full
+/// pages with a back button, in the tab you're on, as in Spotify.
+struct PageStack<Content: View>: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.tabShown) private var shown
+    @State private var path = NavigationPath()
+    let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    var body: some View {
+        NavigationStack(path: $path) { content }
+            .onChange(of: model.openItem) { _, item in
+                guard shown, let item else { return }
+                path.append(item)
+                model.openItem = nil
+            }
     }
 }

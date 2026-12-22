@@ -402,3 +402,69 @@ enum TrackCache {
         if let data = try? JSONEncoder().encode(tracks) { try? data.write(to: file(key), options: .atomic) }
     }
 }
+
+/// What a page's header shows beyond the list: the year, an artist's or
+/// owner's round photo, an artist's followers and picture.
+struct PageInfo {
+    var year: String?
+    var followers: Int?
+    var ownerPhoto: String?
+    var picture: String?
+}
+
+extension SpotifyAPI {
+    func pageInfo(_ item: MusicItem) async -> PageInfo {
+        if Demo.on { return PageInfo(year: "2024", followers: item.kind == .artist ? 1_234_567 : nil) }
+        var info = PageInfo()
+        switch item.kind {
+        case .album:
+            if let album = try? await get("/albums/\(item.id)") {
+                info.year = (album["release_date"] as? String).map { String($0.prefix(4)) }
+                if let first = Json.dicts(album["artists"]).first?["id"] as? String,
+                   let artist = try? await get("/artists/\(first)") { info.ownerPhoto = Json.cover(artist) }
+            }
+        case .artist:
+            if let artist = try? await get("/artists/\(item.id)") {
+                info.followers = (artist["followers"] as? Json.Dict)?["total"] as? Int
+                info.picture = Json.cover(artist)
+            }
+        case .playlist:
+            if let owner = item.ownerId, !owner.isEmpty, let user = try? await get("/users/\(owner)") { info.ownerPhoto = Json.cover(user) }
+        case .liked: break
+        }
+        return info
+    }
+
+    private func libraryUri(_ item: MusicItem) -> String { "spotify:\(item.kind.rawValue):\(item.id)" }
+
+    /// Whether an album or playlist is in your library, or an artist followed.
+    func isSaved(_ item: MusicItem) async -> Bool? {
+        if Demo.on { return Demo.saved["items", default: []].contains(item.id) }
+        if let data = try? await send("GET", "/me/library/contains?uris=\(encoded(libraryUri(item)))"),
+           let list = try? JSONSerialization.jsonObject(with: data) as? [Bool], let first = list.first { return first }
+        let path: String
+        switch item.kind {
+        case .album: path = "/me/albums/contains?ids=\(item.id)"
+        case .artist: path = "/me/following/contains?type=artist&ids=\(item.id)"
+        case .playlist: path = "/playlists/\(item.id)/followers/contains"
+        case .liked: return nil
+        }
+        guard let data = try? await send("GET", path) else { return nil }
+        return ((try? JSONSerialization.jsonObject(with: data)) as? [Bool])?.first
+    }
+
+    func setSaved(_ item: MusicItem, _ on: Bool) async throws {
+        if Demo.on { Demo.store(item.id, in: "items", on); return }
+        let method = on ? "PUT" : "DELETE"
+        do {
+            try await send(method, "/me/library?uris=\(encoded(libraryUri(item)))")
+        } catch {
+            switch item.kind {
+            case .album: try await send(method, "/me/albums?ids=\(item.id)")
+            case .artist: try await send(method, "/me/following?type=artist&ids=\(item.id)")
+            case .playlist: try await send(method, "/playlists/\(item.id)/followers")
+            case .liked: throw error
+            }
+        }
+    }
+}

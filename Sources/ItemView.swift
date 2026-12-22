@@ -18,6 +18,12 @@ struct ItemView: View {
     @State private var headerTint: Color?
     /// The title moves into the bar once the header scrolls away.
     @State private var titleInBar = false
+    @State private var info = PageInfo()
+    /// In your library (albums, playlists) or followed (artists); nil until known.
+    @State private var saved: Bool?
+    /// An artist's Popular list shows 5 songs, or 10 after "See more".
+    @State private var showAllPopular = false
+    @EnvironmentObject private var library: Library
 
     private var shared: Bool { item.kind == .liked || item.kind == .playlist }
     private var key: String { TrackLoads.key(item) }
@@ -26,6 +32,11 @@ struct ItemView: View {
     private var error: String? { shared ? loads.errors[key] : ownError }
     /// More of this page is still arriving: what you play now grows as it comes.
     private var loadingMore: Bool { shared && loads.isGrowing(item) }
+
+    /// What the list shows: an artist's top 5 (or 10), else every song.
+    private var rows: [Track] {
+        item.kind == .artist ? Array(shown.prefix(showAllPopular ? 10 : 5)) : shown
+    }
 
     private var shown: [Track] {
         let q = filter.trimmingCharacters(in: .whitespaces).lowercased()
@@ -59,25 +70,47 @@ struct ItemView: View {
                         }
                         .padding(.bottom, 8)
                     }
+                    if item.kind == .artist {
+                        Text("Popular").font(.title3.weight(.bold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
+                    }
                     LazyVStack(spacing: 0) {
                         // Keyed by song (and which copy of it), so filtering doesn't move a
                         // row's swipe or menu onto another song.
-                        ForEach(Self.keyed(shown), id: \.key) { offset, track, _ in
+                        ForEach(Self.keyed(rows), id: \.key) { offset, track, _ in
                             Button { model.play(tracks: shown, start: offset, shuffled: model.shuffle, from: item.name, source: item, more: loadingMore && filter.isEmpty) } label: {
-                                TrackRow(track: track, showCover: item.kind != .album, context: shared ? item : nil)
-                                    .padding(.horizontal, 16).padding(.vertical, 6)
+                                HStack(spacing: 10) {
+                                    if item.kind == .artist {
+                                        Text("\(offset + 1)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                                            .foregroundStyle(theme.dim).frame(width: 22)
+                                    }
+                                    TrackRow(track: track, showCover: item.kind != .album, context: shared ? item : nil)
+                                }
+                                .padding(.horizontal, 16).padding(.vertical, 6)
                             }
                             .buttonStyle(CleanTapStyle())
                         }
                     }
+                    if item.kind == .artist, shown.count > 5 {
+                        Button(showAllPopular ? "Show less" : "See more") {
+                            withAnimation(.easeInOut(duration: 0.25)) { showAllPopular.toggle() }
+                        }
+                        .font(.subheadline.weight(.bold)).foregroundStyle(theme.dim)
+                        .padding(.vertical, 10)
+                        .accessibilityIdentifier("popularMore")
+                    }
                 }
-                if item.kind == .artist { DiscographyView(artistId: item.id) }
+                if item.kind == .artist { ArtistShelves(artistId: item.id) }
             }
             // Room for the mini player and tab bar, so the last row can scroll clear of them.
             BarSpacer()
         }
         .background(theme.background)
         .coordinateSpace(name: "page")
+        // The artist's picture runs up under the bar, as in Spotify.
+        .ignoresSafeArea(edges: item.kind == .artist ? .top : [])
+        .toolbarBackground(item.kind == .artist && !titleInBar ? .hidden : .automatic, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -88,7 +121,17 @@ struct ItemView: View {
         }
         .task { await load() }
         .task(id: headerItem.cover) { await loadTint() }
-        .searchable(text: $filter, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Find in \(item.kind == .album ? "album" : "playlist")")
+        .task(id: item.id) {
+            info = await api.pageInfo(item)
+            if item.kind != .liked, !isMine { saved = await api.isSaved(item) }
+        }
+        .modifier(FindInList(on: shared, text: $filter))
+    }
+
+    /// Your own playlist is already yours: no add button.
+    private var isMine: Bool {
+        guard item.kind == .playlist, let me = Library.current?.userId, !me.isEmpty else { return false }
+        return item.ownerId == me
     }
 
     /// Playing this page right now.
@@ -109,91 +152,212 @@ struct ItemView: View {
         return tracks.first?.artistList ?? []
     }
 
-    /// "Album · Name": each artist name opens that artist.
-    @ViewBuilder private var subtitle: some View {
-        let links = artistLinks
-        if links.isEmpty {
-            Text(item.subtitle)
-        } else {
-            HStack(spacing: 0) {
-                Text("Album · ")
-                ForEach(Array(links.enumerated()), id: \.offset) { i, artist in
-                    if i > 0 { Text(", ") }
-                    NavigationLink(value: artist.item) {
-                        Text(artist.name).foregroundStyle(theme.text).lineLimit(1)
-                    }
-                    .buttonStyle(CleanTapStyle())
-                    .accessibilityHint("Opens the artist")
-                    .accessibilityIdentifier("albumArtist-\(artist.id)")
-                }
-            }
-            .lineLimit(1)
-        }
+    @ViewBuilder private var header: some View {
+        if item.kind == .artist { artistHeader } else { listHeader }
     }
 
-    private var header: some View {
+    /// Album, playlist, Liked Songs: a big cover over the cover's colour,
+    /// the title, who made it, then the actions.
+    private var listHeader: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ItemCover(item: headerItem, radius: item.kind == .artist ? 1000 : 6)
-                .frame(width: 240, height: 240)
+            ItemCover(item: headerItem, radius: 6)
+                .aspectRatio(1, contentMode: .fit)
+                .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.68, 320) }
                 .shadow(color: .black.opacity(0.45), radius: 18, y: 10)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
+                .accessibilityIdentifier("pageCover")
             Text(item.name)
-                .font(.title.weight(.bold))
+                .font(.title2.weight(.heavy))
+                .foregroundStyle(theme.text)
                 .lineLimit(2)
                 .padding(.top, 18)
                 .background(GeometryReader { geo in
                     Color.clear.preference(key: TitleBottom.self, value: geo.frame(in: .named("page")).maxY)
                 })
-            subtitle.font(.subheadline.weight(.semibold)).foregroundStyle(theme.dim).padding(.top, 4)
-            if !meta.isEmpty {
-                Text(meta).font(.footnote).foregroundStyle(theme.dim).padding(.top, 2).monospacedDigit()
-            }
-            HStack(spacing: 18) {
-                if let url = ItemPlayer.shareURL(item) {
-                    ShareLink(item: url) {
-                        Image(systemName: "square.and.arrow.up").font(.title3).foregroundStyle(theme.dim).hitTarget()
-                    }
-                }
-                Spacer()
-                Button {
-                    // Playing this list already: the button is a switch, like
-                    // the one on Now Playing, so it can turn shuffle off too.
-                    if isThisPlaying { model.toggleShuffle() }
-                    else { model.play(tracks: tracks, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item, more: loadingMore) }
-                } label: {
-                    ModeIcon(symbol: "shuffle", on: isThisPlaying && model.shuffle, color: theme.switchOn, off: theme.dim)
-                        .font(.title2.weight(.semibold))
-                }
-                .accessibilityIdentifier("itemShuffleButton")
-                .accessibilityLabel("Shuffle")
-                .accessibilityValue(isThisPlaying && model.shuffle ? "On" : "Off")
-                Button {
-                    if isThisPlaying { model.togglePause() }
-                    else { model.play(tracks: tracks, start: 0, from: item.name, source: item, more: loadingMore) }
-                } label: {
-                    Image(systemName: isThisPlaying && model.playing ? "pause.fill" : "play.fill")
-                        .font(.title2.weight(.bold))
-                        .foregroundStyle(theme.switchOn.ink(preferring: .black))
-                        .frame(width: 56, height: 56)
-                        .background(theme.switchOn, in: Circle())
-                        .contentTransition(.symbolEffect(.replace))
-                }
-            }
-            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-            .disabled(tracks.isEmpty)
-            .padding(.top, 8)
+            ownerRow.padding(.top, 8)
+            Text(kindLine).font(.footnote).foregroundStyle(theme.dim).padding(.top, 6).monospacedDigit()
+            actionRow.padding(.top, 6)
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
         .background(alignment: .top) {
-            LinearGradient(colors: [((theme.tintsFromCover ? headerTint : nil) ?? theme.tile).opacity(0.95), theme.background], startPoint: .top, endPoint: .bottom)
-                .frame(height: 520)
-                .offset(y: -200)
+            LinearGradient(colors: [tint.opacity(0.95), tint.opacity(0.45), theme.background], startPoint: .top, endPoint: .bottom)
+                .frame(height: 620)
+                .offset(y: -220)
                 .animation(.easeInOut(duration: 0.5), value: headerTint)
         }
-        .onPreferenceChange(TitleBottom.self) { bottom in
-            titleInBar = bottom < 60
+        .onPreferenceChange(TitleBottom.self) { titleInBar = $0 < 60 }
+    }
+
+    /// An artist: their picture across the top with the name over it.
+    private var artistHeader: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .bottomLeading) {
+                Cover(url: info.picture ?? headerItem.cover, radius: 0)
+                    .frame(height: 340)
+                    .clipped()
+                    .accessibilityHidden(true)
+                LinearGradient(colors: [.clear, .black.opacity(0.15), theme.background], startPoint: .center, endPoint: .bottom)
+                Text(item.name)
+                    .font(.system(size: 44, weight: .black))
+                    .foregroundStyle(.white)
+                    .lineLimit(2).minimumScaleFactor(0.5)
+                    .shadow(color: .black.opacity(0.4), radius: 8)
+                    .padding(.horizontal, 16).padding(.bottom, 10)
+                    .background(GeometryReader { geo in
+                        Color.clear.preference(key: TitleBottom.self, value: geo.frame(in: .named("page")).maxY)
+                    })
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .frame(height: 340)
+            VStack(alignment: .leading, spacing: 0) {
+                if let followers = info.followers {
+                    Text("\(followers.formatted(.number.notation(.compactName))) followers")
+                        .font(.footnote).foregroundStyle(theme.dim)
+                        .accessibilityIdentifier("artistFollowers")
+                }
+                actionRow.padding(.top, 4)
+            }
+            .padding(.horizontal, 16)
+        }
+        .padding(.bottom, 8)
+        .onPreferenceChange(TitleBottom.self) { titleInBar = $0 < 100 }
+    }
+
+    private var tint: Color { (theme.tintsFromCover ? headerTint : nil) ?? theme.tile }
+
+    /// "Album · 2024", then the song count and length.
+    private var kindLine: String {
+        var parts: [String] = []
+        switch item.kind {
+        case .album: parts.append(info.year.map { "Album · \($0)" } ?? "Album")
+        case .playlist, .liked: break
+        case .artist: break
+        }
+        if !meta.isEmpty { parts.append(meta) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Who made it: a round photo and the name, each artist opening their page.
+    @ViewBuilder private var ownerRow: some View {
+        let links = artistLinks
+        if !links.isEmpty {
+            HStack(spacing: 8) {
+                Cover(url: info.ownerPhoto, radius: 1000).frame(width: 26, height: 26).accessibilityHidden(true)
+                HStack(spacing: 0) {
+                    ForEach(Array(links.enumerated()), id: \.offset) { i, artist in
+                        if i > 0 { Text(", ").foregroundStyle(theme.dim) }
+                        NavigationLink(value: artist.item) {
+                            Text(artist.name).foregroundStyle(theme.text).lineLimit(1)
+                        }
+                        .buttonStyle(CleanTapStyle())
+                        .accessibilityHint("Opens the artist")
+                        .accessibilityIdentifier("albumArtist-\(artist.id)")
+                    }
+                }
+                .font(.subheadline.weight(.bold))
+                .lineLimit(1)
+            }
+        } else if item.kind == .playlist {
+            HStack(spacing: 8) {
+                Cover(url: info.ownerPhoto, radius: 1000).frame(width: 26, height: 26).accessibilityHidden(true)
+                Text(item.subtitle.replacingOccurrences(of: "Playlist · ", with: ""))
+                    .font(.subheadline.weight(.bold)).foregroundStyle(theme.text).lineLimit(1)
+            }
+        }
+    }
+
+    /// Add to library (or Follow), share and more on the left; shuffle and
+    /// the big play button on the right.
+    private var actionRow: some View {
+        HStack(spacing: 14) {
+            if item.kind == .artist {
+                Button { Task { await toggleSaved() } } label: {
+                    Text(saved == true ? "Following" : "Follow")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(theme.text)
+                        .padding(.horizontal, 16).frame(height: 32)
+                        .overlay(Capsule().stroke(theme.dim, lineWidth: 1))
+                        .hitTarget()
+                }
+                .accessibilityIdentifier("artistFollow")
+                .disabled(saved == nil)
+            } else if item.kind != .liked, !isMine {
+                Button { Task { await toggleSaved() } } label: {
+                    Image(systemName: saved == true ? "checkmark.circle.fill" : "plus.circle")
+                        .font(.title2)
+                        .foregroundStyle(saved == true ? theme.switchOn : theme.dim)
+                        .contentTransition(.symbolEffect(.replace))
+                        .hitTarget()
+                }
+                .accessibilityLabel(saved == true ? "Remove from Your Library" : "Add to Your Library")
+                .accessibilityIdentifier("itemSave")
+                .disabled(saved == nil)
+            }
+            Menu { pageMenu } label: {
+                Image(systemName: "ellipsis").font(.title3.weight(.semibold)).foregroundStyle(theme.dim).hitTarget()
+            }
+            .accessibilityLabel("More")
+            .accessibilityIdentifier("itemMore")
+            Spacer()
+            Button {
+                // Playing this list already: the button is a switch, like
+                // the one on Now Playing, so it can turn shuffle off too.
+                if isThisPlaying { model.toggleShuffle() }
+                else { model.play(tracks: tracks, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item, more: loadingMore) }
+            } label: {
+                ModeIcon(symbol: "shuffle", on: isThisPlaying && model.shuffle, color: theme.switchOn, off: theme.dim)
+                    .font(.title2.weight(.semibold))
+            }
+            .accessibilityIdentifier("itemShuffleButton")
+            .accessibilityLabel("Shuffle")
+            .accessibilityValue(isThisPlaying && model.shuffle ? "On" : "Off")
+            .disabled(tracks.isEmpty)
+            Button {
+                if isThisPlaying { model.togglePause() }
+                else { model.play(tracks: tracks, start: 0, from: item.name, source: item, more: loadingMore) }
+            } label: {
+                Image(systemName: isThisPlaying && model.playing ? "pause.fill" : "play.fill")
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(theme.switchOn.ink(preferring: .black))
+                    .frame(width: 56, height: 56)
+                    .background(theme.switchOn, in: Circle())
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .accessibilityLabel(isThisPlaying && model.playing ? "Pause" : "Play")
+            .accessibilityIdentifier("itemPlayButton")
+            .disabled(tracks.isEmpty)
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+    }
+
+    @ViewBuilder private var pageMenu: some View {
+        if !tracks.isEmpty {
+            Button { Haptics.tick(); tracks.forEach { model.addToQueue($0) } } label: { Label("Add to queue", systemImage: "text.badge.plus") }
+        }
+        if item.kind == .album, let first = artistLinks.first {
+            Button { model.openArtist(artistLinks) } label: { Label("Go to artist", systemImage: "music.mic") }
+        }
+        if let url = ItemPlayer.shareURL(item) {
+            ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
+        }
+    }
+
+    private func toggleSaved() async {
+        guard let was = saved else { return }
+        saved = !was
+        Haptics.success()
+        do {
+            try await api.setSaved(item, !was)
+            let what = item.kind == .artist ? (was ? "Unfollowed \(item.name)" : "Following \(item.name)")
+                                            : (was ? "Removed from Your Library" : "Added to Your Library")
+            model.say(what, icon: was ? "minus.circle" : "checkmark.circle.fill")
+            await library.load(api: api, force: true)
+        } catch {
+            saved = was
+            Haptics.warning()
+            model.say(AppModel.plain(error), icon: "exclamationmark.circle")
         }
     }
 
@@ -239,63 +403,68 @@ struct ItemView: View {
     }
 }
 
-/// An artist's releases, narrowed by kind, like the PC app's discography.
-struct DiscographyView: View {
+/// An artist's releases as rows you swipe sideways: Albums, Singles and
+/// EPs, Compilations, Appears On. Empty rows don't show.
+struct ArtistShelves: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var api: SpotifyAPI
     let artistId: String
-    @State private var kind = "Albums"
-    @State private var albums: [MusicItem] = []
+    @State private var shelves: [(name: String, items: [MusicItem])] = []
     @State private var loading = true
-    @State private var error: String?
 
-    private static let groups = ["Albums": "album", "Singles & EPs": "single", "Compilations": "compilation", "Appears on": "appears_on"]
-    private static let order = ["Albums", "Singles & EPs", "Compilations", "Appears on"]
+    private static let groups = [("Albums", "album"), ("Singles and EPs", "single"), ("Compilations", "compilation"), ("Appears On", "appears_on")]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Discography").font(.title3.weight(.bold)).padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 8)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(Self.order, id: \.self) { name in
-                        Chip(title: name, on: kind == name) { kind = name }
-                    }
-                }
-                .padding(.horizontal, 16)
-            }
             if loading {
                 ProgressView().frame(maxWidth: .infinity).padding(24)
-            } else if let error {
-                Notice(text: error) { Task { await load() } }
-            } else if albums.isEmpty {
-                Notice(text: "Nothing here.")
-            } else {
-                ForEach(albums) { album in
-                    NavigationLink(value: album) {
-                        HStack(spacing: 14) {
-                            ItemCover(item: album, radius: 4).frame(width: 56, height: 56)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(album.name).font(.body.weight(.semibold)).lineLimit(1)
-                                Text(album.subtitle).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1)
+            }
+            ForEach(shelves, id: \.name) { shelf in
+                Text(shelf.name).font(.title3.weight(.bold)).foregroundStyle(theme.text)
+                    .padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 10)
+                    .accessibilityAddTraits(.isHeader)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 14) {
+                        ForEach(shelf.items) { album in
+                            NavigationLink(value: album) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    ItemCover(item: album, radius: 6).frame(width: 140, height: 140)
+                                    Text(album.name).font(.footnote.weight(.semibold)).foregroundStyle(theme.text).lineLimit(2)
+                                    Text(album.year ?? album.subtitle).font(.caption).foregroundStyle(theme.dim).lineLimit(1)
+                                }
+                                .frame(width: 140, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
-                            Spacer(minLength: 0)
+                            .buttonStyle(CleanTapStyle())
+                            .accessibilityIdentifier("shelf-\(album.id)")
                         }
-                        .padding(.horizontal, 16).padding(.vertical, 6)
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(CleanTapStyle())
+                    .padding(.horizontal, 16)
                 }
+                .accessibilityIdentifier("shelf-\(shelf.name)")
             }
         }
-        .task(id: kind) { await load() }
+        .task(id: artistId) { await load() }
     }
 
     private func load() async {
         loading = true
-        error = nil
-        do { albums = try await api.artistAlbums(id: artistId, groups: Self.groups[kind] ?? "album") }
-        catch { self.error = error.localizedDescription; albums = [] }
+        var found: [(String, [MusicItem])] = []
+        for (name, group) in Self.groups {
+            if let items = try? await api.artistAlbums(id: artistId, groups: group), !items.isEmpty { found.append((name, items)) }
+        }
+        shelves = found.map { (name: $0.0, items: $0.1) }
         loading = false
+    }
+}
+
+/// Playlists and Liked Songs can be long: a find field. Albums don't need one.
+private struct FindInList: ViewModifier {
+    let on: Bool
+    @Binding var text: String
+    func body(content: Content) -> some View {
+        if on { content.searchable(text: $text, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Find in playlist") }
+        else { content }
     }
 }
 
