@@ -41,8 +41,14 @@ final class LikedCache: ObservableObject {
 
     /// Forgets one song so the next look asks again (after Save in changes it).
     func refresh(_ uri: String) {
-        liked[uri] = nil
-        want(uri)
+        // Keeps showing what it knew while it asks again (no flicker).
+        guard uri.hasPrefix("spotify:track:"), !asking.contains(uri) else { return }
+        waiting.insert(uri)
+        guard flush == nil else { return }
+        flush = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            await self?.check()
+        }
     }
 
     /// Forgets everything, e.g. after signing in as someone else.

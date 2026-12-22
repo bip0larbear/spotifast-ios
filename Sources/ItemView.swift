@@ -409,7 +409,8 @@ struct ArtistShelves: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var api: SpotifyAPI
     let artistId: String
-    @State private var shelves: [(name: String, items: [MusicItem])] = []
+    struct Shelf: Identifiable { let name: String; let items: [MusicItem]; var id: String { name } }
+    @State private var shelves: [Shelf] = []
     @State private var loading = true
 
     private static let groups = [("Albums", "album"), ("Singles and EPs", "single"), ("Compilations", "compilation"), ("Appears On", "appears_on")]
@@ -419,7 +420,7 @@ struct ArtistShelves: View {
             if loading {
                 ProgressView().frame(maxWidth: .infinity).padding(24)
             }
-            ForEach(shelves, id: \.name) { shelf in
+            ForEach(shelves) { shelf in
                 Text(shelf.name).font(.title3.weight(.bold)).foregroundStyle(theme.text)
                     .padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 10)
                     .accessibilityAddTraits(.isHeader)
@@ -449,11 +450,11 @@ struct ArtistShelves: View {
 
     private func load() async {
         loading = true
-        var found: [(String, [MusicItem])] = []
+        var found: [Shelf] = []
         for (name, group) in Self.groups {
-            if let items = try? await api.artistAlbums(id: artistId, groups: group), !items.isEmpty { found.append((name, items)) }
+            if let items = try? await api.artistAlbums(id: artistId, groups: group), !items.isEmpty { found.append(Shelf(name: name, items: items)) }
         }
-        shelves = found.map { (name: $0.0, items: $0.1) }
+        shelves = found
         loading = false
     }
 }
