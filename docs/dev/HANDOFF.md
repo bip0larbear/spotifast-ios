@@ -440,6 +440,13 @@ before calling a UI change done.
 9. Later: themes with special layouts (Media Player, click-wheel), artist top songs, stats, device control, Spotify Connect,
    playlist song removal, offline favourites, PC speed sync (only if the owner says).
 
+## Order of runs: app build first, tests after (22 Dec)
+
+Pushing main and screens together lets the eight test shards take every
+free Mac; the app build then waits and GitHub drops it after 15 minutes
+(it happened twice on 22 Dec). Push main, wait for the Build run to
+finish, then `git push -f origin main:screens`.
+
 ## Saving songs (owner, 22 Dec)
 
 The like button works as Spotify's (owner corrected, 22 Dec): every tap
