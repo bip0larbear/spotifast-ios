@@ -157,7 +157,9 @@ final class ScrollFromButtonTests: XCTestCase {
         let grabber = all.first { $0.elementType == .button && $0.label == "Sheet Grabber" }?.frame
         let top = max(screenFrame.minY + 120, (grabber?.maxY ?? 0) + 80)
         let bottom = (mini.isNull ? screenFrame.maxY - 100 : mini.minY - 20)
-        let buttons = all.filter {
+        // Only names used once: a drag is followed by finding the button again.
+        let counts = Dictionary(all.filter { $0.elementType == .button }.map { (key($0), 1) }, uniquingKeysWith: +)
+        let buttons = all.filter { counts[key($0), default: 0] == 1 &&
             $0.elementType == .button && !key($0).isEmpty && $0.label != "Sheet Grabber"
                 && !$0.identifier.hasPrefix("tab-") && $0.identifier != "miniPlayer" && !$0.frame.isEmpty
                 && !$0.frame.intersects(mini)
@@ -165,7 +167,12 @@ final class ScrollFromButtonTests: XCTestCase {
         func inMiddle(_ f: CGRect) -> Bool { f.midY > top && f.midY < bottom && f.midX > 40 && f.midX < screenFrame.maxX - 40 }
 
         // Up and down: drag up from a button in the middle of the page.
-        if let b = buttons.first(where: { inMiddle($0.frame) && $0.frame.height < 200 }) {
+        // A page that fits the screen (common on iPad) has nothing to scroll.
+        let runsPast = all.contains { !$0.frame.isEmpty && $0.frame.minY > screenFrame.maxY - 5 && $0.frame.minY < screenFrame.maxY * 4
+            && !$0.frame.intersects(mini) && !$0.identifier.hasPrefix("tab-") && $0.elementType != .window }
+        if !runsPast {
+            print("Scroll from a button \(screen): the page fits the screen, nothing to scroll")
+        } else if let b = buttons.first(where: { inMiddle($0.frame) && $0.frame.height < 200 }) {
             let name = key(b), before = b.frame
             drag(from: CGPoint(x: before.midX, y: before.midY), by: CGVector(dx: 0, dy: -220))
             let after = frame(of: name)
@@ -187,6 +194,9 @@ final class ScrollFromButtonTests: XCTestCase {
             && $0.frame.width > screenFrame.width * 0.8 && inMiddle($0.frame) }
         for row in rows {
             let inside = buttons.filter { row.frame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+            // A sideways row holds its buttons on one line; anything else isn't one.
+            guard let lowest = inside.map({ $0.frame.minY }).min(), let highest = inside.map({ $0.frame.minY }).max(),
+                  highest - lowest < 60 else { continue }
             // Only rows that run past the edge can scroll.
             guard let last = inside.map({ $0.frame.maxX }).max(), last > screenFrame.maxX + 10,
                   let b = inside.first(where: { $0.frame.midX > 40 && $0.frame.midX < screenFrame.maxX - 60 }) else { continue }

@@ -91,6 +91,9 @@ struct Cover: View {
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .clipShape(RoundedRectangle(cornerRadius: radius ?? theme.tileRadius, style: .continuous))
+        // Pictures only: the title and artist next to it say what it is. (The
+        // placeholder note read as "Song" on every row.)
+        .accessibilityHidden(true)
     }
 
     /// A few fixed sizes, so a picture shown at nearly the same size is reused.
