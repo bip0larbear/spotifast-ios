@@ -2335,6 +2335,7 @@ dependencies = [
  "librespot-core",
  "librespot-metadata",
  "librespot-playback",
+ "librespot-protocol",
  "log",
  "reqwest",
  "ringbuf",

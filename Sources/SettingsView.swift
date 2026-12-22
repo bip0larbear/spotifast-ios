@@ -12,6 +12,7 @@ struct SettingsView: View {
     @AppStorage("theme") private var themeId = Theme.midnight.id
     @AppStorage(HelloLog.countKey) private var count = 0
     @AppStorage(HelloLog.lastKey) private var last = 0.0
+    @State private var canvas = ""
     @State private var reach = ""
     @State private var showThemes = false
     @State private var showEqualizer = false
@@ -102,6 +103,12 @@ struct SettingsView: View {
                         Task { reach = await reachSpotify() }
                     }
                     if !reach.isEmpty { Text(Redact.text(reach)) }
+                    Button("Test Canvas for the song playing") {
+                        canvas = "Checking…"
+                        Task { canvas = await model.canvasCheck() }
+                    }
+                    .accessibilityIdentifier("canvasTest")
+                    if !canvas.isEmpty { Text(canvas).accessibilityIdentifier("canvasResult") }
                 }
                 Section("Developer: reliability") {
                     LabeledContent("Last songs took to start", value: model.startTimes.isEmpty ? "None yet" :
