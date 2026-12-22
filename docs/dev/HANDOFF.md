@@ -883,3 +883,29 @@ devices, the other device's queue). The crash that day has no known cause:
 `CrashNotes` (MetricKit) now records why iOS closed the app, in Settings >
 Developer: reliability. Covers in memory go on a memory warning.
 Tests: `TrackLoadsTests`, `LikedCacheTests`, `testAStuckListOffersTryAgain`.
+
+
+## Spotify's limits: one budget (owner, 22 Dec: shut out for 20,000 s)
+
+Spotify's "Quotas & Rate Limits" page: the count is per developer account
+(all its apps, so the PC app with the same client ID counts too), not per
+Spotify account. A burst gives a 429 for seconds; a used-up quota
+(`QUOTA_EXCEEDED`) covers one group of endpoints and can last hours; asking
+for several items by ID may count each one. Playback is a separate connection.
+
+Heavy users found in the history: every page of Liked Songs at every opening
+(c07ee6c, 20 Dec), a check for every song row shown (51c2544, 22 Dec 05:19),
+`/me/player` every 4 s while paused here (6fd4f6f, 22 Dec 07:17), and repeated
+heart checks (9879e9d, 22 Dec 08:54). Which one used up the quota isn't known.
+
+Rules now, for any new code:
+- Every Web API call goes through `SpotifyAPI.send`, which asks `RequestGate`:
+  15 per 30 s and 240 an hour, of which 5 and 30 in the background. A 429 is
+  kept across launches and nothing is sent to that group until it's over.
+- `LimitError` is never a reason to try another endpoint.
+- Hearts and ticks read the Liked Songs list on the phone, no request.
+- Lists load again only when 2 min (Liked Songs), 10 min (playlists) or
+  30 min (the library) old, and only the first page when nothing changed;
+  pulling down loads everything. Artists, albums and songs are kept an hour.
+- The other device is looked at when its song ends or every 2 min.
+Tests: `RequestGateTests`, `TrackLoadsTests`, `LikedCacheTests`.

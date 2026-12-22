@@ -22,8 +22,19 @@ final class Library: ObservableObject {
 
     static weak var current: Library?
 
-    init() { Self.current = self }
+    init() {
+        Self.current = self
+        // Last time's playlists show at once, also with no signal.
+        guard !Demo.on, let data = try? Data(contentsOf: Self.file), let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
+        playlists = saved.playlists; recent = saved.recent
+        userName = saved.userName; userId = saved.userId
+        loadedFor = saved.at
+    }
     private var loadedFor: Date?
+
+    private struct Saved: Codable { var playlists: [MusicItem]; var recent: [Track]; var userName, userId: String; var at: Date }
+    /// Beside the song lists, so Disconnect removes it too.
+    private static var file: URL { TrackStore.shared.folder.appendingPathComponent("library.json") }
 
     func load(api: SpotifyAPI, force: Bool = false) async {
         if Demo.on {
@@ -35,9 +46,10 @@ final class Library: ObservableObject {
         guard api.auth.connected else {
             playlists = []
             recent = []
+            loadedFor = nil
             return
         }
-        if !force, let at = loadedFor, Date().timeIntervalSince(at) < 120 { return }
+        if !force, let at = loadedFor, !playlists.isEmpty, Date().timeIntervalSince(at) < 1800 { return }
         loading = true
         defer { loading = false }
         do {
@@ -48,6 +60,8 @@ final class Library: ObservableObject {
             if userId.isEmpty, let me = try? await api.meWithId() { userName = me.name; userId = me.id }
             error = nil
             loadedFor = Date()
+            let saved = Saved(playlists: playlists, recent: recent, userName: userName, userId: userId, at: Date())
+            if let data = try? JSONEncoder().encode(saved) { try? data.write(to: Self.file, options: .atomic) }
         } catch {
             self.error = error.localizedDescription
         }

@@ -2,12 +2,10 @@ import SwiftUI
 
 /// Which songs are in Liked Songs: the one answer every heart and tick reads
 /// (song rows, Now Playing, the mini player, menus, Save in), so they can't
-/// disagree. Views ask as they appear; the asks are gathered for a moment
-/// and checked 40 at a time, so a long list costs a few requests, not one
-/// per song. Saving or unsaving anywhere updates it at once.
-///
-/// The Liked Songs list itself wins over a single check: a song in the list
-/// shows saved even while Spotify can't be reached.
+/// disagree. It's the Liked Songs list on the phone that answers, with no
+/// request and no signal needed; saving or unsaving anywhere updates it at
+/// once. Only before that list has ever loaded is Spotify asked about the
+/// song playing.
 @MainActor
 final class LikedCache: ObservableObject {
     static let shared = LikedCache(readSavedList: true)
@@ -25,7 +23,10 @@ final class LikedCache: ObservableObject {
     private var asking: Set<String> = []
     private var flush: Task<Void, Never>?
     private var failures = 0
-    private var askedForList = false
+    /// Every liked song is known (loaded, or saved on the phone), so a song
+    /// not in it isn't liked: no heart needs a request.
+    private var hasWhole = false
+    private var listAskedAt = Date.distantPast
     /// Songs whose check didn't settle it (Spotify disagrees with the list,
     /// or couldn't be reached), and when to ask again. Without this every
     /// redraw of a heart asked again, enough for Spotify to refuse the app.
@@ -40,23 +41,19 @@ final class LikedCache: ObservableObject {
     }
     var loadList: @MainActor () -> Void = {
         guard let api = SpotifyAPI.current else { return }
-        TrackLoads.shared.load(.liked, api: api)
+        TrackLoads.shared.load(.liked, api: api, maxAge: 1800)
     }
     /// The waits before asking again after a failed check, in seconds.
     var retryWaits: [Double] = [2, 6, 20, 60]
 
     init(readSavedList: Bool = false) {
-        // Save in, the swipe, Undo: whatever changed a song, look again.
-        NotificationCenter.default.addObserver(forName: .savedPlacesChanged, object: nil, queue: .main) { [weak self] note in
-            guard let uri = note.object as? String else { return }
-            Task { @MainActor [weak self] in self?.refresh(uri) }
-        }
         guard readSavedList, !Demo.on else { return }
         let key = TrackLoads.key(.liked)
         Task { [weak self] in
             // Off the main thread: a big library is a big file.
-            let saved = await Task.detached { TrackStore.shared.read(key)?.map(\.uri) ?? [] }.value
-            guard let self, !self.listIsFresh, self.listed.isEmpty else { return }
+            let saved = await Task.detached { TrackStore.shared.read(key)?.map(\.uri) }.value
+            guard let self, !self.listIsFresh, self.listed.isEmpty, let saved else { return }
+            self.hasWhole = true
             self.listed = Set(saved).filter { self.changed[$0] == nil }
         }
     }
@@ -64,13 +61,27 @@ final class LikedCache: ObservableObject {
     /// Whether the song is saved; nil until known (and starts finding out).
     /// `fromLiked`: it's playing from Liked Songs, so it's saved unless it
     /// was unsaved since.
-    func isLiked(_ uri: String, fromLiked: Bool = false) -> Bool? {
+    /// `ask`: worth a request of its own while the list isn't here yet (the
+    /// song playing or a menu, not every row that scrolls by).
+    func isLiked(_ uri: String, fromLiked: Bool = false, ask: Bool = true) -> Bool? {
         if let known = liked[uri] { return known }
-        want(uri)
+        needList()
         // Once the whole list is here, it decides.
         let vouch = fromLiked && !listIsFresh
         if vouch { vouched.insert(uri) }
-        return listed.contains(uri) || vouch ? true : nil
+        if listed.contains(uri) { return true }
+        if hasWhole { return vouch }
+        if ask || Demo.on { want(uri) }
+        return vouch ? true : nil
+    }
+
+    /// Has the list looked at again, at most every half hour (one request
+    /// when nothing changed).
+    private func needList() {
+        guard !Demo.on, Date().timeIntervalSince(listAskedAt) > 1800 else { return }
+        listAskedAt = Date()
+        // Not while a view is being drawn.
+        Task { [weak self] in self?.loadList() }
     }
 
     /// The same, waiting for the answer when it isn't known yet.
@@ -103,31 +114,23 @@ final class LikedCache: ObservableObject {
         if !new.isEmpty { liked.merge(new.map { ($0, true) }) { $1 } }
         if complete {
             listIsFresh = true
+            hasWhole = !Demo.on
             vouched = []
             rest = [:]
             let all = Set(uris)
             let gone = listed.filter { !all.contains($0) && (changed[$0] ?? .distantPast) < started }
             listed = listed.subtracting(gone).union(current)
-            for uri in gone { liked[uri] = nil }
+            for uri in gone { liked[uri] = false }
         } else if !listed.isSuperset(of: current) {
             listed.formUnion(current)
         }
-    }
-
-    /// Asks again about one song (after Save in changes it).
-    func refresh(_ uri: String) {
-        // Keeps showing what it knew while it asks again (no flicker).
-        rest[uri] = nil
-        guard uri.hasPrefix("spotify:track:"), !asking.contains(uri) else { return }
-        waiting.insert(uri)
-        checkSoon()
     }
 
     /// Forgets everything, e.g. after signing out.
     func reset() {
         flush?.cancel(); flush = nil
         liked = [:]; listed = []; changed = [:]; vouched = []; waiting = []; asking = []; rest = [:]
-        failures = 0; listIsFresh = false; askedForList = false
+        failures = 0; listIsFresh = false; hasWhole = false; listAskedAt = .distantPast
     }
 
     private func checkSoon(after seconds: Double = 0.15) {
@@ -169,9 +172,8 @@ final class LikedCache: ObservableObject {
 
     private func learn(_ uri: String, _ value: Bool) {
         if !value, listed.contains(uri) || vouched.contains(uri) {
-            // The saved list says otherwise: load the list once and go by it.
+            // The list decides, once it's here.
             rest[uri] = Date().addingTimeInterval(restTime)
-            if !listIsFresh, !askedForList { askedForList = true; loadList() }
             return
         }
         if liked[uri] != value { liked[uri] = value }
@@ -197,7 +199,7 @@ struct SavedMark: View {
 
     private var saved: Bool {
         if inLiked { return cache.liked[track.uri] ?? true }
-        return cache.isLiked(track.uri) == true
+        return cache.isLiked(track.uri, ask: false) == true
     }
 
     var body: some View {

@@ -108,6 +108,7 @@ struct ItemView: View {
             // Room for the mini player and tab bar, so the last row can scroll clear of them.
             BarSpacer()
         }
+        .modifier(PullToReload(on: shared) { await load(again: true) })
         .background(theme.background)
         .coordinateSpace(name: "page")
         // The artist's picture runs up under the bar, as in Spotify.
@@ -486,6 +487,15 @@ private struct FindInList: ViewModifier {
     func body(content: Content) -> some View {
         if on { content.searchable(text: $text, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Find in playlist") }
         else { content }
+    }
+}
+
+/// Pulling a playlist or Liked Songs down loads all of it again.
+private struct PullToReload: ViewModifier {
+    let on: Bool
+    let reload: () async -> Void
+    func body(content: Content) -> some View {
+        if on { content.refreshable { await reload() } } else { content }
     }
 }
 

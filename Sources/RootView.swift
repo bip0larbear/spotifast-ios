@@ -96,7 +96,7 @@ struct RootView: View {
                 Button(artist.name) { model.artistChoice = nil; model.openItem = artist.item }
             }
         }
-        .task(id: auth.connected) { await library.load(api: api, force: true) }
+        .task(id: auth.connected) { await library.load(api: api) }
     }
 }
 

@@ -17,29 +17,47 @@ final class SpotifyAPI: ObservableObject {
         Json.parse(try await send("GET", path, background: background))
     }
 
-    /// One call to api.spotify.com; throws with Spotify's own reason.
-    /// "Slow down" (429) waits when Spotify asks for a few seconds (it did
-    /// nothing, so any request may repeat) and says so when it asks for more;
-    /// a dropped read is tried again. Always answers within about 45 s.
-    /// `background`: a check nobody is waiting for, like a heart's. It keeps
-    /// quiet while Spotify wants fewer requests, leaving them to your taps.
+    /// One call to api.spotify.com; throws with Spotify's own reason. Every
+    /// request goes through the `RequestGate` budget. A short "slow down"
+    /// (429) is waited out (it did nothing, so any request may repeat); a
+    /// longer one throws `LimitError` and nothing more is sent until it's
+    /// over. A dropped read is tried again.
+    /// `background`: a check nobody is waiting for, like a heart's.
     @discardableResult
     private func send(_ method: String, _ path: String, body: [String: Any]? = nil, background: Bool = false) async throws -> Data {
-        let started = Date()
-        if background, let until = quietUntil, until > started { throw WebError.failed(Self.slowDown(until.timeIntervalSince(started))) }
+        let area = RequestGate.area(path)
+        let keeps = method == "GET" && ["artists", "albums", "tracks", "users"].contains(area)
+        if keeps, let hit = kept[path], hit.until > Date() { return hit.data }
+        var started: Date?
         var attempt = 0
         while true {
+            switch gate.ask(area: area, background: background, now: Date()) {
+            case .no(let until): throw LimitError(until: until)
+            case .wait(let seconds):
+                try await Task.sleep(nanoseconds: UInt64((seconds + 0.05) * 1_000_000_000))
+                continue
+            case .go: gate.save()
+            }
             attempt += 1
+            let first = started ?? Date()
+            started = first
             do {
-                return try await sendOnce(method, path, body: body)
-            } catch let limit as RetryAfter {
-                quietUntil = max(quietUntil ?? .distantPast, Date().addingTimeInterval(max(1, limit.seconds)))
-                guard !background, let wait = Self.retryWait(asked: limit.seconds, attempt: attempt, spent: Date().timeIntervalSince(started)) else {
-                    throw WebError.failed(Self.slowDown(limit.seconds))
+                let data = try await sendOnce(method, path, body: body)
+                if keeps {
+                    if kept.count > 200 { kept = [:] }
+                    kept[path] = (data, Date().addingTimeInterval(3600))
                 }
-                try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
-            } catch let error as URLError where attempt < 3 && method == "GET" && Self.transient(error)
-                && Date().timeIntervalSince(started) < Self.patience {
+                return data
+            } catch let limit as RetryAfter {
+                gate.refused(area: area, quota: limit.quota, seconds: limit.seconds, now: Date())
+                gate.save()
+                guard !background, !limit.quota,
+                      let wait = Self.retryWait(asked: limit.seconds, attempt: attempt, spent: Date().timeIntervalSince(first)) else {
+                    throw LimitError(until: Date().addingTimeInterval(max(1, limit.seconds)))
+                }
+                try await Task.sleep(nanoseconds: UInt64((wait + 0.1) * 1_000_000_000))
+            } catch let error as URLError where attempt < 3 && !background && method == "GET" && Self.transient(error)
+                && Date().timeIntervalSince(first) < Self.patience {
                 // Only reads: a repeated add could add a song twice.
                 try await Task.sleep(nanoseconds: UInt64(attempt) * 700_000_000)
             } catch let error as URLError {
@@ -48,25 +66,19 @@ final class SpotifyAPI: ObservableObject {
         }
     }
 
-    private struct RetryAfter: Error { let seconds: Double }
+    private struct RetryAfter: Error { let seconds: Double; let quota: Bool }
 
-    /// Until when Spotify asked for fewer requests.
-    private var quietUntil: Date?
+    private var gate = RequestGate.load()
+    /// Artists, albums and songs looked up in the last hour: they don't change.
+    private var kept: [String: (data: Data, until: Date)] = [:]
     /// No new try after this many seconds: better an answer than a spinner.
     nonisolated static let patience: TimeInterval = 25
 
-    /// How long to wait before trying again after "slow down", or nil to give
-    /// up and say so: trying early only makes Spotify wait longer.
+    /// How long to wait before trying again after a short "slow down", or nil
+    /// to give up and say so.
     nonisolated static func retryWait(asked: Double, attempt: Int, spent: TimeInterval) -> Double? {
         let wait = max(1, asked)
         return attempt < 4 && wait <= 10 && spent + wait <= patience ? wait : nil
-    }
-
-    nonisolated static func slowDown(_ seconds: Double) -> String {
-        let wait = max(1, Int(seconds.rounded(.up)))
-        let minutes = (wait + 59) / 60
-        let text = wait < 90 ? "\(wait) second\(wait == 1 ? "" : "s")" : minutes < 90 ? "\(minutes) minutes" : "\((minutes + 59) / 60) hours"
-        return "Spotify is getting too many requests. Try again in \(text)."
     }
 
     /// A request may take 40 s in all, however slowly it trickles in.
@@ -108,7 +120,8 @@ final class SpotifyAPI: ObservableObject {
             let json = Json.parse(data)
             if status == 429 {
                 let wait = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? 2
-                throw RetryAfter(seconds: wait)
+                let quota = (json["error"] as? Json.Dict)?["reason"] as? String == "QUOTA_EXCEEDED"
+                throw RetryAfter(seconds: wait, quota: quota)
             }
             if status == 401 { throw WebError.failed("Spotify signed the library out. Connect it again in Settings.") }
             let why = (json["error"] as? Json.Dict)?["message"] as? String ?? ""
@@ -223,26 +236,14 @@ extension SpotifyAPI {
 
     private func spotifyId(_ uri: String) -> String { uri.split(separator: ":").last.map(String.init) ?? uri }
 
-    /// When a song was added to Liked Songs (newest first, up to `pages` × 50 songs
-    /// deep), so an undo can put it back in its place instead of at the top.
-    func likedDate(_ uri: String, pages: Int = 30) async -> String? {
-        var path: String? = "/me/tracks?limit=50"
-        var left = pages
-        while let current = path, left > 0 {
-            guard let page = try? await get(current) else { return nil }
-            for item in Json.dicts(page["items"]) {
-                if let track = item["track"] as? Json.Dict, track["uri"] as? String == uri {
-                    return item["added_at"] as? String
-                }
-            }
-            left -= 1
-            if let next = page["next"] as? String, let url = URL(string: next) {
-                path = url.path.replacingOccurrences(of: "/v1", with: "") + (url.query.map { "?\($0)" } ?? "")
-            } else {
-                path = nil
-            }
-        }
-        return nil
+    /// When a song was added to Liked Songs, so an undo can put it back in its
+    /// place instead of at the top. One request: the list on the phone says
+    /// where it is.
+    func likedDate(_ uri: String) async -> String? {
+        guard let at = TrackLoads.shared.known(.liked)?.firstIndex(where: { $0.uri == uri }),
+              let page = try? await get("/me/tracks?limit=50&offset=\(max(0, at - 25))") else { return nil }
+        let entry = Json.dicts(page["items"]).first { ($0["track"] as? Json.Dict)?["uri"] as? String == uri }
+        return entry?["added_at"] as? String
     }
 
     /// Likes a song again with its original date, so it goes back where it was.
@@ -250,6 +251,7 @@ extension SpotifyAPI {
         guard let addedAt else { return try await setLiked(uri, true) }
         try await send("PUT", "/me/tracks", body: ["timestamped_ids": [["id": spotifyId(uri), "added_at": addedAt]]])
         LikedCache.shared.set(uri, true)
+        TrackLoads.shared.changed(.liked)
     }
 
     func setLiked(_ uri: String, _ liked: Bool) async throws {
@@ -257,10 +259,11 @@ extension SpotifyAPI {
         let method = liked ? "PUT" : "DELETE"
         do {
             try await send(method, "/me/library?uris=\(encoded(uri))")
-        } catch {
+        } catch let error where !(error is LimitError) {
             try await send(method, "/me/tracks?ids=\(spotifyId(uri))")
         }
         LikedCache.shared.set(uri, liked)
+        if liked { TrackLoads.shared.changed(.liked) } else { TrackLoads.shared.remove(uri, from: .liked) }
     }
 
     /// Which of up to 40 songs are in Liked Songs, in one request. The 2026
@@ -276,9 +279,10 @@ extension SpotifyAPI {
         }
         let joined = uris.map(encoded).joined(separator: ",")
         var list: [Bool]?
-        if let data = try? await send("GET", "/me/library/contains?uris=\(joined)", background: true) {
+        do {
+            let data = try await send("GET", "/me/library/contains?uris=\(joined)", background: true)
             list = (try? JSONSerialization.jsonObject(with: data)) as? [Bool]
-        }
+        } catch is WebError {}
         if list?.count != uris.count {
             let data = try await send("GET", "/me/tracks/contains?ids=\(uris.map(spotifyId).joined(separator: ","))", background: true)
             list = (try? JSONSerialization.jsonObject(with: data)) as? [Bool]
@@ -291,9 +295,10 @@ extension SpotifyAPI {
         if Demo.on { Demo.store(uri, in: playlistId, false); return }
         do {
             try await send("DELETE", "/playlists/\(playlistId)/items", body: ["items": [["uri": uri]]])
-        } catch {
+        } catch let error where !(error is LimitError) {
             try await send("DELETE", "/playlists/\(playlistId)/tracks", body: ["tracks": [["uri": uri]]])
         }
+        TrackLoads.shared.changed(playlist: playlistId)
     }
 
     /// A new private playlist of your own.
@@ -310,9 +315,10 @@ extension SpotifyAPI {
         if Demo.on { Demo.store(uri, in: playlistId, true); return }
         do {
             try await send("POST", "/playlists/\(playlistId)/items", body: ["uris": [uri]])
-        } catch {
+        } catch let error where !(error is LimitError) {
             try await send("POST", "/playlists/\(playlistId)/tracks", body: ["uris": [uri]])
         }
+        TrackLoads.shared.changed(playlist: playlistId)
     }
 }
 
@@ -347,9 +353,10 @@ extension SpotifyAPI {
 
 extension SpotifyAPI {
     /// An artist's releases. `groups` is Spotify's include_groups, such as "album" or "single,compilation".
+    /// The newest 30 albums and singles, 10 of the others (Spotify gives 10 a request).
     func artistAlbums(id: String, groups: String) async throws -> [MusicItem] {
         if Demo.on { return Demo.albums }
-        return try await pages("/artists/\(id)/albums?include_groups=\(groups)&limit=10", pages: 10).compactMap(Json.album)
+        return try await pages("/artists/\(id)/albums?include_groups=\(groups)&limit=10", pages: groups.contains("_") || groups.contains("compilation") ? 1 : 3).compactMap(Json.album)
     }
 }
 
@@ -384,7 +391,7 @@ extension SpotifyAPI {
                     }
                     var offset = size
                     while offset < total {
-                        let batch = Array(stride(from: offset, to: min(total, offset + size * 4), by: size))
+                        let batch = Array(stride(from: offset, to: min(total, offset + size * 2), by: size))
                         var results: [Int: [Track]] = [:]
                         try await withThrowingTaskGroup(of: (Int, [Track]).self) { group in
                             for start in batch {
@@ -396,7 +403,7 @@ extension SpotifyAPI {
                             for try await (start, tracks) in group { results[start] = tracks }
                         }
                         for start in batch { continuation.yield(results[start] ?? []) }
-                        offset += size * 4
+                        offset += size * 2
                     }
                     continuation.finish()
                 } catch {
@@ -453,8 +460,10 @@ extension SpotifyAPI {
     /// Whether an album or playlist is in your library, or an artist followed.
     func isSaved(_ item: MusicItem) async -> Bool? {
         if Demo.on { return Demo.saved["items", default: []].contains(item.id) }
-        if let data = try? await send("GET", "/me/library/contains?uris=\(encoded(libraryUri(item)))"),
-           let list = try? JSONSerialization.jsonObject(with: data) as? [Bool], let first = list.first { return first }
+        do {
+            let data = try await send("GET", "/me/library/contains?uris=\(encoded(libraryUri(item)))")
+            if let list = try? JSONSerialization.jsonObject(with: data) as? [Bool], let first = list.first { return first }
+        } catch { if error is LimitError { return nil } }
         let path: String
         switch item.kind {
         case .album: path = "/me/albums/contains?ids=\(item.id)"
@@ -471,7 +480,7 @@ extension SpotifyAPI {
         let method = on ? "PUT" : "DELETE"
         do {
             try await send(method, "/me/library?uris=\(encoded(libraryUri(item)))")
-        } catch {
+        } catch let error where !(error is LimitError) {
             switch item.kind {
             case .album: try await send(method, "/me/albums?ids=\(item.id)")
             case .artist: try await send(method, "/me/following?type=artist&ids=\(item.id)")
@@ -563,6 +572,8 @@ extension SpotifyAPI {
 
     /// The songs around a song another device was playing.
     func contextTracks(_ item: MusicItem) async throws -> [Track] {
+        // The list on the phone, when there is one: no request at all.
+        if let known = TrackLoads.shared.known(item) { return known }
         switch item.kind {
         case .album: return try await albumTracks(item)
         case .playlist: return try await playlistTracks(id: item.id)

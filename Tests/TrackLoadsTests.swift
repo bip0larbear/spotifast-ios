@@ -90,10 +90,21 @@ import XCTest
         await wait(loads)
         XCTAssertEqual(asked, 1)
         XCTAssertEqual(loads.lists[key]?.count, 500)
-        // One more liked on another device: everything loads.
-        loads.load(liked, pages: pages(songs(1000..<1001) + songs(0..<500)))
+        // One more liked on another device: still one page.
+        asked = 0
+        loads.load(liked, pages: pages(songs(1000..<1001) + songs(0..<500), count: { asked += 1 }))
         await wait(loads)
-        XCTAssertEqual(loads.lists[key]?.count, 501)
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(loads.lists[key]?.map(\.uri), (songs(1000..<1001) + songs(0..<500)).map(\.uri))
+        // One unliked somewhere deep: every page is needed.
+        loads.load(liked, pages: pages(songs(1000..<1001) + songs(0..<400) + songs(401..<500)))
+        await wait(loads)
+        XCTAssertEqual(loads.lists[key]?.count, 500)
+        // Just loaded: opening the page again asks nothing.
+        asked = 0
+        loads.load(liked, maxAge: 120, pages: pages(songs(0..<10), count: { asked += 1 }))
+        XCTAssertFalse(loads.loading.contains(key))
+        XCTAssertEqual(asked, 0)
     }
 
     func testSlowDownWaitsShortlyOrSaysSo() {
@@ -101,8 +112,6 @@ import XCTest
         XCTAssertNil(SpotifyAPI.retryWait(asked: 3600, attempt: 1, spent: 0), "asking early makes Spotify wait longer")
         XCTAssertNil(SpotifyAPI.retryWait(asked: 9, attempt: 3, spent: 20), "nobody should watch a spinner that long")
         XCTAssertNil(SpotifyAPI.retryWait(asked: 1, attempt: 4, spent: 5))
-        XCTAssertEqual(SpotifyAPI.slowDown(20), "Spotify is getting too many requests. Try again in 20 seconds.")
-        XCTAssertEqual(SpotifyAPI.slowDown(600), "Spotify is getting too many requests. Try again in 10 minutes.")
     }
 
     func testClosedByIOSSaysWhy() {

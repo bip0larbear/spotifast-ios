@@ -85,7 +85,7 @@ struct SearchView: View {
             .onSubmit(of: .search) { Task { await run(save: true) } }
             .task(id: text) {
                 // Search as you type, after a short pause.
-                try? await Task.sleep(nanoseconds: 450_000_000)
+                try? await Task.sleep(nanoseconds: 700_000_000)
                 if !Task.isCancelled { await run() }
             }
             .hiddenWhenTabAway()

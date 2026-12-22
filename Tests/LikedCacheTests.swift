@@ -93,6 +93,18 @@ import XCTest
         XCTAssertEqual(asked, 3, "failed checks go on for as long as the song shows")
     }
 
+    /// With the whole list on the phone, scrolling thousands of songs past
+    /// asks Spotify nothing.
+    func testHeartsNeedNoRequestsOnceTheListIsHere() async {
+        var asked = 0
+        let cache = make { _ in asked += 1; return [:] }
+        cache.list([song], complete: true, started: Date())
+        XCTAssertEqual(cache.isLiked(song), true)
+        for n in 0..<500 { XCTAssertEqual(cache.isLiked("spotify:track:x\(n)"), false) }
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        XCTAssertEqual(asked, 0)
+    }
+
     func testSigningOutForgetsEverything() {
         let cache = make { _ in nil }
         cache.list([song], complete: true, started: Date())

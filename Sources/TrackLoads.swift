@@ -41,12 +41,14 @@ final class TrackLoads: ObservableObject {
 
     /// Shows the saved copy at once (if any), then loads a fresh one.
     /// `again`: Try again was tapped, so a load that is stuck is dropped.
-    func load(_ item: MusicItem, api: SpotifyAPI, again: Bool = false) {
+    /// `maxAge`: a list loaded from Spotify within this many seconds is
+    /// shown as it is, with no request.
+    func load(_ item: MusicItem, api: SpotifyAPI, again: Bool = false, maxAge: TimeInterval? = nil) {
         if Demo.on { loadDemo(item, again: again); return }
-        load(item, again: again) { api.trackPages($0, first: $1) }
+        load(item, again: again, maxAge: maxAge ?? (item.kind == .liked ? 120 : 600)) { api.trackPages($0, first: $1) }
     }
 
-    func load(_ item: MusicItem, again: Bool = false, pages: @escaping Pages) {
+    func load(_ item: MusicItem, again: Bool = false, maxAge: TimeInterval = 0, pages: @escaping Pages) {
         let key = Self.key(item)
         if again { tasks[key]?.cancel(); tasks[key] = nil }
         guard tasks[key] == nil else { return }
@@ -62,6 +64,7 @@ final class TrackLoads: ObservableObject {
                 lists[key] = store.read(key + Self.part)
             }
         }
+        if !again, whole.contains(key), let at = store.loadedAt(key), Date().timeIntervalSince(at) < maxAge { return }
         if whole.contains(key) { fromCache.insert(key) } else { fromCache.remove(key) }
         loading.insert(key)
         let started = Date()
@@ -78,12 +81,18 @@ final class TrackLoads: ObservableObject {
                     guard let self, self.runs[key] == run else { return true }
                     self.lastFirstPage = Date().timeIntervalSince(started)
                     total = count
-                    // Liked Songs is newest first: the same top and the same
-                    // number of songs means nothing changed, so the other
-                    // pages (dozens, in a big library) needn't load again.
-                    unchanged = item.kind == .liked && self.whole.contains(key)
-                        && Self.same(page, total: count, saved: self.lists[key] ?? [], savedTotal: self.store.total(key))
-                    return !unchanged
+                    // The same songs on top and the same number of them:
+                    // the other pages (dozens, in a big library) needn't
+                    // load again. Pulling the page down loads them all.
+                    guard !again, self.whole.contains(key), let saved = self.lists[key],
+                          let now = Self.merged(page, total: count, saved: saved, savedTotal: self.store.total(key),
+                                                newestFirst: item.kind == .liked) else { return true }
+                    unchanged = true
+                    if now.count != saved.count {
+                        self.lists[key] = now
+                        self.store.write(key, now, total: count)
+                    }
+                    return false
                 }
                 for try await page in stream {
                     guard let self, self.runs[key] == run else { return }
@@ -117,6 +126,7 @@ final class TrackLoads: ObservableObject {
                     self.store.remove(key + Self.part)
                 }
                 self.whole.insert(key)
+                self.store.loaded(key, at: started)
                 if item.kind == .liked { LikedCache.shared.list((self.lists[key] ?? []).map(\.uri), complete: true, started: started) }
             }
             self.fromCache.remove(key)
@@ -128,11 +138,27 @@ final class TrackLoads: ObservableObject {
 
     private static let part = ".part"
 
-    /// Whether Liked Songs still is what was saved, going by its first page.
-    nonisolated static func same(_ first: [Track], total: Int?, saved: [Track], savedTotal: Int?) -> Bool {
-        guard let total, total == savedTotal, !first.isEmpty, saved.count >= first.count else { return false }
-        return first.map(\.uri) == saved.prefix(first.count).map(\.uri)
+    /// The whole list as it is now, going by its first page alone: the saved
+    /// one, plus songs newly on top where the newest come first. Nil when
+    /// that can't be told and every page is needed.
+    nonisolated static func merged(_ first: [Track], total: Int?, saved: [Track], savedTotal: Int?, newestFirst: Bool) -> [Track]? {
+        guard let total, let savedTotal else { return nil }
+        let new = total - savedTotal
+        guard new >= 0, new == 0 || newestFirst, new < first.count else { return nil }
+        let rest = first.dropFirst(new).map(\.uri)
+        guard rest == saved.prefix(rest.count).map(\.uri) else { return nil }
+        return Array(first.prefix(new)) + saved
     }
+
+    /// Every song of a page, if the phone has them all.
+    func known(_ item: MusicItem) -> [Track]? {
+        let key = Self.key(item)
+        return whole.contains(key) ? lists[key] : store.read(key)
+    }
+
+    /// Changed from here: the next look asks Spotify, however recent the list.
+    func changed(_ item: MusicItem) { store.loaded(Self.key(item), at: nil) }
+    func changed(playlist id: String) { store.loaded("\(MusicItem.Kind.playlist.rawValue)-\(id)", at: nil) }
 
     /// The signal is back: pages that failed load again by themselves.
     func retryFailed() {
@@ -164,11 +190,11 @@ final class TrackLoads: ObservableObject {
     /// Takes a song off a page you changed (removed from a playlist or Liked Songs).
     func remove(_ uri: String, from item: MusicItem) {
         let key = Self.key(item)
-        guard var list = lists[key] else { return }
+        guard var list = lists[key] ?? known(item) else { return }
         let before = list.count
         list.removeAll { $0.uri == uri }
-        lists[key] = list
-        if whole.contains(key), !Demo.on { store.write(key, list, total: store.total(key).map { $0 - (before - list.count) }) }
+        if lists[key] != nil { lists[key] = list }
+        if whole.contains(key) || lists[key] == nil, !Demo.on { store.write(key, list, total: store.total(key).map { $0 - (before - list.count) }) }
     }
 
     /// Waits until the page has songs to play (the saved copy or the first page).
@@ -222,6 +248,11 @@ final class TrackStore: @unchecked Sendable {
 
     /// How many songs Spotify said the list has (some, like local files, can't show).
     func total(_ key: String) -> Int? { UserDefaults.standard.object(forKey: totalKey(key)) as? Int }
+
+    private func ageKey(_ key: String) -> String { "songsAt-\(folder.lastPathComponent)-\(key)" }
+    /// When the whole list last came from Spotify.
+    func loadedAt(_ key: String) -> Date? { UserDefaults.standard.object(forKey: ageKey(key)) as? Date }
+    func loaded(_ key: String, at date: Date?) { UserDefaults.standard.set(date, forKey: ageKey(key)) }
 
     func write(_ key: String, _ tracks: [Track], total: Int? = nil) {
         UserDefaults.standard.set(total, forKey: totalKey(key))

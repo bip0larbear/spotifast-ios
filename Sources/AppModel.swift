@@ -996,8 +996,14 @@ final class AppModel: ObservableObject {
 
     private var elsewhereWatch: Task<Void, Never>?
 
-    /// While another device plays and this phone doesn't, asks Spotify every
-    /// few seconds what's playing there, so the bar and Now Playing stay
+    /// When to look at the other device again: just after its song ends, or
+    /// every two minutes; every five while it's paused.
+    nonisolated static func watchWait(playing: Bool, leftMs: Double) -> Double {
+        playing ? min(120, max(20, leftMs / 1000 + 2)) : 300
+    }
+
+    /// While another device plays and this phone doesn't, asks Spotify now
+    /// and then what's playing there (Spotify Connect tells changes at once), so the bar and Now Playing stay
     /// right even when Spotify Connect's live updates don't come.
     func watchElsewhere() {
         guard elsewhereWatch == nil, !Demo.on else { return }
@@ -1008,7 +1014,9 @@ final class AppModel: ObservableObject {
                 guard let api = SpotifyAPI.current else { return }
                 let answer: RemotePlayback?
                 do { answer = try await api.remotePlayback(background: true); failures = 0 } catch {
-                    // No signal, or too many requests: ask less, then stop.
+                    // Told to wait: Spotify Connect's own updates go on.
+                    if error is LimitError { try? await Task.sleep(nanoseconds: 300_000_000_000); continue }
+                    // No signal: ask less, then stop.
                     failures += 1
                     if failures >= 5 { self.elsewhere = nil; return }
                     try? await Task.sleep(nanoseconds: 30_000_000_000)
@@ -1026,8 +1034,8 @@ final class AppModel: ObservableObject {
                     self.elsewhere = nil
                     return
                 }
-                // Paused there: nothing moves, so looking now and then is enough.
-                try? await Task.sleep(nanoseconds: answer?.playing == true ? 4_000_000_000 : 15_000_000_000)
+                let left = Double(answer?.track.durationMs ?? 0) - Double(answer?.progressMs ?? 0)
+                try? await Task.sleep(nanoseconds: UInt64(Self.watchWait(playing: answer?.playing == true, leftMs: left) * 1_000_000_000))
             }
         }
     }
