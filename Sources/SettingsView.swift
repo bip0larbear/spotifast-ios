@@ -115,6 +115,11 @@ struct SettingsView: View {
                         model.startTimes.suffix(5).map { String(format: "%.1f s", $0) }.joined(separator: ", "))
                     LabeledContent("Last playlist's first page", value: loads.lastFirstPage.map { String(format: "%.1f s", $0) } ?? "None yet")
                     LabeledContent("Music picked up after stalling", value: "\(model.rescues) times")
+                    LabeledContent("Gaps in the sound", value: model.gapLog.isEmpty ? "None" : "\(model.gapLog.count) recent")
+                        .accessibilityIdentifier("gapCount")
+                    ForEach(model.gapLog, id: \.self) { line in
+                        Text(line).font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
                 Section("Siri") {
                     Text("Start every request with “\(appName)”: “\(appName) next song”, “\(appName) pause”, “\(appName) like this song”, “\(appName) nightcore”, “\(appName) play <song>”. Siri answers without opening the app, even while driving.")

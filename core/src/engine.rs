@@ -90,6 +90,7 @@ impl Engine {
     /// `data_dir`: the app's own folder for the sign-in and the song cache.
     #[uniffi::constructor]
     pub fn new(data_dir: String, listener: Arc<dyn Listener>) -> Result<Arc<Self>, EngineError> {
+        fetch_ahead();
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
@@ -247,6 +248,11 @@ impl Engine {
     }
 
     /// Frames iOS has played since the last song change, seek or skip.
+    /// Times the sound ran dry mid-song and came back (not skips or seeks).
+    pub fn gaps(&self) -> u64 {
+        audio::gaps()
+    }
+
     pub fn played_frames(&self) -> u64 {
         audio::played_frames()
     }
@@ -622,4 +628,19 @@ mod canvas_tests {
         bytes.extend_from_slice(bad);
         assert_eq!(canvas_url(&bytes), None);
     }
+}
+
+
+/// Downloads songs further ahead than librespot's default (5 seconds), so a
+/// slow patch of signal (a lift, a train, switching Wi-Fi to cellular) is
+/// covered by what is already downloaded instead of becoming a gap. Must run
+/// before the first song opens; later calls are ignored.
+fn fetch_ahead() {
+    let params = librespot_audio::AudioFetchParams {
+        read_ahead_during_playback: std::time::Duration::from_secs(30),
+        maximum_assumed_ping_time: std::time::Duration::from_millis(3000),
+        prefetch_threshold_factor: 8.0,
+        ..librespot_audio::AudioFetchParams::default()
+    };
+    let _ = librespot_audio::AudioFetchParams::set(params);
 }

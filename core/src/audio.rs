@@ -19,8 +19,12 @@ use ringbuf::{HeapCons, HeapProd, HeapRb};
 /// Spotify's audio: stereo at 44.1 kHz.
 pub const RATE: u32 = 44_100;
 pub const CHANNELS: usize = 2;
-/// About two seconds of sound between the player and iOS.
-const RING_SAMPLES: usize = RATE as usize * CHANNELS * 2;
+/// Ten seconds of decoded sound between the player and iOS. It was two: a
+/// short hold-up (decoding at 2× speed, a slow download, the phone busy with
+/// the screen off) emptied it and the music stopped for a moment.
+const RING_SAMPLES: usize = RATE as usize * CHANNELS * 10;
+/// The fade at either side of a gap: 10 ms, so a gap is soft, not a click.
+const FADE_FRAMES: usize = 441;
 
 /// Counts flushes, so a write waiting for room drops old sound too.
 static FLUSHES: AtomicU64 = AtomicU64::new(0);
@@ -29,6 +33,14 @@ static STOP: AtomicBool = AtomicBool::new(false);
 /// Frames iOS has played since the last flush: the position of the sound
 /// actually heard, as opposed to the one decoded two seconds ahead.
 static PLAYED: AtomicU64 = AtomicU64::new(0);
+/// The ring ran dry mid-song (sound had played since the last flush).
+static STARVING: AtomicBool = AtomicBool::new(false);
+/// Times the sound ran dry and came back: gaps heard mid-song.
+static GAPS: AtomicU64 = AtomicU64::new(0);
+
+pub fn gaps() -> u64 {
+    GAPS.load(Ordering::Relaxed)
+}
 
 struct Ring {
     producer: Mutex<Option<HeapProd<f32>>>,
@@ -63,6 +75,7 @@ pub fn flush() {
         }
     }
     PLAYED.store(0, Ordering::Relaxed);
+    STARVING.store(false, Ordering::Relaxed);
 }
 
 /// Frames heard since the last flush.
@@ -164,8 +177,39 @@ pub unsafe extern "C" fn spotifast_render(out: *mut f32, frames: u32) -> u32 {
     let got = consumer.pop_slice(&mut out[..ready.min(wanted)]);
     out[got..].fill(0.0);
     let frames_got = (got / CHANNELS) as u32;
+    soften(out, got, wanted, PLAYED.load(Ordering::Relaxed) > 0);
     PLAYED.fetch_add(u64::from(frames_got), Ordering::Relaxed);
     frames_got
+}
+
+/// Fades out into a gap and back in after it, and counts the gap.
+fn soften(out: &mut [f32], got: usize, wanted: usize, had_sound: bool) {
+    let frames = got / CHANNELS;
+    if STARVING.load(Ordering::Relaxed) && frames > 0 {
+        // The sound is back: count the gap and ease in.
+        STARVING.store(false, Ordering::Relaxed);
+        GAPS.fetch_add(1, Ordering::Relaxed);
+        fade(out, frames, true);
+    }
+    if got < wanted && had_sound && !STARVING.load(Ordering::Relaxed) {
+        // Ran dry: ease out what there is instead of cutting off.
+        STARVING.store(true, Ordering::Relaxed);
+        fade(out, frames, false);
+    }
+}
+
+fn fade(out: &mut [f32], frames: usize, rising: bool) {
+    let n = frames.min(FADE_FRAMES);
+    if n == 0 {
+        return;
+    }
+    let start = if rising { 0 } else { frames - n };
+    for i in 0..n {
+        let level = if rising { i as f32 / n as f32 } else { 1.0 - (i + 1) as f32 / n as f32 };
+        let frame = start + i;
+        out[frame * CHANNELS] *= level;
+        out[frame * CHANNELS + 1] *= level;
+    }
 }
 
 /// Lets a waiting write give up, when the player stops.
@@ -181,6 +225,26 @@ mod tests {
         let mut out = vec![9.0f32; frames as usize * CHANNELS];
         unsafe { spotifast_render(out.as_mut_ptr(), frames) };
         out
+    }
+
+    /// A gap eases out and back in over 10 ms instead of a click.
+    #[test]
+    fn gaps_fade_out_and_back_in() {
+        let mut out = vec![1.0f32; 1000 * CHANNELS];
+        fade(&mut out, 1000, false);
+        assert_eq!(out[0], 1.0, "the sound before the fade is untouched");
+        assert_eq!(out[999 * CHANNELS], 0.0, "the last frame before the gap is silent");
+        let mut back = vec![1.0f32; 1000 * CHANNELS];
+        fade(&mut back, 1000, true);
+        assert_eq!(back[0], 0.0, "the sound comes back from silence");
+        assert!(back[220 * CHANNELS] > 0.4 && back[220 * CHANNELS] < 0.6, "halfway in at 5 ms");
+        assert_eq!(back[500 * CHANNELS], 1.0, "full after 10 ms");
+    }
+
+    /// The ring holds ten seconds, so a few seconds' hold-up doesn't empty it.
+    #[test]
+    fn the_ring_holds_ten_seconds() {
+        assert_eq!(RING_SAMPLES, RATE as usize * CHANNELS * 10);
     }
 
     /// A new song's start, decoded before iOS asks for sound again, is heard

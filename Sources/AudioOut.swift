@@ -65,7 +65,12 @@ final class AudioOut {
         center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in self?.restart() }
     }
 
+    /// When iOS last stopped and restarted the sound output (headphones
+    /// connecting or switching codec, a call), to name the cause of a gap.
+    private(set) var lastOutputChange: Date?
+
     private func restart() {
+        lastOutputChange = Date()
         guard wantRunning else { return }
         try? AVAudioSession.sharedInstance().setActive(true)
         if !engine.isRunning { try? engine.start() }

@@ -172,6 +172,10 @@ final class AppModel: ObservableObject {
     private var loadRescues = 0
     /// Times the watchdog had to pick the music up again, for Settings.
     @Published private(set) var rescues = 0
+    /// Short gaps heard mid-song, newest first, each with its likely cause.
+    @Published private(set) var gapLog: [String] = []
+    private var gapsSeen: UInt64 = 0
+    private var offlineSince: Date?
     /// When a song was asked for, and how long the last ones took to start.
     private var tapAt: Date?
     @Published private(set) var startTimes: [TimeInterval] = []
@@ -1414,7 +1418,11 @@ extension AppModel {
     /// tunnel): reconnect at once instead of waiting for the next retry.
     func watchNetwork() {
         network.pathUpdateHandler = { [weak self] path in
-            guard path.status == .satisfied else { return }
+            let up = path.status == .satisfied
+            Task { @MainActor in
+                if !up { self?.offlineSince = self?.offlineSince ?? Date() } else { self?.offlineSince = nil }
+            }
+            guard up else { return }
             Task { @MainActor in self?.reconnectIfDown() }
         }
         network.start(queue: DispatchQueue(label: "network"))
@@ -1428,6 +1436,7 @@ extension AppModel {
     /// iOS), or a song has been loading for 20. Pick it up where it was.
     func watchForStalls() {
         let now = Date()
+        noteGaps(now)
         let frames = engine?.playedFrames() ?? 0
         if frames != lastFrames {
             lastFrames = frames
@@ -1457,9 +1466,25 @@ extension AppModel {
         rescue()
     }
 
+    /// Counts gaps the engine heard and names the likely cause, for Settings.
+    private func noteGaps(_ now: Date) {
+        guard let gaps = engine?.gaps(), gaps != gapsSeen else { return }
+        let new = gaps > gapsSeen ? gaps - gapsSeen : 1
+        gapsSeen = gaps
+        let cause = GapCause.name(now: now, outputChanged: audio.lastOutputChange, offlineSince: offlineSince,
+                                  reconnecting: reconnecting)
+        log(gap: "\(new == 1 ? "Gap" : "\(new) gaps"): \(cause)", at: now)
+    }
+
+    private func log(gap text: String, at now: Date) {
+        gapLog.insert("\(now.formatted(date: .omitted, time: .shortened)) · \(text)", at: 0)
+        if gapLog.count > 8 { gapLog.removeLast(gapLog.count - 8) }
+    }
+
     private func rescue() {
         let link = currentUri
         guard !link.isEmpty else { return }
+        log(gap: loading ? "Picked up: the song wouldn't load" : "Picked up: no sound for 8 s", at: Date())
         lastRescue = Date()
         lastProgress = Date()
         rescues += 1
@@ -1571,6 +1596,15 @@ struct EndGuard {
 
     /// A song started playing (the next one, or the same one on repeat).
     mutating func started() { movedOnFrom = nil }
+}
+
+/// Why the sound ran dry for a moment, in plain words.
+enum GapCause {
+    static func name(now: Date, outputChanged: Date?, offlineSince: Date?, reconnecting: Bool) -> String {
+        if let changed = outputChanged, now.timeIntervalSince(changed) < 5 { return "headphones or audio output changed" }
+        if offlineSince != nil || reconnecting { return "lost the connection" }
+        return "the song downloaded too slowly"
+    }
 }
 
 enum StallWatch {

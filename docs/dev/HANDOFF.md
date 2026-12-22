@@ -535,6 +535,20 @@ the top of Themes; Auto follows the phone, checked each time the app comes
 back). A saved specific look ("ember-night", older choices, `-theme` in
 tests) stays that look. Custom and shared themes stay single tiles.
 
+## Short gaps mid-song (owner, 22 Dec)
+
+Owner: the music stops for about a second mid-song. Causes found: the ring
+between librespot and iOS held only 2 s of decoded sound, and librespot read
+only 5 s ahead in the download, so one slow patch of signal (or decoding at
+2× speed) emptied it. Now: ring 10 s (`RING_SAMPLES`), downloads read 30 s
+ahead with a higher prefetch threshold (`engine::fetch_ahead`, set before
+the first song; start-up read-ahead left at 1 s so songs start as fast).
+Any gap left fades out and back in over 10 ms (`audio::soften`). The engine
+counts gaps (`Engine.gaps()`); Settings > Developer lists recent ones with
+a likely cause (`GapCause`: headphones/output changed in the last 5 s,
+offline, else slow download). A Bluetooth codec switch stops AVAudioEngine
+and restarts it (`AudioOut.restart`); that gap can't be avoided, only named.
+
 ## Saved ticks on rows; modern album, artist, playlist pages (owner, 22 Dec)
 
 Every `TrackRow` shows `SavedMark` (tick on `menus == .sheet` themes, heart

@@ -73,3 +73,15 @@ final class LikedBatchTests: XCTestCase {
         XCTAssertEqual(chunks.flatMap { $0 }.count, 95, "a song was asked about twice")
     }
 }
+
+final class GapCauseTests: XCTestCase {
+    func testGapsAreNamedByTheirLikelyCause() {
+        let now = Date()
+        XCTAssertEqual(GapCause.name(now: now, outputChanged: now.addingTimeInterval(-2), offlineSince: nil, reconnecting: false),
+                       "headphones or audio output changed")
+        XCTAssertEqual(GapCause.name(now: now, outputChanged: now.addingTimeInterval(-60), offlineSince: now, reconnecting: false),
+                       "lost the connection")
+        XCTAssertEqual(GapCause.name(now: now, outputChanged: nil, offlineSince: nil, reconnecting: false),
+                       "the song downloaded too slowly")
+    }
+}
