@@ -320,6 +320,51 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["theme-midnight"].isSelected, "didn't fall back to Midnight")
     }
 
+    /// Own themes can be renamed, copied and deleted from a long press and
+    /// from their "…" button, with Undo; built-in themes can only be copied.
+    func testOwnThemesRenameDuplicateDeleteAndUndo() {
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        // Copy a built-in theme: its menu has no Delete.
+        let builtIn = app.buttons["theme-ember-night"]
+        XCTAssertTrue(builtIn.waitForExistence(timeout: 5))
+        builtIn.press(forDuration: 1.0)
+        XCTAssertFalse(app.buttons["deleteThemeAction"].waitForExistence(timeout: 2), "a built-in theme offers Delete")
+        let copy = app.buttons["Make a copy to edit"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 3), "no copy action on a built-in theme")
+        copy.tap()
+        let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-'")).firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 5), "copy not listed")
+        XCTAssertTrue(mine.label.hasPrefix("Ember · Night copy"), mine.label)
+
+        // Rename from the "…" button.
+        let more = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'more-custom-'")).firstMatch
+        XCTAssertTrue(more.exists, "own theme has no … button")
+        more.tap()
+        app.buttons["Rename"].tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        field.tap()
+        field.press(forDuration: 1.0)
+        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
+        field.typeText(XCUIKeyboardKey.delete.rawValue + "Renamed")
+        app.alerts.buttons["Rename"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-' AND label BEGINSWITH 'Renamed'")).firstMatch
+            .waitForExistence(timeout: 3), "rename didn't stick")
+
+        // Delete from a long press, then undo.
+        mine.press(forDuration: 1.0)
+        XCTAssertTrue(app.buttons["deleteThemeAction"].waitForExistence(timeout: 3), "own theme's long press has no Delete")
+        app.buttons["deleteThemeAction"].tap()
+        let confirm = app.buttons.matching(identifier: "Delete theme").allElementsBoundByIndex.last { $0.isHittable }
+        XCTAssertNotNil(confirm, "no confirm button")
+        confirm?.tap()
+        XCTAssertTrue(app.buttons["undoDeleteTheme"].waitForExistence(timeout: 3), "no Undo after deleting")
+        XCTAssertFalse(mine.exists, "deleted theme still listed")
+        app.buttons["undoDeleteTheme"].tap()
+        XCTAssertTrue(mine.waitForExistence(timeout: 3), "Undo didn't bring the theme back")
+    }
+
     // MARK: Speed sheet: own presets only, deletable, one Done
 
     func testPresetsSaveDeleteAndOneDone() {

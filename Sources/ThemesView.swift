@@ -9,6 +9,10 @@ struct ThemesView: View {
     @ObservedObject private var custom = CustomThemes.shared
     @State private var editing: ThemeEdit?
     @State private var adding = false
+    @State private var deleting: Theme?
+    @State private var renaming: Theme?
+    @State private var newName = ""
+    @State private var undoTask: Task<Void, Never>?
 
     /// Two columns on every iPhone, more on wider screens.
     private let columns = [GridItem(.adaptive(minimum: 150), spacing: 14)]
@@ -31,6 +35,26 @@ struct ThemesView: View {
                 BarIcon(systemName: "square.and.arrow.down", label: "Add a shared theme") { adding = true }
                     .accessibilityIdentifier("addSharedTheme")
             }
+        }
+        .overlay(alignment: .bottom) { undoBanner }
+        .onChange(of: custom.recentlyRemoved?.spec.id) { _, id in
+            undoTask?.cancel()
+            guard id != nil else { return }
+            undoTask = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(6))
+                if !Task.isCancelled { withAnimation { custom.forgetRemoved() } }
+            }
+        }
+        .confirmationDialog("Delete \(deleting?.name ?? "theme")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                            titleVisibility: .visible, presenting: deleting) { item in
+            Button("Delete theme", role: .destructive) { delete(item) }
+        } message: { _ in
+            Text("You can undo this for a few seconds.")
+        }
+        .alert("Rename theme", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { item in
+            TextField("Name", text: $newName)
+            Button("Rename") { custom.rename(item.id, to: newName) }
+            Button("Cancel", role: .cancel) {}
         }
         .sheet(isPresented: $adding) {
             AddThemeView { spec in
@@ -65,6 +89,50 @@ struct ThemesView: View {
         .accessibilityIdentifier("newTheme")
     }
 
+    /// Long-press and "…" actions. Built-in themes can only be copied.
+    @ViewBuilder private func actions(_ item: Theme, own: Bool) -> some View {
+        if own, let spec = custom.spec(item.id) {
+            Button { editing = ThemeEdit(spec: spec, isNew: false) } label: { Label("Edit", systemImage: "slider.horizontal.3") }
+            Button { newName = item.name; renaming = item } label: { Label("Rename", systemImage: "pencil") }
+        }
+        Button { custom.duplicate(item) } label: { Label(own ? "Duplicate" : "Make a copy to edit", systemImage: "plus.square.on.square") }
+        if own {
+            Button(role: .destructive) { deleting = item } label: { Label("Delete", systemImage: "trash") }
+                .accessibilityIdentifier("deleteThemeAction")
+        }
+    }
+
+    private func delete(_ item: Theme) {
+        custom.remove(item.id)
+        if themeId == item.id { themeId = Theme.midnight.id }
+    }
+
+    /// "Deleted X · Undo" for a few seconds after a theme is deleted, here or
+    /// in the editor.
+    @ViewBuilder private var undoBanner: some View {
+        if let gone = custom.recentlyRemoved {
+            HStack(spacing: 12) {
+                Image(systemName: "trash")
+                Text("Deleted \(gone.spec.name)").lineLimit(1)
+                Spacer(minLength: 8)
+                Button("Undo") {
+                    if let back = custom.undoRemove() { themeId = back.id }
+                }
+                .fontWeight(.bold)
+                .lineLimit(1).fixedSize()
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("undoDeleteTheme")
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 16)
+            .background(.regularMaterial, in: Capsule())
+            .padding(.horizontal, 16).padding(.bottom, 12)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("undoBanner")
+        }
+    }
+
     private func tile(_ item: Theme, own: Bool) -> some View {
         let chosen = Theme.named(themeId).id == item.id
         return VStack(alignment: .leading, spacing: 8) {
@@ -87,17 +155,30 @@ struct ThemesView: View {
             .accessibilityLabel("\(item.name). \(item.detail)")
             .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
             .accessibilityIdentifier("theme-\(item.id)")
+            .contextMenu { actions(item, own: own) }
             if own, let spec = custom.spec(item.id) {
-                Button { editing = ThemeEdit(spec: spec, isNew: false) } label: {
-                    Label("Edit", systemImage: "slider.horizontal.3")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .frame(minHeight: 32)
-                        .background(theme.tile, in: Capsule())
-                        .foregroundStyle(theme.text)
+                HStack(spacing: 8) {
+                    Button { editing = ThemeEdit(spec: spec, isNew: false) } label: {
+                        Label("Edit", systemImage: "slider.horizontal.3")
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1).fixedSize()
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .frame(minHeight: 32)
+                            .background(theme.tile, in: Capsule())
+                            .foregroundStyle(theme.text)
+                    }
+                    .accessibilityLabel("Edit \(item.name)")
+                    .accessibilityIdentifier("edit-\(item.id)")
+                    Menu { actions(item, own: true) } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.caption.weight(.bold))
+                            .frame(width: 32, height: 32)
+                            .background(theme.tile, in: Circle())
+                            .foregroundStyle(theme.text)
+                    }
+                    .accessibilityLabel("More for \(item.name)")
+                    .accessibilityIdentifier("more-\(item.id)")
                 }
-                .accessibilityLabel("Edit \(item.name)")
-                .accessibilityIdentifier("edit-\(item.id)")
             }
         }
     }
@@ -132,11 +213,12 @@ struct ThemePreview: View {
 
     private var playButton: some View {
         let big = look.playButton == .bigRound
+        let bare = look.playButton == .bare
         return Image(systemName: "play.fill")
-            .font(.system(size: big ? 11 : 9))
-            .foregroundStyle(big ? look.switchOn.ink(preferring: .white) : look.glass ? .white : .black)
+            .font(.system(size: big ? 11 : bare ? 15 : 9))
+            .foregroundStyle(big ? look.switchOn.ink(preferring: .white) : bare || look.glass ? .white : .black)
             .frame(width: big ? 30 : 24, height: big ? 30 : 24)
-            .background(Circle().fill(big ? look.switchOn : look.glass ? Color.white.opacity(0.25) : .white))
+            .background(Circle().fill(big ? look.switchOn : bare ? .clear : look.glass ? Color.white.opacity(0.25) : .white))
             .shadow(color: big ? look.switchOn.opacity(0.5) : .clear, radius: 5)
     }
 
@@ -200,7 +282,9 @@ struct ThemePreview: View {
         .padding(.horizontal, 10)
         .frame(height: 220)
         .background {
-            if look.layout == .fullArt {
+            if look.artBlur && look.layout != .fullArt {
+                art.blur(radius: 14, opaque: true).overlay(Color.black.opacity(0.28))
+            } else if look.layout == .fullArt {
                 art.overlay(LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.7)], startPoint: .center, endPoint: .bottom))
             } else {
                 LinearGradient(colors: [look.playerBase, look.scheme == .dark ? look.background : Color(white: 0.07)],

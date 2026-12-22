@@ -328,7 +328,12 @@ before calling a UI change done.
    left over the art), `titleTags` (words on solid black strips),
    `titleTicker` (a long title runs past without stopping), and the Ember
    themes use them with full-screen art; theme previews are now small Now
-   Playing renders built from the same options. Next, theme by theme: Studio
+   Playing renders built from the same options. Glass is the modern
+   phone music app look (owner, 22 Dec): big rounded cover on its own blurred
+   colours (`artBlur`), symbol-only controls (`PlayButtonStyle.bare`), thin
+   seek line, Liquid Glass panels; still to do for it: the mini player and
+   Home/list screens in that style, and the cover shrinking when paused.
+   Next, theme by theme: Studio
    (a desktop library: title, artist and time in a centred top display, the
    cover smaller, buttons in a row of round silver keys), Photocopy (big
    type, hard blocks), Red and black, Glass and Disc, then the Home and list
@@ -396,6 +401,15 @@ before calling a UI change done.
    proves a sideloaded watch app installs with a free Apple ID.
 9. Later: themes with special layouts (Media Player, click-wheel), artist top songs, stats, device control, Spotify Connect,
    playlist song removal, offline favourites, PC speed sync (only if the owner says).
+
+## Own items: delete, rename, copy (owner, 22 Dec)
+
+Every item the owner makes can be deleted, renamed and copied wherever it
+fits: long press, a visible "…" button, and edit mode in lists, with a
+confirm and Undo. Built-in themes can only be copied. Done for themes
+(`testOwnThemesRenameDuplicateDeleteAndUndo`); speed presets have swipe
+delete and edit mode, still to add: Undo and rename. Queue items have swipe
+remove with Undo. Local files and playlists get the same when built.
 
 ## Rules still in force
 

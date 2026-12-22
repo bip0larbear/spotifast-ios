@@ -25,9 +25,42 @@ final class CustomThemes: ObservableObject {
         store()
     }
 
+    /// The theme just deleted and where it was, for Undo.
+    @Published private(set) var recentlyRemoved: (spec: ThemeSpec, index: Int)?
+
     func remove(_ id: String) {
-        specs.removeAll { $0.id == id }
+        guard let i = specs.firstIndex(where: { $0.id == id }) else { return }
+        recentlyRemoved = (specs[i], i)
+        specs.remove(at: i)
         store()
+    }
+
+    /// Puts the theme just deleted back where it was.
+    @discardableResult func undoRemove() -> ThemeSpec? {
+        guard let gone = recentlyRemoved else { return nil }
+        recentlyRemoved = nil
+        specs.insert(gone.spec, at: min(gone.index, specs.count))
+        store()
+        return gone.spec
+    }
+
+    func forgetRemoved() { recentlyRemoved = nil }
+
+    /// A copy of any theme, built in or own, as a new own theme.
+    @discardableResult func duplicate(_ look: Theme) -> ThemeSpec {
+        let id = "custom-" + UUID().uuidString.prefix(8).lowercased()
+        var copy = spec(look.id).map { s -> ThemeSpec in var c = s; c.id = id; return c }
+            ?? ThemeSpec(from: look, id: id, name: look.name)
+        copy.name = String((look.name + " copy").prefix(40))
+        save(copy)
+        return copy
+    }
+
+    func rename(_ id: String, to name: String) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, var s = spec(id) else { return }
+        s.name = String(clean.prefix(40))
+        save(s)
     }
 
     private func store() {
@@ -179,6 +212,12 @@ struct ThemeEditor: View {
                     Section {
                         Button("Delete theme", role: .destructive) { confirmDelete = true }
                             .accessibilityIdentifier("deleteTheme")
+                            // Anchored to the button, so iOS shows it there on every size.
+                            .confirmationDialog("Delete \(spec.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                                Button("Delete theme", role: .destructive) { delete() }
+                            } message: {
+                                Text("You can undo this on the Themes page.")
+                            }
                     }
                 }
             }
@@ -193,9 +232,6 @@ struct ThemeEditor: View {
                     .disabled(spec.name.trimmingCharacters(in: .whitespaces).isEmpty)
                     .accessibilityIdentifier("saveTheme")
             }
-        }
-        .confirmationDialog("Delete \(spec.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete theme", role: .destructive) { delete() }
         }
     }
 
@@ -350,6 +386,8 @@ struct PlayerPreview: View {
             Circle().fill(look.switchOn).frame(width: 30, height: 30)
                 .overlay(Image(systemName: "play.fill").font(.system(size: 12)).foregroundStyle(look.switchOn.ink(preferring: .white)))
                 .shadow(color: look.switchOn.opacity(0.5), radius: 4)
+        case .bare:
+            Image(systemName: "play.fill").font(.system(size: 18)).foregroundStyle(.white)
         }
     }
 }

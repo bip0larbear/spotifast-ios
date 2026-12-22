@@ -68,7 +68,9 @@ struct NowPlayingView: View {
         }
         .foregroundStyle(.white)
         .background {
-            if theme.layout == .fullArt {
+            if theme.artBlur && theme.layout != .fullArt {
+                BlurredArtBackground(url: model.coverUrl, floor: floor).ignoresSafeArea()
+            } else if theme.layout == .fullArt {
                 FullArtBackground(url: model.coverUrl, floor: floor)
                     .offset(x: drag / 3)
                     .ignoresSafeArea()
@@ -369,17 +371,19 @@ struct NowPlayingView: View {
     /// The play button in the theme's style.
     @ViewBuilder private var playButton: some View {
         let big = theme.playButton == .bigRound
-        let symbol = big ? theme.switchOn.ink(preferring: .white) : theme.glass ? Color.white : Color.black
+        let bare = theme.playButton == .bare
+        let symbol = big ? theme.switchOn.ink(preferring: .white) : bare || theme.glass ? Color.white : Color.black
         Group {
             if model.loading { ProgressView().tint(symbol).scaleEffect(1.3) }
             else { Image(systemName: model.playing ? "pause.fill" : "play.fill") }
         }
-        .font(.system(size: big ? 36 : 32))
+        .font(.system(size: big ? 36 : bare ? 46 : 32))
         .foregroundStyle(symbol)
         .frame(width: big ? 84 : 68, height: big ? 84 : 68)
+        .contentShape(Circle())
         // The round style's own colour is the fill; a white layer on top of it
         // hid the icon on every round-button theme.
-        .surface(theme.glass && !big, big ? theme.switchOn : .white, in: Circle())
+        .surface(theme.glass && !big && !bare, big ? theme.switchOn : bare ? .clear : .white, in: Circle())
         .background { if big { Circle().fill(theme.switchOn).shadow(color: theme.switchOn.opacity(0.45), radius: 14, y: 4) } }
         .accessibilityLabel(model.playing ? "Pause" : "Play")
     }

@@ -268,6 +268,24 @@ struct ArcShape: Shape {
 
 /// The Full-screen art layout's background: the cover filling the screen,
 /// darkening towards the controls so the text stays readable.
+/// The cover blown up, blurred and dimmed behind Now Playing, so the
+/// screen takes the song's own colours.
+struct BlurredArtBackground: View {
+    let url: String?
+    let floor: Color
+    var body: some View {
+        ZStack {
+            floor
+            Cover(url: url, radius: 0)
+                .scaleEffect(1.6)
+                .blur(radius: 60, opaque: true)
+                .saturation(1.4)
+            Color.black.opacity(0.28)
+        }
+        .clipped()
+    }
+}
+
 struct FullArtBackground: View {
     let url: String?
     let floor: Color

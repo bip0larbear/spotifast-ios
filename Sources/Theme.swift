@@ -40,6 +40,8 @@ struct Theme: Identifiable, Equatable {
     /// A long title runs past like a ticker, without stopping, instead of
     /// waiting and sliding back.
     var titleTicker: Bool = false
+    /// Now Playing's background is the cover itself, blurred and dimmed.
+    var artBlur: Bool = false
 
     /// The same theme with some parts swapped.
     func with(_ change: (inout Theme) -> Void) -> Theme {
@@ -110,12 +112,14 @@ struct Theme: Identifiable, Equatable {
                                dim: 0xA88A8C, accent: 0xE11D2E, cover: false, radius: 2, dark: true)
         .with { $0.seekBar = .dots; $0.fontDesign = .serif; $0.layout = .fullArt }
 
+    // Glass: a modern phone music app. A big rounded cover on its own blurred
+    // colours, plain symbol controls, a thin seek line, Liquid Glass panels.
     static let glassTheme = Theme(
-        id: "glass", name: "Glass", detail: "Full-screen art, frosted glass, mirrored waveform",
+        id: "glass", name: "Glass", detail: "Big cover on blurred art, plain controls, Liquid Glass",
         background: midnight.background, tile: midnight.tile, group: midnight.group, text: .white, dim: midnight.dim,
         tabBar: midnight.tabBar, link: midnight.link, switchOn: Color(red: 1, green: 0.27, blue: 0.42), tintsFromCover: true,
-        tileRadius: 14, coverRadius: 18, scheme: .dark, fontDesign: .rounded,
-        seekBar: .mirror, layout: .fullArt, playButton: .bigRound, glass: true)
+        tileRadius: 12, coverRadius: 12, scheme: .dark, fontDesign: .default,
+        seekBar: .line, layout: .classic, playButton: .bare, glass: true, artBlur: true)
     static let disc = make("disc", "Disc", "A spinning round cover with an arc seek bar", bg: 0x101014, tile: 0x1E1E26, text: 0xFFFFFF,
                            dim: 0x9A9AA8, accent: 0x8B7CFF, cover: true, radius: 12, dark: true)
         .with { $0.layout = .disc; $0.seekBar = .arc; $0.playButton = .bigRound }
@@ -275,9 +279,17 @@ enum PlayButtonStyle: String, CaseIterable, Identifiable {
     case white
     /// A bigger circle in the theme's colour.
     case bigRound
+    /// Just a large symbol, no circle, like Apple's own player.
+    case bare
 
     var id: String { rawValue }
-    var name: String { self == .white ? "White circle" : "Big coloured circle" }
+    var name: String {
+        switch self {
+        case .white: "White circle"
+        case .bigRound: "Big coloured circle"
+        case .bare: "Symbol only"
+        }
+    }
 }
 
 extension View {
