@@ -148,9 +148,11 @@ enum ThemeFile {
         return .success(Result(spec: spec, ignored: ignored))
     }
 
-    /// "#RRGGBB" from "#RRGGBB" or "RRGGBB"; nothing else.
+    /// "#RRGGBB" from "#RRGGBB" or "RRGGBB", or "album"; nothing else.
     static func hex(_ value: String) -> String? {
         let trimmed = value.trimmingCharacters(in: .whitespaces)
+        // A colour that follows the song's cover.
+        if trimmed.lowercased() == CoverRole.album { return CoverRole.album }
         let digits = trimmed.hasPrefix("#") ? String(trimmed.dropFirst()) : trimmed
         guard digits.count == 6, digits.allSatisfy(\.isHexDigit) else { return nil }
         return "#" + digits.uppercased()

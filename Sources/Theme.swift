@@ -7,17 +7,17 @@ struct Theme: Identifiable, Equatable {
     let name: String
     let detail: String
     /// Screen background.
-    let background: Color
+    var background: Color
     /// Tiles, chips, search field.
-    let tile: Color
+    var tile: Color
     /// Grouped rows in sheets.
-    let group: Color
-    let text: Color
-    let dim: Color
-    let tabBar: Color
+    var group: Color
+    var text: Color
+    var dim: Color
+    var tabBar: Color
     /// Links and checkmarks in sheets (iOS blue).
-    let link: Color
-    let switchOn: Color
+    var link: Color
+    var switchOn: Color
     /// Whether Now Playing and the mini player take their color from the cover.
     let tintsFromCover: Bool
     let tileRadius: CGFloat
@@ -63,6 +63,8 @@ struct Theme: Identifiable, Equatable {
     /// Themes with a light and a dark look share a family id ("ember"); the
     /// picker shows them as one tile and the Appearance setting picks the look.
     var family: String? = nil
+    /// Colours that follow the song's cover instead of a fixed colour.
+    var coverRoles: Set<CoverRole> = []
 
     /// The same theme with some parts swapped.
     func with(_ change: (inout Theme) -> Void) -> Theme {
@@ -272,9 +274,21 @@ struct ThemeSpec: Codable, Equatable {
     var waveBubbles: Bool? = nil
 
     func theme(prefix: String = "") -> Theme? {
-        guard let bg = Self.color(background), let tile = Self.color(tile), let text = Self.color(text),
-              let dim = Self.color(dim), let accent = Self.color(accent) else { return nil }
         let isDark = dark ?? true
+        // "album": the colour comes from the cover playing; until there is
+        // one, a plain colour that suits the theme stands in.
+        func pick(_ hex: String, dark d: String, light l: String) -> Color? {
+            hex == CoverRole.album ? Self.color(isDark ? d : l) : Self.color(hex)
+        }
+        guard let bg = pick(background, dark: "#121212", light: "#F2F2F2"), let tile = pick(tile, dark: "#2A2A2A", light: "#FFFFFF"),
+              let text = pick(text, dark: "#FFFFFF", light: "#000000"), let dim = pick(dim, dark: "#A7A7A7", light: "#6A6A6A"),
+              let accent = pick(accent, dark: "#1DB954", light: "#1DB954") else { return nil }
+        var roles = Set<CoverRole>()
+        if background == CoverRole.album { roles.insert(.background) }
+        if self.tile == CoverRole.album { roles.insert(.tile) }
+        if self.text == CoverRole.album { roles.insert(.text) }
+        if self.dim == CoverRole.album { roles.insert(.dim) }
+        if self.accent == CoverRole.album { roles.insert(.accent) }
         let corner = CGFloat(radius ?? 6)
         let design: Font.Design = switch font?.lowercased() {
             case "rounded": .rounded
@@ -293,6 +307,7 @@ struct ThemeSpec: Codable, Equatable {
                      titleSpot: TitleSpot(rawValue: titleSpot ?? "") ?? .belowCover,
                      artBlur: artBlur ?? false)
             .with { t in
+                t.coverRoles = roles
                 t.titleTags = titleTags ?? false
                 t.titleTicker = titleTicker ?? false
                 t.menus = MenuStyle(rawValue: menus ?? "") ?? .native
@@ -423,5 +438,62 @@ extension View {
         } else {
             self.background(fill, in: shape)
         }
+    }
+}
+
+
+/// A theme colour that can follow the song's cover ("Album colour").
+enum CoverRole: String, CaseIterable, Hashable {
+    case background, tile, text, dim, accent
+    /// Stored in a theme in place of "#RRGGBB".
+    static let album = "album"
+}
+
+/// The cover's own colour, kept apart from AppModel so only the views that
+/// use album colours redraw when it changes.
+@MainActor final class CoverTint: ObservableObject {
+    static let shared = CoverTint()
+    @Published var color: UIColor?
+}
+
+extension Theme {
+    /// This theme with its album colours made from the cover's colour:
+    /// the accent bright, the background and tiles deep (or pale on a light
+    /// theme), text that reads on them.
+    func followingCover(_ cover: UIColor?) -> Theme {
+        guard !coverRoles.isEmpty, let cover else { return self }
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        cover.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        let dark = scheme == .dark
+        func c(_ sat: CGFloat, _ bri: CGFloat) -> Color { Color(hue: Double(h), saturation: Double(sat), brightness: Double(bri)) }
+        return with { t in
+            if coverRoles.contains(.accent) {
+                let accent = c(max(s, 0.55), dark ? max(b, 0.85) : min(max(b, 0.55), 0.7))
+                t.switchOn = accent
+                t.link = accent
+            }
+            if coverRoles.contains(.background) {
+                t.background = dark ? c(min(s, 0.55), 0.13) : c(min(s, 0.25), 0.96)
+                t.tabBar = t.background.opacity(0.94)
+            }
+            if coverRoles.contains(.tile) {
+                t.tile = dark ? c(min(s, 0.5), 0.22) : c(min(s, 0.18), 0.99)
+                t.group = t.tile
+            }
+            if coverRoles.contains(.text) { t.text = dark ? c(min(s, 0.12), 1) : c(min(s, 0.6), 0.16) }
+            if coverRoles.contains(.dim) { t.dim = dark ? c(min(s, 0.2), 0.74) : c(min(s, 0.4), 0.42) }
+        }
+    }
+}
+
+/// Puts the cover's colours into the theme for everything inside, when the
+/// theme uses album colours.
+struct CoverThemed<Content: View>: View {
+    @Environment(\.theme) private var theme
+    @ObservedObject private var tint = CoverTint.shared
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content.environment(\.theme, theme.followingCover(tint.color))
     }
 }

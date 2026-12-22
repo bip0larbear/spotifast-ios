@@ -787,3 +787,14 @@ before, and queued songs skipped by a jump are dropped. `next`, `previous`,
 `QueueRulesTests`. Dragging the cover shows the song it would change to
 beside it (`NeighborCover`, `model.upNext`/`upPrevious`) on classic, disc
 and full-art; the mini player shows that song's cover and name while swiped.
+
+
+## Album colour in the theme editor (owner, 22 Dec)
+
+Every colour row (background, tiles, text, dim, accent: the accent also
+colours the waveform/seek bar, play button and ticks) has an "Album colour"
+chip first: the spec stores "album" for that colour. `ThemeSpec.theme()`
+uses a plain stand-in and records `coverRoles`; `CoverThemed` (wraps
+RootView) applies `Theme.followingCover(CoverTint.shared.color)`, the
+cover's average colour, set in `setCover`, so only album colours change and
+they change with the song. Theme files accept "album". `AlbumColourTests`.

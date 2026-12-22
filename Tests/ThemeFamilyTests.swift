@@ -55,3 +55,46 @@ final class EditorCoversEveryOptionTests: XCTestCase {
         }
     }
 }
+
+
+/// "Album colour": any colour of a theme can follow the song's cover.
+final class AlbumColourTests: XCTestCase {
+    private func spec(accent: String = "#1DB954", background: String = "#121212") -> ThemeSpec {
+        var s = ThemeSpec(id: "t", name: "T", background: background, tile: "#2A2A2A", text: "#FFFFFF", dim: "#A7A7A7", accent: accent)
+        s.dark = true
+        return s
+    }
+
+    func testAlbumColourMakesAThemeThatFollowsTheCover() {
+        let theme = spec(accent: CoverRole.album).theme()
+        XCTAssertNotNil(theme, "an album colour shouldn't break the theme")
+        XCTAssertEqual(theme?.coverRoles, [.accent])
+        let red = theme!.followingCover(UIColor(red: 0.8, green: 0.1, blue: 0.1, alpha: 1))
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(red.switchOn).getRed(&r, green: &g, blue: &b, alpha: &a)
+        XCTAssertGreaterThan(r, g + 0.3, "the accent should be the cover's red")
+        XCTAssertEqual(red.background, theme!.background, "only the album colours change")
+    }
+
+    func testFixedColoursIgnoreTheCover() {
+        let theme = spec().theme()!
+        XCTAssertTrue(theme.coverRoles.isEmpty)
+        XCTAssertEqual(theme.followingCover(.red), theme)
+    }
+
+    func testAlbumBackgroundStaysDarkOnADarkTheme() {
+        let theme = spec(background: CoverRole.album).theme()!.followingCover(UIColor(red: 1, green: 0.9, blue: 0.2, alpha: 1))
+        XCTAssertLessThan(theme.background.luminance, 0.05, "white text needs a deep background")
+    }
+
+    func testEditingKeepsAlbumColours() {
+        let theme = spec(accent: CoverRole.album).theme()!
+        XCTAssertEqual(ThemeSpec(from: theme, id: "t", name: "T").accent, CoverRole.album)
+    }
+
+    func testThemeFilesKeepAlbumColours() {
+        XCTAssertEqual(ThemeFile.hex("album"), "album")
+        XCTAssertEqual(ThemeFile.hex(" Album "), "album")
+        XCTAssertNil(ThemeFile.hex("albums"))
+    }
+}

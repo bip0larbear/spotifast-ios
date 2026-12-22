@@ -1372,7 +1372,11 @@ final class AppModel: ObservableObject {
             guard let self, self.coverUrl == link else { return }
             self.artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
             let color = image.averageColor.map { Color(uiColor: $0.darkened()) }
-            withAnimation(.easeInOut(duration: 0.6)) { self.tint = color }
+            withAnimation(.easeInOut(duration: 0.6)) {
+                self.tint = color
+                // Album colours in a theme follow the cover.
+                CoverTint.shared.color = image.averageColor
+            }
             self.updateLockScreen()
         }
     }

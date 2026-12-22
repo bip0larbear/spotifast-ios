@@ -83,6 +83,13 @@ extension ThemeSpec {
                   seekBar: look.seekBar.rawValue, layout: look.layout.rawValue,
                   playButton: look.playButton.rawValue, glass: look.glass,
                   titleSpot: look.titleSpot.rawValue, artBlur: look.artBlur)
+        // Album colours stay album colours.
+        let album = CoverRole.album
+        if look.coverRoles.contains(.background) { background = album }
+        if look.coverRoles.contains(.tile) { tile = album }
+        if look.coverRoles.contains(.text) { text = album }
+        if look.coverRoles.contains(.dim) { dim = album }
+        if look.coverRoles.contains(.accent) { accent = album }
         titleTags = look.titleTags
         titleTicker = look.titleTicker
         menus = look.menus.rawValue
@@ -152,7 +159,7 @@ struct ThemeEditor: View {
         isNew = edit.isNew
     }
 
-    private var look: Theme { spec.theme() ?? theme }
+    private var look: Theme { (spec.theme() ?? theme).followingCover(CoverTint.shared.color) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -363,8 +370,7 @@ struct ThemeEditor: View {
         NavigationStack {
             Form {
                 Section("Tiles and rows") {
-                    ColorPicker("Tile colour", selection: Binding(get: { ThemeSpec.color(spec.tile) ?? .gray },
-                                                                  set: { c in change(merging: true) { $0.tile = c.hex } }), supportsOpacity: false)
+                    SwatchRow(label: "Tile colour", hex: binding(\.tile))
                 }
                 if !isNew {
                     Section {
@@ -646,6 +652,19 @@ struct SwatchRow: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
+                // "Album colour": this part follows the song's cover.
+                Button { hex = CoverRole.album } label: {
+                    Circle()
+                        .fill(AngularGradient(colors: [.red, .orange, .yellow, .green, .blue, .purple, .red], center: .center))
+                        .overlay(Image(systemName: "photo").font(.caption.weight(.bold)).foregroundStyle(.white))
+                        .frame(width: 30, height: 30)
+                        .overlay(Circle().strokeBorder(theme.text, lineWidth: hex == CoverRole.album ? 3 : 0).padding(-4))
+                        .padding(2)
+                }
+                .buttonStyle(CleanTapStyle(pressedOpacity: 0.7))
+                .accessibilityLabel("Album colour")
+                .accessibilityAddTraits(hex == CoverRole.album ? .isSelected : [])
+                .accessibilityIdentifier("album-\(label)")
                 ColorPicker(label, selection: Binding(get: { ThemeSpec.color(hex) ?? .gray }, set: { hex = $0.hex }), supportsOpacity: false)
                     .labelsHidden()
                     .frame(width: 34, height: 34)
