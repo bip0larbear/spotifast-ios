@@ -280,6 +280,21 @@ final class TouchTests: XCTestCase {
                       || app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lyrics'")).count > 0, "no lyrics while it plays on the PC")
     }
 
+    /// Settings shows what the app stores, lets you pick how much, and clears
+    /// it with one tap, still signed in.
+    func testStorageShowsItsSizeAndClears() {
+        app.buttons["settingsButton"].tap()
+        let clear = app.buttons["clearCache"]
+        for _ in 0..<6 where !(clear.exists && clear.isHittable) { app.swipeUp() }
+        XCTAssertTrue(clear.waitForExistence(timeout: 3), "no Clear cache in Settings")
+        XCTAssertTrue(app.descendants(matching: .any)["storageUsed"].exists, "no size shown")
+        XCTAssertTrue(app.descendants(matching: .any)["songCacheSize"].exists, "no size to pick")
+        clear.tap()
+        let done = NSPredicate(format: "label BEGINSWITH 'Cleared'")
+        expectation(for: done, evaluatedWith: clear)
+        waitForExpectations(timeout: 10)
+    }
+
     /// Signed out away from the computer: Home offers a sign-in on the
     /// phone, which shows Spotify's code and a button to its page; Settings
     /// offers the same.
@@ -830,21 +845,6 @@ final class ThemeEdgeTests: XCTestCase {
             XCTAssertTrue(app.buttons["saveIn-liked"].waitForExistence(timeout: 5), "\(theme): Now Playing's save button didn't open Save in")
             app.terminate()
         }
-    }
-
-    /// Settings shows what the app stores, lets you pick how much, and clears
-    /// it with one tap, still signed in.
-    func testStorageShowsItsSizeAndClears() {
-        app.buttons["settingsButton"].tap()
-        let clear = app.buttons["clearCache"]
-        for _ in 0..<6 where !(clear.exists && clear.isHittable) { app.swipeUp() }
-        XCTAssertTrue(clear.waitForExistence(timeout: 3), "no Clear cache in Settings")
-        XCTAssertTrue(app.descendants(matching: .any)["storageUsed"].exists, "no size shown")
-        XCTAssertTrue(app.descendants(matching: .any)["songCacheSize"].exists, "no size to pick")
-        clear.tap()
-        let done = NSPredicate(format: "label BEGINSWITH 'Cleared'")
-        expectation(for: done, evaluatedWith: clear)
-        waitForExpectations(timeout: 10)
     }
 
     /// A song playing from Liked Songs shows as saved, on every theme, in the
