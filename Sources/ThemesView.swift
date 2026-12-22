@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 /// colours (home grid, mini player, tab bar), and a tap picks it.
 struct ThemesView: View {
     @Environment(\.theme) private var theme
+    @EnvironmentObject private var model: AppModel
     @AppStorage("theme") private var themeId = Theme.midnight.id
     @ObservedObject private var custom = CustomThemes.shared
     @State private var editing: ThemeEdit?
