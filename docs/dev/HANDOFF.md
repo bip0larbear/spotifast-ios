@@ -525,6 +525,16 @@ Then (owner's idea): the dots became a continuous lyric lane (`LyricLane`,
 gaps where nobody sings, the sung one lit and its words shown once above;
 the lyrics card then starts at the next line (`GlideLyrics.lead`).
 
+## One tile per theme, Appearance picks light or dark (owner, 22 Dec)
+
+Themes with both looks share `Theme.family` ("ember", "studio"); the picker
+shows one tile, its picture split corner to corner (light top-left, dark
+bottom-right). Choosing the tile saves the family id, and
+`Theme.current(id)` picks the look from Appearance (Auto / Light / Dark at
+the top of Themes; Auto follows the phone, checked each time the app comes
+back). A saved specific look ("ember-night", older choices, `-theme` in
+tests) stays that look. Custom and shared themes stay single tiles.
+
 ## Artist names open the artist (owner, 22 Dec)
 
 Songs and albums keep every artist (`ArtistRef`). The album header's names

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct ThemesView: View {
     @Environment(\.theme) private var theme
     @AppStorage("theme") private var themeId = Theme.midnight.id
+    @AppStorage("appearance") private var appearance = Theme.Appearance.auto.rawValue
     @ObservedObject private var custom = CustomThemes.shared
     @State private var editing: ThemeEdit?
     @State private var adding = false
@@ -19,10 +20,13 @@ struct ThemesView: View {
 
     var body: some View {
         ScrollView {
+            appearancePicker.padding(.horizontal, 16).padding(.top, 12)
             LazyVGrid(columns: columns, spacing: 18) {
                 newTile
                 ForEach(custom.themes) { item in tile(item, own: true) }
-                ForEach(Theme.all) { item in tile(item, own: false) }
+                ForEach(Theme.families(Theme.all), id: \.first!.id) { looks in
+                    if looks.count > 1 { familyTile(looks) } else { tile(looks[0], own: false) }
+                }
             }
             .padding(16)
         }
@@ -66,7 +70,7 @@ struct ThemesView: View {
 
     /// Opens the editor on a copy of the theme in use.
     private var newTile: some View {
-        Button { editing = .new(from: Theme.named(themeId)) } label: {
+        Button { editing = .new(from: Theme.current(themeId)) } label: {
             VStack(alignment: .leading, spacing: 8) {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .strokeBorder(theme.dim.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
@@ -136,6 +140,53 @@ struct ThemesView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("undoBanner")
         }
+    }
+
+    /// Light, dark, or as the phone is: for themes that have both looks.
+    private var appearancePicker: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Picker("Appearance", selection: $appearance) {
+                ForEach(Theme.Appearance.allCases) { Text($0.label).tag($0.rawValue) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("appearancePicker")
+            Text("For themes with a light and a dark look. Auto follows your iPhone.")
+                .font(.caption).foregroundStyle(theme.dim)
+        }
+    }
+
+    /// One tile for a theme's light and dark looks: the picture split
+    /// corner to corner, light on top, dark below.
+    private func familyTile(_ looks: [Theme]) -> some View {
+        let family = looks[0].family ?? looks[0].id
+        let shown = Theme.current(family, appearance: Theme.Appearance(rawValue: appearance) ?? .auto)
+        let chosen = Theme.named(themeId).family == family
+        let light = looks.first { $0.scheme == .light } ?? looks[0]
+        let dark = looks.first { $0.scheme == .dark } ?? looks[looks.count - 1]
+        return Button { withAnimation(.easeInOut(duration: 0.25)) { themeId = family } } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                ZStack {
+                    ThemePreview(look: dark)
+                    ThemePreview(look: light).mask(DiagonalHalf())
+                }
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(chosen ? theme.switchOn : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1)
+                )
+                HStack(spacing: 6) {
+                    Text(looks[0].familyName).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).lineLimit(1)
+                    Image(systemName: "circle.lefthalf.filled").font(.caption).foregroundStyle(theme.dim)
+                    if chosen { Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.switchOn) }
+                }
+                Text(shown.detail).font(.caption).foregroundStyle(theme.dim).lineLimit(2)
+            }
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(looks[0].familyName), light and dark. \(shown.detail)")
+        .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier("theme-\(family)")
+        .contextMenu { actions(shown, own: false) }
     }
 
     private func tile(_ item: Theme, own: Bool) -> some View {
@@ -386,5 +437,18 @@ struct AddThemeView: View {
         guard let data = try? Data(contentsOf: url), data.count <= ThemeFile.maxBytes,
               let text = String(data: data, encoding: .utf8) else { return .failure(.notText) }
         return ThemeFile.read(text)
+    }
+}
+
+
+/// The top-left half of a rectangle, cut corner to corner.
+struct DiagonalHalf: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.closeSubpath()
+        return p
     }
 }

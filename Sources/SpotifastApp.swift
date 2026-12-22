@@ -7,6 +7,11 @@ struct SpotifastApp: App {
     @StateObject private var api: SpotifyAPI
     @StateObject private var library = Library()
     @AppStorage("theme") private var themeId = Theme.midnight.id
+    /// Light, dark or Auto for themes with both looks.
+    @AppStorage("appearance") private var appearance = Theme.Appearance.auto.rawValue
+    /// Bumped when the app comes back, so Auto catches a change to the phone's dark mode.
+    @State private var systemCheck = 0
+    @Environment(\.scenePhase) private var scenePhase
     /// So a change to the owner's own theme in use shows at once.
     @StateObject private var customThemes = CustomThemes.shared
 
@@ -20,7 +25,8 @@ struct SpotifastApp: App {
 
     var body: some Scene {
         WindowGroup {
-            let theme = Theme.named(themeId)
+            let _ = systemCheck
+            let theme = Theme.current(themeId, appearance: Theme.Appearance(rawValue: appearance) ?? .auto)
             // A theme saved under its old name moves to the new one.
             let _ = Theme.renamed[themeId].map { new in DispatchQueue.main.async { themeId = new } }
             RootView()
@@ -35,6 +41,7 @@ struct SpotifastApp: App {
                 .tint(theme.text)
                 .preferredColorScheme(theme.scheme)
                 .fontDesign(theme.fontDesign)
+                .onChange(of: scenePhase) { _, phase in if phase == .active { systemCheck += 1 } }
         }
     }
 }

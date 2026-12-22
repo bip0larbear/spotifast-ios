@@ -244,6 +244,21 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 3), "no way back to the album")
     }
 
+    /// Themes with a light and a dark look show once, as one tile, and the
+    /// Appearance switch is there.
+    func testEachThemeShowsOnceWithBothLooks() {
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.segmentedControls["appearancePicker"].waitForExistence(timeout: 5), "no Appearance switch")
+        for family in ["ember", "studio"] {
+            for _ in 0..<5 where !app.buttons["theme-\(family)"].exists { app.swipeUp() }
+            XCTAssertTrue(app.buttons["theme-\(family)"].exists, "\(family) isn't one tile")
+        }
+        for look in ["ember-night", "ember-day", "studio-night", "studio-day"] {
+            XCTAssertFalse(app.buttons["theme-\(look)"].exists, "\(look) still has a tile of its own")
+        }
+    }
+
     func testQueueClosesByButtonAndByPull() {
         openNowPlaying()
         app.buttons["queueButton"].tap()
@@ -363,7 +378,7 @@ final class TouchTests: XCTestCase {
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
         // Copy a built-in theme: its menu has no Delete.
-        let builtIn = app.buttons["theme-ember-night"]
+        let builtIn = app.buttons["theme-ember"]
         XCTAssertTrue(builtIn.waitForExistence(timeout: 5))
         builtIn.press(forDuration: 1.0)
         XCTAssertFalse(app.buttons["deleteThemeAction"].waitForExistence(timeout: 2), "a built-in theme offers Delete")
@@ -378,7 +393,7 @@ final class TouchTests: XCTestCase {
         // Own themes are listed after the built-in ones: scroll down to them.
         for _ in 0..<6 where !(mine.exists && mine.isHittable) { app.swipeUp(); sleep(1) }
         XCTAssertTrue(mine.waitForExistence(timeout: 5), "copy not listed")
-        XCTAssertTrue(mine.label.hasPrefix("Ember · Night copy"), mine.label)
+        XCTAssertTrue(mine.label.hasPrefix("Ember · "), mine.label)
 
         // Rename from the "…" button.
         let more = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'more-custom-'")).firstMatch

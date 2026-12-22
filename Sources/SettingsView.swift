@@ -29,7 +29,7 @@ struct SettingsView: View {
                         HStack {
                             Label("Themes", systemImage: "paintpalette").foregroundStyle(theme.text)
                             Spacer()
-                            Text(Theme.named(themeId).name).foregroundStyle(theme.dim)
+                            Text(Theme.named(themeId).family == themeId ? Theme.named(themeId).familyName : Theme.named(themeId).name).foregroundStyle(theme.dim)
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                         }
                     }

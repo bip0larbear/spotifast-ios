@@ -60,6 +60,9 @@ struct Theme: Identifiable, Equatable {
     /// comments: a segment per line, as long as the line lasts, the sung one
     /// lit with its words above. Needs `waveScroll`.
     var waveBubbles: Bool = false
+    /// Themes with a light and a dark look share a family id ("ember"); the
+    /// picker shows them as one tile and the Appearance setting picks the look.
+    var family: String? = nil
 
     /// The same theme with some parts swapped.
     func with(_ change: (inout Theme) -> Void) -> Theme {
@@ -144,7 +147,10 @@ struct Theme: Identifiable, Equatable {
                            dim: 0x9A9AA8, accent: 0x8B7CFF, cover: true, radius: 12, dark: true)
         .with { $0.layout = .disc; $0.seekBar = .arc; $0.playButton = .bigRound }
 
-    static let builtIn: [Theme] = [midnight, spotifast, emberNight, emberDay, studioNight, studioDay, photocopy, redBlack, glassTheme, disc]
+    static let builtIn: [Theme] = [midnight, spotifast,
+                                   emberNight.with { $0.family = "ember" }, emberDay.with { $0.family = "ember" },
+                                   studioNight.with { $0.family = "studio" }, studioDay.with { $0.family = "studio" },
+                                   photocopy, redBlack, glassTheme, disc]
 
     /// The built-in themes, then any extra ones packed into the app (see below).
     static let all: [Theme] = builtIn + extras
@@ -168,7 +174,46 @@ struct Theme: Identifiable, Equatable {
 
     static func named(_ id: String) -> Theme {
         let current = renamed[id] ?? id
-        return everything.first { $0.id == current } ?? midnight
+        if let exact = everything.first(where: { $0.id == current }) { return exact }
+        // A family id: its dark look (`current(_:)` picks by appearance).
+        return everything.first { $0.family == current && $0.scheme == .dark } ?? everything.first { $0.family == current } ?? midnight
+    }
+
+    /// The look to use for a saved choice: a family id follows Appearance
+    /// (Auto follows the phone); a specific look's id stays that look.
+    static func current(_ id: String, appearance: Appearance = .saved, system: ColorScheme? = nil) -> Theme {
+        let picked = named(id)
+        guard let family = picked.family, picked.id != (renamed[id] ?? id) else { return picked }
+        let want: ColorScheme
+        switch appearance {
+        case .light: want = .light
+        case .dark: want = .dark
+        case .auto: want = system ?? (UIScreen.main.traitCollection.userInterfaceStyle == .light ? .light : .dark)
+        }
+        return everything.first { $0.family == family && $0.scheme == want } ?? picked
+    }
+
+    /// One tile per theme in the picker: a family's looks together.
+    static func families(_ themes: [Theme]) -> [[Theme]] {
+        var seen: [String: Int] = [:]
+        var out: [[Theme]] = []
+        for t in themes {
+            if let f = t.family, let i = seen[f] { out[i].append(t); continue }
+            if let f = t.family { seen[f] = out.count }
+            out.append([t])
+        }
+        return out
+    }
+
+    /// "Ember · Night" → "Ember".
+    var familyName: String { family == nil ? name : (name.components(separatedBy: " · ").first ?? name) }
+
+    /// Light, dark, or whichever the phone uses, for themes with both looks.
+    enum Appearance: String, CaseIterable, Identifiable {
+        case auto, light, dark
+        var id: String { rawValue }
+        var label: String { self == .auto ? "Auto" : self == .light ? "Light" : "Dark" }
+        static var saved: Appearance { Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .auto }
     }
 }
 
