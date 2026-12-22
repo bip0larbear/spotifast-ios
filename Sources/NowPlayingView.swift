@@ -42,6 +42,8 @@ struct NowPlayingView: View {
             let layout = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 8)) : AnyLayout(VStackLayout(spacing: 0))
             VStack(spacing: 0) {
                 topBar
+                // Upload-page themes put the title at the top, over the art.
+                if theme.titleSpot == .top && !wide { titleRow }
                 layout {
                     coverArea
                         .frame(maxHeight: wide ? geo.size.height - 120 : nil)
@@ -51,7 +53,7 @@ struct NowPlayingView: View {
                         // pushed off screen; the gap above the card takes the rest.
                         .layoutPriority(wide ? 0 : 1)
                     VStack(spacing: 0) {
-                        titleRow
+                        if theme.titleSpot == .belowCover || wide { titleRow }
                         ScrubBar(clock: model.clock)
                             .padding(.horizontal, 24).padding(.top, 16)
                         controls
@@ -152,12 +154,16 @@ struct NowPlayingView: View {
 
     private var titleRow: some View {
         HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                Marquee(text: model.title, font: .title2.weight(.bold))
+            VStack(alignment: .leading, spacing: theme.titleTags ? 4 : 2) {
+                Marquee(text: model.title, font: .title2.weight(.bold), ticker: theme.titleTicker, hug: theme.titleTags)
+                    .tagged(theme.titleTags)
                 Button {
                     if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } }
                 } label: {
-                    Text(model.artist).font(.body).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+                    Text(model.artist).font(theme.titleTags ? .subheadline : .body)
+                        .foregroundStyle(.white.opacity(theme.titleTags ? 0.85 : 0.72)).lineLimit(1)
+                        .tagged(theme.titleTags)
+                        .fixedSize(horizontal: theme.titleTags, vertical: false)
                 }
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
             }
@@ -172,7 +178,7 @@ struct NowPlayingView: View {
             .accessibilityLabel(liked == true ? "Remove from Liked Songs" : "Add to Liked Songs")
             .accessibilityIdentifier("likeButton")
         }
-        .padding(.horizontal, 24).padding(.top, 18)
+        .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : 18)
         .task(id: model.uri) { await loadLike() }
     }
 
@@ -547,5 +553,18 @@ struct ModeIcon: View {
                 Circle().fill(on ? color : .clear).frame(width: 4, height: 4).offset(y: 9)
             }
             .hitTarget()
+    }
+}
+
+
+extension View {
+    /// Text printed on a solid black strip, as an upload page labels its art.
+    @ViewBuilder func tagged(_ on: Bool) -> some View {
+        if on {
+            self.padding(.horizontal, 6).padding(.vertical, 2)
+                .background(Color.black.opacity(0.88))
+        } else {
+            self
+        }
     }
 }

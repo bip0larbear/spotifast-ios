@@ -573,6 +573,10 @@ struct PressRowStyle: ButtonStyle {
 struct Marquee: View {
     let text: String
     var font: Font
+    /// Runs past without stopping, the text following itself round.
+    var ticker = false
+    /// Only as wide as the words when they fit (for a strip behind them).
+    var hug = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var textWidth: CGFloat = 0
     @State private var boxWidth: CGFloat = 0
@@ -582,12 +586,16 @@ struct Marquee: View {
     var body: some View {
         let overflow = textWidth - boxWidth
         Text(text).font(font).lineLimit(1).hidden()
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: hug && textWidth > 0 && overflow <= 1 ? textWidth : .infinity, alignment: .leading)
             .overlay(alignment: .leading) {
                 GeometryReader { box in
-                    Text(text).font(font).lineLimit(1).fixedSize()
-                        .background(GeometryReader { t in Color.clear.onAppear { textWidth = t.size.width }.onChange(of: text) { textWidth = t.size.width } })
-                        .offset(x: shift)
+                    HStack(spacing: Self.gap) {
+                        Text(text).font(font).lineLimit(1).fixedSize()
+                            .background(GeometryReader { t in Color.clear.onAppear { textWidth = t.size.width }.onChange(of: text) { textWidth = t.size.width } })
+                        if ticker { Text(text).font(font).lineLimit(1).fixedSize() }
+                    }
+                    .fixedSize()
+                    .offset(x: shift)
                         .onAppear { boxWidth = box.size.width }
                         .onChange(of: box.size.width) { boxWidth = box.size.width }
                 }
@@ -609,11 +617,30 @@ struct Marquee: View {
             .onDisappear { runner?.cancel() }
     }
 
+    private static let gap: CGFloat = 40
+
     private func restart() {
         runner?.cancel()
         shift = 0
         let distance = textWidth - boxWidth + 16
         guard distance > 17, !reduceMotion else { return }
+        if ticker {
+            // One lap is the text and the gap; the copy after it then sits
+            // exactly where the text started, so the jump back can't be seen.
+            let lap = textWidth + Self.gap
+            runner = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1.5))
+                while !Task.isCancelled {
+                    let seconds = Double(lap) / 35
+                    withAnimation(.linear(duration: seconds)) { shift = -lap }
+                    try? await Task.sleep(for: .seconds(seconds))
+                    if Task.isCancelled { return }
+                    var t = Transaction(); t.disablesAnimations = true
+                    withTransaction(t) { shift = 0 }
+                }
+            }
+            return
+        }
         runner = Task { @MainActor in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2.5))

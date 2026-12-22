@@ -320,6 +320,20 @@ before calling a UI change done.
    capped. Playback goes through the same speed/reverb/EQ chain
    (AVAudioFile into the engine, beside the Spotify source). Stored only on
    the phone, never uploaded.
+5a. Now, before layer themes (owner, 22 Dec): **themes are recreations,
+   not reskins.** Each built-in theme copies the layout and behaviour of the
+   kind of app it's modelled on (where the title, cover, seek bar and buttons
+   sit, how titles scroll, how things move), never logos, names or artwork.
+   Done first (22 Dec): theme options `titleSpot` (under the cover / top
+   left over the art), `titleTags` (words on solid black strips),
+   `titleTicker` (a long title runs past without stopping), and the Ember
+   themes use them with full-screen art; theme previews are now small Now
+   Playing renders built from the same options. Next, theme by theme: Studio
+   (a desktop library: title, artist and time in a centred top display, the
+   cover smaller, buttons in a row of round silver keys), Photocopy (big
+   type, hard blocks), Red and black, Glass and Disc, then the Home and list
+   screens per theme, then add the new options to shared theme files. Each
+   gets a test of where its parts sit, like `testTitleSitsWhereTheThemeSays`.
 6a. With local files (owner, 22 Dec): **the rest of what regular Spotify
    plays, not just music.** Podcasts first: the engine already plays
    `spotify:episode:` links (`core/src/engine.rs`), so the work is in the app:

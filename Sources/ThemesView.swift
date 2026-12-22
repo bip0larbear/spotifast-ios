@@ -103,72 +103,112 @@ struct ThemesView: View {
     }
 }
 
-/// A small, static drawing of the app in one theme's colours.
+/// A small Now Playing in one theme: its colours, type, layout, title spot,
+/// seek bar and play button, drawn by the same options as the real screen.
 struct ThemePreview: View {
     let look: Theme
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Capsule().fill(look.text.opacity(0.85)).frame(width: 54, height: 7).padding(.top, 12)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 5), GridItem(.flexible(), spacing: 5)], spacing: 5) {
-                ForEach(0..<6, id: \.self) { i in
-                    HStack(spacing: 4) {
-                        RoundedRectangle(cornerRadius: min(look.tileRadius, 3)).fill(i == 0 ? look.switchOn : look.dim.opacity(0.45))
-                            .frame(width: 14, height: 14)
-                        Capsule().fill(look.text.opacity(i == 1 ? 1 : 0.7)).frame(height: 4)
-                    }
-                    .padding(4)
-                    .background(look.tile, in: RoundedRectangle(cornerRadius: min(look.tileRadius, 4)))
-                }
-            }
-            Capsule().fill(look.text.opacity(0.75)).frame(width: 40, height: 6).padding(.top, 4)
-            HStack(spacing: 5) {
-                ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: min(look.coverRadius, 4)).fill(look.tile).aspectRatio(1, contentMode: .fit)
-                }
-            }
-            Spacer(minLength: 0)
-            // The theme's seek bar.
-            Group {
-                if look.seekBar == .arc {
-                    ZStack {
-                        ArcShape(start: 150, sweep: 240).stroke(Color.white.opacity(0.25), lineWidth: 2)
-                        ArcShape(start: 150, sweep: 96).stroke(look.switchOn, lineWidth: 2)
-                    }
-                    .frame(width: 22, height: 22)
-                } else {
-                    SeekPreview(look: look)
-                }
-            }
-            .frame(height: 16)
-            .padding(6)
-            .background(look.playerBase, in: RoundedRectangle(cornerRadius: 5))
-            // Mini player and tab bar.
-            HStack(spacing: 5) {
-                RoundedRectangle(cornerRadius: 2).fill(look.dim.opacity(0.5)).frame(width: 14, height: 14)
-                VStack(alignment: .leading, spacing: 3) {
-                    Capsule().fill(Color.white.opacity(0.9)).frame(width: 40, height: 4)
-                    Capsule().fill(look.switchOn).frame(width: 28, height: 3)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "play.fill").font(.system(size: 9)).foregroundStyle(.white)
-            }
-            .padding(5)
-            .background(look.playerBase, in: RoundedRectangle(cornerRadius: 5))
-            HStack {
-                ForEach(["house.fill", "magnifyingglass", "books.vertical"], id: \.self) { name in
-                    Image(systemName: name).font(.system(size: 9))
-                        .foregroundStyle(name == "house.fill" ? look.text : look.dim)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .padding(.vertical, 6)
-            .background(look.tabBar)
+    /// A stand-in cover: the theme's own colours, so every tile differs.
+    private var art: some View {
+        LinearGradient(colors: [look.switchOn.opacity(0.9), look.tile, look.background],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+            .overlay(Image(systemName: "music.note").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white.opacity(0.35)))
+    }
+
+    /// Bars standing for words, in the theme's type.
+    private func words(_ width: CGFloat, _ height: CGFloat, _ opacity: Double) -> some View {
+        Capsule().fill(Color.white.opacity(opacity)).frame(width: width, height: height)
+    }
+
+    private var title: some View {
+        VStack(alignment: .leading, spacing: look.titleTags ? 3 : 3) {
+            Text("Song title").font(.system(size: 11, weight: .bold, design: look.fontDesign)).foregroundStyle(.white)
+                .lineLimit(1).fixedSize().tagged(look.titleTags)
+            Text("Artist").font(.system(size: 9, design: look.fontDesign)).foregroundStyle(.white.opacity(0.75))
+                .lineLimit(1).fixedSize().tagged(look.titleTags)
         }
-        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var playButton: some View {
+        let big = look.playButton == .bigRound
+        return Image(systemName: "play.fill")
+            .font(.system(size: big ? 11 : 9))
+            .foregroundStyle(big ? look.switchOn.ink(preferring: .white) : look.glass ? .white : .black)
+            .frame(width: big ? 30 : 24, height: big ? 30 : 24)
+            .background(Circle().fill(big ? look.switchOn : look.glass ? Color.white.opacity(0.25) : .white))
+            .shadow(color: big ? look.switchOn.opacity(0.5) : .clear, radius: 5)
+    }
+
+    var body: some View {
+        // A small Now Playing, laid out by the same options as the real one.
+        VStack(spacing: 6) {
+            HStack {
+                Image(systemName: "chevron.down")
+                Spacer()
+                words(36, 4, 0.6)
+                Spacer()
+                Image(systemName: "ellipsis")
+            }
+            .font(.system(size: 8, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+            .padding(.top, 10)
+            if look.titleSpot == .top { title }
+            switch look.layout {
+            case .classic:
+                art.aspectRatio(1, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: min(look.coverRadius, 8), style: .continuous))
+                    .padding(.horizontal, 10)
+            case .disc:
+                art.clipShape(Circle()).aspectRatio(1, contentMode: .fit)
+                    .overlay(Circle().fill(look.background).frame(width: 10, height: 10))
+                    .overlay {
+                        if look.seekBar == .arc {
+                            ZStack {
+                                ArcShape(start: 150, sweep: 240).stroke(Color.white.opacity(0.25), lineWidth: 2)
+                                ArcShape(start: 150, sweep: 96).stroke(look.switchOn, lineWidth: 2)
+                            }
+                            .padding(-5)
+                        }
+                    }
+                    .padding(.horizontal, 22).padding(.vertical, 4)
+            case .fullArt:
+                Spacer(minLength: 0)
+            }
+            if look.titleSpot == .belowCover {
+                HStack {
+                    title
+                    Image(systemName: "heart").font(.system(size: 9)).foregroundStyle(.white)
+                }
+            }
+            if look.seekBar != .arc || look.layout != .disc {
+                SeekPreview(look: look).frame(height: look.seekBar == .mirror ? 16 : 8)
+            }
+            HStack {
+                Image(systemName: "shuffle")
+                Spacer()
+                Image(systemName: "backward.fill")
+                Spacer()
+                playButton
+                Spacer()
+                Image(systemName: "forward.fill")
+                Spacer()
+                Image(systemName: "repeat")
+            }
+            .font(.system(size: 8, weight: .semibold)).foregroundStyle(.white)
+            .padding(.bottom, 10)
+        }
+        .padding(.horizontal, 10)
         .frame(height: 220)
-        .background(look.background)
+        .background {
+            if look.layout == .fullArt {
+                art.overlay(LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.7)], startPoint: .center, endPoint: .bottom))
+            } else {
+                LinearGradient(colors: [look.playerBase, look.scheme == .dark ? look.background : Color(white: 0.07)],
+                               startPoint: .top, endPoint: .init(x: 0.5, y: 0.8))
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .environment(\.colorScheme, .dark)
         .accessibilityHidden(true)
     }
 }

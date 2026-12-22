@@ -33,6 +33,13 @@ struct Theme: Identifiable, Equatable {
     var playButton: PlayButtonStyle = .white
     /// Frosted glass for the mini player, play button and pills (Liquid Glass on iOS 26).
     var glass: Bool = false
+    /// Where Now Playing puts the song title and artist.
+    var titleSpot: TitleSpot = .belowCover
+    /// Title and artist printed on solid black strips, like an upload page.
+    var titleTags: Bool = false
+    /// A long title runs past like a ticker, without stopping, instead of
+    /// waiting and sliding back.
+    var titleTicker: Bool = false
 
     /// The same theme with some parts swapped.
     func with(_ change: (inout Theme) -> Void) -> Theme {
@@ -80,10 +87,12 @@ struct Theme: Identifiable, Equatable {
     // Ember: a creator's upload page. Flat, square-ish, the waveform is the star.
     static let emberNight = make("ember-night", "Ember · Night", "Orange on black, tall mirrored waveform", bg: 0x111111, tile: 0x1E1E1E, text: 0xFFFFFF,
                                       dim: 0xA0A0A0, accent: 0xFF5500, cover: false, radius: 2, dark: true)
-        .with { $0.seekBar = .mirror; $0.playButton = .bigRound }
+        .with { $0.seekBar = .mirror; $0.playButton = .bigRound; $0.layout = .fullArt
+                $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true }
     static let emberDay = make("ember-day", "Ember · Day", "Orange on white, tall mirrored waveform", bg: 0xFFFFFF, tile: 0xF2F2F2, text: 0x222222,
                                     dim: 0x888888, accent: 0xFF5500, cover: false, radius: 2, dark: false)
-        .with { $0.seekBar = .mirror; $0.playButton = .bigRound }
+        .with { $0.seekBar = .mirror; $0.playButton = .bigRound; $0.layout = .fullArt
+                $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true }
     // Studio: a 2000s desktop music library. Brushed graphite or silver,
     // frosted panels, a glossy round play button, serif titles.
     static let studioNight = make("studio-night", "Studio · Night", "Graphite library, frosted panels, serif", bg: 0x1A1B1F, tile: 0x2B2D33, text: 0xF4F5F7,
@@ -252,6 +261,15 @@ enum PlayerLayout: String, CaseIterable, Identifiable {
 }
 
 /// The play button on Now Playing.
+enum TitleSpot: String, CaseIterable, Identifiable {
+    /// Under the cover, beside the like button (Spotify-like).
+    case belowCover
+    /// At the top left, over the art, under the close button.
+    case top
+
+    var id: String { rawValue }
+}
+
 enum PlayButtonStyle: String, CaseIterable, Identifiable {
     /// A white circle with a black symbol.
     case white

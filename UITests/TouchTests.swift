@@ -413,6 +413,34 @@ final class ThemeEdgeTests: XCTestCase {
         }
     }
 
+    /// Each theme puts the title where the app it's modelled on does: the
+    /// upload-page themes at the top over the art, the others under the cover.
+    func testTitleSitsWhereTheThemeSays() {
+        continueAfterFailure = true
+        let top: Set<String> = ["ember-night", "ember-day"]
+        for theme in themes {
+            let app = XCUIApplication()
+            app.launchArguments = ["-demo", "-theme", theme]
+            app.launch()
+            let mini = app.text("Queue song 1 with a fairly long title").firstMatch
+            guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
+            mini.tap()
+            guard app.buttons["closeNowPlaying"].waitForExistence(timeout: 5) else { XCTFail("\(theme): Now Playing didn't open"); continue }
+            sleep(1)
+            let close = app.buttons["closeNowPlaying"].frame
+            let titles = app.staticTexts.matching(NSPredicate(format: "label == %@", "Queue song 1 with a fairly long title"))
+                .allElementsBoundByIndex.filter { $0.frame.minY > close.minY }
+            guard let title = titles.min(by: { $0.frame.minY < $1.frame.minY }) else { XCTFail("\(theme): no title on Now Playing"); continue }
+            let height = app.windows.firstMatch.frame.height
+            if top.contains(theme) {
+                XCTAssertLessThan(title.frame.minY, height * 0.3, "\(theme): the title should sit at the top (\(title.frame))")
+            } else {
+                XCTAssertGreaterThan(title.frame.minY, height * 0.4, "\(theme): the title should sit under the cover (\(title.frame))")
+            }
+            app.terminate()
+        }
+    }
+
     /// On every theme, the words on bar buttons (Done, Close, Save, Edit…)
     /// stay on one line: a wide theme font once wrapped Settings' Done into
     /// "Don / e".
