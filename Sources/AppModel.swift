@@ -1116,7 +1116,7 @@ final class AppModel: ObservableObject {
         return "\(name) · \(number)×" + (reverb ? " + reverb" : "")
     }
 
-    static func describe(_ error: Error) -> String {
+    nonisolated static func describe(_ error: Error) -> String {
         if case EngineError.Failed(let message) = error { return message }
         return error.localizedDescription
     }
@@ -1124,7 +1124,7 @@ final class AppModel: ObservableObject {
     /// An engine error in plain words for the screen: the common causes
     /// named simply, anything else as a short "something went wrong", and
     /// never an address or key.
-    static func plain(_ error: Error) -> String {
+    nonisolated static func plain(_ error: Error) -> String {
         let raw = describe(error)
         let text = raw.lowercased()
         if text.contains("not signed in") { return "sign in first." }
