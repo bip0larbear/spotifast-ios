@@ -312,6 +312,16 @@ final class TouchTests: XCTestCase {
         mark.tap()
         XCTAssertTrue(app.buttons["saveIn-liked"].waitForExistence(timeout: 5), "the tick didn't open Save in")
         XCTAssertTrue(app.buttons["saveIn-liked"].isSelected, "Liked Songs isn't ticked in Save in")
+        app.navigationBars.buttons["Cancel"].tap()
+        // Liked Songs: every row is saved, so every row shows the tick.
+        app.buttons["tab-Library"].tap()
+        let liked = app.text("Liked Songs").firstMatch
+        XCTAssertTrue(liked.waitForExistence(timeout: 5))
+        liked.tapHere(in: app)
+        let firstRow = app.text("Liked Songs song 1 with a fairly long title").firstMatch
+        XCTAssertTrue(firstRow.waitForExistence(timeout: 8), "Liked Songs didn't open")
+        let rows = app.buttons.matching(identifier: "savedMark").allElementsBoundByIndex.filter { $0.isHittable }
+        XCTAssertGreaterThanOrEqual(rows.count, 4, "not every Liked Songs row shows the tick (\(rows.count) on screen)")
     }
 
     /// Themes with a light and a dark look show once, as one tile, and the

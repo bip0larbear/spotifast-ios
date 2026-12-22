@@ -83,9 +83,17 @@ struct SavedMark: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var cache = LikedCache.shared
     let track: Track
+    /// On the Liked Songs page every song is saved: shown at once, no check,
+    /// until it's unliked.
+    var inLiked = false
+
+    private var saved: Bool {
+        if inLiked { return cache.liked[track.uri] ?? true }
+        return cache.isLiked(track.uri) == true
+    }
 
     var body: some View {
-        if cache.isLiked(track.uri) == true {
+        if saved {
             Button { Haptics.tick(); model.addTarget = track } label: {
                 Image(systemName: theme.menus == .sheet ? "checkmark.circle.fill" : "heart.fill")
                     .font(.body)
