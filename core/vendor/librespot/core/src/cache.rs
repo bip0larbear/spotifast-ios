@@ -123,13 +123,16 @@ impl FsSizeLimiter {
     fn get_metadata(file: &Path) -> io::Result<(SystemTime, u64)> {
         let metadata = file.metadata()?;
 
+        // Spotifast: iOS doesn't reliably keep access times, so `Cache::file`
+        // also marks a file as modified when it's played; the later one counts.
         // The first of the following timestamps which is available will be chosen as access time:
-        // 1. Access time
+        // 1. Access time (or modification time, if later)
         // 2. Modification time
         // 3. Creation time
         // 4. Current time
         let access_time = metadata
             .accessed()
+            .map(|accessed| metadata.modified().map_or(accessed, |m| m.max(accessed)))
             .or_else(|_| metadata.modified())
             .or_else(|_| metadata.created())
             .unwrap_or_else(|_| SystemTime::now());
@@ -241,6 +244,14 @@ impl FsSizeLimiter {
         } else {
             Ok(())
         }
+    }
+
+    /// Spotifast: a new limit, from Settings.
+    fn set_limit(&self, limit: u64) {
+        self.limiter
+            .lock()
+            .expect(CACHE_LIMITER_POISON_MSG)
+            .size_limit = limit;
     }
 
     fn prune(&self) -> Result<(), Error> {
@@ -426,6 +437,8 @@ impl Cache {
         let path = self.file_path(file)?;
         match File::open(&path) {
             Ok(file) => {
+                // Spotifast: remembered on disk too, for the next launch.
+                let _ = file.set_modified(SystemTime::now());
                 if let Some(limiter) = self.size_limiter.as_deref() {
                     if !limiter.touch(&path) {
                         error!("limiter could not touch {path:?}");
@@ -458,6 +471,18 @@ impl Cache {
             }
         }
         Err(CacheError::Path.into())
+    }
+
+    /// Spotifast: changes the audio cache's size limit while running and
+    /// removes the least recently played files over it (0 empties it).
+    pub fn set_size_limit(&self, limit: u64) -> Result<(), Error> {
+        match self.size_limiter.as_deref() {
+            Some(limiter) => {
+                limiter.set_limit(limit);
+                limiter.prune()
+            }
+            None => Ok(()),
+        }
     }
 
     pub fn remove_file(&self, file: FileId) -> Result<(), Error> {

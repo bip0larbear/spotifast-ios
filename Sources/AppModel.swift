@@ -156,7 +156,7 @@ final class AppModel: ObservableObject {
 
     private let events = EngineEvents()
     private let audio = AudioOut()
-    private var engine: Engine?
+    private(set) var engine: Engine?
 
     /// Developer test: does Spotify have a Canvas video for the song playing?
     /// Says only yes or no (and why not), never the link or any key.
@@ -273,12 +273,16 @@ final class AppModel: ObservableObject {
             let dir = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
                 .appendingPathComponent("Spotifast", isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            // Songs cached ahead (up to 2 GB) stay off iCloud backups.
+            // The sign-in and the queue stay off iCloud backups.
             var unbacked = dir
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
             try? unbacked.setResourceValues(values)
-            engine = try Engine(dataDir: dir.path, listener: events)
+            // Songs go in Caches, which iOS may empty when the phone is full.
+            Storage.removeLeftoverDownloads()
+            engine = try Engine(dataDir: dir.path, cacheDir: Storage.songs.path,
+                                cacheLimit: Storage.songLimit(old: dir.appendingPathComponent("songs")), listener: events)
+            Task.detached(priority: .background) { Storage.tidy() }
         } catch {
             status = "Engine didn't start: \(error)"
         }

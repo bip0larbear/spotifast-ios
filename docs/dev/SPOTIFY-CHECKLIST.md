@@ -294,7 +294,7 @@ Legend for "Ours": **present** (works much like Spotify's), **different** (we ha
 | Equalizer | Present (uses the iOS EQ presets plus a 6-band custom EQ) | present | Ours: 10-band `EqualizerView` |
 | Mono audio | | missing | Low |
 | Data saver / Offline mode toggle | | missing | |
-| Storage: cache size + "Clear cache" | Shows used space, delete cache / downloads | missing | We cache up to 2 GB of songs; a "Clear cache" row is worth having |
+| Storage: cache size + "Clear cache" | Shows used space, delete cache / downloads | done | Settings > Storage: size, room for songs, Clear cache |
 | Notifications, Privacy, Apps & devices | | skip | |
 | Version / About | | missing | Show `CFBundleShortVersionString` |
 | Appearance themes | n/a (dark only) | extra | |

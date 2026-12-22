@@ -411,7 +411,7 @@ The same as the earlier plan:
 - **Spotify identity:** the phone signs in as Spotify's desktop client, the
   same one as the PC sign-in it was handed, and says it is a Mac (Spotify
   refuses the iPhone label for that sign-in).
-- **Song cache:** 2 GB, in the app's folder, and kept out of iCloud backups.
+- **Song cache:** in Caches, 100 MB to 2 GB by free space, or a size you pick.
 - **Sound path:** the engine decodes about 2 seconds ahead into a buffer
   that iOS reads. A skip or seek throws that buffer away, so changes are
   heard at once.

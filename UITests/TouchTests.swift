@@ -832,6 +832,21 @@ final class ThemeEdgeTests: XCTestCase {
         }
     }
 
+    /// Settings shows what the app stores, lets you pick how much, and clears
+    /// it with one tap, still signed in.
+    func testStorageShowsItsSizeAndClears() {
+        app.buttons["settingsButton"].tap()
+        let clear = app.buttons["clearCache"]
+        for _ in 0..<6 where !(clear.exists && clear.isHittable) { app.swipeUp() }
+        XCTAssertTrue(clear.waitForExistence(timeout: 3), "no Clear cache in Settings")
+        XCTAssertTrue(app.descendants(matching: .any)["storageUsed"].exists, "no size shown")
+        XCTAssertTrue(app.descendants(matching: .any)["songCacheSize"].exists, "no size to pick")
+        clear.tap()
+        let done = NSPredicate(format: "label BEGINSWITH 'Cleared'")
+        expectation(for: done, evaluatedWith: clear)
+        waitForExpectations(timeout: 10)
+    }
+
     /// A song playing from Liked Songs shows as saved, on every theme, in the
     /// mini player and on Now Playing.
     func testSongsFromLikedSongsShowSavedOnEveryTheme() {

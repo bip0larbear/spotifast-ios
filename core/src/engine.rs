@@ -24,9 +24,6 @@ use librespot_oauth::DeviceAuthClientBuilder;
 const DESKTOP_CLIENT_ID: &str = "65b708073fc0480ea92a077233ca87bd";
 /// How long signing in may take before the app says so.
 const SIGN_IN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
-/// Room for songs fetched ahead of time.
-const AUDIO_CACHE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
-
 /// What happened, for the app's screen and the lock screen.
 #[derive(uniffi::Enum, Clone, Debug)]
 pub enum EngineEvent {
@@ -109,6 +106,10 @@ struct Live {
 pub struct Engine {
     runtime: tokio::runtime::Runtime,
     data_dir: PathBuf,
+    /// Songs and waveforms, in a folder iOS may empty when the phone is full.
+    cache_dir: PathBuf,
+    /// Room for songs, in bytes; the least recently played go first.
+    cache_limit: AtomicU64,
     listener: Arc<dyn Listener>,
     live: Mutex<Option<Live>>,
     /// Counts sign-ins, so a watcher of an old session stays quiet.
@@ -125,22 +126,27 @@ pub struct Engine {
 
 #[uniffi::export]
 impl Engine {
-    /// `data_dir`: the app's own folder for the sign-in and the song cache.
+    /// `data_dir`: the app's own folder for the sign-in. `cache_dir`: its
+    /// folder in Caches, for up to `cache_limit` bytes of songs.
     #[uniffi::constructor]
-    pub fn new(data_dir: String, listener: Arc<dyn Listener>) -> Result<Arc<Self>, EngineError> {
+    pub fn new(data_dir: String, cache_dir: String, cache_limit: u64, listener: Arc<dyn Listener>) -> Result<Arc<Self>, EngineError> {
         fetch_ahead();
+        let (data_dir, cache_dir) = (PathBuf::from(data_dir), PathBuf::from(cache_dir));
+        move_old_cache(&data_dir, &cache_dir);
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
             .build()
             .map_err(failed)?;
         let waves = listener.clone();
-        librespot_playback::waveform::set_sink(PathBuf::from(&data_dir).join("waveforms"), move |uri| {
+        librespot_playback::waveform::set_sink(cache_dir.join("waveforms"), move |uri| {
             waves.on_event(EngineEvent::Waveform { uri })
         });
         Ok(Arc::new(Self {
             runtime,
-            data_dir: PathBuf::from(data_dir),
+            data_dir,
+            cache_dir,
+            cache_limit: AtomicU64::new(cache_limit),
             listener,
             live: Mutex::new(None),
             generation: Arc::new(AtomicU64::new(0)),
@@ -153,7 +159,24 @@ impl Engine {
 
     /// Whether a sign-in is saved on this phone.
     pub fn has_saved_sign_in(&self) -> bool {
-        self.cache().ok().and_then(|c| c.credentials()).is_some()
+        self.sign_in_cache().ok().and_then(|c| c.credentials()).is_some()
+    }
+
+    /// A new size for the song cache, at once: the least recently played songs
+    /// over it are removed. Deletes files, so not for the main thread.
+    pub fn set_cache_limit(&self, bytes: u64) {
+        self.cache_limit.store(bytes, Ordering::SeqCst);
+        self.trim(bytes);
+    }
+
+    /// Removes every cached song and waveform. The sign-in stays, and the
+    /// song playing carries on. Not for the main thread.
+    pub fn clear_cache(&self) {
+        self.trim(0);
+        self.trim(self.cache_limit.load(Ordering::SeqCst));
+        for file in std::fs::read_dir(self.cache_dir.join("waveforms")).into_iter().flatten().flatten() {
+            let _ = std::fs::remove_file(file.path());
+        }
     }
 
     /// Signs in with the JSON that Spotifast's `/api/pair` answers, and saves
@@ -209,7 +232,7 @@ impl Engine {
     /// Signs in with the sign-in saved on this phone.
     pub fn sign_in_saved(&self) -> Result<(), EngineError> {
         let credentials = self
-            .cache()?
+            .sign_in_cache()?
             .credentials()
             .ok_or_else(|| EngineError::Failed("No sign-in saved yet".into()))?;
         self.start(credentials);
@@ -422,7 +445,7 @@ impl Engine {
     /// The saved sign-in as JSON, for the app to keep in the Keychain too:
     /// the Keychain outlives a reinstall, the app's folder doesn't.
     pub fn saved_sign_in(&self) -> Option<String> {
-        let credentials = self.cache().ok()?.credentials()?;
+        let credentials = self.sign_in_cache().ok()?.credentials()?;
         serde_json::to_string(&serde_json::json!({ "credentials": credentials })).ok()
     }
 
@@ -451,7 +474,7 @@ impl Engine {
         if !self.connect_on.load(Ordering::SeqCst) || self.presence().is_some() {
             return;
         }
-        let Some(credentials) = self.cache().ok().and_then(|c| c.credentials()) else { return };
+        let Some(credentials) = self.sign_in_cache().ok().and_then(|c| c.credentials()) else { return };
         let slot = Arc::clone(&self.presence);
         let listener = Arc::clone(&self.listener);
         let on = Arc::clone(&self.connect_on);
@@ -489,14 +512,32 @@ impl Engine {
         });
     }
 
+    /// The saved sign-in alone, without going through the songs.
+    fn sign_in_cache(&self) -> Result<Cache, EngineError> {
+        Cache::new(Some(self.data_dir.join("sign-in")), None, None, None).map_err(failed)
+    }
+
     fn cache(&self) -> Result<Cache, EngineError> {
         Cache::new(
             Some(self.data_dir.join("sign-in")),
             None,
-            Some(self.data_dir.join("songs")),
-            Some(AUDIO_CACHE_BYTES),
+            Some(self.cache_dir.join("songs")),
+            Some(self.cache_limit.load(Ordering::SeqCst)),
         )
         .map_err(failed)
+    }
+
+    /// Cuts the song cache down to `bytes`: the running session's, which keeps
+    /// its own count, or the folder's when signed out.
+    fn trim(&self, bytes: u64) {
+        let session = self.live.lock().ok().and_then(|live| live.as_ref().map(|l| l.session.clone()));
+        let result = match session.as_ref().and_then(|s| s.cache()) {
+            Some(cache) => cache.set_size_limit(bytes),
+            None => Cache::new(None, None, Some(self.cache_dir.join("songs")), Some(bytes)).map(|_| ()),
+        };
+        if let Err(e) = result {
+            log::warn!("Song cache: {e}");
+        }
     }
 
     fn with_player(&self, f: impl FnOnce(&Player)) {
@@ -688,9 +729,52 @@ fn to_uri(link: &str) -> String {
     link.to_owned()
 }
 
+/// Builds before 22 Dec 2026 kept songs beside the sign-in, where iOS counts
+/// them as the app's documents and never clears them: moves them over.
+fn move_old_cache(data_dir: &std::path::Path, cache_dir: &std::path::Path) {
+    let _ = std::fs::create_dir_all(cache_dir);
+    for name in ["songs", "waveforms"] {
+        let (old, new) = (data_dir.join(name), cache_dir.join(name));
+        if old.is_dir() && (new.exists() || std::fs::rename(&old, &new).is_err()) {
+            let _ = std::fs::remove_dir_all(&old);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Songs saved by an older build move to Caches, the least recently
+    /// played go first when over the limit, and clearing keeps the sign-in.
+    #[test]
+    fn the_song_cache_moves_shrinks_and_clears() {
+        let root = std::env::temp_dir().join(format!("spotifast-cache-{}", std::process::id()));
+        let (data, cache) = (root.join("data"), root.join("cache"));
+        std::fs::create_dir_all(data.join("songs/ab")).unwrap();
+        std::fs::create_dir_all(data.join("sign-in")).unwrap();
+        std::fs::write(data.join("sign-in/credentials.json"), "{}").unwrap();
+        for age in 1..=4u64 {
+            let file = std::fs::File::create(data.join(format!("songs/ab/{age}"))).unwrap();
+            file.set_len(1000).unwrap();
+            let when = std::time::SystemTime::now() - std::time::Duration::from_secs(age * 3600);
+            file.set_times(std::fs::FileTimes::new().set_accessed(when).set_modified(when)).unwrap();
+        }
+        let engine = Engine::new(
+            data.to_string_lossy().into_owned(), cache.to_string_lossy().into_owned(), 10_000, Arc::new(Quiet),
+        ).unwrap();
+        let left = || -> Vec<bool> { (1..=4).map(|n| cache.join(format!("songs/ab/{n}")).exists()).collect() };
+        assert!(!data.join("songs").exists(), "songs were left where iOS can't clear them");
+        assert_eq!(left(), [true; 4]);
+        engine.set_cache_limit(2500);
+        assert_eq!(left(), [true, true, false, false], "the oldest should go first");
+        std::fs::write(cache.join("waveforms/x.wave"), "x").unwrap();
+        engine.clear_cache();
+        assert_eq!(left(), [false; 4]);
+        assert!(!cache.join("waveforms/x.wave").exists());
+        assert!(data.join("sign-in/credentials.json").exists(), "clearing the cache lost the sign-in");
+        let _ = std::fs::remove_dir_all(root);
+    }
 
     struct Quiet;
     impl Listener for Quiet {
@@ -702,7 +786,7 @@ mod tests {
     #[test]
     fn signing_in_from_swift_does_not_crash() {
         let dir = std::env::temp_dir().join(format!("spotifast-core-{}", std::process::id()));
-        let engine = Engine::new(dir.to_string_lossy().into_owned(), Arc::new(Quiet)).unwrap();
+        let engine = Engine::new(dir.to_string_lossy().into_owned(), dir.join("cache").to_string_lossy().into_owned(), 1 << 30, Arc::new(Quiet)).unwrap();
         let pairing = r#"{"credentials":{"username":"someone","auth_type":1,"auth_data":"AAAA"}}"#;
         engine.sign_in_with_pairing(pairing.into()).unwrap();
         assert!(engine.username().is_some() || engine.live.lock().unwrap().is_some());
@@ -730,7 +814,7 @@ mod tests {
         let json = std::fs::read_to_string(std::env::var("SPOTIFAST_PAIR_FILE").unwrap()).unwrap();
         let dir = std::env::temp_dir().join(format!("spotifast-real-{}", std::process::id()));
         let (tx, rx) = std::sync::mpsc::channel();
-        let engine = Engine::new(dir.to_string_lossy().into_owned(), Arc::new(Shout(tx))).unwrap();
+        let engine = Engine::new(dir.to_string_lossy().into_owned(), dir.join("cache").to_string_lossy().into_owned(), 1 << 30, Arc::new(Shout(tx))).unwrap();
         engine.sign_in_with_pairing(json).unwrap();
         let got = rx.recv_timeout(std::time::Duration::from_secs(40));
         if matches!(got, Ok(EngineEvent::SignedIn { .. })) {
@@ -749,7 +833,7 @@ mod tests {
                 // A fresh install signing in from the Keychain copy.
                 let fresh = std::env::temp_dir().join(format!("spotifast-fresh-{}", std::process::id()));
                 let (tx2, rx2) = std::sync::mpsc::channel();
-                let again = Engine::new(fresh.to_string_lossy().into_owned(), Arc::new(Shout(tx2))).unwrap();
+                let again = Engine::new(fresh.to_string_lossy().into_owned(), fresh.join("cache").to_string_lossy().into_owned(), 1 << 30, Arc::new(Shout(tx2))).unwrap();
                 again.sign_in_with_pairing(saved).unwrap();
                 let got2 = rx2.recv_timeout(std::time::Duration::from_secs(40));
                 eprintln!("RESULT keychain copy signs in: {:?}", matches!(got2, Ok(EngineEvent::SignedIn { .. })));

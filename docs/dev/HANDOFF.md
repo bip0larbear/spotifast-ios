@@ -42,7 +42,7 @@ the ranked list is `docs/dev/REVIEW-2026-12-20.md`. Built so far:
   lock screen shows real shuffle/repeat; whole libraries load (40 pages);
   Add to playlist shows only editable playlists (`ownerId`, `collaborative`,
   `Library.userId`); recent searches only on Search or opening a result;
-  `CoverCache` (memory + 300 MB disk, decoded at shown size, fade in);
+  `CoverCache` (memory + 150 MB disk, decoded at shown size, fade in);
   colour fades between songs; 44 pt buttons; lyrics no longer flash "No lyrics".
 - **Batch 2 (looks):** page header with cover colour, song count and length,
   round play/pause, title into the bar; "…" on song rows with Remove from this
@@ -136,7 +136,7 @@ What was wrong, and what changed:
 | Siri | Speed plus play, pause and skip. Phrases start with the app name (now also "Spotifast") |
 | CarPlay | The Now Playing screen |
 | After a call or Siri | Resume at the exact spot |
-| Preloading | As much as it can (2 GB disk cache) |
+| Preloading | As much as it can (song cache up to 2 GB by itself, by free space; see Storage) |
 | Quality | Highest (320 kbps) on cellular and Wi-Fi |
 | Library | Sorted by recently played. Liked Songs at the top |
 | Search | Tabs for songs, albums, artists and playlists |
@@ -155,7 +155,7 @@ What was wrong, and what changed:
   (`CFBundleSpokenName` and `INAlternativeAppNames` in `project.yml`).
 - The phone signs in as Spotify's desktop client and says it is a Mac.
 - The sign-in is kept in librespot's cache plus the Keychain.
-- Song cache: 2 GB, in Application Support/Spotifast, kept out of iCloud backups.
+- Song cache: in Caches/Spotifast/songs, sized by free space (see Storage).
 - The lock screen until the queue exists: Back restarts the song; Next is
   disabled.
 - The app icon: the Spotifast logo (green play button) on a dark background,
@@ -845,3 +845,20 @@ after 2, 6, 20 and 60 s. Now Playing's "…", Share and Save in use
 `model.nowTrack`, so with the phone as a remote they act on the other
 device's song (they used this phone's). The lock screen has no heart.
 `LikedCacheTests`, `testSongsFromLikedSongsShowSavedOnEveryTheme`.
+
+
+## Storage (owner, 22 Dec: 2.38 GB of Documents & Data)
+
+The caps then were 2 GiB of songs plus 300 MiB of covers, the same on every
+phone, with the songs in Application Support, which iOS never clears. Now
+songs and waveforms are in Caches/Spotifast (`move_old_cache` moves older
+builds' files, once). The room for songs is a twentieth of the free space,
+100 MB to 2 GB, or the size picked in Settings > Storage (`SongCacheSize`);
+covers get 150 MB. The least recently played songs go first: `Cache::file`
+in the vendored librespot marks a file as modified when played, since iOS
+doesn't reliably keep access times, and `Cache::set_size_limit` is ours too.
+At launch, half-downloaded `.tmp*` files are removed, and lyrics older than
+30 days and song lists older than 60. Clear cache keeps the sign-in, themes,
+settings and queue. Reading the saved sign-in no longer scans the songs.
+Tests: `the_song_cache_moves_shrinks_and_clears`, `StorageTests`,
+`testStorageShowsItsSizeAndClears`.

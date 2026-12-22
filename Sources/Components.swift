@@ -11,9 +11,11 @@ enum CoverCache {
         cache.totalCostLimit = 80 * 1024 * 1024
         return cache
     }()
+    /// 150 MB is a few thousand covers; the least used go first.
+    nonisolated static let urlCache = URLCache(memoryCapacity: 16 * 1024 * 1024, diskCapacity: 150 * 1024 * 1024)
     private static let session: URLSession = {
         let config = URLSessionConfiguration.default
-        config.urlCache = URLCache(memoryCapacity: 16 * 1024 * 1024, diskCapacity: 300 * 1024 * 1024)
+        config.urlCache = urlCache
         config.requestCachePolicy = .returnCacheDataElseLoad
         return URLSession(configuration: config)
     }()
