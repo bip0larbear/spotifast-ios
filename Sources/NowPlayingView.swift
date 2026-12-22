@@ -223,12 +223,19 @@ struct NowPlayingView: View {
     private var nativeMenu: some View {
         Menu {
             if let track = currentTrack {
+                // Like and Share sit side by side at the top, as in Apple's
+                // own player menus.
+                ControlGroup {
+                    Button { Task { await toggleLike() } } label: {
+                        Label(liked == true ? "Liked" : "Like", systemImage: liked == true ? "heart.fill" : "heart")
+                    }
+                    ShareLink(item: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? ""))!) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
+                }
                 Button { showAddTo(track) } label: { Label("Add to playlist…", systemImage: "text.badge.plus") }
                 if track.albumId != nil { Button { showGo { model.goToAlbum(track) } } label: { Label("Go to album", systemImage: "square.stack") } }
                 if track.artistId != nil { Button { showGo { model.goToArtist(track) } } label: { Label("Go to artist", systemImage: "music.mic") } }
-                ShareLink(item: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? ""))!) {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                }
             }
             Menu {
                 ForEach([5, 15, 30, 45, 60], id: \.self) { minutes in

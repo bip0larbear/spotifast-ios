@@ -347,6 +347,17 @@ before calling a UI change done.
    tiles at the bottom; Share becomes an in-app sheet with a card preview.
    Every sheet and menu (sleep timer, "…", queue, share, device picker,
    speed, EQ) follows `Theme.menus`.
+   Theme sources checked against the current apps (22 Dec): Midnight from
+   the owner's screenshots of current Spotify (plan above). Glass against
+   iOS 26 Apple Music reports: its Now Playing matches (big cover, blurred
+   colours, plain controls, works sideways); its "…" menu now has Like and
+   Share side by side at the top; still to copy: the mini player as its own
+   floating glass capsule above glass tab "blobs" that shrinks into the tab
+   bar while scrolling, and swiping the mini player to skip (already in the
+   app). Ember: current SoundCloud iPhone player couldn't be confirmed from
+   the web; ask the owner for screenshots of its Now Playing, "…" menu and
+   queue before rebuilding it further. Studio is meant to be 2000s desktop
+   iTunes; Spotifast, Photocopy, Red and black and Disc are original looks.
    Next, theme by theme: Studio
    (a desktop library: title, artist and time in a centred top display, the
    cover smaller, buttons in a row of round silver keys), Photocopy (big
