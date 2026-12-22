@@ -569,6 +569,20 @@ struct ScrubBar: View {
     @State private var dragging = false
     @State private var value: Double = 0
     @State private var startMs: Double = 0
+    @StateObject private var lyrics = LyricsStore()
+
+    private var showsBubbles: Bool { theme.waveBubbles && theme.waveScroll && theme.seekBar == .mirror }
+    private var mirrorHeight: CGFloat { showsBubbles && lyrics.synced ? 94 : 64 }
+
+    /// The song's synced lines as waveform bubbles; none without synced lyrics.
+    private func bubbleLines(total: Double) -> [(at: Double, text: String)] {
+        guard showsBubbles, lyrics.synced else { return [] }
+        return lyrics.lines.compactMap { line in
+            let text = line.text.trimmingCharacters(in: .whitespaces)
+            guard let ms = line.ms, !text.isEmpty else { return nil }
+            return (ms / total, text)
+        }
+    }
 
     /// Spotify's scrubber: a thin bar with a small dot that grows while you
     /// drag. The whole 44 pt tall strip takes the finger, not just the dot.
@@ -583,8 +597,9 @@ struct ScrubBar: View {
                 let x = width * min(1, max(0, shown / total))
                 SeekTrack(style: style, fraction: min(1, max(0, shown / total)), width: width,
                           dragging: dragging, loading: model.loading, bars: model.waveform, accent: theme.switchOn,
-                          label: "\(Int(shown).clock) / \(Int(total).clock)", scroll: theme.waveScroll)
-                    .frame(height: style == .mirror ? 64 : 44)
+                          label: "\(Int(shown).clock) / \(Int(total).clock)", scroll: theme.waveScroll,
+                          bubbles: bubbleLines(total: total))
+                    .frame(height: style == .mirror ? mirrorHeight : 44)
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { g in
@@ -604,7 +619,7 @@ struct ScrubBar: View {
                         withAnimation(.easeOut(duration: 0.12)) { dragging = false }
                     })
             }
-            .frame(height: style == .mirror ? 64 : style == .arc ? 0 : 44)
+            .frame(height: style == .mirror ? mirrorHeight : style == .arc ? 0 : 44)
             .opacity(style == .arc ? 0 : 1)
             .accessibilityElement()
             .accessibilityLabel("Song position")
@@ -613,6 +628,7 @@ struct ScrubBar: View {
                 let step = 10_000.0
                 model.seek(toMs: min(total, max(0, clock.ms + (direction == .increment ? step : -step))))
             }
+            .task(id: model.uri + (showsBubbles ? "+" : "")) { if showsBubbles { await lyrics.load(model: model) } }
             if style != .mirror {
                 HStack {
                     Text(Int(shown).clock)

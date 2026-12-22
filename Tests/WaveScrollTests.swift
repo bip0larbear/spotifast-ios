@@ -19,6 +19,14 @@ final class WaveScrollTests: XCTestCase {
             let ember = theme.id.hasPrefix("ember")
             XCTAssertEqual(theme.waveScroll, ember, theme.name)
             XCTAssertEqual(theme.artDrift, ember, theme.name)
+            XCTAssertEqual(theme.waveBubbles, ember, theme.name)
         }
+    }
+
+    /// The plain waveform stays a choice of its own: sliding is an extra.
+    func testTheFixedWaveformIsStillThere() {
+        XCTAssertTrue(SeekBarStyle.allCases.contains(.mirror))
+        XCTAssertTrue(Theme.builtIn.contains { $0.seekBar == .wave && !$0.waveScroll } || Theme.builtIn.contains { $0.seekBar == .mirror && !$0.waveScroll }
+                      || !Theme.midnight.waveScroll)
     }
 }

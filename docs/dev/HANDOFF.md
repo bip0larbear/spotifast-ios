@@ -477,7 +477,13 @@ dragging the waveform scrubs, left on, right back) and `artDrift` (the art
 zooms 1 → 1.35× and slides to one side over the song). Both run off the song
 position, so they follow speed, stop on pause and jump on seek; drift is off
 with Reduce Motion. Canvas videos must drift the same way when built.
-Comment bubbles riding the waveform: SoundCloud only, nothing to show here.
+The fixed waveforms stay choices of their own (owner, 22 Dec); sliding is an
+extra on top. Instead of comments, `waveBubbles` (Ember) puts synced lyric
+lines on the sliding waveform: a small note mark rides at each line's time
+and the line being sung pops up in a bubble at the playhead (no bubbles for
+songs without synced lyrics). Still to do: a theme editor choice for where
+the waveform sits (under the cover / at the bottom), and these options in
+ThemeSpec so shared themes keep them.
 
 ## Canvas (looping song videos), asked 22 Dec: likely doable, not built
 

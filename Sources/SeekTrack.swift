@@ -16,6 +16,8 @@ struct SeekTrack: View {
     /// SoundCloud: the playhead stays mid-screen and the waveform slides
     /// under it (mirrored waveform only).
     var scroll = false
+    /// Lyric lines to ride the sliding waveform: (song fraction, text).
+    var bubbles: [(at: Double, text: String)] = []
 
     var body: some View {
         let x = width * fraction
@@ -38,6 +40,12 @@ struct SeekTrack: View {
                 // The waveform is three screens long; its played point sits
                 // under the fixed playhead in the middle.
                 let long = width * 3
+                let shift = width / 2 - long * fraction
+                VStack(spacing: 0) {
+                if !bubbles.isEmpty {
+                    LyricBubbles(bubbles: bubbles, fraction: fraction, accent: accent, width: width, long: long, shift: shift)
+                        .frame(width: width, height: 30)
+                }
                 ZStack(alignment: .leading) {
                     VStack(spacing: 2) {
                         WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .bottom, count: 160)
@@ -45,7 +53,7 @@ struct SeekTrack: View {
                             .frame(height: 20).opacity(0.55)
                     }
                     .frame(width: long)
-                    .offset(x: width / 2 - long * fraction)
+                    .offset(x: shift)
                     Text(label)
                         .font(.caption2.weight(.semibold)).monospacedDigit()
                         .foregroundStyle(.white)
@@ -56,6 +64,7 @@ struct SeekTrack: View {
                 }
                 .frame(width: width, height: 64, alignment: .leading)
                 .clipped()
+                }
             case .mirror:
                 ZStack(alignment: .leading) {
                     VStack(spacing: 2) {
@@ -351,5 +360,51 @@ struct ArtDrift: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+
+/// Lyrics where SoundCloud puts comments: a small note mark rides the
+/// waveform at each line's time, and the line being sung pops up in a
+/// bubble at the playhead until the next one arrives from the right.
+struct LyricBubbles: View {
+    let bubbles: [(at: Double, text: String)]
+    let fraction: Double
+    let accent: Color
+    let width: CGFloat
+    let long: CGFloat
+    let shift: CGFloat
+
+    var body: some View {
+        let current = bubbles.lastIndex { $0.at <= fraction }
+        ZStack(alignment: .bottomLeading) {
+            ForEach(Array(bubbles.enumerated()), id: \.offset) { i, line in
+                let x = shift + long * line.at
+                if x > -8 && x < width + 8 && i != current {
+                    Image(systemName: "music.note")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(line.at <= fraction ? accent : .white.opacity(0.8))
+                        .frame(width: 14, height: 14)
+                        .background(.black.opacity(0.6), in: Circle())
+                        .position(x: x, y: 23)
+                }
+            }
+            if let current {
+                HStack(spacing: 5) {
+                    Image(systemName: "music.note").font(.system(size: 9, weight: .bold)).foregroundStyle(accent)
+                    Text(bubbles[current].text).font(.caption.weight(.semibold)).lineLimit(1)
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(.black.opacity(0.8), in: Capsule())
+                .frame(maxWidth: width - 24)
+                .fixedSize(horizontal: false, vertical: true)
+                .position(x: width / 2, y: 14)
+                .id(current)
+                .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
+                .accessibilityIdentifier("lyricBubble")
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: current)
     }
 }

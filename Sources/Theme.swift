@@ -56,6 +56,10 @@ struct Theme: Identifiable, Equatable {
     /// The full-screen art (or Canvas video) slowly pans and zooms over the
     /// song (SoundCloud).
     var artDrift: Bool = false
+    /// Synced lyric lines ride the sliding waveform as small marks at their
+    /// times; the line being sung pops up in a bubble at the playhead, where
+    /// SoundCloud shows comments. Needs `waveScroll`.
+    var waveBubbles: Bool = false
 
     /// The same theme with some parts swapped.
     func with(_ change: (inout Theme) -> Void) -> Theme {
@@ -106,11 +110,11 @@ struct Theme: Identifiable, Equatable {
     static let emberNight = make("ember-night", "Ember · Night", "Orange on black, tall mirrored waveform", bg: 0x111111, tile: 0x1E1E1E, text: 0xFFFFFF,
                                       dim: 0xA0A0A0, accent: 0xFF5500, cover: false, radius: 2, dark: true)
         .with { $0.seekBar = .mirror; $0.playButton = .bigRound; $0.layout = .fullArt
-                $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true; $0.menus = .sheet; $0.chrome = .uploadPage; $0.waveScroll = true; $0.artDrift = true }
+                $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true; $0.menus = .sheet; $0.chrome = .uploadPage; $0.waveScroll = true; $0.artDrift = true; $0.waveBubbles = true }
     static let emberDay = make("ember-day", "Ember · Day", "Orange on white, tall mirrored waveform", bg: 0xFFFFFF, tile: 0xF2F2F2, text: 0x222222,
                                     dim: 0x888888, accent: 0xFF5500, cover: false, radius: 2, dark: false)
         .with { $0.seekBar = .mirror; $0.playButton = .bigRound; $0.layout = .fullArt
-                $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true; $0.menus = .sheet; $0.chrome = .uploadPage; $0.waveScroll = true; $0.artDrift = true }
+                $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true; $0.menus = .sheet; $0.chrome = .uploadPage; $0.waveScroll = true; $0.artDrift = true; $0.waveBubbles = true }
     // Studio: a 2000s desktop music library. Brushed graphite or silver,
     // frosted panels, a glossy round play button, serif titles.
     static let studioNight = make("studio-night", "Studio · Night", "Graphite library, frosted panels, serif", bg: 0x1A1B1F, tile: 0x2B2D33, text: 0xF4F5F7,
