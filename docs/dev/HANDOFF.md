@@ -333,6 +333,20 @@ before calling a UI change done.
    colours (`artBlur`), symbol-only controls (`PlayButtonStyle.bare`), thin
    seek line, Liquid Glass panels; still to do for it: the mini player and
    Home/list screens in that style, and the cover shrinking when paused.
+   Menus follow the theme (`Theme.menus`, owner asked 22 Dec): Spotify-
+   and upload-page-style themes (Midnight, Spotifast, Ember) open "…" as the
+   app's own sheet (`SongActionsSheet`, sleep timer as a page inside it);
+   Glass and Studio keep iOS's own menus, as Apple's apps do. Midnight is to
+   be rebuilt against the current Spotify phone app (owner's screenshots, 22
+   Dec): liked = green round check, shuffle on = green with a dot under it,
+   output device in green under the controls with lyrics/share/queue icons
+   on the right, coloured Lyrics card with share and expand; "…" rows also
+   get Lyrics and Remove from this playlist; the queue sheet gets "Playing
+   <list>", the device line, an Edit pill, the current song highlighted,
+   drag handles, a floating Reshuffle pill and big Shuffle / Repeat / Timer
+   tiles at the bottom; Share becomes an in-app sheet with a card preview.
+   Every sheet and menu (sleep timer, "…", queue, share, device picker,
+   speed, EQ) follows `Theme.menus`.
    Next, theme by theme: Studio
    (a desktop library: title, artist and time in a centred top display, the
    cover smaller, buttons in a row of round silver keys), Photocopy (big

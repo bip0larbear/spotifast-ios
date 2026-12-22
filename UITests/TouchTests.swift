@@ -365,6 +365,27 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(mine.waitForExistence(timeout: 3), "Undo didn't bring the theme back")
     }
 
+    /// Spotify-style themes open "…" as the app's own sheet: the song at the
+    /// top, big rows, and the sleep timer as a page inside it.
+    func testMoreOpensTheAppsOwnSheetWithSleepTimer() {
+        openNowPlaying()
+        let more = app.buttons["moreButton"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "Midnight's … isn't the app's own sheet")
+        more.tap()
+        for id in ["action-addToPlaylist", "action-addToQueue", "action-goToQueue", "action-sleep"] {
+            XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 3), "the … sheet has no \(id)")
+        }
+        app.buttons["action-sleep"].tap()
+        let fifteen = app.buttons["sleep-15 minutes"]
+        XCTAssertTrue(fifteen.waitForExistence(timeout: 3), "sleep timer page didn't open")
+        fifteen.tap()
+        XCTAssertTrue(app.buttons["action-sleep"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["action-sleep"].label.contains("Sleep timer:"), "timer not shown as set: \(app.buttons["action-sleep"].label)")
+        // Go to queue closes the sheet and opens the queue.
+        app.buttons["action-goToQueue"].tap()
+        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5), "Go to queue didn't open the queue")
+    }
+
     // MARK: Speed sheet: own presets only, deletable, one Done
 
     func testPresetsSaveDeleteAndOneDone() {

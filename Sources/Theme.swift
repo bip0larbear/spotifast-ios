@@ -42,6 +42,9 @@ struct Theme: Identifiable, Equatable {
     var titleTicker: Bool = false
     /// Now Playing's background is the cover itself, blurred and dimmed.
     var artBlur: Bool = false
+    /// How "…" and the sleep timer open: iOS's own menus, or the app's own
+    /// sheets with big rows, as Spotify does.
+    var menus: MenuStyle = .native
 
     /// The same theme with some parts swapped.
     func with(_ change: (inout Theme) -> Void) -> Theme {
@@ -66,7 +69,8 @@ struct Theme: Identifiable, Equatable {
         tintsFromCover: true,
         tileRadius: 6,
         coverRadius: 8,
-        scheme: .dark
+        scheme: .dark,
+        menus: .sheet
     )
 
     /// The player surfaces keep white text, so on a light theme they stay dark.
@@ -85,16 +89,16 @@ struct Theme: Identifiable, Equatable {
 
     static let spotifast = make("spotifast", "Spotifast", "Green on charcoal, soft corners, live waveform", bg: 0x0E0F12, tile: 0x1A1C21, text: 0xF2F3F5,
                                 dim: 0x9AA0A6, accent: 0x1ED760, cover: true, radius: 12, dark: true)
-        .with { $0.fontDesign = .rounded; $0.seekBar = .wave; $0.playButton = .bigRound }
+        .with { $0.fontDesign = .rounded; $0.seekBar = .wave; $0.playButton = .bigRound; $0.menus = .sheet }
     // Ember: a creator's upload page. Flat, square-ish, the waveform is the star.
     static let emberNight = make("ember-night", "Ember · Night", "Orange on black, tall mirrored waveform", bg: 0x111111, tile: 0x1E1E1E, text: 0xFFFFFF,
                                       dim: 0xA0A0A0, accent: 0xFF5500, cover: false, radius: 2, dark: true)
         .with { $0.seekBar = .mirror; $0.playButton = .bigRound; $0.layout = .fullArt
-                $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true }
+                $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true; $0.menus = .sheet }
     static let emberDay = make("ember-day", "Ember · Day", "Orange on white, tall mirrored waveform", bg: 0xFFFFFF, tile: 0xF2F2F2, text: 0x222222,
                                     dim: 0x888888, accent: 0xFF5500, cover: false, radius: 2, dark: false)
         .with { $0.seekBar = .mirror; $0.playButton = .bigRound; $0.layout = .fullArt
-                $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true }
+                $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true; $0.menus = .sheet }
     // Studio: a 2000s desktop music library. Brushed graphite or silver,
     // frosted panels, a glossy round play button, serif titles.
     static let studioNight = make("studio-night", "Studio · Night", "Graphite library, frosted panels, serif", bg: 0x1A1B1F, tile: 0x2B2D33, text: 0xF4F5F7,
@@ -270,6 +274,15 @@ enum TitleSpot: String, CaseIterable, Identifiable {
     case belowCover
     /// At the top left, over the art, under the close button.
     case top
+
+    var id: String { rawValue }
+}
+
+enum MenuStyle: String, CaseIterable, Identifiable {
+    /// iOS's own pop-up menus (Apple's apps).
+    case native
+    /// The app's own sheet rising from the bottom, with big rows.
+    case sheet
 
     var id: String { rawValue }
 }

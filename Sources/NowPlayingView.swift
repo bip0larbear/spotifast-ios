@@ -7,6 +7,7 @@ struct NowPlayingView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showSpeed = false
     @State private var showQueue = false
+    @State private var showActions = false
     @State private var showLyrics = false
     @State private var drag: CGFloat = 0
     /// How far the screen has been pulled down to close.
@@ -131,6 +132,14 @@ struct NowPlayingView: View {
         // rows look disabled.
         .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, darkTheme) }
         .sheet(isPresented: $showQueue) { QueueView().cleanTaps().environment(\.theme, darkTheme) }
+        .sheet(isPresented: $showActions) {
+            if let track = currentTrack {
+                SongActionsSheet(track: track, coverUrl: model.coverUrl, actions: songActions(track))
+                    .cleanTaps().environment(\.theme, darkTheme)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+        }
         .fullScreenCover(isPresented: $showLyrics) { LyricsView().cleanTaps() }
     }
 
@@ -188,7 +197,30 @@ struct NowPlayingView: View {
         model.queue.indices.contains(model.index) ? model.queue[model.index] : nil
     }
 
-    private var moreMenu: some View {
+    @ViewBuilder private var moreMenu: some View {
+        if theme.menus == .sheet {
+            Button { showActions = true } label: {
+                Image(systemName: "ellipsis").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("More")
+            .accessibilityIdentifier("moreButton")
+        } else {
+            nativeMenu
+        }
+    }
+
+    /// The "…" actions for the app's own sheet; the same set as the iOS menu.
+    private func songActions(_ track: Track) -> SongActions {
+        SongActions(
+            share: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? "")),
+            addToPlaylist: { showActions = false; showAddTo(track) },
+            addToQueue: { showActions = false; model.addToQueue(track) },
+            goToQueue: { showActions = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showQueue = true } },
+            goToAlbum: track.albumId == nil ? nil : { showActions = false; showGo { model.goToAlbum(track) } },
+            goToArtist: track.artistId == nil ? nil : { showActions = false; showGo { model.goToArtist(track) } })
+    }
+
+    private var nativeMenu: some View {
         Menu {
             if let track = currentTrack {
                 Button { showAddTo(track) } label: { Label("Add to playlist…", systemImage: "text.badge.plus") }
