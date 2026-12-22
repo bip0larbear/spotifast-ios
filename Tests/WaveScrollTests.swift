@@ -31,14 +31,19 @@ final class WaveScrollTests: XCTestCase {
     }
 }
 
-/// The lyric marks on the waveform never touch, and the art never zooms so
+/// The lyric lane follows the lines, and the art never zooms so
 /// far the cover stops being recognisable.
-final class LyricBubbleTests: XCTestCase {
-    func testMarksAreThinnedSoTheyNeverTouch() {
-        let xs: [CGFloat] = [0, 4, 10, 16, 20, 40, 41, 70]
-        let kept = LyricBubbles.spaced(xs)
-        XCTAssertEqual(kept, [0, 3, 5, 7])
-        for (a, b) in zip(kept, kept.dropFirst()) { XCTAssertGreaterThanOrEqual(xs[b] - xs[a], LyricBubbles.gap) }
+final class LyricLaneTests: XCTestCase {
+    func testLinesBecomeSpansThatLastUntilTheNextAndLeaveGaps() {
+        let lines = [LyricLine(id: 0, ms: 10_000, text: "one"), LyricLine(id: 1, ms: 13_000, text: "two"),
+                     LyricLine(id: 2, ms: 30_000, text: ""), LyricLine(id: 3, ms: 50_000, text: "three")]
+        let spans = LyricSpan.from(lines, totalMs: 100_000)
+        XCTAssertEqual(spans.map(\.text), ["one", "two", "three"])
+        XCTAssertEqual(spans[0].end, 0.13, accuracy: 0.0001, "a line lasts until the next starts")
+        XCTAssertEqual(spans[1].end, 0.21, accuracy: 0.0001, "never longer than 8 s, leaving a gap")
+        XCTAssertEqual(spans[2].end, 0.58, accuracy: 0.0001)
+        for (a, b) in zip(spans, spans.dropFirst()) { XCTAssertLessThanOrEqual(a.end, b.start, "spans overlap") }
+        XCTAssertTrue(LyricSpan.from([LyricLine(id: 0, ms: nil, text: "plain")], totalMs: 1000).isEmpty, "unsynced lyrics show no lane")
     }
 
     func testArtZoomStaysGentle() {

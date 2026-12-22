@@ -129,7 +129,7 @@ final class SpotifyAPI: ObservableObject {
         let artist = album.subtitle.replacingOccurrences(of: "Album · ", with: "")
         return entries.compactMap { entry in
             guard var track = Json.track(entry, fallbackCover: album.cover, fallbackAlbum: album.name, fallbackAlbumId: album.id) else { return nil }
-            if track.artists.isEmpty { track = Track(uri: track.uri, name: track.name, artists: artist, album: track.album, durationMs: track.durationMs, cover: track.cover, albumId: track.albumId, artistId: track.artistId) }
+            if track.artists.isEmpty { track = Track(uri: track.uri, name: track.name, artists: artist, album: track.album, durationMs: track.durationMs, cover: track.cover, albumId: track.albumId, artistId: track.artistId, artistRefs: album.artists) }
             return track
         }
     }

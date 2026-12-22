@@ -579,14 +579,10 @@ struct ScrubBar: View {
     private var showsBubbles: Bool { theme.waveBubbles && theme.waveScroll && theme.seekBar == .mirror }
     private var mirrorHeight: CGFloat { showsBubbles && lyrics.synced ? 102 : 64 }
 
-    /// The song's synced lines as waveform bubbles; none without synced lyrics.
-    private func bubbleLines(total: Double) -> [(at: Double, text: String)] {
+    /// The song's synced lines for the lyric lane; none without synced lyrics.
+    private func bubbleLines(total: Double) -> [LyricSpan] {
         guard showsBubbles, lyrics.synced else { return [] }
-        return lyrics.lines.compactMap { line in
-            let text = line.text.trimmingCharacters(in: .whitespaces)
-            guard let ms = line.ms, !text.isEmpty else { return nil }
-            return (ms / total, text)
-        }
+        return LyricSpan.from(lyrics.lines, totalMs: total)
     }
 
     /// Spotify's scrubber: a thin bar with a small dot that grows while you
@@ -652,6 +648,7 @@ struct ScrubBar: View {
 /// The lyrics card at the foot of Now Playing: the lines glide as they are sung.
 struct LyricsPreview: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.theme) private var theme
     @ObservedObject var clock: PlaybackClock
     @StateObject private var lyrics = LyricsStore()
     let open: () -> Void
@@ -667,7 +664,8 @@ struct LyricsPreview: View {
                     Text("No lyrics found").font(.title3.weight(.bold)).foregroundStyle(.white.opacity(0.7))
                         .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
                 } else if lyrics.synced {
-                    GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 21, spacing: 8, anchor: 0, interactive: false, fadeTop: false)
+                    GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 21, spacing: 8, anchor: 0, interactive: false, fadeTop: false,
+                                lead: theme.waveBubbles && theme.waveScroll && theme.seekBar == .mirror ? 1 : 0)
                         .frame(height: 78)
                         .allowsHitTesting(false)
                 } else {

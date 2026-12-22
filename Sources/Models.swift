@@ -11,7 +11,30 @@ struct Track: Identifiable, Hashable, Codable {
     /// Ids for Go to album and Go to artist; songs saved by an older build have none.
     var albumId: String? = nil
     var artistId: String? = nil
+    /// Every artist on the song, for picking one when there are several.
+    var artistRefs: [ArtistRef]? = nil
     var id: String { uri }
+
+    /// The song's artists with their ids, as far as they're known.
+    var artistList: [ArtistRef] {
+        if let artistRefs, !artistRefs.isEmpty { return artistRefs }
+        guard let artistId else { return [] }
+        return [ArtistRef(id: artistId, name: artists.components(separatedBy: ", ").first ?? artists)]
+    }
+}
+
+/// An artist's id and name, enough to open their page.
+struct ArtistRef: Hashable, Codable, Identifiable {
+    let id: String
+    let name: String
+    var item: MusicItem { MusicItem(id: id, kind: .artist, name: name, subtitle: "Artist", cover: nil) }
+
+    static func list(_ value: Any?) -> [ArtistRef] {
+        Json.dicts(value).compactMap { a in
+            guard let id = a["id"] as? String, let name = a["name"] as? String else { return nil }
+            return ArtistRef(id: id, name: name)
+        }
+    }
 }
 
 /// Something you can open: a playlist, an album or an artist.
@@ -27,6 +50,8 @@ struct MusicItem: Identifiable, Hashable, Codable {
     var collaborative: Bool? = nil
     /// Playlists only: how many songs, when Spotify says.
     var count: Int? = nil
+    /// Albums: who made it, so the names in the header open their pages.
+    var artists: [ArtistRef]? = nil
 
     static let liked = MusicItem(id: "liked", kind: .liked, name: "Liked Songs", subtitle: "Playlist", cover: nil)
 }
@@ -68,7 +93,8 @@ enum Json {
             durationMs: (t["duration_ms"] as? Int) ?? 0,
             cover: cover(album) ?? fallbackCover,
             albumId: (album["id"] as? String) ?? fallbackAlbumId,
-            artistId: dicts(t["artists"]).first?["id"] as? String
+            artistId: dicts(t["artists"]).first?["id"] as? String,
+            artistRefs: ArtistRef.list(t["artists"])
         )
     }
 
@@ -83,7 +109,8 @@ enum Json {
     static func album(_ a: Dict) -> MusicItem? {
         guard let id = a["id"] as? String, let name = a["name"] as? String else { return nil }
         let artists = dicts(a["artists"]).compactMap { $0["name"] as? String }.joined(separator: ", ")
-        return MusicItem(id: id, kind: .album, name: name, subtitle: artists.isEmpty ? "Album" : "Album · \(artists)", cover: cover(a))
+        return MusicItem(id: id, kind: .album, name: name, subtitle: artists.isEmpty ? "Album" : "Album · \(artists)", cover: cover(a),
+                         artists: ArtistRef.list(a["artists"]))
     }
 
     static func artist(_ a: Dict) -> MusicItem? {

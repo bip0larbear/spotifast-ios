@@ -102,6 +102,35 @@ struct ItemView: View {
         return loadingMore ? "\(count) so far" : "\(count) · \(length)"
     }
 
+    /// The album's artists, known from the album or else its songs.
+    private var artistLinks: [ArtistRef] {
+        guard item.kind == .album else { return [] }
+        if let artists = item.artists, !artists.isEmpty { return artists }
+        return tracks.first?.artistList ?? []
+    }
+
+    /// "Album · Name": each artist name opens that artist.
+    @ViewBuilder private var subtitle: some View {
+        let links = artistLinks
+        if links.isEmpty {
+            Text(item.subtitle)
+        } else {
+            HStack(spacing: 0) {
+                Text("Album · ")
+                ForEach(Array(links.enumerated()), id: \.offset) { i, artist in
+                    if i > 0 { Text(", ") }
+                    NavigationLink(value: artist.item) {
+                        Text(artist.name).foregroundStyle(theme.text).lineLimit(1)
+                    }
+                    .buttonStyle(CleanTapStyle())
+                    .accessibilityHint("Opens the artist")
+                    .accessibilityIdentifier("albumArtist-\(artist.id)")
+                }
+            }
+            .lineLimit(1)
+        }
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
             ItemCover(item: headerItem, radius: item.kind == .artist ? 1000 : 6)
@@ -116,7 +145,7 @@ struct ItemView: View {
                 .background(GeometryReader { geo in
                     Color.clear.preference(key: TitleBottom.self, value: geo.frame(in: .named("page")).maxY)
                 })
-            Text(item.subtitle).font(.subheadline.weight(.semibold)).foregroundStyle(theme.dim).padding(.top, 4)
+            subtitle.font(.subheadline.weight(.semibold)).foregroundStyle(theme.dim).padding(.top, 4)
             if !meta.isEmpty {
                 Text(meta).font(.footnote).foregroundStyle(theme.dim).padding(.top, 2).monospacedDigit()
             }

@@ -520,6 +520,19 @@ card showed a half-cut line above the sung one — now the sung line sits at
 its top. Raw engine errors now read plainly (`AppModel.plain`); a song with
 no Canvas says so.
 
+Then (owner's idea): the dots became a continuous lyric lane (`LyricLane`,
+`LyricSpan`): one segment per line, as long as the line lasts (up to 8 s),
+gaps where nobody sings, the sung one lit and its words shown once above;
+the lyrics card then starts at the next line (`GlideLyrics.lead`).
+
+## Artist names open the artist (owner, 22 Dec)
+
+Songs and albums keep every artist (`ArtistRef`). The album header's names
+are links; Now Playing's artist and every "Go to artist" ask which artist
+when a song has several. Song rows keep "Go to artist" in their menu rather
+than a tappable name (a tap on a row plays it).
+`testAlbumHeaderArtistOpensTheArtist`.
+
 ## A control's drag is never the screen's swipe (owner, 22 Dec)
 
 Dragging the disc's ring pulled Now Playing down (the left of the ring runs

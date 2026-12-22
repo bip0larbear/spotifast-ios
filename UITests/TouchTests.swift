@@ -225,6 +225,25 @@ final class TouchTests: XCTestCase {
         XCTAssertFalse(tip.exists, "the tip came back after it was dismissed")
     }
 
+    /// An artist's name opens the artist: on an album page, the name under
+    /// the title.
+    func testAlbumHeaderArtistOpensTheArtist() {
+        openNowPlaying()
+        let more = app.buttons["moreButton"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        let album = app.buttons["action-goToAlbum"]
+        XCTAssertTrue(album.waitForExistence(timeout: 3), "no Go to album")
+        album.tap()
+        let artist = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'albumArtist-'")).firstMatch
+        XCTAssertTrue(artist.waitForExistence(timeout: 8), "the album header's artist name isn't a link")
+        let name = artist.label
+        artist.tap()
+        XCTAssertTrue(artist.waitForNonExistence(timeout: 5), "tapping the artist didn't leave the album page")
+        XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 5), "the artist's page didn't open")
+        XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 3), "no way back to the album")
+    }
+
     func testQueueClosesByButtonAndByPull() {
         openNowPlaying()
         app.buttons["queueButton"].tap()

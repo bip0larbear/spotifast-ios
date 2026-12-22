@@ -81,6 +81,12 @@ struct RootView: View {
         .fullScreenCover(isPresented: $showNow) { NowPlayingView().cleanTaps() }
         .sheet(isPresented: $showSettings) { SettingsView().cleanTaps() }
         .sheet(item: $model.addTarget) { track in SaveInSheet(track: track).cleanTaps() }
+        .confirmationDialog("Go to artist", isPresented: Binding(get: { model.artistChoice != nil }, set: { if !$0 { model.artistChoice = nil } }),
+                            titleVisibility: .visible) {
+            ForEach(model.artistChoice ?? []) { artist in
+                Button(artist.name) { model.artistChoice = nil; model.openItem = artist.item }
+            }
+        }
         .sheet(item: $model.openItem) { item in
             NavigationStack {
                 ItemView(item: item)

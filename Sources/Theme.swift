@@ -56,9 +56,9 @@ struct Theme: Identifiable, Equatable {
     /// The full-screen art (or Canvas video) slowly pans and zooms over the
     /// song (SoundCloud).
     var artDrift: Bool = false
-    /// Synced lyric lines ride the sliding waveform as small marks at their
-    /// times; the line being sung pops up in a bubble at the playhead, where
-    /// SoundCloud shows comments. Needs `waveScroll`.
+    /// A lyric lane over the sliding waveform, where SoundCloud shows
+    /// comments: a segment per line, as long as the line lasts, the sung one
+    /// lit with its words above. Needs `waveScroll`.
     var waveBubbles: Bool = false
 
     /// The same theme with some parts swapped.

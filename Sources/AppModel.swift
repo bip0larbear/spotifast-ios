@@ -67,6 +67,8 @@ final class AppModel: ObservableObject {
     var repeatAll: Bool { repeatMode == 1 }
     /// A page to show over everything: set by Go to album and Go to artist.
     @Published var openItem: MusicItem?
+    /// A song with several artists: which one to open.
+    @Published var artistChoice: [ArtistRef]?
     @Published var sleepAt: Date?
     @Published var sleepAtEnd = false
     /// A song waiting for "Add to playlist".
@@ -1197,13 +1199,18 @@ extension AppModel {
     func goToAlbum(_ track: Track) {
         guard let id = track.albumId else { return }
         let by = track.artists.components(separatedBy: ", ").first ?? ""
-        openItem = MusicItem(id: id, kind: .album, name: track.album, subtitle: by.isEmpty ? "Album" : "Album · \(by)", cover: track.cover)
+        openItem = MusicItem(id: id, kind: .album, name: track.album, subtitle: by.isEmpty ? "Album" : "Album · \(by)", cover: track.cover,
+                             artists: track.artistList.isEmpty ? nil : Array(track.artistList.prefix(1)))
     }
 
+    /// Opens the song's artist, or asks which when it has several.
     func goToArtist(_ track: Track) {
-        guard let id = track.artistId else { return }
-        let name = track.artists.components(separatedBy: ", ").first ?? track.artists
-        openItem = MusicItem(id: id, kind: .artist, name: name, subtitle: "Artist", cover: nil)
+        openArtist(track.artistList)
+    }
+
+    func openArtist(_ artists: [ArtistRef]) {
+        if artists.count == 1 { openItem = artists[0].item }
+        else if artists.count > 1 { artistChoice = artists }
     }
 }
 

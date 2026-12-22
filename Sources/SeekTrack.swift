@@ -16,8 +16,9 @@ struct SeekTrack: View {
     /// SoundCloud: the playhead stays mid-screen and the waveform slides
     /// under it (mirrored waveform only).
     var scroll = false
-    /// Lyric lines to ride the sliding waveform: (song fraction, text).
-    var bubbles: [(at: Double, text: String)] = []
+    /// Lyric lines for the lane over the sliding waveform: where each starts
+    /// and ends (song fractions) and its words.
+    var bubbles: [LyricSpan] = []
 
     var body: some View {
         let x = width * fraction
@@ -43,7 +44,7 @@ struct SeekTrack: View {
                 let shift = width / 2 - long * fraction
                 VStack(spacing: 0) {
                 if !bubbles.isEmpty {
-                    LyricBubbles(bubbles: bubbles, fraction: fraction, accent: accent, width: width, long: long, shift: shift)
+                    LyricLane(spans: bubbles, fraction: fraction, accent: accent, width: width, long: long, shift: shift)
                         .frame(width: width, height: 38)
                 }
                 ZStack(alignment: .leading) {
@@ -383,67 +384,71 @@ struct ArtDrift: ViewModifier {
 }
 
 
-/// Lyrics where SoundCloud puts comments. Small marks ride the waveform at
-/// each line's time, thinned so they never touch. The next line to be sung
-/// rides in a bubble from its mark toward the playhead and fades as it
-/// arrives, so it never repeats the line the lyrics card shows.
-struct LyricBubbles: View {
-    let bubbles: [(at: Double, text: String)]
+/// One lyric line on the lane: where it starts and ends (song fractions).
+struct LyricSpan: Equatable {
+    let start: Double
+    let end: Double
+    let text: String
+
+    /// Lines into spans: each lasts until the next starts, at most 8 s, and
+    /// an empty line (an instrumental gap) leaves a gap.
+    static func from(_ lines: [LyricLine], totalMs: Double) -> [LyricSpan] {
+        guard totalMs > 0 else { return [] }
+        let timed = lines.compactMap { line in line.ms.map { ($0, line.text.trimmingCharacters(in: .whitespaces)) } }
+        return timed.enumerated().compactMap { i, line in
+            guard !line.1.isEmpty else { return nil }
+            let next = i + 1 < timed.count ? timed[i + 1].0 : totalMs
+            let end = min(next, line.0 + 8000, totalMs)
+            guard end > line.0 else { return nil }
+            return LyricSpan(start: line.0 / totalMs, end: end / totalMs, text: line.1)
+        }
+    }
+}
+
+/// Lyrics as a lane just above the sliding waveform, in place of
+/// SoundCloud's comments: one segment per line, as long as the line lasts,
+/// gaps where nobody sings. The segment under the playhead lights up with
+/// the waveform and its words show once above it.
+struct LyricLane: View {
+    let spans: [LyricSpan]
     let fraction: Double
     let accent: Color
     let width: CGFloat
     let long: CGFloat
     let shift: CGFloat
 
-    static let gap: CGFloat = 16
-
-    /// The marks to draw: at most one per `gap` points of waveform.
-    static func spaced(_ xs: [CGFloat], gap: CGFloat = gap) -> [Int] {
-        var kept: [Int] = []
-        var last = -CGFloat.infinity
-        for (i, x) in xs.enumerated() where x - last >= gap {
-            kept.append(i)
-            last = x
-        }
-        return kept
-    }
-
     var body: some View {
-        let xs = bubbles.map { long * $0.at }
-        let next = bubbles.firstIndex { $0.at > fraction }
+        let current = spans.last { $0.start <= fraction && fraction < $0.end }
         ZStack(alignment: .topLeading) {
-            ForEach(Self.spaced(xs), id: \.self) { i in
-                let x = shift + xs[i]
-                if x > -6 && x < width + 6 {
-                    Circle()
-                        .fill(bubbles[i].at <= fraction ? accent : .white.opacity(0.85))
-                        .frame(width: 6, height: 6)
-                        .position(x: x, y: 33)
+            ForEach(Array(spans.enumerated()), id: \.offset) { _, span in
+                let x0 = shift + long * span.start
+                let x1 = shift + long * span.end - 2
+                if x1 > 0 && x0 < width && x1 > x0 {
+                    // Played part lit, the rest pale, split at the playhead.
+                    let head = min(max(width / 2, x0), x1)
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.white.opacity(0.3))
+                        Capsule().fill(accent).frame(width: head - x0)
+                    }
+                    .frame(width: x1 - x0, height: span == current ? 5 : 3)
+                    .clipShape(Capsule())
+                    .offset(x: x0, y: span == current ? 30 : 31)
                 }
             }
-            if let next {
-                let x = shift + xs[next]
-                // Fades in from the right and out as it nears the playhead.
-                let toHead = x - width / 2
-                let shown = min(1, max(0, (toHead - 6) / 40)) * min(1, max(0, (width + 20 - x) / 60))
-                HStack(spacing: 4) {
-                    Image(systemName: "music.note").font(.system(size: 9, weight: .bold)).foregroundStyle(accent)
-                    Text(bubbles[next].text).font(.caption2.weight(.semibold)).lineLimit(1)
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 7).padding(.vertical, 3)
-                .background(.black.opacity(0.75), in: Capsule())
-                .frame(maxWidth: width * 0.48, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-                // Rides in with its mark from the right edge, stops just past the playhead.
-                .offset(x: max(width / 2 + 4, x - 7), y: 4)
-                .opacity(shown)
-                .id(next)
-                .accessibilityIdentifier("lyricBubble")
+            if let current {
+                Text(current.text)
+                    .font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.6), radius: 3)
+                    .frame(width: width - 32)
+                    .offset(x: 16, y: 6)
+                    .id(current.text + "\(current.start)")
+                    .transition(.opacity)
+                    .accessibilityIdentifier("lyricLaneLine")
             }
         }
         .frame(width: width, height: 38, alignment: .topLeading)
         .clipped()
-        .animation(.easeOut(duration: 0.25), value: next)
+        .animation(.easeOut(duration: 0.2), value: current)
     }
 }

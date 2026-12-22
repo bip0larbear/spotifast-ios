@@ -232,6 +232,9 @@ struct GlideLyrics: View {
     var interactive = true
     /// Fade the top edge (off where the sung line sits at the very top).
     var fadeTop = true
+    /// Lines to look ahead: 1 shows the next line first, when the sung one
+    /// is already on screen elsewhere (the lyric lane over the waveform).
+    var lead = 0
     var onTap: ((LyricLine) -> Void)?
 
     @State private var heights: [Int: CGFloat] = [:]
@@ -253,7 +256,7 @@ struct GlideLyrics: View {
                         .font(.system(size: fontSize, weight: .bold))
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .opacity(line.id == focus ? 1 : 0.4)
+                        .opacity(line.id == shownTop ? 1 : 0.4)
                         .background(
                             GeometryReader { proxy in
                                 Color.clear.preference(key: LineHeightKey.self, value: [line.id: proxy.size.height])
@@ -269,8 +272,8 @@ struct GlideLyrics: View {
             .padding(.horizontal, interactive ? 24 : 0)
             .frame(width: geo.size.width, alignment: .topLeading)
             .onPreferenceChange(LineHeightKey.self) { heights = $0 }
-            .offset(y: geo.size.height * anchor - top(of: focus) + manual)
-            .animation(lift, value: focus)
+            .offset(y: geo.size.height * anchor - top(of: shownTop) + manual)
+            .animation(lift, value: shownTop)
             .animation(lift, value: manual)
             .gesture(drag, including: interactive ? .all : .none)
         }
@@ -296,6 +299,8 @@ struct GlideLyrics: View {
         .onChange(of: now) { _, new in follow(new) }
         .onChange(of: lyrics.lines.count) { _, _ in focus = now ?? 0 }
     }
+
+    private var shownTop: Int { min(focus + lead, max(0, lyrics.lines.count - 1)) }
 
     /// Where a line starts, counted from the top of the list.
     private func top(of line: Int) -> CGFloat {
