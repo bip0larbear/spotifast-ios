@@ -244,6 +244,32 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 3), "no way back to the album")
     }
 
+    /// The keyboard never stays up over another tab or page, and
+    /// scrolling a list puts it away.
+    func testKeyboardGoesAwayWhenLeavingOrScrolling() {
+        app.buttons["tab-Search"].tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("song")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
+        app.buttons["tab-Library"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "the keyboard stayed up over Library")
+        // Back to Search, type again, then scroll the results.
+        app.buttons["tab-Search"].tap()
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
+        app.swipeUp()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "scrolling didn't put the keyboard away")
+        // And on opening a song's page or Now Playing.
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
+        if app.buttons["Queue song 1 with a fairly long title"].exists || app.text("Queue song 1 with a fairly long title").firstMatch.exists {
+            app.text("Queue song 1 with a fairly long title").firstMatch.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "the keyboard stayed up over Now Playing")
+        }
+    }
+
     /// Album pages open as a full page with a back button (not a sheet): a
     /// big cover, the artist with a photo, add to library, more, shuffle, play.
     func testAlbumPageIsAFullPageWithModernHeader() {

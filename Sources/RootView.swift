@@ -78,6 +78,13 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: model.toast)
+        // The keyboard goes away when you leave what you were typing in:
+        // another tab, Now Playing, a sheet, or by scrolling.
+        .scrollDismissesKeyboard(.immediately)
+        .onChange(of: tab) { Keyboard.hide() }
+        .onChange(of: showNow) { Keyboard.hide() }
+        .onChange(of: showSettings) { Keyboard.hide() }
+        .onChange(of: model.addTarget) { Keyboard.hide() }
         .fullScreenCover(isPresented: $showNow) { NowPlayingView().cleanTaps() }
         .sheet(isPresented: $showSettings) { SettingsView().cleanTaps() }
         .sheet(item: $model.addTarget) { track in SaveInSheet(track: track).cleanTaps() }
@@ -306,6 +313,7 @@ struct PageStack<Content: View>: View {
 
     var body: some View {
         NavigationStack(path: $path) { content }
+            .onChange(of: path.count) { Keyboard.hide() }
             .onChange(of: model.openItem) { _, item in
                 guard shown, let item else { return }
                 path.append(item)

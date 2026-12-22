@@ -660,16 +660,30 @@ struct Marquee: View {
 extension View {
     /// Buttons inside act only on a clean tap (see `CleanTapStyle`). Set on
     /// every sheet too, so it never depends on what a sheet inherits.
-    func cleanTaps() -> some View { buttonStyle(CleanTapStyle(pressedOpacity: 0.6)).toggleStyle(CleanSwitchStyle()) }
+    func cleanTaps() -> some View {
+        buttonStyle(CleanTapStyle(pressedOpacity: 0.6)).toggleStyle(CleanSwitchStyle())
+            // Scrolling any list in a sheet puts the keyboard away.
+            .scrollDismissesKeyboard(.immediately)
+            .onAppear { Keyboard.hide() }
+    }
 }
 
 /// The back button of a pushed screen, with the clean tap. iOS's own back
 /// button fires after a drag that lifts on it. Swiping from the left edge
 /// still goes back (see the navigation controller extension below).
+/// Puts the keyboard away, wherever it is.
+enum Keyboard {
+    @MainActor static func hide() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+}
+
 struct CleanBack: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     func body(content: Content) -> some View {
         content
+            // A new page never opens with the last page's keyboard over it.
+            .onAppear { Keyboard.hide() }
             .navigationBarBackButtonHidden(true)
             .hiddenWhenTabAway()
             .toolbar {

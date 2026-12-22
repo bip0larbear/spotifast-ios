@@ -535,6 +535,15 @@ the top of Themes; Auto follows the phone, checked each time the app comes
 back). A saved specific look ("ember-night", older choices, `-theme` in
 tests) stays that look. Custom and shared themes stay single tiles.
 
+## The keyboard goes away (owner, 22 Dec)
+
+It stayed up after switching from Search to Library. `Keyboard.hide()` runs
+on a tab change, opening Now Playing, Settings or Save in, pushing a page
+(`PageStack` path, `CleanBack.onAppear`) and any sheet (`cleanTaps`);
+`.scrollDismissesKeyboard(.immediately)` on the root and on sheets lets a
+scroll put it away. Return (Search/Done) closes it as before.
+`testKeyboardGoesAwayWhenLeavingOrScrolling`.
+
 ## Short gaps mid-song (owner, 22 Dec)
 
 Owner: the music stops for about a second mid-song. Causes found: the ring
