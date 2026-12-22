@@ -85,3 +85,12 @@ final class GapCauseTests: XCTestCase {
                        "the song downloaded too slowly")
     }
 }
+
+final class OutputIconTests: XCTestCase {
+    func testBluetoothDevicesShowWhatTheyAre() {
+        XCTAssertEqual(OutputDevice.bluetoothIcon("WH-1000XM5"), "headphones")
+        XCTAssertEqual(OutputDevice.bluetoothIcon("My AirPods Pro"), "airpodspro")
+        XCTAssertEqual(OutputDevice.bluetoothIcon("JBL Flip 6"), "hifispeaker.fill")
+        XCTAssertEqual(OutputDevice.bluetoothIcon("Galaxy Buds2"), "headphones")
+    }
+}

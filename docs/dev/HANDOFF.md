@@ -535,6 +535,17 @@ the top of Themes; Auto follows the phone, checked each time the app comes
 back). A saved specific look ("ember-night", older choices, `-theme` in
 tests) stays that look. Custom and shared themes stay single tiles.
 
+## The output button shows the device (owner, 22 Dec)
+
+Was Apple's AirPlay glyph in fixed green. `RoutePicker` now draws the
+current device's icon (`model.outputDevice`: headphones for Bluetooth
+headphones such as an XM5, AirPods icons, a speaker for named speakers, a
+car, AirPlay only for AirPlay, the iPhone when on the phone) in the theme's
+`switchOn`, over a clear `AVRoutePickerView` that still opens Apple's
+picker. Same source as the mini player's green device name.
+`OutputIconTests`. Next, if the owner agrees: one picker with this phone's
+outputs and Spotify Connect devices (`/me/player/devices`, transfer).
+
 ## The keyboard goes away (owner, 22 Dec)
 
 It stayed up after switching from Search to Library. `Keyboard.hide()` runs

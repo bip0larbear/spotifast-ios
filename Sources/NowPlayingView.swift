@@ -718,12 +718,37 @@ struct LyricsPreview: View {
 }
 
 
-/// Apple's AirPlay / Bluetooth picker button.
-struct RoutePicker: UIViewRepresentable {
+/// Where the sound goes: shows the device it's playing on (headphones,
+/// AirPods, a speaker, the car, AirPlay, or the phone), in the theme's own
+/// accent when it isn't the phone. Tapping opens Apple's output picker.
+struct RoutePicker: View {
+    @Environment(\.theme) private var theme
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        let device = model.outputDevice
+        ZStack {
+            Image(systemName: device?.icon ?? "iphone")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(device == nil ? Color.white : theme.switchOn)
+                .contentTransition(.symbolEffect(.replace))
+                .allowsHitTesting(false)
+            // Apple's picker does the choosing; its own icon is hidden so
+            // ours, which shows the real device, is what you see.
+            ApplePicker()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(device.map { "Playing on \($0.name). Choose where to play" } ?? "Playing on this iPhone. Choose where to play")
+        .accessibilityIdentifier("outputPicker")
+        .animation(.easeInOut(duration: 0.2), value: device)
+    }
+}
+
+private struct ApplePicker: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
-        view.tintColor = .white
-        view.activeTintColor = UIColor(red: 0.12, green: 0.84, blue: 0.38, alpha: 1)
+        view.tintColor = .clear
+        view.activeTintColor = .clear
         view.prioritizesVideoDevices = false
         return view
     }

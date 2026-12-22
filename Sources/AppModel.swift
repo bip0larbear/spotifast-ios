@@ -1505,6 +1505,21 @@ struct OutputDevice: Equatable {
     var name: String
     var icon: String
 
+    static func looksLikeSpeaker(_ lower: String) -> Bool {
+        ["speaker", "jbl", "boom", "soundlink", "homepod", "sonos", "soundcore", "flip", "charge", "soundbar"].contains { lower.contains($0) }
+    }
+
+    /// The icon for a Bluetooth device by its name, for tests.
+    static func bluetoothIcon(_ name: String) -> String {
+        let lower = name.lowercased()
+        return lower.contains("airpods max") ? "airpodsmax"
+            : lower.contains("airpods pro") ? "airpodspro"
+            : lower.contains("airpods") ? "airpods"
+            : lower.contains("beats") ? "beats.headphones"
+            : looksLikeSpeaker(lower) ? "hifispeaker.fill"
+            : "headphones"
+    }
+
     static func current() -> OutputDevice? {
         if Demo.on { return OutputDevice(name: "Demo AirPods Pro", icon: "airpodspro") }
         guard let port = AVAudioSession.sharedInstance().currentRoute.outputs.first else { return nil }
@@ -1527,8 +1542,10 @@ struct OutputDevice: Equatable {
                 : lower.contains("airpods") ? "airpods"
                 : lower.contains("beats") ? "beats.headphones"
                 : (lower.contains("car") || lower.contains("sync") || lower.contains("uconnect")) ? "car.fill"
-                : port.portType == .bluetoothLE || port.portType == .bluetoothHFP || port.portType == .bluetoothA2DP ? "hifispeaker.fill"
-                : "speaker.wave.2.fill"
+                : Self.looksLikeSpeaker(lower) ? "hifispeaker.fill"
+                // Most Bluetooth audio is headphones (Sony WH-1000XM5, Bose,
+                // Jabra, Galaxy Buds…): headphones unless it's named a speaker.
+                : "headphones"
             return OutputDevice(name: name, icon: icon)
         }
     }
