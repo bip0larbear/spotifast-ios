@@ -148,6 +148,7 @@ struct MiniPlayer: View {
             Button { showSpeed = true } label: {
                 Text(String(format: "%.2f", model.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×")
                     .font(.caption.weight(.bold)).monospacedDigit()
+                    .lineLimit(1).fixedSize()
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(offSpeed ? theme.switchOn : Color.white.opacity(0.18), in: Capsule())
                     .foregroundStyle(offSpeed ? theme.switchOn.ink(preferring: .black) : Color.white)

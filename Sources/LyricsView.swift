@@ -284,7 +284,7 @@ struct GlideLyrics: View {
         .overlay(alignment: .bottom) {
             if interactive, abs(manual) > 40 {
                 Button { returnToCurrent(after: 0) } label: {
-                    Text("Follow").font(.subheadline.weight(.bold)).foregroundStyle(.black)
+                    Text("Follow").font(.subheadline.weight(.bold)).lineLimit(1).fixedSize().foregroundStyle(.black)
                         .padding(.horizontal, 18).padding(.vertical, 8).background(.white, in: Capsule())
                 }
                 .padding(.bottom, 12)

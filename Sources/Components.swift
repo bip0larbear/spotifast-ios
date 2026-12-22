@@ -362,6 +362,10 @@ struct BarButton: View {
     var body: some View {
         Text(title)
             .fontWeight(bold ? .semibold : .regular)
+            // Never "Don / e": a theme's wide font must not wrap a bar button.
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 4)
             .foregroundStyle(role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(.tint))
             .opacity(enabled ? 1 : 0.4)
             .frame(minWidth: 44, minHeight: 44)

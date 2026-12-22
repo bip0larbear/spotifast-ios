@@ -413,6 +413,56 @@ final class ThemeEdgeTests: XCTestCase {
         }
     }
 
+    /// On every theme, the words on bar buttons (Done, Close, Save, Edit…)
+    /// stay on one line: a wide theme font once wrapped Settings' Done into
+    /// "Don / e".
+    func testBarButtonsStayOnOneLine() {
+        continueAfterFailure = true
+        for theme in themes {
+            let app = XCUIApplication()
+            app.launchArguments = ["-demo", "-theme", theme]
+            app.launch()
+            guard app.buttons["settingsButton"].waitForExistence(timeout: 10) else { XCTFail("\(theme): no Settings button"); continue }
+            app.buttons["settingsButton"].tap()
+            checkBar(app, "\(theme) Settings", expect: "Done")
+            app.buttons["themesRow"].tap()
+            if app.buttons["newTheme"].waitForExistence(timeout: 5) {
+                app.buttons["newTheme"].tap()
+                checkBar(app, "\(theme) theme editor", expect: "Save")
+            }
+            app.terminate()
+            app.launch()
+            let mini = app.text("Queue song 1 with a fairly long title").firstMatch
+            guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
+            mini.tap()
+            guard app.buttons["queueButton"].waitForExistence(timeout: 5) else { XCTFail("\(theme): Now Playing didn't open"); continue }
+            app.buttons["queueButton"].tap()
+            checkBar(app, "\(theme) queue", expect: "Close")
+            app.terminate()
+        }
+    }
+
+    private func checkBar(_ app: XCUIApplication, _ place: String, expect: String) {
+        guard app.buttons[expect].firstMatch.waitForExistence(timeout: 5) else { XCTFail("\(place): no \(expect) button"); return }
+        sleep(1)
+        var seen = 0
+        for bar in app.navigationBars.allElementsBoundByIndex {
+            for b in bar.buttons.allElementsBoundByIndex where !b.label.isEmpty {
+                for t in b.staticTexts.allElementsBoundByIndex where !t.frame.isEmpty {
+                    seen += 1
+                    // One line of bar text is about 20-24 pt tall; two lines are 40+.
+                    XCTAssertLessThan(t.frame.height, 32, "\(place): \"\(t.label)\" wraps onto more than one line (\(t.frame))")
+                    XCTAssertLessThanOrEqual(t.frame.width, b.frame.width + 1, "\(place): \"\(t.label)\" spills out of its button")
+                }
+            }
+        }
+        _ = seen  // Bar buttons may read as one element; BarButtonTests measures them directly.
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "bar-\(place)"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     /// The contrast between the darkest and lightest pixels in a box: about 1
     /// when an icon is the same colour as what it sits on.
     private func contrast(_ image: UIImage, _ box: CGRect, _ width: CGFloat) -> Double {

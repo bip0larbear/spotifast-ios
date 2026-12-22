@@ -234,7 +234,7 @@ struct ThemeEditor: View {
                 }
                 .frame(width: 20, height: 20)
                 .overlay(Circle().strokeBorder(theme.dim.opacity(0.4), lineWidth: 1))
-                Text(item.name).font(.subheadline).lineLimit(1)
+                Text(item.name).font(.subheadline).lineLimit(1).fixedSize()
             }
             .padding(.horizontal, 10).padding(.vertical, 7)
             .foregroundStyle(chosen ? theme.background : theme.text)

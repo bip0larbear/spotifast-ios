@@ -383,7 +383,7 @@ struct NowPlayingView: View {
             Button { showSpeed = true } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "speedometer")
-                    Text(speedText).monospacedDigit()
+                    Text(speedText).monospacedDigit().lineLimit(1).fixedSize()
                 }
                 .font(.footnote.weight(.semibold))
                 .padding(.vertical, 6).padding(.horizontal, 11)
