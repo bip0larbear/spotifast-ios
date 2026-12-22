@@ -132,6 +132,7 @@ struct LibraryView: View {
                     BarIcon(systemName: "gearshape", label: "Settings") { showSettings = true }
                 }
             }
+            .hiddenWhenTabAway()
             .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
         }
     }

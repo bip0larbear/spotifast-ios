@@ -4,6 +4,7 @@ import SwiftUI
 struct EqualizerView: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
+    @State private var dragging = false
     private let labels = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
 
     var body: some View {
@@ -26,15 +27,12 @@ struct EqualizerView: View {
                     ForEach(0..<10, id: \.self) { band in
                         VStack(spacing: 6) {
                             Text(String(format: "%+.0f", model.eqGains[band])).font(.caption2.monospacedDigit()).foregroundStyle(theme.dim)
-                            Slider(value: Binding(get: { model.eqGains[band] }, set: { value in
+                            VerticalBand(value: Binding(get: { model.eqGains[band] }, set: { value in
                                 var next = model.eqGains
                                 next[band] = value.rounded()
-                                model.setEQ(next)
-                            }), in: -12...12)
-                            .tint(theme.switchOn)
-                            .frame(width: length)
-                            .rotationEffect(.degrees(-90))
-                            .frame(width: 30, height: length)
+                                if next != model.eqGains { model.setEQ(next) }
+                            }), range: -12...12, tint: theme.switchOn, length: length, dragging: $dragging)
+                            .accessibilityLabel("\(labels[band]) hertz")
                             Text(labels[band]).font(.caption2).foregroundStyle(theme.dim)
                         }
                         .frame(maxWidth: .infinity)
@@ -49,10 +47,53 @@ struct EqualizerView: View {
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
         .background(Color.sheetDark.ignoresSafeArea())
+        // A band being dragged down must never pull the sheet down with it.
+        .interactiveDismissDisabled(dragging)
         .navigationTitle("Equalizer")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Color.sheetDark, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+}
+
+/// An up-and-down slider you can grab anywhere along its length. The system
+/// slider turned on its side moves only from its knob, so a drag that started
+/// elsewhere on the band pulled the whole sheet down instead.
+struct VerticalBand: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let tint: Color
+    let length: CGFloat
+    @Binding var dragging: Bool
+    let knob: CGFloat = 28
+
+    var body: some View {
+        GeometryReader { g in
+            let h = g.size.height
+            let span = range.upperBound - range.lowerBound
+            let frac = (min(max(value, range.lowerBound), range.upperBound) - range.lowerBound) / span
+            let y = knob / 2 + (h - knob) * (1 - frac)
+            ZStack(alignment: .top) {
+                Capsule().fill(Color.white.opacity(0.18)).frame(width: 4, height: h)
+                Capsule().fill(tint).frame(width: 4, height: max(0, h - y)).offset(y: y)
+                Circle().fill(.white).frame(width: knob, height: knob)
+                    .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                    .offset(y: y - knob / 2)
+            }
+            .frame(width: g.size.width, height: h)
+            .contentShape(Rectangle())
+            .highPriorityGesture(DragGesture(minimumDistance: 0)
+                .onChanged { drag in
+                    if !dragging { dragging = true }
+                    let f = 1 - (drag.location.y - knob / 2) / max(1, h - knob)
+                    value = range.lowerBound + min(1, max(0, f)) * span
+                }
+                .onEnded { _ in dragging = false })
+        }
+        .frame(width: 30, height: length)
+        .accessibilityRepresentation {
+            Slider(value: $value, in: range, step: 1)
+        }
     }
 }
 

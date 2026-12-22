@@ -117,6 +117,7 @@ struct HomeView: View {
                         .accessibilityIdentifier("settingsButton")
                 }
             }
+            .hiddenWhenTabAway()
             .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
         }
     }

@@ -106,8 +106,10 @@ final class ScreensTests: XCTestCase {
 
         // On a small phone the card sits under the controls: scroll to it like a thumb.
         let lyricsCard = app.text("Lyrics").firstMatch
-        if lyricsCard.exists, lyricsCard.frame.maxY > app.frame.maxY - 40 {
-            let from = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+        // A drag that starts on the scrubber or a slider moves that instead,
+        // so try a few starting points until the card is in view.
+        for dy in [0.75, 0.88, 0.62, 0.95] where lyricsCard.exists && lyricsCard.frame.maxY > app.frame.maxY - 40 {
+            let from = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: dy))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -250)))
             sleep(1)
         }

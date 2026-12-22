@@ -639,6 +639,7 @@ struct CleanBack: ViewModifier {
     func body(content: Content) -> some View {
         content
             .navigationBarBackButtonHidden(true)
+            .hiddenWhenTabAway()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     BarIcon(systemName: "chevron.left", label: "Back") { dismiss() }

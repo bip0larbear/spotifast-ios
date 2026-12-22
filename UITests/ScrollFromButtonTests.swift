@@ -167,16 +167,30 @@ final class ScrollFromButtonTests: XCTestCase {
         func inMiddle(_ f: CGRect) -> Bool { f.midY > top && f.midY < bottom && f.midX > 40 && f.midX < screenFrame.maxX - 40 }
 
         // Up and down: drag up from a button in the middle of the page.
-        // A page that fits the screen (common on iPad) has nothing to scroll.
-        let runsPast = all.contains { !$0.frame.isEmpty && $0.frame.minY > screenFrame.maxY - 5 && $0.frame.minY < screenFrame.maxY * 4
-            && !$0.frame.intersects(mini) && !$0.identifier.hasPrefix("tab-") && $0.elementType != .window }
-        if !runsPast {
+        // A page that fits its screen or sheet (common on iPad) has nothing to
+        // scroll; only what's in the button's own scroll view counts, not the
+        // page behind a sheet.
+        func runsPast(_ b: XCUIElementSnapshot) -> Bool {
+            let c = CGPoint(x: b.frame.midX, y: b.frame.midY)
+            let holder = all.filter { $0.elementType == .scrollView && $0.frame.height >= 320 && $0.frame.contains(c) }
+                .min { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+            var pool: [XCUIElementSnapshot] = []
+            if let holder { var st = holder.children; while let n = st.popLast() { pool.append(n); st.append(contentsOf: n.children) } }
+            else { pool = all }
+            let edge = min(holder?.frame.maxY ?? screenFrame.maxY, screenFrame.maxY)
+            return pool.contains { !$0.frame.isEmpty && $0.frame.minY > edge - 5 && $0.frame.minY < screenFrame.maxY * 4
+                && !$0.frame.intersects(mini) && !$0.identifier.hasPrefix("tab-") }
+        }
+        if let b = buttons.first(where: { inMiddle($0.frame) && $0.frame.height < 200 }), !runsPast(b) {
             print("Scroll from a button \(screen): the page fits the screen, nothing to scroll")
         } else if let b = buttons.first(where: { inMiddle($0.frame) && $0.frame.height < 200 }) {
             let name = key(b), before = b.frame
             drag(from: CGPoint(x: before.midX, y: before.midY), by: CGVector(dx: 0, dy: -220))
-            let after = frame(of: name)
-            let moved = after.map { before.midY - $0.midY } ?? .infinity
+            // Long lists draw only the rows on screen, so the same name can
+            // come back on a later row: stuck means one is still where it was.
+            let nowAt = snapshotAll().filter { $0.elementType == .button && key($0) == name }.map(\.frame)
+            let after = nowAt.min { abs($0.midY - before.midY) < abs($1.midY - before.midY) }
+            let moved = after.map { abs(before.midY - $0.midY) } ?? .infinity
             if moved < 60 {
                 picture("scroll-stuck-\(screen)-\(name)")
                 XCTFail("\(screen): dragging up from \"\(name)\" didn't scroll the page (moved \(Int(moved)) pt; was at \(before), then \(after.map { "\($0)" } ?? "gone"); mini \(mini); screen \(screenFrame); type \(b.elementType.rawValue) id '\(b.identifier)' label '\(b.label)'; same name: \(all.filter { key($0) == name }.map { "\($0.elementType.rawValue)@\(Int($0.frame.minY))" }))")

@@ -156,6 +156,51 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(shuffle.value as? String, "On", "the playlist page didn't follow Now Playing's shuffle")
     }
 
+    // MARK: Equalizer bands (a fast pull on a band, away from its knob, closed the sheet)
+
+    /// Every band, from both ways in: grab it near its top or bottom end, well
+    /// away from the knob, and pull fast the other way. The band must move and
+    /// the sheet must stay.
+    private func checkBandsHoldTheSheet(_ way: String) {
+        let bands = app.otherElements["eqBands"]
+        XCTAssertTrue(bands.waitForExistence(timeout: 5), "\(way): equalizer didn't open")
+        let sliders = bands.sliders
+        XCTAssertEqual(sliders.count, 10, "\(way): expected ten bands")
+        for i in 0..<sliders.count {
+            let band = sliders.element(boundBy: i)
+            let before = band.value as? String
+            let (from, to) = i % 2 == 0 ? (0.04, 0.96) : (0.96, 0.04)
+            band.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+                .press(forDuration: 0.01, thenDragTo: band.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)),
+                       withVelocity: .fast, thenHoldForDuration: 0)
+            usleep(400_000)
+            XCTAssertTrue(bands.exists, "\(way): pulling band \(i + 1) closed the equalizer")
+            XCTAssertNotEqual(band.value as? String, before, "\(way): band \(i + 1) didn't follow the drag")
+        }
+        // Back to flat for the next test.
+        let flat = app.buttons["Flat"].firstMatch
+        if flat.exists { flat.tap() }
+    }
+
+    func testEqualizerBandsHoldTheSheetFromNowPlaying() {
+        openNowPlaying()
+        app.buttons["speedButton"].tap()
+        let eq = app.buttons["Equalizer"].firstMatch
+        XCTAssertTrue(eq.waitForExistence(timeout: 5), "no Equalizer in the speed sheet")
+        if !eq.isHittable { app.swipeUp() }
+        eq.tap()
+        checkBandsHoldTheSheet("from Now Playing")
+    }
+
+    func testEqualizerBandsHoldTheSheetFromSettings() {
+        app.buttons["settingsButton"].firstMatch.tap()
+        let eq = app.buttons["Equalizer"].firstMatch
+        XCTAssertTrue(eq.waitForExistence(timeout: 5), "no Equalizer in Settings")
+        if !eq.isHittable { app.swipeUp() }
+        eq.tap()
+        checkBandsHoldTheSheet("from Settings")
+    }
+
     func testNowPlayingChevronCloses() {
         openNowPlaying()
         app.buttons["closeNowPlaying"].tap()

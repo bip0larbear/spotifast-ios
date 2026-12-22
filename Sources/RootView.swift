@@ -39,6 +39,7 @@ struct RootView: View {
                     }
                 }
                 .environment(\.barHeight, barHeight)
+                .environment(\.tabShown, tab == item)
                 .id(resets[item, default: 0])
                 .opacity(tab == item ? 1 : 0)
                 .allowsHitTesting(tab == item)
@@ -250,12 +251,32 @@ private struct BarHeightEnvironment: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
 
+private struct TabShownEnvironment: EnvironmentKey {
+    static let defaultValue = true
+}
+
 extension EnvironmentValues {
+    /// False on a tab kept alive behind the one you're on.
+    var tabShown: Bool {
+        get { self[TabShownEnvironment.self] }
+        set { self[TabShownEnvironment.self] = newValue }
+    }
     /// Height of the mini player and tab bar over the tabs (0 in sheets).
     var barHeight: CGFloat {
         get { self[BarHeightEnvironment.self] }
         set { self[BarHeightEnvironment.self] = newValue }
     }
+}
+
+/// Hiding a whole tab from VoiceOver doesn't reach inside its navigation
+/// stack (UIKit hosts each page), so every page hides itself.
+struct HiddenWhenTabAway: ViewModifier {
+    @Environment(\.tabShown) private var shown
+    func body(content: Content) -> some View { content.accessibilityHidden(!shown) }
+}
+
+extension View {
+    func hiddenWhenTabAway() -> some View { modifier(HiddenWhenTabAway()) }
 }
 
 /// Empty room at the end of a tab's list, as tall as the mini player and tab
