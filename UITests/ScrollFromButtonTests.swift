@@ -170,10 +170,19 @@ final class ScrollFromButtonTests: XCTestCase {
         // A page that fits its screen or sheet (common on iPad) has nothing to
         // scroll; only what's in the button's own scroll view counts, not the
         // page behind a sheet.
-        func runsPast(_ b: XCUIElementSnapshot) -> Bool {
+        func holderOf(_ b: XCUIElementSnapshot) -> XCUIElementSnapshot? {
             let c = CGPoint(x: b.frame.midX, y: b.frame.midY)
-            let holder = all.filter { $0.elementType == .scrollView && $0.frame.height >= 320 && $0.frame.contains(c) }
+            return all.filter { $0.elementType == .scrollView && $0.frame.height >= 320 && $0.frame.contains(c) }
                 .min { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+        }
+        // Well inside its own scroll view too: an iPad sheet ends mid-screen.
+        func wellInside(_ b: XCUIElementSnapshot) -> Bool {
+            guard let h = holderOf(b) else { return true }
+            let visible = h.frame.intersection(screenFrame).insetBy(dx: 0, dy: 50)
+            return visible.contains(CGPoint(x: b.frame.midX, y: b.frame.midY))
+        }
+        func runsPast(_ b: XCUIElementSnapshot) -> Bool {
+            let holder = holderOf(b)
             var pool: [XCUIElementSnapshot] = []
             if let holder { var st = holder.children; while let n = st.popLast() { pool.append(n); st.append(contentsOf: n.children) } }
             else { pool = all }
@@ -181,9 +190,9 @@ final class ScrollFromButtonTests: XCTestCase {
             return pool.contains { !$0.frame.isEmpty && $0.frame.minY > edge - 5 && $0.frame.minY < screenFrame.maxY * 4
                 && !$0.frame.intersects(mini) && !$0.identifier.hasPrefix("tab-") }
         }
-        if let b = buttons.first(where: { inMiddle($0.frame) && $0.frame.height < 200 }), !runsPast(b) {
+        if let b = buttons.first(where: { inMiddle($0.frame) && $0.frame.height < 200 && wellInside($0) }), !runsPast(b) {
             print("Scroll from a button \(screen): the page fits the screen, nothing to scroll")
-        } else if let b = buttons.first(where: { inMiddle($0.frame) && $0.frame.height < 200 }) {
+        } else if let b = buttons.first(where: { inMiddle($0.frame) && $0.frame.height < 200 && wellInside($0) }) {
             let name = key(b), before = b.frame
             drag(from: CGPoint(x: before.midX, y: before.midY), by: CGVector(dx: 0, dy: -220))
             // Long lists draw only the rows on screen, so the same name can

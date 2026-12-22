@@ -665,3 +665,23 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
         viewControllers.count > 1
     }
 }
+
+
+extension Color {
+    /// How bright the colour looks, 0 (black) to 1 (white).
+    var luminance: Double {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
+        func lin(_ c: CGFloat) -> Double { let c = Double(max(0, min(1, c))); return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+    }
+
+    /// The icon or text colour for something filled with this colour: keeps
+    /// the design's choice of black or white unless it would barely show (a
+    /// white play icon on a theme whose accent is white).
+    func ink(preferring preferred: Color) -> Color {
+        let l = luminance
+        if preferred == .white { return l > 0.45 ? .black : .white }
+        return l < 0.07 ? .white : .black
+    }
+}

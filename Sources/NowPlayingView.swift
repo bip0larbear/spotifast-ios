@@ -136,6 +136,7 @@ struct NowPlayingView: View {
             }
             .contentShape(Rectangle())
             .onTapGesture {
+                guard !TouchWatch.shared.moved else { return }
                 if let source = model.playingSource, source.kind != .liked { showGo { model.openItem = source } }
             }
             Spacer()
@@ -303,7 +304,7 @@ struct NowPlayingView: View {
                 .animation(.spring(duration: 0.35), value: model.playing)
                 .offset(x: drag)
                 .opacity(1 - min(0.6, Double(abs(drag)) / 600))
-                .onTapGesture { goToAlbum() }
+                .onTapGesture { if !TouchWatch.shared.moved { goToAlbum() } }
                 .gesture(swipe)
         case .disc:
             DiscCover(url: model.coverUrl, spinning: model.playing, arc: theme.seekBar == .arc, clock: model.clock)
@@ -311,13 +312,13 @@ struct NowPlayingView: View {
                 .padding(.horizontal, 36).padding(.top, 24)
                 .offset(x: drag)
                 .opacity(1 - min(0.6, Double(abs(drag)) / 600))
-                .onTapGesture { goToAlbum() }
+                .onTapGesture { if !TouchWatch.shared.moved { goToAlbum() } }
                 .gesture(swipe)
         case .fullArt:
             Color.clear
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
-                .onTapGesture { goToAlbum() }
+                .onTapGesture { if !TouchWatch.shared.moved { goToAlbum() } }
                 .gesture(swipe)
         }
     }
@@ -357,7 +358,7 @@ struct NowPlayingView: View {
     /// The play button in the theme's style.
     @ViewBuilder private var playButton: some View {
         let big = theme.playButton == .bigRound
-        let symbol = big || theme.glass ? Color.white : Color.black
+        let symbol = big ? theme.switchOn.ink(preferring: .white) : theme.glass ? Color.white : Color.black
         Group {
             if model.loading { ProgressView().tint(symbol).scaleEffect(1.3) }
             else { Image(systemName: model.playing ? "pause.fill" : "play.fill") }
@@ -380,7 +381,7 @@ struct NowPlayingView: View {
                 .font(.footnote.weight(.semibold))
                 .padding(.vertical, 6).padding(.horizontal, 11)
                 .background(abs(model.speed - 1) > 0.001 ? theme.switchOn : Color.white.opacity(0.15), in: Capsule())
-                .foregroundStyle(abs(model.speed - 1) > 0.001 ? Color.black : Color.white)
+                .foregroundStyle(abs(model.speed - 1) > 0.001 ? theme.switchOn.ink(preferring: .black) : Color.white)
                 .hitTarget()
             }
             .accessibilityIdentifier("speedButton")

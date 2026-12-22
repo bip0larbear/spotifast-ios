@@ -258,7 +258,7 @@ struct GlideLyrics: View {
                             }
                         )
                         .onTapGesture {
-                            guard let onTap else { return }
+                            guard let onTap, !TouchWatch.shared.moved else { return }
                             onTap(line)
                             returnToCurrent()
                         }

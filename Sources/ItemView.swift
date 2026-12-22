@@ -145,7 +145,7 @@ struct ItemView: View {
                 } label: {
                     Image(systemName: isThisPlaying && model.playing ? "pause.fill" : "play.fill")
                         .font(.title2.weight(.bold))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(theme.switchOn.ink(preferring: .black))
                         .frame(width: 56, height: 56)
                         .background(theme.switchOn, in: Circle())
                         .contentTransition(.symbolEffect(.replace))

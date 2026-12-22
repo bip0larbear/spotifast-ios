@@ -113,6 +113,11 @@ final class ScreensTests: XCTestCase {
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -250)))
             sleep(1)
         }
+        if lyricsCard.exists, lyricsCard.frame.maxY > app.frame.maxY - 40 {
+            app.scrollViews.firstMatch.swipeUp()
+            sleep(1)
+            note("Lyrics card after a system swipe: \(lyricsCard.frame) on a \(app.frame.height) pt screen")
+        }
         tap(lyricsCard, "lyrics card")
         sleep(1)
         shot("lyrics")

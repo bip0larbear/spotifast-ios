@@ -348,7 +348,7 @@ struct PlayerPreview: View {
                 .overlay(Image(systemName: "play.fill").font(.system(size: 9)).foregroundStyle(.black))
         case .bigRound:
             Circle().fill(look.switchOn).frame(width: 30, height: 30)
-                .overlay(Image(systemName: "play.fill").font(.system(size: 12)).foregroundStyle(.white))
+                .overlay(Image(systemName: "play.fill").font(.system(size: 12)).foregroundStyle(look.switchOn.ink(preferring: .white)))
                 .shadow(color: look.switchOn.opacity(0.5), radius: 4)
         }
     }

@@ -150,7 +150,7 @@ struct MiniPlayer: View {
                     .font(.caption.weight(.bold)).monospacedDigit()
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(offSpeed ? theme.switchOn : Color.white.opacity(0.18), in: Capsule())
-                    .foregroundStyle(offSpeed ? Color.black : Color.white)
+                    .foregroundStyle(offSpeed ? theme.switchOn.ink(preferring: .black) : Color.white)
                     .hitTarget()
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
@@ -173,7 +173,9 @@ struct MiniPlayer: View {
         .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
         .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, theme.scheme == .dark ? theme : .midnight) }
         .contentShape(Rectangle())
-        .onTapGesture(perform: open)
+        // A tap only if the finger didn't move: a short sideways swipe (too
+        // short to skip) used to open Now Playing.
+        .onTapGesture { if !TouchWatch.shared.moved { open() } }
         .gesture(
             DragGesture(minimumDistance: 24).onEnded { value in
                 let w = value.translation.width, h = value.translation.height
