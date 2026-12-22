@@ -174,7 +174,7 @@ struct ThemeEditor: View {
                         }
                         .accessibilityIdentifier("shareTheme")
                     } footer: {
-                        Text("Shares the theme as plain text: its colours and parts, nothing else.")
+                        Text("Shares the theme as plain text: its colours and parts, nothing else. Never your account, music or anything about you.")
                     }
                     Section {
                         Button("Delete theme", role: .destructive) { confirmDelete = true }

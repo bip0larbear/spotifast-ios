@@ -192,7 +192,7 @@ struct AddThemeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("Paste a theme someone shared with you, or open a theme file. A theme is plain text: colours and the app's own parts, nothing else.")
+                    Text("Paste a theme someone shared with you, or open a theme file. A theme is plain text: colours and the app's own parts, nothing else. The app checks every theme and leaves out anything it doesn't know, so a theme can't reach your account, files or music. Still, only add themes from people you trust.")
                         .font(.subheadline).foregroundStyle(theme.dim)
                     HStack(spacing: 12) {
                         PasteButton(payloadType: String.self) { strings in

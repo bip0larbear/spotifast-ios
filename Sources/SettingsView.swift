@@ -50,7 +50,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Library")
                 } footer: {
-                    Text("One time: at developer.spotify.com/dashboard open your Spotify app, add this redirect URI and save: \(SpotifyAuth.redirect). Then paste the app's client ID here (the same one Spotifast on the computer uses).")
+                    Text("One time: at developer.spotify.com/dashboard open your Spotify app, add this redirect URI and save: \(SpotifyAuth.redirect). Then paste the app's client ID here (the same one Spotifast on the computer uses).\n\nKeep it to yourself: the client ID isn't a password, but it belongs to your own Spotify developer app. Don't post it or show it in videos.")
                 }
                 Section {
                     Button { showEqualizer = true } label: {
@@ -66,11 +66,9 @@ struct SettingsView: View {
                 } footer: {
                     Text(perSongSpeed ? "A song you slow down or speed up plays at that speed next time. Other songs use the speed you last picked." : "One speed for everything, like the PC app. Turn on to let a song remember its own.")
                 }
-                Section("Playback sign-in") {
+                Section {
                     Text(Redact.text(model.status))
                     if let user = model.signedInAs { HiddenValue(title: "Account", value: user) }
-                    Text("On the Spotifast page on the computer, tap “Set up iPhone app”, then paste the link here within 2 minutes.")
-                        .font(.footnote).foregroundStyle(.secondary)
                     // The link holds the computer's address and a key: never shown,
                     // and gone from the field as soon as it's used.
                     SecureField("Set-up link", text: $pairLink)
@@ -82,6 +80,14 @@ struct SettingsView: View {
                         Task { await model.pair(link: link) }
                     }
                     .disabled(model.busy || pairLink.isEmpty)
+                } header: {
+                    Text("Playback sign-in")
+                } footer: {
+                    Text("On the Spotifast page on the computer, tap “Set up iPhone app”, then paste the link here within 2 minutes.\n\nNever share this link or show it on screen. It holds your computer's address and a one-time key: for those 2 minutes, anyone with it could sign in to Spotify as you. Your account is hidden here; tap it to show it.")
+                }
+                Section {
+                    Text("For testing the app. You don't need anything below to listen, and nothing here changes your account.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Developer: play a song link") {
                     TextField("Spotify song link", text: $songLink)

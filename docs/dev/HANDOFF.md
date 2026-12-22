@@ -291,6 +291,9 @@ before calling a UI change done.
 3. CarPlay: tell the owner which controls CarPlay really shows versus only the
    lock screen.
 4. Devices, in this order (owner, 21 Dec): **iPhone > foldable iPhone > iPad**.
+   **Tell the owner plainly the moment foldable support is done and
+   installable, and again when iPad support is** (owner, 22 Dec): he will make
+   thumbnails and a showcase video from them.
    iPhone tests run on every change and never wait for the others. iPad and
    foldable get screens, touch, scroll and turning tests (the `ipad` share);
    layouts must use the space (not a stretched phone), and survive turning,
@@ -352,6 +355,14 @@ before calling a UI change done.
    - Copy pass: short, the same words for the same thing everywhere.
    - Settings grouped like iOS Settings, with Developer hidden behind a
      long press.
+   - Safety notes for people who just want the music (owner, 22 Dec): every
+     setting or screen with a privacy or security risk gets a short plain
+     footer: what it is, why it matters, what to avoid (set-up link, client
+     ID, shared themes, Developer, and later local-file imports). Personal
+     details (account, set-up link, client ID, addresses, keys) are hidden by
+     default: `Sources/Privacy.swift` (`HiddenValue`, `Redact`,
+     `privacyCover()`), tested by `PrivacyTests` and `RedactTests`. Any new
+     screen that shows such details uses these.
    - Check it with the screenshot workflow: every screen in light, dark and
      each theme on SE, Pro Max and iPad, side by side.
 7. After those, CarPlay in two tiers, one build for both:
