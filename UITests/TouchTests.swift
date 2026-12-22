@@ -263,6 +263,23 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["Play"].firstMatch.waitForExistence(timeout: 5), "Spotifast kept playing after handing over")
     }
 
+    /// Signed out away from the computer: Home offers a sign-in on the
+    /// phone, which shows Spotify's code and a button to its page; Settings
+    /// offers the same.
+    func testSigningInNeedsNoComputer() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoSignedOut"]
+        app.launch()
+        let card = app.buttons["signInCard"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "Home doesn't offer a sign-in when signed out")
+        card.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["phoneSignInCode"].waitForExistence(timeout: 5), "no code to approve")
+        XCTAssertTrue(app.buttons["phoneSignInOpen"].exists, "no way to open Spotify's page")
+        app.buttons["Close"].tap()
+        app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.buttons["phoneSignIn"].waitForExistence(timeout: 5), "Settings has no phone sign-in")
+    }
+
     /// The keyboard never stays up over another tab or page, and
     /// scrolling a list puts it away.
     func testKeyboardGoesAwayWhenLeavingOrScrolling() {

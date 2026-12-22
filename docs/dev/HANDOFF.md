@@ -546,6 +546,18 @@ picker. Same source as the mini player's green device name.
 `OutputIconTests`. Next, if the owner agrees: one picker with this phone's
 outputs and Spotify Connect devices (`/me/player/devices`, transfer).
 
+## Sign in on the phone, no computer (owner, 22 Dec)
+
+Owner was signed out away from home: the set-up link only comes from the
+PC app. Now `Engine.start_phone_sign_in` uses Spotify's device-code sign-in
+(librespot-oauth `DeviceAuthClient`, the desktop client id, scope
+`streaming`): it returns a short code and Spotify's pairing page; the owner
+approves there (password goes to Spotify only) and the engine signs in with
+the token, saving reusable credentials like the set-up link does (Keychain
+too). `PhoneSignInSheet` (code, page in SFSafariViewController), `SignInCard`
+on Home when `needsSignIn`, and a button in Settings. Demo: `-demoSignedOut`.
+`testSigningInNeedsNoComputer`.
+
 ## Lyrics agree everywhere (owner, 22 Dec)
 
 Owner: the live line, the Lyrics card and the lane disagreed; full screen

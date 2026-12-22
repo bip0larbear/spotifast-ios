@@ -32,6 +32,7 @@ struct HomeView: View {
         PageStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    if model.needsSignIn { SignInCard() }
                     if !auth.connected {
                         ConnectCard(showSettings: $showSettings)
                     } else if library.playlists.isEmpty, let error = library.error {

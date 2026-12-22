@@ -28,6 +28,7 @@ librespot-metadata = { version = "0.8", default-features = false }
 librespot-protocol = { version = "0.8", default-features = false }
 # How far ahead songs download (see `engine::fetch_ahead`).
 librespot-audio = { version = "0.8", default-features = false }
+librespot-oauth = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
 
 [profile.release]
 lto = "thin"

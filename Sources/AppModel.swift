@@ -34,6 +34,11 @@ final class AppModel: ObservableObject {
     @Published var status = "Not signed in"
     @Published var signedInAs: String?
     @Published var busy = false
+    /// The code to approve at Spotify's pairing page, while signing in on the phone.
+    @Published var phoneSignIn: PhoneSignIn?
+    @Published var phoneSignInMessage = ""
+    /// No sign-in to play with on this phone (Home offers one).
+    @Published var needsSignIn = false
 
     // What is playing
     @Published var playing = false
@@ -206,6 +211,7 @@ final class AppModel: ObservableObject {
             playingSource = Demo.playlists.first
             outputDevice = OutputDevice.current()
             signedInAs = Demo.account
+            needsSignIn = ProcessInfo.processInfo.arguments.contains("-demoSignedOut")
             status = "Demo"
             return
         }
@@ -233,6 +239,8 @@ final class AppModel: ObservableObject {
             usesSavedSignIn = true
             reconnecting = true
             do { try engine?.signInWithPairing(pairingJson: saved) } catch { reconnecting = false; scheduleReconnect() }
+        } else if engine != nil {
+            needsSignIn = true
         }
         watchNetwork()
         watchInterruptions()
@@ -261,6 +269,31 @@ final class AppModel: ObservableObject {
         } catch {
             status = "Couldn't sign in: \(Self.plain(error))"
         }
+    }
+
+    /// Signs in on the phone alone: gets a code from Spotify for the owner to
+    /// approve on Spotify's page; the engine waits and signs in.
+    func startPhoneSignIn() {
+        if Demo.on { phoneSignIn = PhoneSignIn(code: "DEMO42", url: "https://spotify.com/pair"); return }
+        guard let engine, !busy else { return }
+        busy = true
+        phoneSignInMessage = ""
+        Task.detached {
+            let result = Result { try engine.startPhoneSignIn() }
+            await MainActor.run {
+                self.busy = false
+                switch result {
+                case .success(let sign): self.phoneSignIn = sign
+                case .failure(let error): self.phoneSignInMessage = Self.plain(error)
+                }
+            }
+        }
+    }
+
+    func cancelPhoneSignIn() {
+        guard phoneSignIn != nil else { return }
+        engine?.cancelPhoneSignIn()
+        phoneSignIn = nil
     }
 
     // MARK: Playing
@@ -541,6 +574,7 @@ final class AppModel: ObservableObject {
                 try engine?.signInWithPairing(pairingJson: saved)
             } else {
                 reconnecting = false
+                needsSignIn = true
                 status = "Signed out. Sign in again in Settings."
             }
         } catch {
@@ -708,6 +742,9 @@ final class AppModel: ObservableObject {
         switch event {
         case .signedIn(let username):
             signedInAs = username
+            needsSignIn = false
+            phoneSignIn = nil
+            phoneSignInMessage = ""
             status = "Signed in"
             reconnecting = false
             usesSavedSignIn = true
@@ -722,6 +759,11 @@ final class AppModel: ObservableObject {
             engine?.setConnect(on: Self.showOnOtherDevices)
         case .signInFailed(let message):
             reconnecting = false
+            if phoneSignIn != nil {
+                phoneSignIn = nil
+                phoneSignInMessage = message
+                return
+            }
             if canRetrySignIn {
                 // Signed in before, so the sign-in is good: the network is the
                 // problem. Keep the song waiting and try again.

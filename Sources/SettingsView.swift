@@ -16,6 +16,7 @@ struct SettingsView: View {
     @State private var reach = ""
     @State private var showThemes = false
     @State private var showEqualizer = false
+    @State private var showPhoneSignIn = false
     @ObservedObject private var loads = TrackLoads.shared
     private var appName: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Spotifast" }
 
@@ -70,6 +71,8 @@ struct SettingsView: View {
                 Section {
                     Text(Redact.text(model.status))
                     if let user = model.signedInAs { HiddenValue(title: "Account", value: user) }
+                    Button("Sign in with Spotify on this phone") { showPhoneSignIn = true }
+                        .accessibilityIdentifier("phoneSignIn")
                     // The link holds the computer's address and a key: never shown,
                     // and gone from the field as soon as it's used.
                     SecureField("Set-up link", text: $pairLink)
@@ -84,7 +87,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Playback sign-in")
                 } footer: {
-                    Text("On the Spotifast page on the computer, tap “Set up iPhone app”, then paste the link here within 2 minutes.\n\nNever share this link or show it on screen. It holds your computer's address and a one-time key: for those 2 minutes, anyone with it could sign in to Spotify as you. Your account is hidden here; tap it to show it.")
+                    Text("No computer needed: “Sign in with Spotify on this phone” gives you a code to approve on Spotify’s page.\n\nOr, at the computer: on the Spotifast page tap “Set up iPhone app”, then paste the link here within 2 minutes.\n\nNever share this link or show it on screen. It holds your computer's address and a one-time key: for those 2 minutes, anyone with it could sign in to Spotify as you. Your account is hidden here; tap it to show it.")
                 }
                 Section {
                     Text("For testing the app. You don't need anything below to listen, and nothing here changes your account.")
@@ -137,6 +140,7 @@ struct SettingsView: View {
             .privacyCover()
             .navigationDestination(isPresented: $showThemes) { ThemesView().cleanBack() }
             .navigationDestination(isPresented: $showEqualizer) { EqualizerView().cleanBack() }
+            .sheet(isPresented: $showPhoneSignIn) { PhoneSignInSheet() }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { dismiss() } } }
         }

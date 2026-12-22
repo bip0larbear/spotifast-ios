@@ -17,6 +17,7 @@ use librespot_playback::player::{Player, PlayerEvent};
 
 use crate::audio::{self, RingSink};
 use crate::presence::{Presence, Remote};
+use librespot_oauth::DeviceAuthClientBuilder;
 
 /// The desktop identity Spotifast's PC sign-in was made with; the handed-over
 /// sign-in belongs to it.
@@ -66,6 +67,14 @@ pub trait Listener: Send + Sync {
     fn on_event(&self, event: EngineEvent);
 }
 
+/// Signing in on the phone itself: the code to approve at Spotify's pairing
+/// page, and that page with the code filled in.
+#[derive(uniffi::Record, Clone, Debug)]
+pub struct PhoneSignIn {
+    pub code: String,
+    pub url: String,
+}
+
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum EngineError {
     #[error("{0}")]
@@ -94,6 +103,8 @@ pub struct Engine {
     presence: Arc<Mutex<Option<Arc<Presence>>>>,
     /// Whether to show up in Spotify's device list (a setting).
     connect_on: Arc<AtomicBool>,
+    /// Waiting for the owner to approve a sign-in at Spotify's pairing page.
+    phone_sign_in: Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
 #[uniffi::export]
@@ -119,6 +130,7 @@ impl Engine {
             generation: Arc::new(AtomicU64::new(0)),
             presence: Arc::new(Mutex::new(None)),
             connect_on: Arc::new(AtomicBool::new(true)),
+            phone_sign_in: Mutex::new(None),
         }))
     }
 
@@ -139,6 +151,42 @@ impl Engine {
                 .map_err(|_| EngineError::Failed("That isn't a Spotifast set-up link's answer".into()))?;
         self.start(credentials);
         Ok(())
+    }
+
+    /// Signs in on the phone alone, without the computer: asks Spotify for a
+    /// code, which the owner approves at Spotify's own pairing page (they type
+    /// their password there, never here). Spotifast waits for the approval,
+    /// then signs in and saves the sign-in like the set-up link does.
+    /// A failure or a code that ran out comes back as `SignInFailed`.
+    pub fn start_phone_sign_in(self: Arc<Self>) -> Result<PhoneSignIn, EngineError> {
+        self.cancel_phone_sign_in();
+        let client = DeviceAuthClientBuilder::new(DESKTOP_CLIENT_ID, vec!["streaming"])
+            .build()
+            .map_err(failed)?;
+        let auth = self
+            .runtime
+            .block_on(async { tokio::time::timeout(SIGN_IN_TIMEOUT, client.request_device_code_async()).await })
+            .map_err(|_| EngineError::Failed("Spotify didn't answer. Check the connection and try again.".into()))?
+            .map_err(failed)?;
+        let shown = PhoneSignIn { code: auth.user_code().to_owned(), url: auth.url().to_owned() };
+        let engine = Arc::clone(&self);
+        let task = self.runtime.spawn(async move {
+            match client.poll_for_token_async(&auth).await {
+                Ok(token) => engine.start(Credentials::with_access_token(token.access_token)),
+                Err(e) => engine.listener.on_event(EngineEvent::SignInFailed { message: phone_sign_in_error(&e.to_string()) }),
+            }
+        });
+        if let Ok(mut slot) = self.phone_sign_in.lock() {
+            *slot = Some(task);
+        }
+        Ok(shown)
+    }
+
+    /// Stops waiting for a pairing-page approval (the sheet was closed).
+    pub fn cancel_phone_sign_in(&self) {
+        if let Some(task) = self.phone_sign_in.lock().ok().and_then(|mut t| t.take()) {
+            task.abort();
+        }
     }
 
     /// Signs in with the sign-in saved on this phone.
@@ -700,6 +748,18 @@ fn canvas_url(bytes: &[u8]) -> Option<String> {
 }
 
 #[cfg(test)]
+mod phone_sign_in_tests {
+    use super::phone_sign_in_error;
+
+    #[test]
+    fn failures_read_as_plain_words() {
+        assert!(phone_sign_in_error("Server returned error response: access_denied").contains("turned down"));
+        assert!(phone_sign_in_error("expired_token").contains("ran out"));
+        assert!(phone_sign_in_error("connection reset").contains("Try again"));
+    }
+}
+
+#[cfg(test)]
 mod canvas_tests {
     use super::canvas_url;
 
@@ -728,6 +788,18 @@ mod canvas_tests {
 /// slow patch of signal (a lift, a train, switching Wi-Fi to cellular) is
 /// covered by what is already downloaded instead of becoming a gap. Must run
 /// before the first song opens; later calls are ignored.
+/// Plain words for a pairing-page sign-in that didn't work.
+fn phone_sign_in_error(raw: &str) -> String {
+    let raw = raw.to_lowercase();
+    if raw.contains("access_denied") || raw.contains("denied") {
+        "The sign-in was turned down on Spotify's page.".into()
+    } else if raw.contains("expired") {
+        "The code ran out. Tap Sign in with Spotify for a new one.".into()
+    } else {
+        "Couldn't finish signing in with Spotify. Try again.".into()
+    }
+}
+
 fn fetch_ahead() {
     let params = librespot_audio::AudioFetchParams {
         read_ahead_during_playback: std::time::Duration::from_secs(30),
