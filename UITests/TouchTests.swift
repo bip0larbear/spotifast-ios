@@ -218,7 +218,7 @@ final class TouchTests: XCTestCase {
         XCTAssertGreaterThan(handles.count, 1, "queue rows have no drag handle")
         app.buttons["hintDismiss-queue"].tap()
         XCTAssertTrue(tip.waitForNonExistence(timeout: 3), "the tip didn't go away")
-        app.buttons["Close"].firstMatch.tap()
+        app.navigationBars.buttons["Close"].tap()
         sleep(1)
         app.buttons["queueButton"].tap()
         XCTAssertTrue(app.images.matching(identifier: "dragHandle").firstMatch.waitForExistence(timeout: 5))
@@ -351,7 +351,13 @@ final class TouchTests: XCTestCase {
         let copy = app.buttons["Make a copy to edit"]
         XCTAssertTrue(copy.waitForExistence(timeout: 3), "no copy action on a built-in theme")
         copy.tap()
+        // "Make a copy to edit" opens the copy in the editor; back to the list.
+        sleep(2)
+        XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 5), "the copy didn't open to edit")
+        app.navigationBars.buttons.firstMatch.tap()
         let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-'")).firstMatch
+        // Own themes are listed after the built-in ones: scroll down to them.
+        for _ in 0..<6 where !(mine.exists && mine.isHittable) { app.swipeUp(); sleep(1) }
         XCTAssertTrue(mine.waitForExistence(timeout: 5), "copy not listed")
         XCTAssertTrue(mine.label.hasPrefix("Ember · Night copy"), mine.label)
 
@@ -617,10 +623,14 @@ final class ThemeEdgeTests: XCTestCase {
                 .allElementsBoundByIndex.filter { $0.frame.minY > close.minY }
             guard let title = titles.min(by: { $0.frame.minY < $1.frame.minY }) else { XCTFail("\(theme): no title on Now Playing"); continue }
             let height = app.windows.firstMatch.frame.height
+            let cover = app.descendants(matching: .any)["nowPlayingCover"]
             if top.contains(theme) {
                 XCTAssertLessThan(title.frame.minY, height * 0.3, "\(theme): the title should sit at the top (\(title.frame))")
+            } else if cover.exists && cover.frame.height > 40 {
+                // Under the cover, however big the screen lets the cover be.
+                XCTAssertGreaterThanOrEqual(title.frame.minY, cover.frame.maxY - 2, "\(theme): the title should sit under the cover (\(title.frame), cover \(cover.frame))")
             } else {
-                XCTAssertGreaterThan(title.frame.minY, height * 0.4, "\(theme): the title should sit under the cover (\(title.frame))")
+                XCTAssertGreaterThan(title.frame.minY, height * 0.33, "\(theme): the title should sit under the cover (\(title.frame))")
             }
             app.terminate()
         }

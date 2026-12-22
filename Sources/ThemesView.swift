@@ -95,7 +95,12 @@ struct ThemesView: View {
             Button { editing = ThemeEdit(spec: spec, isNew: false) } label: { Label("Edit", systemImage: "slider.horizontal.3") }
             Button { newName = item.name; renaming = item } label: { Label("Rename", systemImage: "pencil") }
         }
-        Button { custom.duplicate(item) } label: { Label(own ? "Duplicate" : "Make a copy to edit", systemImage: "plus.square.on.square") }
+        Button {
+            let copy = custom.duplicate(item)
+            // "Make a copy to edit" opens the copy; Duplicate stays on the list.
+            if !own { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { editing = ThemeEdit(spec: copy, isNew: false) } }
+            else { model.say("Made \(copy.name)", icon: "plus.square.on.square") }
+        } label: { Label(own ? "Duplicate" : "Make a copy to edit", systemImage: "plus.square.on.square") }
         if own {
             Button(role: .destructive) { deleting = item } label: { Label("Delete", systemImage: "trash") }
                 .accessibilityIdentifier("deleteThemeAction")

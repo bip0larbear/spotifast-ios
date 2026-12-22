@@ -78,6 +78,7 @@ struct SongActionsSheet: View {
 
     private func button(_ icon: String, _ title: String, id: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { row(icon, title) }
+            .accessibilityLabel(title)
             .accessibilityIdentifier(id)
     }
 }
