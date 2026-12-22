@@ -133,3 +133,28 @@ final class ElsewhereTests: XCTestCase {
         XCTAssertEqual(e.positionMs(at: start.addingTimeInterval(5)), 10_000, accuracy: 1)
     }
 }
+
+
+/// "Continue here" only when another device really plays, and Spotifast's
+/// own entry in Spotify's list is never offered as somewhere else.
+final class ContinueHereTests: XCTestCase {
+    private func remote(_ name: String, active: Bool = true, playing: Bool = true) -> RemotePlayback {
+        RemotePlayback(device: SpotifyDevice(id: "d", name: name, type: "Computer", active: active),
+                       track: Demo.tracks("T", count: 1)[0], progressMs: 0, playing: playing, context: nil)
+    }
+
+    func testOnlyWhenAnotherDeviceIsPlaying() {
+        XCTAssertTrue(DevicesSheet.offersContinueHere(remote: remote("Desk PC"), playingHere: false))
+        XCTAssertFalse(DevicesSheet.offersContinueHere(remote: remote("Desk PC"), playingHere: true), "the phone already plays")
+        XCTAssertFalse(DevicesSheet.offersContinueHere(remote: remote("Desk PC", playing: false), playingHere: false), "paused there")
+        XCTAssertFalse(DevicesSheet.offersContinueHere(remote: remote("Desk PC", active: false), playingHere: false))
+        XCTAssertFalse(DevicesSheet.offersContinueHere(remote: remote("Spotifast iPhone"), playingHere: false), "that's this phone")
+    }
+
+    func testTheDefaultNameSaysWhichDevice() {
+        XCTAssertEqual(AppModel.defaultConnectName(pad: false), "Spotifast iPhone")
+        XCTAssertEqual(AppModel.defaultConnectName(pad: true), "Spotifast iPad")
+        XCTAssertTrue(AppModel.isSelf("Spotifast iPhone"))
+        XCTAssertFalse(AppModel.isSelf("Desk PC"))
+    }
+}

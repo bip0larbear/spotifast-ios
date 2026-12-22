@@ -594,7 +594,16 @@ song and only ever got seeks (now `ConnectReady` → `tellConnect`), and the
 paces at the playing speed, `connect_speed`). The other way: when another
 device plays, `watch_player_state` → `ConnectElsewhere` → `model.elsewhere`
 and `ElsewhereBar` in place of the mini player (song, cover, live progress,
-play/pause there via Web API, "Continue here"). Still not shared: your
+play/pause there via Web API, "Continue here"). Tapping the bar opens `ElsewherePlayer`
+(cover, live seek bar, previous/play/next, Continue here); while
+`controlsElsewhere`, `togglePause`/`next`/`previous`/`seek` and the lock
+screen work the other device via the Web API, and the lock screen shows its
+song. "Continue here" only shows when another device really plays
+(`offersContinueHere`), and Spotifast's own entry is left out of the list
+(`isSelf`). Name in Spotify's list: "Spotifast iPhone"/"Spotifast iPad"
+(`defaultConnectName`), or the owner's own from
+%USERPROFILE%\.spotifast-device-name, packed as `device-name.txt` by
+get-latest-ipa.ps1 and checked by privacy-check.ps1. Still not shared: your
 queued songs and smart-shuffle order (Spotify's queue is its own), speed as
 such (Spotify's apps always show 1×; progress keeps pace by re-syncs),
 reverb/EQ. `ElsewhereTests`, `testAnotherDevicesPlaybackShowsLive`, Rust

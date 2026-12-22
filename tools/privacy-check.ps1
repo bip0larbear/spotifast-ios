@@ -1,11 +1,14 @@
 # Run on the PC before pushing. Checks the repo, its history and commit
 # messages for your private words (the app name in %USERPROFILE%\.spotifast-app-name
-# and theme names in %USERPROFILE%\.spotifast-themes.json) without printing them.
+# the device name in %USERPROFILE%\.spotifast-device-name and theme names in
+# %USERPROFILE%\.spotifast-themes.json) without printing them.
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 $terms = @()
 $nameFile = Join-Path $env:USERPROFILE '.spotifast-app-name'
 if (Test-Path $nameFile) { $terms += (Get-Content $nameFile -TotalCount 1).Trim() }
+$deviceFile = Join-Path $env:USERPROFILE '.spotifast-device-name'
+if (Test-Path $deviceFile) { $terms += (Get-Content $deviceFile -TotalCount 1).Trim() }
 $themesFile = Join-Path $env:USERPROFILE '.spotifast-themes.json'
 if (Test-Path $themesFile) {
     (Get-Content $themesFile -Raw | ConvertFrom-Json).themes | ForEach-Object { $terms += $_.name; $terms += $_.id }

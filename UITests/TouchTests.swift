@@ -272,6 +272,10 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["elsewherePlayPause"].exists, "no play/pause for the PC")
         XCTAssertTrue(app.buttons["elsewhereHere"].exists, "no way to carry on here")
         XCTAssertTrue(app.descendants(matching: .any)["Playing on Demo PC"].exists, "the device isn't named")
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+        XCTAssertTrue(app.sliders["elsewhereSeek"].waitForExistence(timeout: 5), "no full player for the other device")
+        XCTAssertTrue(app.buttons["elsewhereNext"].exists && app.buttons["elsewherePrevious"].exists, "no skip for the other device")
+        XCTAssertTrue(app.buttons["elsewherePlayerPlayPause"].exists)
     }
 
     /// Signed out away from the computer: Home offers a sign-in on the

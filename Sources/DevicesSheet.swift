@@ -23,8 +23,9 @@ struct DevicesSheet: View {
                         Image(systemName: model.outputDevice?.icon ?? "iphone")
                             .font(.title3).foregroundStyle(theme.switchOn).frame(width: 30)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(model.outputDevice?.name ?? "This iPhone").font(.body.weight(.semibold)).foregroundStyle(theme.switchOn)
-                            Text("Playing here. Speed, reverb and EQ work.").font(.caption).foregroundStyle(theme.dim)
+                            Text(model.outputDevice?.name ?? Self.thisDevice).font(.body.weight(.semibold)).foregroundStyle(theme.switchOn)
+                            Text(model.playing ? "Playing here" : model.elsewhere != nil ? "Not playing here" : "Paused here")
+                                .font(.caption).foregroundStyle(theme.dim)
                         }
                         Spacer()
                         // Apple's own list of headphones, speakers and AirPlay.
@@ -37,9 +38,11 @@ struct DevicesSheet: View {
                         .accessibilityLabel("Bluetooth or AirPlay")
                         .accessibilityIdentifier("phoneOutputs")
                     }
-                } header: { Text("This iPhone") }
+                } header: { Text(Self.thisDevice) }
 
-                if let remote, remote.device.active {
+                // Only when another device really is the one playing: not
+                // while the phone plays, and never for Spotifast's own entry.
+                if let remote, DevicesSheet.offersContinueHere(remote: remote, playingHere: model.playing) {
                     Section {
                         Button { Task { await takeOver(remote) } } label: {
                             HStack(spacing: 14) {
@@ -73,7 +76,7 @@ struct DevicesSheet: View {
                         Text("No other Spotify devices are on. Open Spotify on your PC and it shows up here.")
                             .font(.footnote).foregroundStyle(theme.dim)
                     } else {
-                        ForEach(devices) { device in
+                        ForEach(devices.filter { !AppModel.isSelf($0.name) }) { device in
                             Button { Task { await handOver(to: device) } } label: {
                                 HStack(spacing: 14) {
                                     Image(systemName: device.icon).font(.title3).foregroundStyle(theme.text).frame(width: 30)
@@ -138,5 +141,15 @@ struct DevicesSheet: View {
         Haptics.success()
         model.say("Continuing here from \(remote.device.name)", icon: "iphone")
         dismiss()
+    }
+}
+
+extension DevicesSheet {
+    static var thisDevice: String { UIDevice.current.userInterfaceIdiom == .pad ? "This iPad" : "This iPhone" }
+
+    /// "Continue here" is for taking a song from another device: only while
+    /// one is playing, not while this phone plays, and not Spotifast itself.
+    nonisolated static func offersContinueHere(remote: RemotePlayback, playingHere: Bool) -> Bool {
+        !playingHere && remote.device.active && remote.playing && !AppModel.isSelf(remote.device.name)
     }
 }

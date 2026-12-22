@@ -119,6 +119,8 @@ pub struct Engine {
     connect_on: Arc<AtomicBool>,
     /// Waiting for the owner to approve a sign-in at Spotify's pairing page.
     phone_sign_in: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    /// How Spotifast is named in Spotify's device list, and whether it's an iPad.
+    connect_name: Arc<Mutex<(String, bool)>>,
 }
 
 #[uniffi::export]
@@ -145,6 +147,7 @@ impl Engine {
             presence: Arc::new(Mutex::new(None)),
             connect_on: Arc::new(AtomicBool::new(true)),
             phone_sign_in: Mutex::new(None),
+            connect_name: Arc::new(Mutex::new(("Spotifast iPhone".to_owned(), false))),
         }))
     }
 
@@ -322,6 +325,27 @@ impl Engine {
         audio::queued_frames()
     }
 
+    /// The name Spotify's device list shows ("Spotifast iPhone", or the
+    /// owner's own), and whether to show an iPad. Restarts it if it's on.
+    pub fn set_connect_name(&self, name: String, tablet: bool) {
+        let changed = self
+            .connect_name
+            .lock()
+            .map(|mut n| {
+                let next = (name, tablet);
+                let changed = *n != next;
+                *n = next;
+                changed
+            })
+            .unwrap_or(false);
+        if changed {
+            if let Some(p) = self.presence.lock().ok().and_then(|mut p| p.take()) {
+                p.stop();
+                self.start_presence();
+            }
+        }
+    }
+
     /// Shows Spotifast in Spotify's device list, or stops showing it.
     pub fn set_connect(&self, on: bool) {
         self.connect_on.store(on, Ordering::SeqCst);
@@ -432,6 +456,7 @@ impl Engine {
         let listener = Arc::clone(&self.listener);
         let on = Arc::clone(&self.connect_on);
         let ready = Arc::clone(&self.listener);
+        let (name, tablet) = self.connect_name.lock().map(|n| n.clone()).unwrap_or_default();
         self.runtime.spawn(async move {
             let report = move |remote: Remote| {
                 listener.on_event(match remote {
@@ -449,7 +474,7 @@ impl Engine {
                     },
                 })
             };
-            let started = tokio::time::timeout(SIGN_IN_TIMEOUT, Presence::start(DESKTOP_CLIENT_ID.to_owned(), credentials, report)).await;
+            let started = tokio::time::timeout(SIGN_IN_TIMEOUT, Presence::start(DESKTOP_CLIENT_ID.to_owned(), credentials, name, tablet, report)).await;
             if let Ok(Ok(presence)) = started {
                 let presence = Arc::new(presence);
                 match slot.lock() {

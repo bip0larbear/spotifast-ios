@@ -118,7 +118,7 @@ struct SettingsView: View {
                                                                         set: { model.setShowOnOtherDevices($0) }))
                         .accessibilityIdentifier("connectPresence")
                 } header: { Text("Spotify Connect") } footer: {
-                    Text("“Spotifast” shows up in Spotify’s device list on your PC: pick your PC there and the song carries on from this spot; pick Spotifast and the phone takes it over. Uses a little extra data while playing. Speed, reverb and EQ only work while Spotifast plays.")
+                    Text("“\(AppModel.connectName)” shows up in Spotify’s device list on your PC: pick your PC there and the song carries on from this spot; pick \(AppModel.connectName) and the phone takes it over. Uses a little extra data while playing. Speed, reverb and EQ only work while Spotifast plays.")
                 }
                 Section("Developer: reliability") {
                     LabeledContent("Last songs took to start", value: model.startTimes.isEmpty ? "None yet" :

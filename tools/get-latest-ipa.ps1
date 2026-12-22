@@ -69,6 +69,22 @@ if (Test-Path $themesFile) {
     } finally { $zip.Dispose() }
 }
 
+# The name Spotify's device list shows for your phone, also only on this PC:
+# %USERPROFILE%\.spotifast-device-name (one line). Without it: "Spotifast iPhone".
+$deviceFile = Join-Path $env:USERPROFILE '.spotifast-device-name'
+if (Test-Path $deviceFile) {
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $zip = [System.IO.Compression.ZipFile]::Open($ipaPath, 'Update')
+    try {
+        $plist = $zip.Entries | Where-Object { $_.FullName -match '^Payload/[^/]+\.app/Info\.plist$' } | Select-Object -First 1
+        $appDir = $plist.FullName.Substring(0, $plist.FullName.Length - 'Info.plist'.Length)
+        $old = $zip.GetEntry($appDir + 'device-name.txt')
+        if ($old) { $old.Delete() }
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $deviceFile, $appDir + 'device-name.txt') | Out-Null
+        Write-Host 'Your device name was added.'
+    } finally { $zip.Dispose() }
+}
+
 Set-Clipboard -Value $ipaPath
 Start-Process (Join-Path $env:LOCALAPPDATA 'Sideloadly\sideloadly.exe')
 Start-Process explorer.exe "/select,`"$ipaPath`""

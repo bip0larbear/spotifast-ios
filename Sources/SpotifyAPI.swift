@@ -574,6 +574,18 @@ extension SpotifyAPI {
         _ = try? await send("PUT", on ? "/me/player/play" : "/me/player/pause")
     }
 
+    /// Skips on whatever device is playing now.
+    func skipElsewhere(next: Bool) async {
+        if Demo.on { return }
+        _ = try? await send("POST", next ? "/me/player/next" : "/me/player/previous")
+    }
+
+    /// Moves the song playing on another device.
+    func seekElsewhere(ms: Int) async {
+        if Demo.on { return }
+        _ = try? await send("PUT", "/me/player/seek?position_ms=\(max(0, ms))")
+    }
+
     func pauseThere(_ device: SpotifyDevice) async {
         if Demo.on { return }
         _ = try? await send("PUT", "/me/player/pause?device_id=\(device.id)")

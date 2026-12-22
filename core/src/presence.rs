@@ -117,6 +117,8 @@ impl Presence {
     pub async fn start(
         client_id: String,
         credentials: Credentials,
+        name: String,
+        tablet: bool,
         report: impl Fn(Remote) + Send + Sync + 'static,
     ) -> Result<Presence, String> {
         let session = Session::new(SessionConfig { client_id, ..SessionConfig::default() }, None);
@@ -128,8 +130,8 @@ impl Presence {
         );
         let mixer: Arc<dyn Mixer> = Arc::new(SoftMixer::open(MixerConfig::default()).map_err(|e| e.to_string())?);
         let config = ConnectConfig {
-            name: "Spotifast".to_owned(),
-            device_type: DeviceType::Smartphone,
+            name,
+            device_type: if tablet { DeviceType::Tablet } else { DeviceType::Smartphone },
             ..ConnectConfig::default()
         };
         let (spirc, run) = Spirc::new(config, session.clone(), credentials, Arc::clone(&shadow), mixer)

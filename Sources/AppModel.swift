@@ -38,7 +38,10 @@ final class AppModel: ObservableObject {
     @Published var phoneSignIn: PhoneSignIn?
     @Published var phoneSignInMessage = ""
     /// What another device is playing, live, while Spotifast isn't.
-    @Published var elsewhere: Elsewhere?
+    @Published var elsewhere: Elsewhere? { didSet { if (elsewhere == nil) != (oldValue == nil) || elsewhere?.uri != oldValue?.uri || elsewhere?.playing != oldValue?.playing || elsewhere?.track != oldValue?.track { updateLockScreen() } } }
+    /// Another device is playing and this phone isn't: the controls (mini
+    /// bar, Now Playing, lock screen) work that device, like Spotify's.
+    var controlsElsewhere: Bool { elsewhere != nil && !playing }
     /// No sign-in to play with on this phone (Home offers one).
     @Published var needsSignIn = false
 
@@ -476,6 +479,7 @@ final class AppModel: ObservableObject {
     }
 
     func next() {
+        if controlsElsewhere { skipElsewhere(next: true); return }
         stopHold()
         if index + 1 < queue.count {
             index += 1
@@ -489,6 +493,7 @@ final class AppModel: ObservableObject {
     }
 
     func previous() {
+        if controlsElsewhere { skipElsewhere(next: false); return }
         stopHold()
         if positionMs > 3000 || index == 0 {
             seek(toMs: 0)
@@ -647,6 +652,7 @@ final class AppModel: ObservableObject {
     }
 
     func togglePause() {
+        if controlsElsewhere { playPauseElsewhere(); return }
         stopHold()
         if playing { pause() } else { resume() }
     }
@@ -686,6 +692,7 @@ final class AppModel: ObservableObject {
     }
 
     func seek(toMs ms: Double) {
+        if controlsElsewhere { seekElsewhere(ms: ms); return }
         let clamped = max(0, min(ms, durationMs > 0 ? durationMs : ms))
         positionMs = clamped
         heardBaseMs = clamped
@@ -698,6 +705,24 @@ final class AppModel: ObservableObject {
 
     /// Whether Spotifast shows up in Spotify's device list (Settings).
     static var showOnOtherDevices: Bool { UserDefaults.standard.object(forKey: "connectPresence") as? Bool ?? true }
+
+    /// How Spotifast is named in Spotify's device list and to other devices:
+    /// "Spotifast iPhone" (or iPad), unless the owner's PC packed a name of
+    /// their own into the app (device-name.txt, never in the repo).
+    static var connectName: String {
+        if let url = Bundle.main.url(forResource: "device-name", withExtension: "txt"),
+           let own = try? String(contentsOf: url, encoding: .utf8).replacingOccurrences(of: "\u{FEFF}", with: "").trimmingCharacters(in: .whitespacesAndNewlines),
+           !own.isEmpty { return String(own.prefix(60)) }
+        return defaultConnectName(pad: UIDevice.current.userInterfaceIdiom == .pad)
+    }
+
+    nonisolated static func defaultConnectName(pad: Bool) -> String { pad ? "Spotifast iPad" : "Spotifast iPhone" }
+
+    /// Whether a device in Spotify's list is this Spotifast.
+    nonisolated static func isSelf(_ name: String) -> Bool {
+        name == connectNameCache || name == defaultConnectName(pad: false) || name == defaultConnectName(pad: true) || name == "Spotifast"
+    }
+    nonisolated(unsafe) static var connectNameCache = ""
 
     func setShowOnOtherDevices(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: "connectPresence")
@@ -761,6 +786,29 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func playPauseElsewhere() {
+        guard let e = elsewhere else { return }
+        let on = !e.playing
+        elsewhere?.positionMs = e.nowMs
+        elsewhere?.at = Date()
+        elsewhere?.playing = on
+        Task { await SpotifyAPI.current?.setPlayingElsewhere(on) }
+    }
+
+    func skipElsewhere(next: Bool) {
+        // The new song arrives from Spotify in a moment.
+        if !next, let e = elsewhere, e.nowMs > 3000 { seekElsewhere(ms: 0); return }
+        Task { await SpotifyAPI.current?.skipElsewhere(next: next) }
+    }
+
+    func seekElsewhere(ms: Double) {
+        guard elsewhere != nil else { return }
+        elsewhere?.positionMs = ms
+        elsewhere?.at = Date()
+        updateLockScreen()
+        Task { await SpotifyAPI.current?.seekElsewhere(ms: Int(ms)) }
+    }
+
     /// "Continue here" from the bar: Spotifast takes the song from the
     /// other device at its spot, in its playlist or album.
     func takeOverElsewhere() async {
@@ -815,6 +863,8 @@ final class AppModel: ObservableObject {
                 startEngine(link: pending.link, from: pending.ms)
             }
             if let saved = engine?.savedSignIn() { Keychain.save(saved) }
+            Self.connectNameCache = Self.connectName
+            engine?.setConnectName(name: Self.connectName, tablet: UIDevice.current.userInterfaceIdiom == .pad)
             engine?.setConnect(on: Self.showOnOtherDevices)
         case .signInFailed(let message):
             reconnecting = false
@@ -1241,8 +1291,16 @@ final class AppModel: ObservableObject {
 
     private func setUpLockScreen() {
         let center = MPRemoteCommandCenter.shared()
-        center.playCommand.addTarget { [weak self] _ in self?.resume(); return .success }
-        center.pauseCommand.addTarget { [weak self] _ in self?.pause(); return .success }
+        center.playCommand.addTarget { [weak self] _ in
+            guard let self else { return .commandFailed }
+            if self.controlsElsewhere { if self.elsewhere?.playing == false { self.playPauseElsewhere() } } else { self.resume() }
+            return .success
+        }
+        center.pauseCommand.addTarget { [weak self] _ in
+            guard let self else { return .commandFailed }
+            if self.controlsElsewhere { if self.elsewhere?.playing == true { self.playPauseElsewhere() } } else { self.pause() }
+            return .success
+        }
         center.togglePlayPauseCommand.addTarget { [weak self] _ in self?.togglePause(); return .success }
         center.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let self, let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
@@ -1277,6 +1335,21 @@ final class AppModel: ObservableObject {
     }
 
     private func updateLockScreen() {
+        if controlsElsewhere, let e = elsewhere {
+            // Like Spotify: the lock screen shows and works the other device.
+            var info: [String: Any] = [
+                MPMediaItemPropertyTitle: e.track?.name ?? "Playing on \(e.device)",
+                MPMediaItemPropertyArtist: e.track.map { "\($0.artists) · on \(e.device)" } ?? e.device,
+                MPMediaItemPropertyPlaybackDuration: e.durationMs / 1000,
+                MPNowPlayingInfoPropertyElapsedPlaybackTime: e.nowMs / 1000,
+                MPNowPlayingInfoPropertyPlaybackRate: e.playing ? 1.0 : 0.0,
+                MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+            ]
+            if e.track?.cover == coverUrl, let artwork { info[MPMediaItemPropertyArtwork] = artwork }
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+            MPRemoteCommandCenter.shared().nextTrackCommand.isEnabled = true
+            return
+        }
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: lockTitle,
             MPMediaItemPropertyArtist: artist,
