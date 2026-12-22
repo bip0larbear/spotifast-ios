@@ -184,6 +184,7 @@ final class AppModel: ObservableObject {
             playingFrom = "Playlist 1"
             playingSource = Demo.playlists.first
             outputDevice = OutputDevice.current()
+            signedInAs = Demo.account
             status = "Demo"
             return
         }

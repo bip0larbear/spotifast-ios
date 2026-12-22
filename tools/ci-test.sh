@@ -81,13 +81,13 @@ group() {
 case "$SHARD" in
   unit-screens)
     group unit small 10 SpotifastTests
-    group small-screens small 12 ScreensTests ThemeEdgeTests
-    group small-light light 12 ScreensTests ThemeEdgeTests ;;
+    group small-screens small 18 ScreensTests ThemeEdgeTests
+    group small-light light 18 ScreensTests ThemeEdgeTests ;;
   touch-swipe-a)
     group small-touch small 15 TouchTests RotationTests
     group small-swipe-a small 15 SwipeSafetyTests/testHome SwipeSafetyTests/testSettings SwipeSafetyTests/testEqualizer ;;
   swipe-b)
-    group small-scroll small 10 ScrollFromButtonTests
+    group small-scroll small 13 ScrollFromButtonTests PrivacyTests
     group small-swipe-b small 20 SwipeSafetyTests/testSearch SwipeSafetyTests/testQueue SwipeSafetyTests/testLibrary ;;
   scroll-new-ios)
     xcrun simctl list runtimes | grep -i ios

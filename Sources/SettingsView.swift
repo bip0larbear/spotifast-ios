@@ -39,14 +39,14 @@ struct SettingsView: View {
                         Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(theme.switchOn)
                         Button("Disconnect", role: .destructive) { auth.disconnect() }
                     } else {
-                        TextField("Spotify app client ID", text: $clientId)
+                        SecureField("Spotify app client ID", text: $clientId)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                         Button(auth.busy ? "Connecting…" : "Connect library") {
                             Task { await auth.connect(clientId: clientId) }
                         }
                         .disabled(auth.busy || clientId.isEmpty)
                     }
-                    if !auth.message.isEmpty { Text(auth.message).font(.footnote).foregroundStyle(.secondary) }
+                    if !auth.message.isEmpty { Text(Redact.text(auth.message)).font(.footnote).foregroundStyle(.secondary) }
                 } header: {
                     Text("Library")
                 } footer: {
@@ -67,14 +67,19 @@ struct SettingsView: View {
                     Text(perSongSpeed ? "A song you slow down or speed up plays at that speed next time. Other songs use the speed you last picked." : "One speed for everything, like the PC app. Turn on to let a song remember its own.")
                 }
                 Section("Playback sign-in") {
-                    Text(model.status)
-                    if let user = model.signedInAs { LabeledContent("Account", value: user) }
+                    Text(Redact.text(model.status))
+                    if let user = model.signedInAs { HiddenValue(title: "Account", value: user) }
                     Text("On the Spotifast page on the computer, tap “Set up iPhone app”, then paste the link here within 2 minutes.")
                         .font(.footnote).foregroundStyle(.secondary)
-                    TextField("Set-up link", text: $pairLink)
+                    // The link holds the computer's address and a key: never shown,
+                    // and gone from the field as soon as it's used.
+                    SecureField("Set-up link", text: $pairLink)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .accessibilityIdentifier("pairLink")
                     Button(model.busy ? "Signing in…" : "Sign in") {
-                        Task { await model.pair(link: pairLink) }
+                        let link = pairLink
+                        pairLink = ""
+                        Task { await model.pair(link: link) }
                     }
                     .disabled(model.busy || pairLink.isEmpty)
                 }
@@ -90,7 +95,7 @@ struct SettingsView: View {
                         reach = "Checking…"
                         Task { reach = await reachSpotify() }
                     }
-                    if !reach.isEmpty { Text(reach) }
+                    if !reach.isEmpty { Text(Redact.text(reach)) }
                 }
                 Section("Developer: reliability") {
                     LabeledContent("Last songs took to start", value: model.startTimes.isEmpty ? "None yet" :
@@ -104,6 +109,7 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .privacyCover()
             .navigationDestination(isPresented: $showThemes) { ThemesView().cleanBack() }
             .navigationDestination(isPresented: $showEqualizer) { EqualizerView().cleanBack() }
             .navigationBarTitleDisplayMode(.inline)

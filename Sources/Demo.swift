@@ -4,6 +4,9 @@ import Foundation
 /// Simulator (CI's "Screens" workflow). On only when the app is started with
 /// `-demo`; nothing here touches Spotify or the network.
 enum Demo {
+    /// A made-up account, so tests can check Settings keeps it hidden.
+    static let account = "demo-account-7f3k9q"
+
     static let on = ProcessInfo.processInfo.arguments.contains("-demo")
 
     static func tracks(_ prefix: String, count: Int) -> [Track] {
