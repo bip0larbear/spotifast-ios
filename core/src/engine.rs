@@ -181,6 +181,31 @@ impl Engine {
         }
     }
 
+    /// The song's Canvas (the short looping video Spotify's apps show behind
+    /// Now Playing): its video link, or `None` when it has none. Asked the
+    /// same way Spotify's own apps ask, so it may stop working if Spotify
+    /// changes it; the app then just shows the cover.
+    pub fn canvas(&self, link: String) -> Result<Option<String>, EngineError> {
+        let session = {
+            let live = self.live.lock().map_err(failed)?;
+            live.as_ref().ok_or_else(|| EngineError::Failed("Not signed in yet".into()))?.session.clone()
+        };
+        let uri = SpotifyUri::from_uri(&to_uri(&link)).map_err(|e| EngineError::Failed(format!("Not a song link: {e}")))?;
+        let answer = self.runtime.block_on(async {
+            tokio::time::timeout(
+                std::time::Duration::from_secs(10),
+                session.spclient().get_metadata(librespot_protocol::extension_kind::ExtensionKind::CANVAS_V1, &uri),
+            )
+            .await
+        });
+        match answer {
+            Err(_) => Err(EngineError::Failed("Spotify Canvas timed out".into())),
+            Ok(Ok(bytes)) => Ok(canvas_url(&bytes)),
+            Ok(Err(error)) if error.kind == librespot_core::error::ErrorKind::NotFound => Ok(None),
+            Ok(Err(error)) => Err(EngineError::Failed(format!("Spotify Canvas: {error}"))),
+        }
+    }
+
     /// Whether the connection to Spotify is up. False after Spotify drops it.
     pub fn is_connected(&self) -> bool {
         self.live
@@ -521,5 +546,74 @@ mod tests {
         assert_eq!(to_uri("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=abc"), "spotify:track:4uLU6hMCjMI75M1A2tKUQC");
         assert_eq!(to_uri("https://open.spotify.com/intl-de/track/4uLU6hMCjMI75M1A2tKUQC"), "spotify:track:4uLU6hMCjMI75M1A2tKUQC");
         assert_eq!(to_uri(" spotify:track:4uLU6hMCjMI75M1A2tKUQC "), "spotify:track:4uLU6hMCjMI75M1A2tKUQC");
+    }
+}
+
+
+/// The `url` (field 2) of a Canvas record, read straight from its protobuf
+/// bytes: the only field needed, so no generated code. Only an https link to
+/// a video file is accepted.
+fn canvas_url(bytes: &[u8]) -> Option<String> {
+    fn varint(b: &[u8], i: &mut usize) -> Option<u64> {
+        let mut v = 0u64;
+        for shift in (0..64).step_by(7) {
+            let byte = *b.get(*i)?;
+            *i += 1;
+            v |= u64::from(byte & 0x7f) << shift;
+            if byte & 0x80 == 0 {
+                return Some(v);
+            }
+        }
+        None
+    }
+    let mut i = 0;
+    while i < bytes.len() {
+        let key = varint(bytes, &mut i)?;
+        let (field, wire) = (key >> 3, key & 7);
+        match wire {
+            0 => {
+                varint(bytes, &mut i)?;
+            }
+            1 => i += 8,
+            5 => i += 4,
+            2 => {
+                let len = varint(bytes, &mut i)? as usize;
+                let end = i.checked_add(len)?;
+                let value = bytes.get(i..end)?;
+                if field == 2 {
+                    let url = std::str::from_utf8(value).ok()?;
+                    let ok = url.starts_with("https://") && url.len() < 2048
+                        && (url.ends_with(".mp4") || url.contains(".mp4?") || url.contains("/canvas/"));
+                    return ok.then(|| url.to_string());
+                }
+                i = end;
+            }
+            _ => return None,
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod canvas_tests {
+    use super::canvas_url;
+
+    #[test]
+    fn reads_the_video_link() {
+        let url = b"https://canvaz.scdn.co/upload/artist/x/video/abc.cnvs.mp4";
+        let mut bytes = vec![0x0a, 3, b'i', b'd', b'1', 0x12, url.len() as u8];
+        bytes.extend_from_slice(url);
+        bytes.extend_from_slice(&[0x20, 2]);
+        assert_eq!(canvas_url(&bytes).as_deref(), Some(std::str::from_utf8(url).unwrap()));
+    }
+
+    #[test]
+    fn ignores_junk_and_other_links() {
+        assert_eq!(canvas_url(&[]), None);
+        assert_eq!(canvas_url(&[0xff, 0xff]), None);
+        let bad = b"http://example.com/x.mp4";
+        let mut bytes = vec![0x12, bad.len() as u8];
+        bytes.extend_from_slice(bad);
+        assert_eq!(canvas_url(&bytes), None);
     }
 }

@@ -109,6 +109,21 @@ final class AppModel: ObservableObject {
     private let audio = AudioOut()
     private var engine: Engine?
 
+    /// Developer test: does Spotify have a Canvas video for the song playing?
+    /// Says only yes or no (and why not), never the link or any key.
+    func canvasCheck() async -> String {
+        guard let engine, signedInAs != nil, !uri.isEmpty else { return "Sign in and play a song first" }
+        let link = uri
+        let result = await Task.detached { () -> Result<String?, Error> in
+            do { return .success(try engine.canvas(link: link)) } catch { return .failure(error) }
+        }.value
+        switch result {
+        case .success(let url?): return url.hasPrefix("https://") ? "Yes: this song has a Canvas video" : "Got an answer, but not a video link"
+        case .success(nil): return "No Canvas for this song (try another)"
+        case .failure(let error): return "Couldn't ask: " + Redact.text(Self.describe(error))
+        }
+    }
+
     /// Spotify's own lyrics JSON for a song, or nil when it has none or the engine is not ready.
     func spotifyLyrics(uri: String, cover: String?) async -> String? {
         guard let engine, signedInAs != nil else { return nil }
