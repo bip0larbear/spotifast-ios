@@ -47,8 +47,18 @@ struct NowPlayingView: View {
     }
 
     var body: some View {
+        if model.controlsElsewhere {
+            // Another device has the song: Now Playing shows and works it,
+            // like Spotify, until this phone plays again.
+            ElsewherePlayer(embedded: true)
+        } else {
+            localPlayer
+        }
+    }
+
+    private var localPlayer: some View {
         let base = (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase
-        GeometryReader { geo in
+        return GeometryReader { geo in
             // Sideways or on a wide screen (iPad, an unfolded phone), the cover
             // sits beside the controls instead of above them. AnyLayout keeps
             // the same views, so turning mid-song doesn't reload anything.

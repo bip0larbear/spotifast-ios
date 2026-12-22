@@ -856,6 +856,64 @@ final class AppModel: ObservableObject {
         Task { await SpotifyAPI.current?.seekElsewhere(ms: Int(ms)) }
     }
 
+    /// The song just went to another device: show it there at once (the
+    /// live updates from Spotify Connect follow), make sure it carried on
+    /// from the right spot, and keep showing it while it plays there.
+    func handedOff(uri: String, atMs: Double, to device: SpotifyDevice?) {
+        let sent = Date()
+        if let device, elsewhere == nil {
+            elsewhere = Elsewhere(device: device.name, uri: uri, positionMs: atMs, durationMs: durationMs,
+                                  playing: true, at: sent, track: nowTrack)
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard let api = SpotifyAPI.current, let remote = await api.remotePlayback(), remote.track.uri == uri,
+                  !AppModel.isSelf(remote.device.name) else { self.watchElsewhere(); return }
+            // A device that was idle can start a handed-over song from the
+            // top: put it where it should be.
+            let expected = Self.handoffPosition(sentAtMs: atMs, sent: sent, now: Date())
+            if Self.needsHandoffFix(reported: Double(remote.progressMs), expected: expected) {
+                await api.seekElsewhere(ms: Int(expected), device: remote.device)
+            }
+            self.watchElsewhere()
+        }
+    }
+
+    /// Where a handed-over song should be by now (the other device plays at 1×).
+    nonisolated static func handoffPosition(sentAtMs: Double, sent: Date, now: Date) -> Double {
+        sentAtMs + max(0, now.timeIntervalSince(sent)) * 1000
+    }
+
+    /// More than 4 s off (it started over, say) is worth fixing.
+    nonisolated static func needsHandoffFix(reported: Double, expected: Double) -> Bool {
+        abs(reported - expected) > 4000
+    }
+
+    private var elsewhereWatch: Task<Void, Never>?
+
+    /// While another device plays and this phone doesn't, asks Spotify every
+    /// few seconds what's playing there, so the bar and Now Playing stay
+    /// right even when Spotify Connect's live updates don't come.
+    func watchElsewhere() {
+        guard elsewhereWatch == nil, !Demo.on else { return }
+        elsewhereWatch = Task { @MainActor [weak self] in
+            defer { self?.elsewhereWatch = nil }
+            while let self, !Task.isCancelled, !self.playing {
+                guard let api = SpotifyAPI.current else { return }
+                if let remote = await api.remotePlayback(), !AppModel.isSelf(remote.device.name) {
+                    let known = self.elsewhere?.uri == remote.track.uri ? self.elsewhere?.track : nil
+                    self.elsewhere = Elsewhere(device: remote.device.name, uri: remote.track.uri,
+                                               positionMs: Double(remote.progressMs), durationMs: Double(remote.track.durationMs),
+                                               playing: remote.playing, at: Date(), track: known ?? remote.track)
+                } else {
+                    self.elsewhere = nil
+                    return
+                }
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+            }
+        }
+    }
+
     /// "Continue here" from the bar: Spotifast takes the song from the
     /// other device at its spot, in its playlist or album.
     func takeOverElsewhere() async {
@@ -913,6 +971,8 @@ final class AppModel: ObservableObject {
             Self.connectNameCache = Self.connectName
             engine?.setConnectName(name: Self.connectName, tablet: UIDevice.current.userInterfaceIdiom == .pad)
             engine?.setConnect(on: Self.showOnOtherDevices)
+            // Opened while the PC plays: show it.
+            if !playing { watchElsewhere() }
         case .signInFailed(let message):
             reconnecting = false
             if phoneSignIn != nil {
@@ -1005,8 +1065,10 @@ final class AppModel: ObservableObject {
         case .connectPause(let uri, _):
             // The PC took the song (or paused Spotifast from there).
             guard uri == currentUri, playing else { return }
+            let at = heardNow()
             pause()
             say("Playing on another device", icon: "desktopcomputer")
+            handedOff(uri: uri, atMs: at, to: nil)
             // Your queued songs go along to the PC's queue.
             let queued = queuedHere
             if !queued.isEmpty { Task { await SpotifyAPI.current?.addToQueueThere(queued) } }

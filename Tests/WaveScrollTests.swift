@@ -193,3 +193,19 @@ final class QueueHandoffTests: XCTestCase {
         XCTAssertEqual(AppModel.splitQueue(upcoming: mine, context: []).queued.count, 3)
     }
 }
+
+
+/// Handing a song to the PC: if it started over, it's moved to where the
+/// phone was (plus the moments the handoff took).
+final class HandoffPositionTests: XCTestCase {
+    func testTheSpotMovesOnWhileHandingOver() {
+        let sent = Date()
+        XCTAssertEqual(AppModel.handoffPosition(sentAtMs: 90_000, sent: sent, now: sent.addingTimeInterval(1.5)), 91_500, accuracy: 1)
+        XCTAssertEqual(AppModel.handoffPosition(sentAtMs: 90_000, sent: sent, now: sent.addingTimeInterval(-1)), 90_000, accuracy: 1)
+    }
+
+    func testStartingOverIsFixedButSmallDifferencesAreLeft() {
+        XCTAssertTrue(AppModel.needsHandoffFix(reported: 1_200, expected: 91_500), "it started from the top")
+        XCTAssertFalse(AppModel.needsHandoffFix(reported: 90_800, expected: 91_500))
+    }
+}

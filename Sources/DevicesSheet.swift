@@ -122,10 +122,12 @@ struct DevicesSheet: View {
         working = true
         defer { working = false }
         do {
-            try await api.playThere(device, track: track, positionMs: model.heardMs, context: model.playingSource)
+            let at = model.heardMs
+            try await api.playThere(device, track: track, positionMs: at, context: model.playingSource)
             // Your queued songs go along, in order.
             await api.addToQueueThere(model.queuedHere, device: device)
             model.pause()
+            model.handedOff(uri: track.uri, atMs: Double(at), to: device)
             Haptics.success()
             model.say("Playing on \(device.name)", icon: device.icon)
             dismiss()

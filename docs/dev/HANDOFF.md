@@ -798,3 +798,16 @@ uses a plain stand-in and records `coverRoles`; `CoverThemed` (wraps
 RootView) applies `Theme.followingCover(CoverTint.shared.color)`, the
 cover's average colour, set in `setCover`, so only album colours change and
 they change with the song. Theme files accept "album". `AlbumColourTests`.
+
+
+## After handing a song to the PC (owner test, 22 Dec)
+
+Owner handed a song over at 1:30: the PC started it from the top, and
+Spotifast's Now Playing stayed on its own paused song with no sign of the
+PC. Now: `handedOff` (Play on, and the PC taking it through Connect) shows
+the other device at once, checks after 1.5 s via `/me/player` and seeks the
+PC if it's more than 4 s off (`handoffPosition`, `needsHandoffFix`), then
+`watchElsewhere` polls `/me/player` every 4 s while the phone isn't playing
+(so the remote state shows even if Connect's live updates don't come; also
+started after sign-in). Now Playing shows `ElsewherePlayer(embedded:)`
+while `controlsElsewhere`. `HandoffPositionTests`.

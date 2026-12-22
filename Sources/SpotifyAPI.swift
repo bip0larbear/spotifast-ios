@@ -601,9 +601,11 @@ extension SpotifyAPI {
     }
 
     /// Moves the song playing on another device.
-    func seekElsewhere(ms: Int) async {
+    func seekElsewhere(ms: Int, device: SpotifyDevice? = nil) async {
         if Demo.on { return }
-        _ = try? await send("PUT", "/me/player/seek?position_ms=\(max(0, ms))")
+        var path = "/me/player/seek?position_ms=\(max(0, ms))"
+        if let device { path += "&device_id=\(device.id)" }
+        _ = try? await send("PUT", path)
     }
 
     func pauseThere(_ device: SpotifyDevice) async {

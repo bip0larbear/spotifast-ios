@@ -402,10 +402,21 @@ struct ElsewherePlayer: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var model: AppModel
     @State private var dragMs: Double?
+    /// Shown inside Now Playing (which stays open when this phone takes
+    /// over), rather than as a sheet of its own.
+    var embedded = false
 
     var body: some View {
         VStack(spacing: 22) {
-            Capsule().fill(.white.opacity(0.3)).frame(width: 36, height: 5).padding(.top, 8)
+            if embedded {
+                HStack {
+                    Button { dismiss() } label: { Image(systemName: "chevron.down").font(.title3.weight(.semibold)).frame(width: 44, height: 44) }
+                        .accessibilityLabel("Close")
+                    Spacer()
+                }
+            } else {
+                Capsule().fill(.white.opacity(0.3)).frame(width: 36, height: 5).padding(.top, 8)
+            }
             if let e = model.elsewhere {
                 Cover(url: e.track?.cover, radius: 10)
                     .aspectRatio(1, contentMode: .fit).frame(maxWidth: 420)
@@ -442,7 +453,7 @@ struct ElsewherePlayer: View {
                 .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
                 Label("Playing on \(e.device)", systemImage: "hifispeaker.and.homepod")
                     .font(.footnote.weight(.semibold)).foregroundStyle(theme.switchOn)
-                Button { Task { await model.takeOverElsewhere(); dismiss() } } label: {
+                Button { Task { await model.takeOverElsewhere(); if !embedded { dismiss() } } } label: {
                     Label("Continue here", systemImage: "iphone.and.arrow.forward").font(.headline)
                         .frame(maxWidth: .infinity).padding(.vertical, 6)
                 }
@@ -458,7 +469,8 @@ struct ElsewherePlayer: View {
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.playerBase.ignoresSafeArea())
-        .onChange(of: model.playing) { _, now in if now { dismiss() } }
+        .onChange(of: model.playing) { _, now in if now, !embedded { dismiss() } }
+        .accessibilityIdentifier("elsewherePlayer")
     }
 
     static func time(_ ms: Double) -> String {
