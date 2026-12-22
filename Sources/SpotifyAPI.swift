@@ -189,16 +189,6 @@ extension SpotifyAPI {
 
     private func spotifyId(_ uri: String) -> String { uri.split(separator: ":").last.map(String.init) ?? uri }
 
-    /// Whether the song is in Liked Songs. The 2026 API checks by URI under
-    /// /me/library; the older /me/tracks is the fallback.
-    func isLiked(_ uri: String) async throws -> Bool {
-        if Demo.on { return Demo.saved["liked", default: []].contains(uri) }
-        if let data = try? await send("GET", "/me/library/contains?uris=\(encoded(uri))"),
-           let list = try? JSONSerialization.jsonObject(with: data) as? [Bool], let first = list.first { return first }
-        let data = try await send("GET", "/me/tracks/contains?ids=\(spotifyId(uri))")
-        return ((try? JSONSerialization.jsonObject(with: data)) as? [Bool])?.first ?? false
-    }
-
     /// When a song was added to Liked Songs (newest first, up to `pages` × 50 songs
     /// deep), so an undo can put it back in its place instead of at the top.
     func likedDate(_ uri: String, pages: Int = 30) async -> String? {
@@ -239,7 +229,9 @@ extension SpotifyAPI {
         LikedCache.shared.set(uri, liked)
     }
 
-    /// Which of up to 40 songs are in Liked Songs, in one request.
+    /// Which of up to 40 songs are in Liked Songs, in one request. The 2026
+    /// API checks by URI under /me/library; the older /me/tracks is the
+    /// fallback. An answer that can't be read is an error, never "not saved".
     func likedMany(_ uris: [String]) async throws -> [String: Bool] {
         if Demo.on {
             // With -demoLiked, songs numbered 3, 13, 23… start saved, for tests.
@@ -257,7 +249,7 @@ extension SpotifyAPI {
             let data = try await send("GET", "/me/tracks/contains?ids=\(uris.map(spotifyId).joined(separator: ","))")
             list = (try? JSONSerialization.jsonObject(with: data)) as? [Bool]
         }
-        guard let list, list.count == uris.count else { return [:] }
+        guard let list, list.count == uris.count else { throw URLError(.cannotParseResponse) }
         return Dictionary(uniqueKeysWithValues: zip(uris, list).map { ($0, $1) })
     }
 

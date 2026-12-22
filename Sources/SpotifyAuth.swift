@@ -83,6 +83,7 @@ final class SpotifyAuth: ObservableObject {
         Keychain.delete(account: Self.account)
         stored = nil
         connected = false
+        LikedCache.shared.reset()
         message = "Disconnected"
     }
 

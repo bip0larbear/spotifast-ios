@@ -32,7 +32,8 @@ struct NowPlayingView: View {
     /// Reset by SwiftUI when a touch ends or is cancelled, so nothing stays half-moved.
     @GestureState private var coverTouch = false
     @GestureState private var pullTouch = false
-    @State private var liked: Bool?
+    @ObservedObject private var likes = LikedCache.shared
+    private var liked: Bool? { auth.connected ? model.nowLiked : nil }
     @EnvironmentObject private var api: SpotifyAPI
     @EnvironmentObject private var auth: SpotifyAuth
 
@@ -177,9 +178,6 @@ struct NowPlayingView: View {
         .sheet(item: $savingTrack) { track in
             SaveInSheet(track: track).cleanTaps().environment(\.theme, darkTheme)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .savedPlacesChanged)) { note in
-            if note.object as? String == model.uri { Task { await loadLike() } }
-        }
         .sheet(isPresented: $showActions) {
             if let track = currentTrack {
                 SongActionsSheet(track: track, coverUrl: model.coverUrl, actions: songActions(track))
@@ -258,7 +256,6 @@ struct NowPlayingView: View {
         .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : 18)
         // Room for the device button under the round close button.
         .padding(.trailing, theme.chrome == .uploadPage ? 44 : 0)
-        .task(id: model.uri) { await loadLike() }
     }
 
     private var spotifyLike: Bool { theme.menus == .sheet && theme.chrome == .standard }
@@ -277,7 +274,8 @@ struct NowPlayingView: View {
     }
 
     private var currentTrack: Track? {
-        model.queue.indices.contains(model.index) ? model.queue[model.index] : nil
+        // The song shown: with the phone as a remote, the other device's.
+        model.nowTrack
     }
 
     @ViewBuilder private var moreMenu: some View {
@@ -345,62 +343,28 @@ struct NowPlayingView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.addTarget = track }
     }
 
-    private func loadLike() async {
-        liked = nil
-        guard auth.connected, !model.uri.isEmpty else { return }
-        let uri = model.uri
-        let value = try? await api.isLiked(uri)
-        if uri == model.uri { liked = value }
-    }
-
     private func toggleLike() async {
         guard auth.connected else {
             Haptics.warning()
             model.say("Connect your library in Settings to like songs", icon: "exclamationmark.circle")
             return
         }
-        // The check may have failed on a weak signal: ask again, then toggle.
-        if liked == nil { await loadLike() }
-        guard let was = liked else {
+        guard let track = model.nowTrack else { return }
+        // The check may have failed on a weak signal: ask again first.
+        guard let was = await likes.find(track.uri, fromLiked: model.playsFromLiked) else {
             Haptics.warning()
             model.say("Couldn't reach Spotify. Try again in a moment.", icon: "wifi.exclamationmark")
             return
         }
-        let uri = model.uri
-        liked = !was
         Haptics.success()
         // Like Spotify: the tap saves to Liked Songs and opens "Save in" at
         // once, Liked Songs ticked, to add it to other playlists too (or
         // untick Liked Songs there). Later taps open the same sheet.
-        if let track = model.nowTrack, track.uri == uri {
-            if !was {
-                do { try await api.setLiked(uri, true) } catch { liked = was; model.say(error.localizedDescription); return }
-            }
-            liked = true
-            savingTrack = track
-            return
-        }
         if !was {
-            model.say("Added to Liked Songs", icon: "heart.fill")
-            do { try await api.setLiked(uri, true) } catch { liked = was; model.say(error.localizedDescription) }
-            return
+            do { try await api.setLiked(track.uri, true) }
+            catch { model.say(AppModel.plain(error), icon: "exclamationmark.circle"); return }
         }
-        // Unliking: remember when it was liked, so Undo puts it back in its place.
-        let date = await api.likedDate(uri)
-        model.say("Removed from Liked Songs", icon: "heart.slash") { [api, model] in
-            Task { @MainActor in
-                do {
-                    try await api.relike(uri, addedAt: date)
-                    if model.uri == uri { liked = true }
-                    Haptics.tick()
-                } catch { model.say(error.localizedDescription) }
-            }
-        }
-        do { try await api.setLiked(uri, false) }
-        catch {
-            liked = was
-            model.say(error.localizedDescription)
-        }
+        savingTrack = track
     }
 
     /// Sideways on the cover skips; see `axis(for:)`.

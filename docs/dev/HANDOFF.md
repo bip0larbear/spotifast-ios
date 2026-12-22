@@ -828,3 +828,20 @@ seek, shuffle, repeat, add to queue (to that device's queue), volume
 (`RemoteStrip`, with Continue here). Speed is hidden. The queue screen shows
 `RemoteQueue` (Spotify lets apps add, not move or remove). When the other
 device stops, `endMirror` puts this phone's song back. `RemoteMirrorTests`.
+
+
+## Hearts and ticks have one source (owner, 22 Dec)
+
+Now Playing's heart was empty for a song playing from Liked Songs. Now
+Playing and the mini player each asked Spotify once per song and kept their
+own answer, so one failed check (weak signal), or an unreadable reply taken
+as "no", left it empty, while Liked Songs rows assumed saved. Now every
+heart and tick reads `LikedCache`: Now Playing and the mini player through
+`model.nowLiked`, plus rows, the touch-and-hold menu (`LikeMenuButton`) and
+Save in. The Liked Songs list wins over a single check: `TrackLoads` feeds
+it with `list(_:complete:started:)`, the list saved on the phone is read at
+launch, and a check that disagrees loads the list once. Failed checks retry
+after 2, 6, 20 and 60 s. Now Playing's "…", Share and Save in use
+`model.nowTrack`, so with the phone as a remote they act on the other
+device's song (they used this phone's). The lock screen has no heart.
+`LikedCacheTests`, `testSongsFromLikedSongsShowSavedOnEveryTheme`.

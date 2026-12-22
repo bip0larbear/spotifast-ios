@@ -477,8 +477,7 @@ struct TrackRow: View {
         return list.ownerId == me || list.collaborative == true
     }
 
-    private func removeIt() {
-        guard let context else { return }
+    private func removeIt(from context: MusicItem) {
         Task {
             do {
                 var date: String?
@@ -535,13 +534,9 @@ struct TrackRow: View {
     @ViewBuilder private var menu: some View {
         Button { Haptics.tick(); model.addToQueue(track) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
         Button { Haptics.tick(); model.playNext(track) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
-        if context?.kind == .liked {
-            Button(role: .destructive) { removeIt() } label: { Label("Remove from Liked Songs", systemImage: "heart.slash") }
-        } else {
-            Button { likeIt() } label: { Label("Like", systemImage: "heart") }
-        }
+        LikeMenuButton(uri: track.uri, inLiked: context?.kind == .liked, like: likeIt, remove: { removeIt(from: .liked) })
         if let context, context.kind == .playlist, canEdit(context) {
-            Button(role: .destructive) { removeIt() } label: { Label("Remove from this playlist", systemImage: "minus.circle") }
+            Button(role: .destructive) { removeIt(from: context) } label: { Label("Remove from this playlist", systemImage: "minus.circle") }
         }
         Button { model.addTarget = track } label: { Label("Save in playlist…", systemImage: "music.note.list") }
         if track.albumId != nil { Button { model.goToAlbum(track) } label: { Label("Go to album", systemImage: "square.stack") } }

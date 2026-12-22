@@ -192,7 +192,7 @@ struct SaveInSheet: View {
     /// (pages opened before), so no page of Spotify is loaded just to look.
     private func checkWhereItIs() async {
         var found: Set<String> = []
-        if (try? await api.isLiked(track.uri)) == true { found.insert(MusicItem.liked.id) }
+        if await LikedCache.shared.find(track.uri) == true { found.insert(MusicItem.liked.id) }
         for item in library.editablePlaylists {
             if Demo.on {
                 if Demo.saved[item.id, default: []].contains(track.uri) { found.insert(item.id) }

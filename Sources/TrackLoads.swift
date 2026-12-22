@@ -36,6 +36,7 @@ final class TrackLoads: ObservableObject {
             // Liked Songs as big as a real library (about 550), for the scroll and memory tests.
             lists[key] = Demo.tracks(item.name, count: item.kind == .liked ? 600 : 60)
             whole.insert(key)
+            if item.kind == .liked { LikedCache.shared.list(lists[key]!.map(\.uri), complete: true, started: Date()) }
             return
         }
         guard tasks[key] == nil else { return }
@@ -60,6 +61,8 @@ final class TrackLoads: ObservableObject {
                     guard let self else { return }
                     if fresh.isEmpty { self.lastFirstPage = Date().timeIntervalSince(started) }
                     fresh += page
+                    // Every heart and tick goes by this list.
+                    if item.kind == .liked { LikedCache.shared.list(page.map(\.uri), complete: false, started: started) }
                     if !self.fromCache.contains(key) {
                         self.lists[key] = fresh
                         // Songs that arrive after you pressed play join the queue.
@@ -74,6 +77,7 @@ final class TrackLoads: ObservableObject {
             if complete {
                 self.lists[key] = fresh
                 self.whole.insert(key)
+                if item.kind == .liked { LikedCache.shared.list(fresh.map(\.uri), complete: true, started: started) }
                 // Only a whole list is saved; a cut-short one would come back cut short.
                 TrackCache.write(key, fresh)
             }

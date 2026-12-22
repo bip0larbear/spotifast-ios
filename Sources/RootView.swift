@@ -137,7 +137,8 @@ struct MiniPlayer: View {
     let open: () -> Void
     @State private var showSpeed = false
     /// Whether the song is in Liked Songs; nil until known.
-    @State private var liked: Bool?
+    @ObservedObject private var likes = LikedCache.shared
+    private var liked: Bool? { auth.connected ? model.nowLiked : nil }
     /// How far the mini player is dragged sideways: past a little, it shows
     /// the song a swipe would change to.
     @State private var peek: CGFloat = 0
@@ -203,8 +204,6 @@ struct MiniPlayer: View {
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         }
-        .task(id: model.uri) { await loadLiked() }
-        .onReceive(NotificationCenter.default.publisher(for: .savedPlacesChanged)) { _ in Task { await loadLiked() } }
         .foregroundStyle(.white)
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 8)
         .surface(theme.glass, (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase,
@@ -303,19 +302,12 @@ struct BarSpacer: View {
 
 
 extension MiniPlayer {
-    func loadLiked() async {
-        let uri = model.uri
-        guard auth.connected, !uri.isEmpty else { liked = nil; return }
-        let found = try? await api.isLiked(uri)
-        if model.uri == uri { liked = found }
-    }
-
     /// Saves to Liked Songs if it isn't there yet, then opens "Save in".
     func save() async {
         guard let track = model.nowTrack else { return }
         Haptics.success()
         if liked != true {
-            do { try await api.setLiked(track.uri, true); liked = true }
+            do { try await api.setLiked(track.uri, true) }
             catch { model.say(AppModel.plain(error)); return }
         }
         model.addTarget = track

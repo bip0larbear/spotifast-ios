@@ -251,6 +251,12 @@ final class AppModel: ObservableObject {
             waveform = Demo.waveform
             playingFrom = "Playlist 1"
             playingSource = Demo.playlists.first
+            if ProcessInfo.processInfo.arguments.contains("-demoPlaysLiked") {
+                queue = Demo.tracks(MusicItem.liked.name, count: 40)
+                uri = queue[0].uri; title = queue[0].name; artist = queue[0].artists
+                playingFrom = MusicItem.liked.name
+                playingSource = .liked
+            }
             outputDevice = OutputDevice.current()
             signedInAs = Demo.account
             needsSignIn = ProcessInfo.processInfo.arguments.contains("-demoSignedOut")
@@ -1680,6 +1686,19 @@ enum MusicMotion {
 extension AppModel {
     /// The song playing, as a Track: the queue's entry when it matches,
     /// otherwise built from what is playing, so saving it always works.
+    /// The song playing is one of the Liked Songs being played (not a song
+    /// queued in between, nor another device's), so it's saved.
+    var playsFromLiked: Bool {
+        playingSource?.kind == .liked && !nowQueued && !mirroring
+            && queue.indices.contains(index) && queue[index].uri == uri
+    }
+
+    /// Whether the song shown is in Liked Songs: the same answer for Now
+    /// Playing and the mini player, in every theme.
+    var nowLiked: Bool? {
+        uri.isEmpty ? nil : LikedCache.shared.isLiked(uri, fromLiked: playsFromLiked)
+    }
+
     var nowTrack: Track? {
         guard !uri.isEmpty else { return nil }
         if mirroring, let track = elsewhere?.track, track.uri == uri { return track }

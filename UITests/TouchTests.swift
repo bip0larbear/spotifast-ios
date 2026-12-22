@@ -832,6 +832,27 @@ final class ThemeEdgeTests: XCTestCase {
         }
     }
 
+    /// A song playing from Liked Songs shows as saved, on every theme, in the
+    /// mini player and on Now Playing.
+    func testSongsFromLikedSongsShowSavedOnEveryTheme() {
+        continueAfterFailure = true
+        for theme in themes {
+            let app = XCUIApplication()
+            app.launchArguments = ["-demo", "-demoPlaysLiked", "-theme", theme]
+            app.launch()
+            let mini = app.text("Liked Songs song 1 with a fairly long title").firstMatch
+            guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
+            // Long enough for the check with Spotify to have answered too.
+            sleep(1)
+            XCTAssertEqual(app.buttons["miniSave"].label, "Saved. Change where it's saved", "\(theme): the mini player shows it as not saved")
+            mini.tap()
+            let like = app.buttons["likeButton"]
+            guard like.waitForExistence(timeout: 5) else { XCTFail("\(theme): no save button on Now Playing"); continue }
+            XCTAssertEqual(like.label, "Remove from Liked Songs", "\(theme): Now Playing shows it as not saved")
+            app.terminate()
+        }
+    }
+
     func testNowPlayingBackgroundReachesTheTop() {
         continueAfterFailure = true
         for theme in themes {

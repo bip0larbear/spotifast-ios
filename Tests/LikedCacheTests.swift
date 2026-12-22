@@ -1,0 +1,80 @@
+import XCTest
+@testable import Spotifast
+
+/// Every heart and tick reads LikedCache, so these are the rules for all of
+/// them: Now Playing, the mini player, song rows, menus and Save in.
+@MainActor final class LikedCacheTests: XCTestCase {
+    private let song = "spotify:track:one"
+    private struct Offline: Error {}
+
+    private func make(_ ask: @escaping @MainActor ([String]) async throws -> [String: Bool]?) -> LikedCache {
+        let cache = LikedCache()
+        cache.ask = ask
+        cache.loadList = {}
+        cache.retryWaits = [0.05, 0.05]
+        return cache
+    }
+
+    private func wait(_ what: String, until done: () -> Bool) async {
+        for _ in 0..<60 where !done() { try? await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertTrue(done(), what)
+    }
+
+    func testASongPlayingFromLikedSongsShowsSavedWithNoConnection() async {
+        var asked = 0
+        let cache = make { _ in asked += 1; throw Offline() }
+        XCTAssertEqual(cache.isLiked(song, fromLiked: true), true, "empty heart while playing from Liked Songs")
+        await wait("it never asked again") { asked >= 3 }
+        XCTAssertEqual(cache.isLiked(song, fromLiked: true), true)
+        XCTAssertNil(cache.isLiked("spotify:track:other"), "an unknown song was shown as saved or not")
+    }
+
+    func testAFailedCheckIsTriedAgain() async {
+        var asked = 0
+        let song = self.song
+        let cache = make { _ in
+            asked += 1
+            if asked == 1 { throw Offline() }
+            return [song: true]
+        }
+        XCTAssertNil(cache.isLiked(song))
+        await wait("one failed check left the heart empty") { cache.liked[song] == true }
+    }
+
+    func testTheListWinsOverASingleCheck() async {
+        var asked = 0, loads = 0
+        let song = self.song
+        let cache = make { _ in asked += 1; return [song: false] }
+        cache.loadList = { loads += 1 }
+        _ = cache.isLiked(song, fromLiked: true)
+        await wait("the list wasn't loaded to settle it") { loads == 1 }
+        XCTAssertEqual(cache.isLiked(song, fromLiked: true), true)
+        cache.list([song], complete: true, started: Date())
+        XCTAssertEqual(cache.isLiked(song), true)
+    }
+
+    func testASongGoneFromTheWholeListIsNoLongerSaved() async {
+        let song = self.song
+        let cache = make { _ in [song: false] }
+        cache.list([song, "spotify:track:two"], complete: true, started: Date())
+        cache.list(["spotify:track:two"], complete: true, started: Date())
+        _ = cache.isLiked(song, fromLiked: true)
+        await wait("a song unliked on another device still shows saved") { cache.liked[song] == false }
+        XCTAssertEqual(cache.isLiked("spotify:track:two"), true)
+    }
+
+    func testUnlikingHereBeatsAListThatWasAlreadyLoading() {
+        let cache = make { _ in nil }
+        let started = Date().addingTimeInterval(-1)
+        cache.set(song, false)
+        cache.list([song], complete: true, started: started)
+        XCTAssertEqual(cache.isLiked(song, fromLiked: true), false)
+    }
+
+    func testSigningOutForgetsEverything() {
+        let cache = make { _ in nil }
+        cache.list([song], complete: true, started: Date())
+        cache.reset()
+        XCTAssertNil(cache.isLiked(song))
+    }
+}
