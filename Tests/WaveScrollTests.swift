@@ -158,3 +158,38 @@ final class ContinueHereTests: XCTestCase {
         XCTAssertFalse(AppModel.isSelf("Desk PC"))
     }
 }
+
+
+/// The PC's queue comes along: only the songs you queued count as queued,
+/// the playlist carries on after them.
+final class QueueHandoffTests: XCTestCase {
+    private let songs = Demo.tracks("S", count: 8)
+
+    func testQueuedSongsBeforeThePlaylistsOwnOrder() {
+        let mine = Demo.tracks("Mine", count: 2)
+        let context = Array(songs[3...])
+        let split = AppModel.splitQueue(upcoming: mine + Array(context.prefix(3)), context: context)
+        XCTAssertTrue(split.aligned)
+        XCTAssertEqual(split.queued.map(\.uri), mine.map(\.uri))
+    }
+
+    func testNothingQueuedMeansNothingExtra() {
+        let context = Array(songs[3...])
+        let split = AppModel.splitQueue(upcoming: Array(context.prefix(4)), context: context)
+        XCTAssertTrue(split.aligned)
+        XCTAssertTrue(split.queued.isEmpty)
+    }
+
+    func testShuffledThereKeepsSpotifysOwnOrder() {
+        let context = Array(songs[2...])
+        let shuffled = [context[3], context[0], context[2]]
+        let split = AppModel.splitQueue(upcoming: shuffled, context: context)
+        XCTAssertFalse(split.aligned, "shuffle: the playlist order can't be matched")
+        XCTAssertEqual(split.queued.map(\.uri), shuffled.map(\.uri), "so Spotify's own next songs play first")
+    }
+
+    func testASingleSongQueuesEverything() {
+        let mine = Demo.tracks("Mine", count: 3)
+        XCTAssertEqual(AppModel.splitQueue(upcoming: mine, context: []).queued.count, 3)
+    }
+}

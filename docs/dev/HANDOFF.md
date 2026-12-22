@@ -603,8 +603,15 @@ song. "Continue here" only shows when another device really plays
 (`isSelf`). Name in Spotify's list: "Spotifast iPhone"/"Spotifast iPad"
 (`defaultConnectName`), or the owner's own from
 %USERPROFILE%\.spotifast-device-name, packed as `device-name.txt` by
-get-latest-ipa.ps1 and checked by privacy-check.ps1. Still not shared: your
-queued songs and smart-shuffle order (Spotify's queue is its own), speed as
+get-latest-ipa.ps1 and checked by privacy-check.ps1. Queue (owner queues on the PC, then
+switches to the phone): `continueHere` reads `GET /me/player/queue`
+(scope user-read-playback-state) and `splitQueue` finds where the
+playlist's own order starts, so only songs queued there become Spotifast's
+queued songs (unmatched, e.g. shuffle on there: Spotify's next songs all
+come first). Other way: handing over (Play on, or the PC taking it via
+Connect) posts `queuedHere` to `POST /me/player/queue` in order.
+`QueueHandoffTests`. Still not shared: smart-shuffle order, songs past
+Spotify's ~20-song queue list, removing or reordering after the handoff, speed as
 such (Spotify's apps always show 1×; progress keeps pace by re-syncs),
 reverb/EQ. `ElsewhereTests`, `testAnotherDevicesPlaybackShowsLive`, Rust
 `another_devices_position_moves_while_it_plays`.

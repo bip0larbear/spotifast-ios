@@ -574,6 +574,26 @@ extension SpotifyAPI {
         _ = try? await send("PUT", on ? "/me/player/play" : "/me/player/pause")
     }
 
+    /// What plays next on the device playing now: the songs you queued
+    /// there first, then its playlist or album (Spotify mixes the two in one
+    /// list, at most about 20).
+    func upcomingQueue() async -> [Track] {
+        if Demo.on { return [] }
+        guard let reply = try? await get("/me/player/queue"), let items = reply["queue"] as? [Json.Dict] else { return [] }
+        return items.compactMap { Json.track($0) }
+    }
+
+    /// Adds songs to the end of the queue on the device playing now (or the
+    /// one named), in order.
+    func addToQueueThere(_ tracks: [Track], device: SpotifyDevice? = nil) async {
+        if Demo.on { return }
+        for track in tracks {
+            var path = "/me/player/queue?uri=\(track.uri.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? track.uri)"
+            if let device { path += "&device_id=\(device.id)" }
+            _ = try? await send("POST", path)
+        }
+    }
+
     /// Skips on whatever device is playing now.
     func skipElsewhere(next: Bool) async {
         if Demo.on { return }

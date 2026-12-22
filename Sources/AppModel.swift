@@ -349,6 +349,9 @@ final class AppModel: ObservableObject {
     /// Takes over what another Spotify device was playing, at the same
     /// spot: the same playlist or album around it when it can be loaded.
     func continueHere(_ remote: RemotePlayback, api: SpotifyAPI) async {
+        // The songs you queued there come along, in order (read before the
+        // other device stops, while Spotify still has its queue).
+        let upcoming = await api.upcomingQueue()
         var list = [remote.track]
         var start = 0
         var source: MusicItem?
@@ -360,7 +363,41 @@ final class AppModel: ObservableObject {
         }
         startAtMs = Double(remote.progressMs)
         swipeUntil = .distantPast
-        play(tracks: list, start: start, from: source?.name ?? "", source: source)
+        let split = Self.splitQueue(upcoming: upcoming, context: Array(list.dropFirst(start + 1)))
+        if split.queued.isEmpty, split.aligned {
+            play(tracks: list, start: start, from: source?.name ?? "", source: source)
+            return
+        }
+        // Your queued songs next; then the playlist or album. When Spotify's
+        // order couldn't be matched to it (shuffle on there), its own next
+        // songs play first so nothing is lost.
+        let rest = split.aligned ? Array(list.dropFirst(start + 1)) : Array(list.dropFirst(start + 1)).filter { t in !split.queued.contains { $0.uri == t.uri } }
+        play(tracks: Array(list.prefix(start + 1)) + split.queued + rest, start: start, from: source?.name ?? "", source: source)
+        userQueued = split.queued.count
+        saveSession()
+        say(split.queued.count == 1 ? "1 queued song came along" : "\(split.queued.count) queued songs came along", icon: "text.badge.plus")
+    }
+
+    /// Spotify's queue is one list: the songs you queued, then the playlist's
+    /// next songs. Finds where the playlist's own order starts, so only the
+    /// songs you queued count as queued. `aligned` is false when the order
+    /// can't be found (shuffle on there): then everything in it counts.
+    nonisolated static func splitQueue(upcoming: [Track], context: [Track]) -> (queued: [Track], aligned: Bool) {
+        guard !upcoming.isEmpty else { return ([], true) }
+        guard !context.isEmpty else { return (upcoming, true) }
+        for start in 0..<upcoming.count {
+            let tail = upcoming[start...].map(\.uri)
+            let next = context.prefix(tail.count).map(\.uri)
+            if tail.elementsEqual(next) { return (Array(upcoming.prefix(start)), true) }
+        }
+        return (upcoming, false)
+    }
+
+    /// The songs you queued in Spotifast, in order: they go along when the
+    /// song moves to another device.
+    var queuedHere: [Track] {
+        guard userQueued > 0, queue.indices.contains(index) else { return [] }
+        return Array(queue.dropFirst(index + 1).prefix(userQueued))
     }
 
     /// The position you're hearing, for handing the song to another device.
@@ -960,6 +997,9 @@ final class AppModel: ObservableObject {
             guard uri == currentUri, playing else { return }
             pause()
             say("Playing on another device", icon: "desktopcomputer")
+            // Your queued songs go along to the PC's queue.
+            let queued = queuedHere
+            if !queued.isEmpty { Task { await SpotifyAPI.current?.addToQueueThere(queued) } }
         }
         updateLockScreen()
     }
