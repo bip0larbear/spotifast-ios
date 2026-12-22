@@ -775,3 +775,15 @@ remove with Undo. Local files and playlists get the same when built.
 - Never log the pairing key. Don't restart the PC app without asking.
 - Don't message other sessions. One session per checkout: two sessions in
   this folder on 20 Dec switched branches under each other.
+
+
+## Queued songs play once; swiping shows the next cover (owner, 22 Dec)
+
+Queued songs stayed in history, so Back replayed one. `QueueState`
+(Sources/QueueRules.swift) now moves the queue: a queued song that played
+leaves it (`nowQueued`), Back from or after one lands on the playlist's song
+before, and queued songs skipped by a jump are dropped. `next`, `previous`,
+`jump` (queue screen), the lock screen and Connect all go through it.
+`QueueRulesTests`. Dragging the cover shows the song it would change to
+beside it (`NeighborCover`, `model.upNext`/`upPrevious`) on classic, disc
+and full-art; the mini player shows that song's cover and name while swiped.

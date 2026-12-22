@@ -69,6 +69,18 @@ final class AppModel: ObservableObject {
     /// Add to queue, Play next, Siri). They play before the rest of the
     /// playlist, as in Spotify, and survive starting another playlist.
     @Published var userQueued = 0
+    /// The song playing is one you queued: it plays once and isn't history.
+    var nowQueued = false
+
+    private var queueState: QueueState {
+        get { QueueState(tracks: queue, index: index, userQueued: userQueued, nowQueued: nowQueued) }
+        set {
+            if newValue.tracks != queue { queue = newValue.tracks }
+            index = newValue.index
+            userQueued = newValue.userQueued
+            nowQueued = newValue.nowQueued
+        }
+    }
     // Every change, from any button, a new play or a restored session, is
     // shown on the lock screen and in the car straight away.
     @Published var shuffle = false { didSet { if shuffle != oldValue { showModes(); tellConnectModes() } } }
@@ -114,6 +126,14 @@ final class AppModel: ObservableObject {
     var hasTrack: Bool { !uri.isEmpty }
     var canNext: Bool { index + 1 < queue.count || (repeatAll && !queue.isEmpty) }
     var canPrevious: Bool { hasTrack }
+    /// The song a swipe left would play (shown while the cover is dragged).
+    var upNext: Track? {
+        if queue.indices.contains(index + 1) { return queue[index + 1] }
+        return repeatAll ? queue.first : nil
+    }
+    /// The song a swipe right would play; a queued song playing isn't kept,
+    /// so it's the playlist's song before, as `previous()` plays.
+    var upPrevious: Track? { queue.indices.contains(index - 1) ? queue[index - 1] : nil }
     @Published var presetList: [SpeedPreset] = []
     var presets: [SpeedPreset] { presetList }
 
@@ -406,7 +426,7 @@ final class AppModel: ObservableObject {
     func play(link: String, from ms: Double = 0) {
         queue = []
         index = 0
-        userQueued = 0
+        userQueued = 0; nowQueued = false
         originalOrder = []
         playingFrom = ""
         startEngine(link: link, from: ms)
@@ -439,7 +459,7 @@ final class AppModel: ObservableObject {
         shuffle = false
         queue = [track]
         index = 0
-        userQueued = 0
+        userQueued = 0; nowQueued = false
         playCurrent()
     }
 
@@ -490,7 +510,7 @@ final class AppModel: ObservableObject {
     func clearUpcoming() {
         guard queue.indices.contains(index) else { return }
         queue = Array(queue[0...index])
-        userQueued = 0
+        userQueued = 0; nowQueued = false
         expectsMore = false
         saveSession()
     }
@@ -518,13 +538,9 @@ final class AppModel: ObservableObject {
     func next() {
         if controlsElsewhere { skipElsewhere(next: true); return }
         stopHold()
-        if index + 1 < queue.count {
-            index += 1
-            if userQueued > 0 { userQueued -= 1 }
-            playCurrent()
-        } else if repeatAll, !queue.isEmpty {
-            index = 0
-            userQueued = 0
+        var state = queueState
+        if state.next(repeatAll: repeatAll) {
+            queueState = state
             playCurrent()
         }
     }
@@ -532,26 +548,20 @@ final class AppModel: ObservableObject {
     func previous() {
         if controlsElsewhere { skipElsewhere(next: false); return }
         stopHold()
-        if positionMs > 3000 || index == 0 {
+        var state = queueState
+        if positionMs > 3000 || (index == 0 && !nowQueued) || !state.previous() {
             seek(toMs: 0)
         } else {
-            index -= 1
-            // Move the song left behind after your queued songs, so they still come next.
-            let left = queue.remove(at: index + 1)
-            queue.insert(left, at: min(queue.count, index + 1 + userQueued))
+            queueState = state
             playCurrent()
         }
     }
 
     func jump(to newIndex: Int) {
         guard queue.indices.contains(newIndex) else { return }
-        if newIndex > index {
-            // Skipped-over queued songs are gone from "queued by you".
-            userQueued = max(0, userQueued - (newIndex - index))
-        } else {
-            userQueued = 0
-        }
-        index = newIndex
+        var state = queueState
+        state.jump(to: newIndex)
+        queueState = state
         playCurrent()
     }
 
@@ -1560,7 +1570,7 @@ extension AppModel {
 extension AppModel {
     /// Puts a song first in an empty queue without starting it, ready to play from the app.
     func stageWithoutPlaying(_ track: Track) {
-        userQueued = 0
+        userQueued = 0; nowQueued = false
         queue = [track]
         originalOrder = [track]
         index = 0

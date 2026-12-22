@@ -105,12 +105,14 @@ struct NowPlayingView: View {
                 // The art in a rounded card, a little in from the edges.
                 DriftingArt(clock: model.clock, url: model.coverUrl, floor: floor, on: theme.artDrift, durationMs: model.durationMs)
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .neighborCover(drag: drag, gap: 12, radius: 18, fill: true)
                     .padding(6)
-                    .offset(x: drag / 3)
+                    .offset(x: drag)
                     .background(floor.ignoresSafeArea())
             } else if theme.layout == .fullArt {
                 DriftingArt(clock: model.clock, url: model.coverUrl, floor: floor, on: theme.artDrift, durationMs: model.durationMs)
-                    .offset(x: drag / 3)
+                    .neighborCover(drag: drag, gap: 0, radius: 0, fill: true)
+                    .offset(x: drag)
                     .ignoresSafeArea()
             } else {
                 LinearGradient(colors: [base, floor], startPoint: .top, endPoint: .init(x: 0.5, y: 0.8))
@@ -441,6 +443,7 @@ struct NowPlayingView: View {
         case .classic:
             Cover(url: model.coverUrl, radius: theme.coverRadius)
                 .aspectRatio(1, contentMode: .fit)
+                .neighborCover(drag: drag, gap: 48, radius: theme.coverRadius)
                 .accessibilityElement()
                 .accessibilityLabel("Album cover")
                 .accessibilityHint("Shows it full screen")
@@ -453,15 +456,14 @@ struct NowPlayingView: View {
                 .scaleEffect(model.playing || model.loading ? 1 : 0.9)
                 .animation(.spring(duration: 0.35), value: model.playing)
                 .offset(x: drag)
-                .opacity(1 - min(0.6, Double(abs(drag)) / 600))
                 .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
                 .gesture(swipe)
         case .disc:
             DiscCover(url: model.coverUrl, spinning: model.playing, arc: theme.seekBar == .arc, clock: model.clock)
                 .frame(maxWidth: 320)
+                .neighborCover(drag: drag, gap: 72, radius: 400)
                 .padding(.horizontal, 36).padding(.top, 24)
                 .offset(x: drag)
-                .opacity(1 - min(0.6, Double(abs(drag)) / 600))
                 .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
                 .gesture(swipe)
         case .fullArt:
@@ -808,4 +810,38 @@ struct DriftingArt: View {
 private struct PlayerScrollKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+
+/// While the cover is dragged sideways, the song it would change to slides
+/// in beside it, like Spotify: the next song's cover to the right when
+/// dragging left, the one before to the left when dragging right.
+struct NeighborCover: ViewModifier {
+    @EnvironmentObject private var model: AppModel
+    let drag: CGFloat
+    let gap: CGFloat
+    let radius: CGFloat
+    var fill = false
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            GeometryReader { geo in
+                if drag != 0, let track = drag < 0 ? model.upNext : model.upPrevious {
+                    Cover(url: track.cover, radius: radius)
+                        .aspectRatio(contentMode: fill ? .fill : .fit)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                        .offset(x: drag < 0 ? geo.size.width + gap : -(geo.size.width + gap))
+                        .accessibilityIdentifier(drag < 0 ? "nextCover" : "previousCover")
+                }
+            }
+            .allowsHitTesting(false)
+        }
+    }
+}
+
+extension View {
+    func neighborCover(drag: CGFloat, gap: CGFloat, radius: CGFloat, fill: Bool = false) -> some View {
+        modifier(NeighborCover(drag: drag, gap: gap, radius: radius, fill: fill))
+    }
 }

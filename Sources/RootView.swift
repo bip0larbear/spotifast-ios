@@ -140,14 +140,22 @@ struct MiniPlayer: View {
     @State private var showSpeed = false
     /// Whether the song is in Liked Songs; nil until known.
     @State private var liked: Bool?
+    /// How far the mini player is dragged sideways: past a little, it shows
+    /// the song a swipe would change to.
+    @State private var peek: CGFloat = 0
     private var offSpeed: Bool { abs(model.speed - 1) > 0.001 }
+    private var peeked: Track? { peek < -30 ? model.upNext : peek > 30 ? model.upPrevious : nil }
 
     var body: some View {
         HStack(spacing: 10) {
-            Cover(url: model.coverUrl, radius: 4).frame(width: 40, height: 40)
+            Cover(url: peeked?.cover ?? model.coverUrl, radius: 4).frame(width: 40, height: 40)
+                .offset(x: peek * 0.25)
+                .accessibilityIdentifier(peeked == nil ? "miniCover" : "miniPeekCover")
             VStack(alignment: .leading, spacing: 1) {
-                Marquee(text: model.title, font: .footnote.weight(.semibold))
-                if let device = model.outputDevice {
+                Marquee(text: peeked?.name ?? model.title, font: .footnote.weight(.semibold))
+                if let peeked {
+                    Text(peeked.artists).font(.caption).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+                } else if let device = model.outputDevice {
                     // Like Spotify: the device in green instead of the artist.
                     Label(device.name, systemImage: device.icon)
                         .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn).lineLimit(1)
@@ -207,11 +215,17 @@ struct MiniPlayer: View {
         // short to skip) used to open Now Playing.
         .onTapGesture { if !TouchWatch.shared.moved { open() } }
         .gesture(
-            DragGesture(minimumDistance: 24).onEnded { value in
-                let w = value.translation.width, h = value.translation.height
-                if abs(w) > abs(h), abs(w) > 60 { if w < 0 { model.next() } else { model.previous() } }
-                else if h < -40 { open() }
-            }
+            DragGesture(minimumDistance: 24)
+                .onChanged { value in
+                    let w = value.translation.width, h = value.translation.height
+                    peek = abs(w) > abs(h) ? w : 0
+                }
+                .onEnded { value in
+                    let w = value.translation.width, h = value.translation.height
+                    withAnimation(.spring(duration: 0.25)) { peek = 0 }
+                    if abs(w) > abs(h), abs(w) > 60 { if w < 0 { model.next() } else { model.previous() } }
+                    else if h < -40 { open() }
+                }
         )
     }
 
