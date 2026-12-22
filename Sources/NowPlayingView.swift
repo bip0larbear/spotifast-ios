@@ -336,10 +336,14 @@ struct NowPlayingView: View {
         let uri = model.uri
         liked = !was
         Haptics.success()
-        // Already liked: like Spotify, the next tap asks where else to keep it
-        // (Liked Songs can be unticked there).
-        if was, let track = currentTrack, track.uri == uri {
-            liked = was
+        // Like Spotify: the tap saves to Liked Songs and opens "Save in" at
+        // once, Liked Songs ticked, to add it to other playlists too (or
+        // untick Liked Songs there). Later taps open the same sheet.
+        if let track = currentTrack, track.uri == uri {
+            if !was {
+                do { try await api.setLiked(uri, true) } catch { liked = was; model.say(error.localizedDescription); return }
+            }
+            liked = true
             savingTrack = track
             return
         }

@@ -442,8 +442,9 @@ before calling a UI change done.
 
 ## Saving songs (owner, 22 Dec)
 
-The like button works as Spotify's: the first tap likes, the next opens
-"Save in" (`SaveInSheet`): search, New playlist, Liked Songs first, a tick on
+The like button works as Spotify's (owner corrected, 22 Dec): every tap
+saves to Liked Songs if it isn't there yet and opens "Save in" at once,
+Liked Songs ticked (`SaveInSheet`): search, New playlist, Liked Songs first, a tick on
 every place the song already is (playlists known from their saved song
 lists), tick many, Done saves all with Undo, sort (Recents, A–Z, Recently
 added to), a "Recently added to" section, song counts, each playlist's own
