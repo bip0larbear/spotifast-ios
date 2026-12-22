@@ -29,3 +29,29 @@ final class ThemeFamilyTests: XCTestCase {
         XCTAssertEqual(Theme.current("soundcloud-day", appearance: .dark).id, "ember-day")
     }
 }
+
+/// The editor can make every look a built-in theme has: writing a theme
+/// down (ThemeSpec) and reading it back keeps every option.
+final class EditorCoversEveryOptionTests: XCTestCase {
+    func testEveryBuiltInOptionSurvivesTheEditor() {
+        for t in Theme.builtIn {
+            guard let back = ThemeSpec(from: t, id: "x", name: t.name).theme() else { XCTFail("\(t.id) didn't come back"); continue }
+            XCTAssertEqual(back.seekBar, t.seekBar, t.id)
+            XCTAssertEqual(back.layout, t.layout, t.id)
+            XCTAssertEqual(back.playButton, t.playButton, t.id)
+            XCTAssertEqual(back.glass, t.glass, t.id)
+            XCTAssertEqual(back.titleSpot, t.titleSpot, t.id)
+            XCTAssertEqual(back.titleTags, t.titleTags, t.id)
+            XCTAssertEqual(back.titleTicker, t.titleTicker, t.id)
+            XCTAssertEqual(back.artBlur, t.artBlur, t.id)
+            XCTAssertEqual(back.menus, t.menus, t.id)
+            XCTAssertEqual(back.chrome, t.chrome, t.id)
+            XCTAssertEqual(back.liveLyric, t.liveLyric, t.id)
+            XCTAssertEqual(back.waveScroll, t.waveScroll, t.id)
+            XCTAssertEqual(back.artDrift, t.artDrift, t.id)
+            XCTAssertEqual(back.waveBubbles, t.waveBubbles, t.id)
+            XCTAssertEqual(back.fontDesign, t.fontDesign, t.id)
+            XCTAssertEqual(back.tintsFromCover, t.tintsFromCover, t.id)
+        }
+    }
+}

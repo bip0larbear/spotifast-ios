@@ -546,6 +546,19 @@ picker. Same source as the mini player's green device name.
 `OutputIconTests`. Next, if the owner agrees: one picker with this phone's
 outputs and Spotify Connect devices (`/me/player/devices`, transfer).
 
+## Editor: every option, other screens (owner, 22 Dec)
+
+`ThemeSpec` now carries every Theme option (titleTags, titleTicker, menus,
+chrome, liveLyric, waveScroll, artDrift, waveBubbles), so the editor can
+make any built-in look; `EditorCoversEveryOptionTests` round-trips each
+built-in through the spec. Editor chips: Seek has Scrolling and Lyric lane,
+Cover has Art drifts and Card layout, Text has Live lyric, Tags, Scrolls,
+Buttons has Big menus. A Playing/Library/Album/Home switch above the canvas
+(`CanvasScreen`, `ScreenCanvas`) shows the theme there with the mini player
+and tab bar; touching parts picks tools as on Now Playing (row titles: Text,
+second lines: Buttons/dim, tiles: Cover, accent bits: Seek). Owner said the
+phone-side handoff is enough: no Connect presence.
+
 ## Play on: this iPhone and your Spotify devices (owner OK'd re-approval, 22 Dec)
 
 The output button opens `DevicesSheet`: this iPhone (current output, Apple's

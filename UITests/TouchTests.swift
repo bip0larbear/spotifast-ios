@@ -408,6 +408,35 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.sliders["cornerSlider"].exists, "no corner slider for the cover")
     }
 
+    /// The editor shows the theme on other screens too (Library, an album,
+    /// Home); touching a part there picks it, and the scrolling waveform,
+    /// lyric lane and live lyric are there to switch on.
+    func testEditorShowsOtherScreensAndEveryOption() {
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].tap()
+        let picker = app.segmentedControls["canvasScreen"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "no switch to see other screens")
+        picker.buttons["Library"].tap()
+        let text = app.descendants(matching: .any)["screen-text"].firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 3), "the Library preview isn't shown")
+        text.tap()
+        XCTAssertTrue(app.buttons["tool-title"].isSelected, "touching a row's title didn't pick Text")
+        picker.buttons["Album"].tap()
+        let play = app.descendants(matching: .any)["screen-play"].firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 3), "the album preview isn't shown")
+        play.tap()
+        XCTAssertTrue(app.buttons["tool-seek"].isSelected, "touching the play button didn't pick the accent")
+        for id in ["seek-scroll", "seek-lane", "seek-mirror"] {
+            XCTAssertTrue(app.buttons[id].exists, "no \(id) in the editor")
+        }
+        app.buttons["tool-title"].tap()
+        XCTAssertTrue(app.buttons["title-lyric"].waitForExistence(timeout: 3), "no live lyric option")
+        picker.buttons["Playing"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["canvas-cover"].waitForExistence(timeout: 3))
+    }
+
     func testQueueClosesByButtonAndByPull() {
         openNowPlaying()
         app.buttons["queueButton"].tap()

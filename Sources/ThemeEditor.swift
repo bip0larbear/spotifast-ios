@@ -83,6 +83,14 @@ extension ThemeSpec {
                   seekBar: look.seekBar.rawValue, layout: look.layout.rawValue,
                   playButton: look.playButton.rawValue, glass: look.glass,
                   titleSpot: look.titleSpot.rawValue, artBlur: look.artBlur)
+        titleTags = look.titleTags
+        titleTicker = look.titleTicker
+        menus = look.menus.rawValue
+        chrome = look.chrome.rawValue
+        liveLyric = look.liveLyric
+        waveScroll = look.waveScroll
+        artDrift = look.artDrift
+        waveBubbles = look.waveBubbles
     }
 
     /// A short line under the name, from the parts chosen.
@@ -149,13 +157,25 @@ struct ThemeEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             topRow
-            EditorCanvas(look: look, selected: tool, pick: { part in withAnimation(.easeOut(duration: 0.15)) { tool = part } },
-                         moveTitle: { spot in change { $0.titleSpot = spot.rawValue } })
-                .padding(.horizontal, 24).padding(.vertical, 8)
-                .layoutPriority(1)
+            Picker("Screen", selection: $screen) {
+                ForEach(CanvasScreen.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 24).padding(.top, 8)
+            .accessibilityIdentifier("canvasScreen")
+            Group {
+                if screen == .nowPlaying {
+                    EditorCanvas(look: look, selected: tool, pick: { part in withAnimation(.easeOut(duration: 0.15)) { tool = part } },
+                                 moveTitle: { spot in change { $0.titleSpot = spot.rawValue } })
+                } else {
+                    ScreenCanvas(look: look, screen: screen, selected: tool) { part in withAnimation(.easeOut(duration: 0.15)) { tool = part } }
+                }
+            }
+            .padding(.horizontal, 24).padding(.vertical, 8)
+            .layoutPriority(1)
             toolBar
-            tray
-                .frame(height: 150)
+            ScrollView(.vertical, showsIndicators: false) { tray }
+                .frame(height: 170)
                 .frame(maxWidth: .infinity)
                 .background(theme.tile.opacity(0.5))
         }
@@ -186,6 +206,13 @@ struct ThemeEditor: View {
                  id: "editorLightDark", enabled: true) { change { $0.dark = !($0.dark ?? true) } }
         }
         .padding(.horizontal, 16).padding(.top, 8)
+    }
+
+    /// An on/off option shown as a picture chip.
+    private func toggle(_ label: String, _ symbol: String, id: String, _ key: WritableKeyPath<ThemeSpec, Bool?>) -> some View {
+        PictureChip(on: spec[keyPath: key] == true, label: label, id: id) {
+            Image(systemName: symbol).font(.title3)
+        } action: { change { $0[keyPath: key] = !($0[keyPath: key] ?? false) } }
     }
 
     private func icon(_ name: String, _ label: String, id: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
@@ -266,6 +293,12 @@ struct ThemeEditor: View {
                         .accessibilityIdentifier("cornerSlider")
                     Image(systemName: "app").foregroundStyle(theme.dim)
                 }
+                HStack(spacing: 8) {
+                    toggle("Art drifts", "arrow.up.left.and.arrow.down.right", id: "cover-drift", \.artDrift)
+                    PictureChip(on: spec.chrome == PlayerChrome.uploadPage.rawValue, label: "Card layout", id: "cover-card") {
+                        Image(systemName: "rectangle.portrait.inset.filled").font(.title3)
+                    } action: { change { $0.chrome = $0.chrome == PlayerChrome.uploadPage.rawValue ? PlayerChrome.standard.rawValue : PlayerChrome.uploadPage.rawValue } }
+                }
             }
             .padding(16)
         case .title:
@@ -279,6 +312,11 @@ struct ThemeEditor: View {
                     PictureChip(on: spec.titleSpot == TitleSpot.top.rawValue, label: "Title at the top", id: "title-top") {
                         Image(systemName: "arrow.up.to.line").font(.title3)
                     } action: { change { $0.titleSpot = $0.titleSpot == TitleSpot.top.rawValue ? TitleSpot.belowCover.rawValue : TitleSpot.top.rawValue } }
+                }
+                HStack(spacing: 8) {
+                    toggle("Live lyric", "quote.bubble", id: "title-lyric", \.liveLyric)
+                    toggle("Tags", "tag", id: "title-tags", \.titleTags)
+                    toggle("Scrolls", "arrow.left.and.right.text.vertical", id: "title-ticker", \.titleTicker)
                 }
                 SwatchRow(label: "Text", hex: binding(\.text))
             }
@@ -294,6 +332,10 @@ struct ThemeEditor: View {
                         }
                     }
                 }
+                HStack(spacing: 8) {
+                    toggle("Scrolling", "waveform.path", id: "seek-scroll", \.waveScroll)
+                    toggle("Lyric lane", "text.line.first.and.arrowtriangle.forward", id: "seek-lane", \.waveBubbles)
+                }
                 SwatchRow(label: "Accent", hex: binding(\.accent))
             }
             .padding(16)
@@ -305,6 +347,9 @@ struct ThemeEditor: View {
                             PlayPicture(style: style, accent: look.switchOn)
                         } action: { change { $0.playButton = style.rawValue } }
                     }
+                    PictureChip(on: spec.menus == MenuStyle.sheet.rawValue, label: "Big menus", id: "buttons-sheet") {
+                        Image(systemName: "rectangle.bottomhalf.inset.filled").font(.title3)
+                    } action: { change { $0.menus = $0.menus == MenuStyle.sheet.rawValue ? MenuStyle.native.rawValue : MenuStyle.sheet.rawValue } }
                 }
                 SwatchRow(label: "Dim text and icons", hex: binding(\.dim))
             }
@@ -388,6 +433,8 @@ struct ThemeEditor: View {
         withAnimation(.easeInOut(duration: 0.2)) { spec = next }
     }
     @State private var lastWasMerge = false
+    /// Which screen the canvas shows, to see the theme across the app.
+    @State private var screen: CanvasScreen = .nowPlaying
 
     private func undo() {
         guard let last = history.popLast() else { return }
@@ -786,5 +833,201 @@ struct SeekPreview: View {
         case .blocks: Segments(count: 16, fraction: 0.4, accent: look.switchOn, round: false, loading: false).frame(height: 7)
         case .dots: Segments(count: 14, fraction: 0.4, accent: look.switchOn, round: true, loading: false).frame(height: 7)
         }
+    }
+}
+
+
+/// The screens the editor can show the theme on.
+enum CanvasScreen: String, CaseIterable, Identifiable {
+    case nowPlaying, library, album, home
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .nowPlaying: "Playing"
+        case .library: "Library"
+        case .album: "Album"
+        case .home: "Home"
+        }
+    }
+}
+
+/// The theme on the Library, an album page or Home, drawn small. Touch a
+/// part to edit it, as on the Now Playing canvas: the background, rows'
+/// titles (text), their second lines and icons (dim), tiles, and anything
+/// in the accent colour (play button, ticks, the mini player's speed).
+struct ScreenCanvas: View {
+    let look: Theme
+    let screen: CanvasScreen
+    let selected: EditorTool
+    let pick: (EditorTool) -> Void
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            ZStack(alignment: .top) {
+                look.background.onTapGesture { pick(.background) }
+                VStack(alignment: .leading, spacing: 0) {
+                    switch screen {
+                    case .library: library(w: w)
+                    case .album: album(w: w)
+                    case .home: home(w: w)
+                    case .nowPlaying: EmptyView()
+                    }
+                    Spacer(minLength: 0)
+                    miniPlayer(w: w)
+                    tabBar
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(selected == .background ? look.switchOn : .white.opacity(0.15),
+                              style: StrokeStyle(lineWidth: selected == .background ? 3 : 1, dash: selected == .background ? [8, 5] : [])))
+            .environment(\.colorScheme, look.scheme)
+        }
+        .aspectRatio(9 / 16, contentMode: .fit)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("screenPreview-\(screen.rawValue)")
+    }
+
+    private var art: LinearGradient {
+        LinearGradient(colors: [look.switchOn.opacity(0.9), look.tile, look.background], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    private func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight, design: look.fontDesign) }
+
+    private func part<V: View>(_ tool: EditorTool, id: String, radius: CGFloat = 6, @ViewBuilder _ content: () -> V) -> some View {
+        content()
+            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(look.switchOn, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                .opacity(selected == tool ? 1 : 0).padding(-3))
+            .contentShape(Rectangle())
+            .onTapGesture { pick(tool) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier(id)
+    }
+
+    private func row(_ title: String, _ second: String, w: CGFloat, saved: Bool = false, square: Bool = true) -> some View {
+        HStack(spacing: 8) {
+            part(.cover, id: "screen-tile", radius: look.tileRadius / 3) {
+                RoundedRectangle(cornerRadius: look.tileRadius / 3).fill(art).frame(width: w * 0.12, height: w * 0.12)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                part(.title, id: "screen-text") { Text(title).font(font(11, .semibold)).foregroundStyle(look.text).lineLimit(1) }
+                part(.buttons, id: "screen-dim") { Text(second).font(font(9)).foregroundStyle(look.dim).lineLimit(1) }
+            }
+            Spacer(minLength: 0)
+            if saved {
+                part(.seek, id: "screen-accent") {
+                    Image(systemName: look.menus == .sheet ? "checkmark.circle.fill" : "heart.fill").font(.system(size: 11)).foregroundStyle(look.switchOn)
+                }
+            }
+        }
+        .padding(.horizontal, w * 0.05).padding(.vertical, 4)
+    }
+
+    private func library(w: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            part(.title, id: "screen-heading") { Text("Your Library").font(font(18, .bold)).foregroundStyle(look.text) }
+                .padding(.horizontal, w * 0.05).padding(.top, 16).padding(.bottom, 6)
+            HStack(spacing: 6) {
+                ForEach(["Playlists", "Albums", "Artists"], id: \.self) { chip in
+                    Text(chip).font(font(9, .semibold)).foregroundStyle(look.text)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(look.tile, in: Capsule())
+                }
+            }
+            .padding(.horizontal, w * 0.05).padding(.bottom, 6)
+            row("Liked Songs", "Playlist · 555 songs", w: w)
+            row("Road trip", "Playlist · You", w: w)
+            row("Album name", "Album · Artist", w: w)
+            row("Artist", "Artist", w: w)
+            row("Late night", "Playlist · You", w: w)
+        }
+    }
+
+    private func album(w: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ZStack(alignment: .bottomLeading) {
+                LinearGradient(colors: [look.tintsFromCover ? look.switchOn.opacity(0.6) : look.tile, look.background], startPoint: .top, endPoint: .bottom)
+                    .frame(height: w * 0.9)
+                VStack(alignment: .leading, spacing: 4) {
+                    part(.cover, id: "screen-cover", radius: 6) {
+                        RoundedRectangle(cornerRadius: 6).fill(art).frame(width: w * 0.5, height: w * 0.5)
+                    }
+                    .frame(maxWidth: .infinity)
+                    part(.title, id: "screen-albumTitle") { Text("Album name").font(font(15, .heavy)).foregroundStyle(look.text) }
+                    part(.buttons, id: "screen-albumInfo") { Text("Album · 2024 · 12 songs").font(font(9)).foregroundStyle(look.dim) }
+                    HStack {
+                        Image(systemName: "plus.circle").foregroundStyle(look.dim)
+                        Spacer()
+                        part(.seek, id: "screen-play", radius: 20) {
+                            Image(systemName: "play.fill").font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(look.switchOn.ink(preferring: .black))
+                                .frame(width: 30, height: 30).background(look.switchOn, in: Circle())
+                        }
+                    }
+                }
+                .padding(.horizontal, w * 0.05)
+            }
+            row("Song one", "Artist", w: w, saved: true)
+            row("Song two", "Artist", w: w)
+            row("Song three", "Artist", w: w, saved: true)
+        }
+    }
+
+    private func home(w: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            part(.title, id: "screen-heading") { Text("Good evening").font(font(18, .bold)).foregroundStyle(look.text) }
+                .padding(.horizontal, w * 0.05).padding(.top, 16)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible())], spacing: 6) {
+                ForEach(0..<6) { i in
+                    HStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 3).fill(art).frame(width: w * 0.1, height: w * 0.1)
+                        Text(["Liked Songs", "Road trip", "Mix", "Album", "Late night", "Radio"][i]).font(font(9, .semibold)).foregroundStyle(look.text).lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .background(look.tile, in: RoundedRectangle(cornerRadius: look.tileRadius / 3))
+                    .contentShape(Rectangle())
+                    .onTapGesture { pick(.cover) }
+                }
+            }
+            .padding(.horizontal, w * 0.05)
+            part(.title, id: "screen-shelf") { Text("Recently played").font(font(13, .bold)).foregroundStyle(look.text) }
+                .padding(.horizontal, w * 0.05)
+            HStack(spacing: 8) {
+                ForEach(0..<3) { _ in RoundedRectangle(cornerRadius: look.tileRadius / 3).fill(art).frame(width: w * 0.26, height: w * 0.26) }
+            }
+            .padding(.horizontal, w * 0.05)
+        }
+    }
+
+    private func miniPlayer(w: CGFloat) -> some View {
+        part(.background, id: "screen-mini", radius: 8) {
+            HStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: 3).fill(art).frame(width: 22, height: 22)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Song title").font(font(9, .semibold)).foregroundStyle(.white)
+                    Text("Artist").font(font(8)).foregroundStyle(.white.opacity(0.7))
+                }
+                Spacer()
+                Image(systemName: look.menus == .sheet ? "checkmark.circle.fill" : "heart.fill").font(.system(size: 10)).foregroundStyle(look.switchOn)
+                Image(systemName: "play.fill").font(.system(size: 11)).foregroundStyle(.white)
+            }
+            .padding(6)
+            .background(look.playerBase, in: RoundedRectangle(cornerRadius: 8))
+        }
+        .padding(.horizontal, 6).padding(.bottom, 4)
+    }
+
+    private var tabBar: some View {
+        HStack {
+            ForEach(["house.fill", "magnifyingglass", "books.vertical"], id: \.self) { icon in
+                Image(systemName: icon).font(.system(size: 13)).frame(maxWidth: .infinity)
+                    .foregroundStyle(icon == "books.vertical" ? look.text : look.dim)
+            }
+        }
+        .padding(.vertical, 8)
+        .background(look.tabBar)
     }
 }

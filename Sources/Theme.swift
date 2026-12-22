@@ -254,6 +254,22 @@ struct ThemeSpec: Codable, Equatable {
     /// "belowCover" or "top".
     var titleSpot: String?
     var artBlur: Bool?
+    /// Small tags (Explicit, the year) beside the title.
+    var titleTags: Bool? = nil
+    /// A long title scrolls sideways instead of being cut off.
+    var titleTicker: Bool? = nil
+    /// "native" or "sheet".
+    var menus: String? = nil
+    /// "standard" or "uploadPage".
+    var chrome: String? = nil
+    /// The line being sung, big, under the cover.
+    var liveLyric: Bool? = nil
+    /// The waveform slides under a fixed playhead.
+    var waveScroll: Bool? = nil
+    /// The cover slowly drifts and zooms.
+    var artDrift: Bool? = nil
+    /// The lyric lane along the waveform.
+    var waveBubbles: Bool? = nil
 
     func theme(prefix: String = "") -> Theme? {
         guard let bg = Self.color(background), let tile = Self.color(tile), let text = Self.color(text),
@@ -276,6 +292,16 @@ struct ThemeSpec: Codable, Equatable {
                      glass: glass ?? false,
                      titleSpot: TitleSpot(rawValue: titleSpot ?? "") ?? .belowCover,
                      artBlur: artBlur ?? false)
+            .with { t in
+                t.titleTags = titleTags ?? false
+                t.titleTicker = titleTicker ?? false
+                t.menus = MenuStyle(rawValue: menus ?? "") ?? .native
+                t.chrome = PlayerChrome(rawValue: chrome ?? "") ?? .standard
+                t.liveLyric = liveLyric ?? false
+                t.waveScroll = waveScroll ?? false
+                t.artDrift = artDrift ?? false
+                t.waveBubbles = waveBubbles ?? false
+            }
     }
 
     /// "#RRGGBB" or "RRGGBB".
