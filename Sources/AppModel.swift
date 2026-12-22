@@ -1196,6 +1196,15 @@ enum MusicMotion {
 }
 
 extension AppModel {
+    /// The song playing, as a Track: the queue's entry when it matches,
+    /// otherwise built from what is playing, so saving it always works.
+    var nowTrack: Track? {
+        guard !uri.isEmpty else { return nil }
+        if queue.indices.contains(index), queue[index].uri == uri { return queue[index] }
+        if let match = queue.first(where: { $0.uri == uri }) { return match }
+        return Track(uri: uri, name: title, artists: artist, album: albumName, durationMs: Int(durationMs), cover: coverUrl)
+    }
+
     func goToAlbum(_ track: Track) {
         guard let id = track.albumId else { return }
         let by = track.artists.components(separatedBy: ", ").first ?? ""

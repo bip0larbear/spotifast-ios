@@ -615,6 +615,35 @@ final class ThemeEdgeTests: XCTestCase {
         }
     }
 
+    /// On every theme the like/saved button on Now Playing and in the mini
+    /// player opens "Save in", with Liked Songs ticked.
+    func testSaveButtonOpensSaveInOnEveryTheme() {
+        continueAfterFailure = true
+        for theme in themes {
+            let app = XCUIApplication()
+            app.launchArguments = ["-demo", "-theme", theme]
+            app.launch()
+            let mini = app.text("Queue song 1 with a fairly long title").firstMatch
+            guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
+            let miniSave = app.buttons["miniSave"]
+            if miniSave.waitForExistence(timeout: 3) {
+                miniSave.tap()
+                XCTAssertTrue(app.buttons["saveIn-liked"].waitForExistence(timeout: 5), "\(theme): the mini player's save button didn't open Save in")
+                XCTAssertTrue(app.buttons["saveIn-liked"].isSelected, "\(theme): Liked Songs isn't ticked")
+                app.navigationBars.buttons["Cancel"].tap()
+                sleep(1)
+            } else { XCTFail("\(theme): no save button in the mini player") }
+            mini.tap()
+            guard app.buttons["closeNowPlaying"].waitForExistence(timeout: 5) else { XCTFail("\(theme): Now Playing didn't open"); continue }
+            sleep(1)
+            let like = app.buttons["likeButton"]
+            guard like.waitForExistence(timeout: 3) else { XCTFail("\(theme): no save button on Now Playing"); continue }
+            like.tap()
+            XCTAssertTrue(app.buttons["saveIn-liked"].waitForExistence(timeout: 5), "\(theme): Now Playing's save button didn't open Save in")
+            app.terminate()
+        }
+    }
+
     func testNowPlayingBackgroundReachesTheTop() {
         continueAfterFailure = true
         for theme in themes {

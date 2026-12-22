@@ -585,6 +585,12 @@ list shows a one-time `GestureHint`: done for the queue and speed presets
 on song rows (a visible "…" on each row), the theme tiles (have "…"), the
 equalizer, swipe-to-skip on the mini player, and the lyrics' tap-to-seek.
 
+Save in from anywhere (owner, 22 Dec): the saved tick or heart on Now
+Playing (every theme) and the mini player's new save button open Save in.
+`AppModel.nowTrack` builds the song from what's playing when the queue
+doesn't match it; before, a mismatch fell through to unliking.
+`testSaveButtonOpensSaveInOnEveryTheme`.
+
 ## Own items: delete, rename, copy (owner, 22 Dec)
 
 Every item the owner makes can be deleted, renamed and copied wherever it

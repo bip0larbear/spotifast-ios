@@ -370,7 +370,7 @@ struct NowPlayingView: View {
         // Like Spotify: the tap saves to Liked Songs and opens "Save in" at
         // once, Liked Songs ticked, to add it to other playlists too (or
         // untick Liked Songs there). Later taps open the same sheet.
-        if let track = currentTrack, track.uri == uri {
+        if let track = model.nowTrack, track.uri == uri {
             if !was {
                 do { try await api.setLiked(uri, true) } catch { liked = was; model.say(error.localizedDescription); return }
             }

@@ -131,8 +131,12 @@ struct TabBar: View {
 struct MiniPlayer: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var api: SpotifyAPI
+    @EnvironmentObject private var auth: SpotifyAuth
     let open: () -> Void
     @State private var showSpeed = false
+    /// Whether the song is in Liked Songs; nil until known.
+    @State private var liked: Bool?
     private var offSpeed: Bool { abs(model.speed - 1) > 0.001 }
 
     var body: some View {
@@ -151,6 +155,20 @@ struct MiniPlayer: View {
                 }
             }
             Spacer(minLength: 0)
+            if auth.connected {
+                // As Spotify's mini player: saves to Liked Songs and opens
+                // "Save in", where the song's playlists are ticked.
+                Button { Task { await save() } } label: {
+                    Image(systemName: liked == true ? (theme.menus == .sheet ? "checkmark.circle.fill" : "heart.fill")
+                                                    : (theme.menus == .sheet ? "plus.circle" : "heart"))
+                        .font(.title3)
+                        .foregroundStyle(liked == true ? theme.switchOn : .white)
+                        .hitTarget()
+                }
+                .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+                .accessibilityLabel(liked == true ? "Saved. Change where it's saved" : "Save")
+                .accessibilityIdentifier("miniSave")
+            }
             Button { showSpeed = true } label: {
                 Text(String(format: "%.2f", model.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×")
                     .font(.caption.weight(.bold)).monospacedDigit()
@@ -170,6 +188,8 @@ struct MiniPlayer: View {
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         }
+        .task(id: model.uri) { await loadLiked() }
+        .onReceive(NotificationCenter.default.publisher(for: .savedPlacesChanged)) { _ in Task { await loadLiked() } }
         .foregroundStyle(.white)
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 8)
         .surface(theme.glass, (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase,
@@ -257,5 +277,26 @@ struct BarSpacer: View {
     @Environment(\.barHeight) private var barHeight
     var body: some View {
         Color.clear.frame(height: barHeight + 12).accessibilityHidden(true)
+    }
+}
+
+
+extension MiniPlayer {
+    func loadLiked() async {
+        let uri = model.uri
+        guard auth.connected, !uri.isEmpty else { liked = nil; return }
+        let found = try? await api.isLiked(uri)
+        if model.uri == uri { liked = found }
+    }
+
+    /// Saves to Liked Songs if it isn't there yet, then opens "Save in".
+    func save() async {
+        guard let track = model.nowTrack else { return }
+        Haptics.success()
+        if liked != true {
+            do { try await api.setLiked(track.uri, true); liked = true }
+            catch { model.say(AppModel.plain(error)); return }
+        }
+        model.addTarget = track
     }
 }
