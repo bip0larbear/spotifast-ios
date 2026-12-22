@@ -80,13 +80,13 @@ struct NowPlayingView: View {
                 BlurredArtBackground(url: model.coverUrl, floor: floor).ignoresSafeArea()
             } else if theme.layout == .fullArt && theme.chrome == .uploadPage {
                 // The art in a rounded card, a little in from the edges.
-                FullArtBackground(url: model.coverUrl, floor: floor)
+                DriftingArt(clock: model.clock, url: model.coverUrl, floor: floor, on: theme.artDrift, durationMs: model.durationMs)
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .padding(6)
                     .offset(x: drag / 3)
                     .background(floor.ignoresSafeArea())
             } else if theme.layout == .fullArt {
-                FullArtBackground(url: model.coverUrl, floor: floor)
+                DriftingArt(clock: model.clock, url: model.coverUrl, floor: floor, on: theme.artDrift, durationMs: model.durationMs)
                     .offset(x: drag / 3)
                     .ignoresSafeArea()
             } else {
@@ -557,11 +557,18 @@ struct NowPlayingView: View {
 
 /// The bar under the cover: drag to seek.
 struct ScrubBar: View {
+    /// Where a drag on the sliding waveform (three screens long) lands:
+    /// dragging left moves on, right goes back, never past either end.
+    static func scrolledTo(from ms: Double, drag: CGFloat, width: CGFloat, total: Double) -> Double {
+        min(total, max(0, ms - Double(drag / max(1, width * 3)) * total))
+    }
+
     @EnvironmentObject private var model: AppModel
     @Environment(\.theme) private var theme
     @ObservedObject var clock: PlaybackClock
     @State private var dragging = false
     @State private var value: Double = 0
+    @State private var startMs: Double = 0
 
     /// Spotify's scrubber: a thin bar with a small dot that grows while you
     /// drag. The whole 44 pt tall strip takes the finger, not just the dot.
@@ -576,13 +583,21 @@ struct ScrubBar: View {
                 let x = width * min(1, max(0, shown / total))
                 SeekTrack(style: style, fraction: min(1, max(0, shown / total)), width: width,
                           dragging: dragging, loading: model.loading, bars: model.waveform, accent: theme.switchOn,
-                          label: "\(Int(shown).clock) / \(Int(total).clock)")
+                          label: "\(Int(shown).clock) / \(Int(total).clock)", scroll: theme.waveScroll)
                     .frame(height: style == .mirror ? 64 : 44)
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { g in
-                        if !dragging { withAnimation(.easeOut(duration: 0.12)) { dragging = true } }
-                        value = total * min(1, max(0, g.location.x / width))
+                        if !dragging {
+                            startMs = clock.ms
+                            withAnimation(.easeOut(duration: 0.12)) { dragging = true }
+                        }
+                        if theme.waveScroll && style == .mirror {
+                            // Drag the waveform itself: left moves on, right goes back.
+                            value = ScrubBar.scrolledTo(from: startMs, drag: g.translation.width, width: width, total: total)
+                        } else {
+                            value = total * min(1, max(0, g.location.x / width))
+                        }
                     }
                     .onEnded { _ in
                         model.seek(toMs: value)
@@ -688,5 +703,21 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+
+/// The full-screen art, drifting with the song on themes that ask for it.
+/// Watches the song clock itself so Now Playing doesn't redraw every tick.
+struct DriftingArt: View {
+    @ObservedObject var clock: PlaybackClock
+    let url: String?
+    let floor: Color
+    let on: Bool
+    let durationMs: Double
+
+    var body: some View {
+        FullArtBackground(url: url, floor: floor, drift: on ? clock.ms / max(1, durationMs) : nil)
+            .animation(.linear(duration: 0.15), value: clock.ms)
     }
 }

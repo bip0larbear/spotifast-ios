@@ -13,6 +13,9 @@ struct SeekTrack: View {
     let accent: Color
     /// "1:24 / 3:43", shown at the playhead by the mirrored waveform.
     var label: String = ""
+    /// SoundCloud: the playhead stays mid-screen and the waveform slides
+    /// under it (mirrored waveform only).
+    var scroll = false
 
     var body: some View {
         let x = width * fraction
@@ -31,6 +34,28 @@ struct SeekTrack: View {
                 if dragging {
                     Capsule().fill(.white).frame(width: 2, height: 42).offset(x: x - 1)
                 }
+            case .mirror where scroll:
+                // The waveform is three screens long; its played point sits
+                // under the fixed playhead in the middle.
+                let long = width * 3
+                ZStack(alignment: .leading) {
+                    VStack(spacing: 2) {
+                        WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .bottom, count: 160)
+                        WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .top, count: 160)
+                            .frame(height: 20).opacity(0.55)
+                    }
+                    .frame(width: long)
+                    .offset(x: width / 2 - long * fraction)
+                    Text(label)
+                        .font(.caption2.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(.black.opacity(0.75), in: Capsule())
+                        .fixedSize()
+                        .position(x: width / 2, y: 34)
+                }
+                .frame(width: width, height: 64, alignment: .leading)
+                .clipped()
             case .mirror:
                 ZStack(alignment: .leading) {
                     VStack(spacing: 2) {
@@ -69,10 +94,10 @@ struct WaveBars: View {
     let loading: Bool
     /// Where the bars stand: the middle, or the bottom/top edge (mirrored waveform).
     var anchor: VerticalAlignment = .center
+    var count = 64
 
     var body: some View {
         GeometryReader { geo in
-            let count = 64
             let gap: CGFloat = 1.5
             let barWidth = max(1, (geo.size.width - gap * CGFloat(count - 1)) / CGFloat(count))
             let shape = HStack(alignment: anchor, spacing: gap) {
@@ -289,15 +314,42 @@ struct BlurredArtBackground: View {
 struct FullArtBackground: View {
     let url: String?
     let floor: Color
+    /// 0…1 through the song when the art drifts (SoundCloud), else nil.
+    var drift: Double? = nil
     var body: some View {
         ZStack {
             floor
             Cover(url: url, radius: 0)
+                .modifier(ArtDrift(progress: drift))
             LinearGradient(stops: [.init(color: .black.opacity(0.25), location: 0),
                                    .init(color: .clear, location: 0.25),
                                    .init(color: floor.opacity(0.75), location: 0.55),
                                    .init(color: floor, location: 0.8)],
                            startPoint: .top, endPoint: .bottom)
+        }
+    }
+}
+
+
+/// SoundCloud's slow pan: over the song the art zooms from whole to 1.35×
+/// and slides toward one side. Driven by the song position, so it follows
+/// the speed, stops on pause and jumps on a seek.
+struct ArtDrift: ViewModifier {
+    let progress: Double?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if let progress, !reduceMotion {
+            let p = min(1, max(0, progress))
+            GeometryReader { geo in
+                content
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .scaleEffect(1 + 0.35 * p)
+                    .offset(x: -geo.size.width * 0.12 * p, y: -geo.size.height * 0.04 * p)
+            }
+            .clipped()
+        } else {
+            content
         }
     }
 }

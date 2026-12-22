@@ -470,6 +470,15 @@ view (video, lyric line, thumbnail, title, X, ⊕, a thin progress bar), tap
 again to bring them back; "Switch to video" for songs with a music video is
 probably not possible (no video playback in the core).
 
+SoundCloud's two moving parts (owner's screenshots at 0:00 and 2:11), done
+as theme options, on for Ember: `waveScroll` (the playhead and time box
+stay mid-screen, the waveform, three screens long, slides left under them;
+dragging the waveform scrubs, left on, right back) and `artDrift` (the art
+zooms 1 → 1.35× and slides to one side over the song). Both run off the song
+position, so they follow speed, stop on pause and jump on seek; drift is off
+with Reduce Motion. Canvas videos must drift the same way when built.
+Comment bubbles riding the waveform: SoundCloud only, nothing to show here.
+
 ## Canvas (looping song videos), asked 22 Dec: likely doable, not built
 
 Not in the public Web API, but the playback core already speaks the same
