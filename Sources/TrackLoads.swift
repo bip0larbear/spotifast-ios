@@ -31,7 +31,7 @@ final class TrackLoads: ObservableObject {
     private let store: TrackStore
     init(store: TrackStore = .shared) { self.store = store }
 
-    static func key(_ item: MusicItem) -> String { "\(item.kind.rawValue)-\(item.id)" }
+    nonisolated static func key(_ item: MusicItem) -> String { "\(item.kind.rawValue)-\(item.id)" }
 
     /// The page's songs are still arriving from Spotify, and what is shown is not the saved copy.
     func isGrowing(_ item: MusicItem) -> Bool {
