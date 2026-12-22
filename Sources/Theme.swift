@@ -49,6 +49,8 @@ struct Theme: Identifiable, Equatable {
     /// button at the top right, the art in a rounded card, and like, share,
     /// queue and "…" in one row at the bottom (SoundCloud-like).
     var chrome: PlayerChrome = .standard
+    /// The lyric being sung, big, between the cover and the title (Spotify).
+    var liveLyric: Bool = false
 
     /// The same theme with some parts swapped.
     func with(_ change: (inout Theme) -> Void) -> Theme {
@@ -74,7 +76,8 @@ struct Theme: Identifiable, Equatable {
         tileRadius: 6,
         coverRadius: 8,
         scheme: .dark,
-        menus: .sheet
+        menus: .sheet,
+        liveLyric: true
     )
 
     /// The player surfaces keep white text, so on a light theme they stay dark.

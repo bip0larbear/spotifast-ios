@@ -10,6 +10,7 @@ struct NowPlayingView: View {
     @State private var showActions = false
     /// The song whose "Save in" sheet is open over Now Playing.
     @State private var savingTrack: Track?
+    @State private var showArt = false
     @State private var showLyrics = false
     @State private var drag: CGFloat = 0
     /// How far the screen has been pulled down to close.
@@ -56,6 +57,10 @@ struct NowPlayingView: View {
                         // pushed off screen; the gap above the card takes the rest.
                         .layoutPriority(wide ? 0 : 1)
                     VStack(spacing: 0) {
+                        if theme.liveLyric {
+                            LiveLyricLine(clock: model.clock)
+                                .padding(.horizontal, 24).padding(.top, 14)
+                        }
                         if theme.titleSpot == .belowCover || wide { titleRow }
                         ScrubBar(clock: model.clock)
                             .padding(.horizontal, 24).padding(.top, 16)
@@ -141,6 +146,9 @@ struct NowPlayingView: View {
         // rows look disabled.
         .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, darkTheme) }
         .sheet(isPresented: $showQueue) { QueueView().cleanTaps().environment(\.theme, darkTheme) }
+        .fullScreenCover(isPresented: $showArt) {
+            ArtViewer(url: model.coverUrl, goToAlbum: currentTrack?.albumId == nil ? nil : { goToAlbum() })
+        }
         .sheet(item: $savingTrack) { track in
             SaveInSheet(track: track).cleanTaps().environment(\.theme, darkTheme)
         }
@@ -410,6 +418,11 @@ struct NowPlayingView: View {
         case .classic:
             Cover(url: model.coverUrl, radius: theme.coverRadius)
                 .aspectRatio(1, contentMode: .fit)
+                .accessibilityElement()
+                .accessibilityLabel("Album cover")
+                .accessibilityHint("Shows it full screen")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("nowPlayingCover")
                 .frame(maxWidth: 360)
                 .padding(.horizontal, 24).padding(.top, 20)
                 .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
@@ -417,7 +430,7 @@ struct NowPlayingView: View {
                 .animation(.spring(duration: 0.35), value: model.playing)
                 .offset(x: drag)
                 .opacity(1 - min(0.6, Double(abs(drag)) / 600))
-                .onTapGesture { if !TouchWatch.shared.moved { goToAlbum() } }
+                .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
                 .gesture(swipe)
         case .disc:
             DiscCover(url: model.coverUrl, spinning: model.playing, arc: theme.seekBar == .arc, clock: model.clock)
@@ -425,13 +438,13 @@ struct NowPlayingView: View {
                 .padding(.horizontal, 36).padding(.top, 24)
                 .offset(x: drag)
                 .opacity(1 - min(0.6, Double(abs(drag)) / 600))
-                .onTapGesture { if !TouchWatch.shared.moved { goToAlbum() } }
+                .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
                 .gesture(swipe)
         case .fullArt:
             Color.clear
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
-                .onTapGesture { if !TouchWatch.shared.moved { goToAlbum() } }
+                .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
                 .gesture(swipe)
         }
     }

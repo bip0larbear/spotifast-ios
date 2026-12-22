@@ -428,6 +428,23 @@ final class TouchTests: XCTestCase {
         XCTAssertFalse(app.buttons["saveIn-demolist3"].exists, "search didn't narrow the list")
     }
 
+    /// Tapping the cover shows it full screen on black, where a drag tilts
+    /// it; X closes it, and Go to album is there too.
+    func testCoverOpensFullScreenAndTilts() {
+        openNowPlaying()
+        let cover = app.descendants(matching: .any)["nowPlayingCover"]
+        XCTAssertTrue(cover.waitForExistence(timeout: 5), "no cover on Now Playing")
+        cover.tap()
+        let art = app.descendants(matching: .any)["artViewerCover"]
+        XCTAssertTrue(art.waitForExistence(timeout: 3), "tapping the cover didn't open it full screen")
+        XCTAssertTrue(app.buttons["artViewerAlbum"].exists, "no Go to album in the full-screen art")
+        let from = art.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.1, thenDragTo: art.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.1)))
+        XCTAssertTrue(art.exists, "dragging on the art closed it")
+        app.buttons["closeArtViewer"].tap()
+        XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 3), "X didn't go back to Now Playing")
+    }
+
     // MARK: Speed sheet: own presets only, deletable, one Done
 
     func testPresetsSaveDeleteAndOneDone() {

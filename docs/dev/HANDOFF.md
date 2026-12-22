@@ -454,6 +454,22 @@ button still only likes / unlikes (they can't show a sheet). Every other
 picker should reach this level: the speed sheet, the equalizer presets, the
 theme editor's choice lists and the device list.
 
+## Now Playing from the owner's current Spotify screenshots (22 Dec)
+
+Done (branch `now-playing-live`, then main): the lyric being sung, big and
+bold between the cover and the title (`LiveLyricLine`, `Theme.liveLyric`,
+on for Midnight; other themes may turn it on); tapping the cover opens it
+full screen on black (`ArtViewer`) with an X, Go to album, and a 3D tilt
+that follows the finger (all themes). Still to do: the save button as ⊕
+(tick when saved) for Midnight everywhere; the top centre showing the
+source ("'query' in Search", "Playing recommended tracks"); with Canvas on,
+the video fills Now Playing behind everything, the lyric line stays, a small
+cover sits left of the title with X (hide Canvas for this song) and ⊕ on
+the right, and tapping the video fades the controls away to an immersive
+view (video, lyric line, thumbnail, title, X, ⊕, a thin progress bar), tap
+again to bring them back; "Switch to video" for songs with a music video is
+probably not possible (no video playback in the core).
+
 ## Canvas (looping song videos), asked 22 Dec: likely doable, not built
 
 Not in the public Web API, but the playback core already speaks the same
