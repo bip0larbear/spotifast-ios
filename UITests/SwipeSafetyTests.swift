@@ -208,9 +208,14 @@ final class SwipeSafetyTests: XCTestCase {
                 found = all.first(where: { ($0.identifier.isEmpty ? $0.label : $0.identifier) == name && touchable($0, in: all) != nil })
             }
             guard let e = found, let target = touchable(e, in: all) else {
+                let miss = XCTAttachment(screenshot: app.screenshot())
+                miss.name = "swipe-unreached-\(screen)-\(name)"
+                miss.lifetime = .keepAlways
+                add(miss)
+                let first = firstSeen[name].map { " first at \(Int($0.minX)),\(Int($0.minY))" } ?? ""
                 let same = all.filter { ($0.identifier.isEmpty ? $0.label : $0.identifier) == name }
                 let grab = all.first { $0.elementType == .button && $0.label == "Sheet Grabber" }?.frame
-                skipped.append("\(name) [\(same.map { "\($0.elementType.rawValue) \(Int($0.frame.minX)),\(Int($0.frame.minY)) \(Int($0.frame.width))x\(Int($0.frame.height)) enabled \($0.isEnabled)" }.joined(separator: "; ")); grabber \(grab.map { "\(Int($0.minY))" } ?? "none")]")
+                skipped.append("\(name) [\(same.map { "\($0.elementType.rawValue) \(Int($0.frame.minX)),\(Int($0.frame.minY)) \(Int($0.frame.width))x\(Int($0.frame.height)) enabled \($0.isEnabled)" }.joined(separator: "; ")); grabber \(grab.map { "\(Int($0.minY))" } ?? "none")\(first)]")
                 continue
             }
             tried += 1

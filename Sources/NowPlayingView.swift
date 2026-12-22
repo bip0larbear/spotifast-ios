@@ -45,6 +45,11 @@ struct NowPlayingView: View {
                 layout {
                     coverArea
                         .frame(maxHeight: wide ? geo.size.height - 120 : nil)
+                        // Upright, the cover is sized first but only from what's
+                        // left after the title, controls and Lyrics card's least
+                        // room, so on a small phone with big type the card isn't
+                        // pushed off screen; the gap above the card takes the rest.
+                        .layoutPriority(wide ? 0 : 1)
                     VStack(spacing: 0) {
                         titleRow
                         ScrubBar(clock: model.clock)
@@ -366,7 +371,9 @@ struct NowPlayingView: View {
         .font(.system(size: big ? 36 : 32))
         .foregroundStyle(symbol)
         .frame(width: big ? 84 : 68, height: big ? 84 : 68)
-        .surface(theme.glass && !big, .white, in: Circle())
+        // The round style's own colour is the fill; a white layer on top of it
+        // hid the icon on every round-button theme.
+        .surface(theme.glass && !big, big ? theme.switchOn : .white, in: Circle())
         .background { if big { Circle().fill(theme.switchOn).shadow(color: theme.switchOn.opacity(0.45), radius: 14, y: 4) } }
         .accessibilityLabel(model.playing ? "Pause" : "Play")
     }

@@ -104,21 +104,12 @@ final class ScreensTests: XCTestCase {
         }
         sleep(1)
 
-        // On a small phone the card sits under the controls: scroll to it like a thumb.
         let lyricsCard = app.text("Lyrics").firstMatch
         _ = lyricsCard.waitForExistence(timeout: 4)
-        // A drag that starts on the scrubber or a slider moves that instead,
-        // so try a few starting points until the card is in view.
-        for dy in [0.75, 0.88, 0.62, 0.95] where lyricsCard.exists && lyricsCard.frame.maxY > app.frame.maxY - 40 {
-            let from = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: dy))
-            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -250)))
-            sleep(1)
-        }
-        if lyricsCard.exists, lyricsCard.frame.maxY > app.frame.maxY - 40 {
-            app.scrollViews.firstMatch.swipeUp()
-            sleep(1)
-            note("Lyrics card after a system swipe: \(lyricsCard.frame) on a \(app.frame.height) pt screen")
-        }
+        // Now Playing doesn't scroll: the card must fit on screen with every
+        // theme, even on the smallest phone.
+        XCTAssertLessThanOrEqual(lyricsCard.frame.maxY, app.frame.maxY,
+                                 "Lyrics card is cut off at the bottom of Now Playing: \(lyricsCard.frame) on a \(app.frame.height) pt screen")
         tap(lyricsCard, "lyrics card")
         sleep(1)
         shot("lyrics")

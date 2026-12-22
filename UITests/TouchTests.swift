@@ -396,8 +396,35 @@ final class ThemeEdgeTests: XCTestCase {
             }
             let diff = abs(a.0 - b.0) + abs(a.1 - b.1) + abs(a.2 - b.2)
             XCTAssertLessThan(diff, 60, "\(theme): status bar \(a) vs page \(b) — background stops below the status bar")
+            let lyrics = app.text("Lyrics").firstMatch
+            if lyrics.waitForExistence(timeout: 3) {
+                XCTAssertLessThanOrEqual(lyrics.frame.maxY, window.maxY, "\(theme): Lyrics card is cut off at the bottom (\(lyrics.frame))")
+            } else { XCTFail("\(theme): no Lyrics card on Now Playing") }
+            // Every filled button's icon must show against its own fill.
+            for name in ["Play", "Pause", "speedButton"] {
+                // The biggest match: Now Playing's own, not the mini player's under it.
+                guard let b = app.buttons.matching(identifier: name).allElementsBoundByIndex
+                    .filter({ !$0.frame.isEmpty && window.contains($0.frame) })
+                    .max(by: { $0.frame.width < $1.frame.width }) else { continue }
+                let c = contrast(shot.image, b.frame.insetBy(dx: b.frame.width * 0.2, dy: b.frame.height * 0.2), window.width)
+                XCTAssertGreaterThanOrEqual(c, 2, "\(theme): \(name)'s icon barely shows on its fill (contrast \(c))")
+            }
             app.terminate()
         }
+    }
+
+    /// The contrast between the darkest and lightest pixels in a box: about 1
+    /// when an icon is the same colour as what it sits on.
+    private func contrast(_ image: UIImage, _ box: CGRect, _ width: CGFloat) -> Double {
+        var lo = 1.0, hi = 0.0
+        for i in 0..<9 { for j in 0..<9 {
+            let p = CGPoint(x: box.minX + box.width * CGFloat(i) / 8, y: box.minY + box.height * CGFloat(j) / 8)
+            guard let c = pixel(image, p, width) else { continue }
+            func lin(_ v: Int) -> Double { let x = Double(v) / 255; return x <= 0.03928 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
+            let l = 0.2126 * lin(c.0) + 0.7152 * lin(c.1) + 0.0722 * lin(c.2)
+            lo = min(lo, l); hi = max(hi, l)
+        } }
+        return hi < lo ? 1 : (hi + 0.05) / (lo + 0.05)
     }
 
     private func pixel(_ image: UIImage, _ point: CGPoint, _ width: CGFloat) -> (Int, Int, Int)? {
