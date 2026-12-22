@@ -317,6 +317,43 @@ before calling a UI change done.
    capped. Playback goes through the same speed/reverb/EQ chain
    (AVAudioFile into the engine, beside the Spotify source). Stored only on
    the phone, never uploaded.
+6a. With local files (owner, 22 Dec): **the rest of what regular Spotify
+   plays, not just music.** Podcasts first: the engine already plays
+   `spotify:episode:` links (`core/src/engine.rs`), so the work is in the app:
+   saved shows in Library, a show page (episodes newest first, played /
+   unplayed, duration left), resume where you stopped, mark as played, skip
+   15 s back / 30 s ahead instead of song skip, speed and the chain as for
+   songs, episodes in search results, and "New episodes" on Home. Then
+   audiobooks only if the playback core can play them at all (Spotify
+   delivers them differently; check before promising). Also: radio /
+   song-based mixes if the Web API still offers them, and liked episodes.
+   Shows and episodes appear everywhere songs do (queue, CarPlay, lock
+   screen, Siri).
+6b. Ongoing from now on, iPhone first (owner, 22 Dec): **the official look.**
+   The owner: prototype → "open source / homebrew" → now it should look
+   official. Plan, in order:
+   - A written design system before more screens: one type scale (Large
+     title, Title, Headline, Body, Caption with fixed sizes and weights),
+     one spacing scale (4/8/12/16/24/32), corner radii (cards, covers,
+     buttons, sheets), one set of button styles (primary, secondary, icon,
+     pill), and colour roles (text, secondary text, fill, separator, accent).
+     Every screen uses only these; a test or lint finds stray numbers.
+   - Icons: SF Symbols only, one weight and size per role, filled when on;
+     a real app icon and launch screen.
+   - Same parts everywhere: one row style for songs, one for playlists /
+     albums / artists / shows, one header style for list pages, one sheet
+     style, one empty-state style (symbol, one line, one action), one
+     loading style (shaped placeholders, not spinners) and one error style
+     with a retry.
+   - Motion: the same spring for every sheet and card, light haptics on
+     like, shuffle, repeat and speed steps, no jumps when lists load.
+   - First launch: a short welcome (what the app does, sign-in, pairing)
+     instead of dropping into an empty Home.
+   - Copy pass: short, the same words for the same thing everywhere.
+   - Settings grouped like iOS Settings, with Developer hidden behind a
+     long press.
+   - Check it with the screenshot workflow: every screen in light, dark and
+     each theme on SE, Pro Max and iPad, side by side.
 7. After those, CarPlay in two tiers, one build for both:
    - Tier 1, everyone (free Apple ID, sideloaded): CarPlay's own Now Playing
      screen, driven by the lock-screen info and remote commands already in
