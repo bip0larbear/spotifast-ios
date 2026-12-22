@@ -11,6 +11,8 @@ struct ItemView: View {
     @State private var ownTracks: [Track] = []
     @State private var ownLoading = true
     @State private var ownError: String?
+    /// Counts loads, so an old one ending late changes nothing.
+    @State private var ownRun = 0
     @State private var filter = ""
     /// The artist's picture, fetched when the page was opened from a song.
     @State private var artistCover: String?
@@ -49,15 +51,15 @@ struct ItemView: View {
             VStack(spacing: 0) {
                 header
                 if loading {
-                    ProgressView().padding(32)
+                    LoadingNotice { Task { await load(again: true) } }
                 } else if let error, tracks.isEmpty {
-                    Notice(text: error) { Task { await load() } }
+                    Notice(text: error) { Task { await load(again: true) } }
                 } else if tracks.isEmpty {
                     Notice(text: "No songs here.")
                 } else {
                     if let error {
                         // Part of the list came; say so, and offer to try again.
-                        Button { Task { await load() } } label: {
+                        Button { Task { await load(again: true) } } label: {
                             Label("Not every song loaded. Tap to try again.", systemImage: "arrow.clockwise")
                                 .font(.footnote).foregroundStyle(theme.dim)
                         }
@@ -384,21 +386,24 @@ struct ItemView: View {
         }
     }
 
-    private func load() async {
+    private func load(again: Bool = false) async {
         if item.kind == .artist, item.cover == nil, artistCover == nil {
             artistCover = (try? await api.artistInfo(id: item.id))?.cover
         }
         if shared {
-            loads.load(item, api: api)
+            loads.load(item, api: api, again: again)
             return
         }
+        ownRun += 1
+        let run = ownRun
         ownLoading = true
         ownError = nil
-        defer { ownLoading = false }
+        defer { if run == ownRun { ownLoading = false } }
         do {
-            ownTracks = item.kind == .album ? try await api.albumTracks(item) : try await api.artistTracks(item.name)
+            let found = item.kind == .album ? try await api.albumTracks(item) : try await api.artistTracks(item.name)
+            if run == ownRun { ownTracks = found }
         } catch {
-            ownError = error.localizedDescription
+            if run == ownRun { ownError = error.localizedDescription }
         }
     }
 }
@@ -412,13 +417,18 @@ struct ArtistShelves: View {
     struct Shelf: Identifiable { let name: String; let items: [MusicItem]; var id: String { name } }
     @State private var shelves: [Shelf] = []
     @State private var loading = true
+    @State private var problem: String?
+    /// Goes up with each Try again, which starts over.
+    @State private var run = 0
 
     private static let groups = [("Albums", "album"), ("Singles and EPs", "single"), ("Compilations", "compilation"), ("Appears On", "appears_on")]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if loading {
-                ProgressView().frame(maxWidth: .infinity).padding(24)
+                LoadingNotice { run += 1 }
+            } else if let problem {
+                Notice(text: problem) { run += 1 }
             }
             ForEach(shelves) { shelf in
                 Text(shelf.name).font(.title3.weight(.bold)).foregroundStyle(theme.text)
@@ -445,15 +455,25 @@ struct ArtistShelves: View {
                 .accessibilityIdentifier("shelf-\(shelf.name)")
             }
         }
-        .task(id: artistId) { await load() }
+        .task(id: "\(artistId) \(run)") { await load() }
     }
 
     private func load() async {
         loading = true
+        problem = nil
         var found: [Shelf] = []
         for (name, group) in Self.groups {
-            if let items = try? await api.artistAlbums(id: artistId, groups: group), !items.isEmpty { found.append(Shelf(name: name, items: items)) }
+            do {
+                let items = try await api.artistAlbums(id: artistId, groups: group)
+                if !items.isEmpty { found.append(Shelf(name: name, items: items)) }
+            } catch {
+                if Task.isCancelled { return }
+                // The same trouble would meet the other rows: show what came.
+                problem = error.localizedDescription
+                break
+            }
         }
+        if Task.isCancelled { return }
         shelves = found
         loading = false
     }

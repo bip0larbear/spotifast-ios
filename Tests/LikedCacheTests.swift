@@ -71,6 +71,28 @@ import XCTest
         XCTAssertEqual(cache.isLiked(song, fromLiked: true), false)
     }
 
+    /// Every redraw of a heart reads `isLiked`. An answer that settles nothing
+    /// used to be asked again each time, until Spotify refused the whole app
+    /// (22 Dec: Liked Songs stopped loading).
+    func testRedrawsNeverRepeatACheckThatSettlesNothing() async {
+        var asked = 0
+        let song = self.song
+        let disagrees = make { _ in asked += 1; return [song: false] }
+        for _ in 0..<20 {
+            XCTAssertEqual(disagrees.isLiked(song, fromLiked: true), true)
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertEqual(asked, 1, "a check that disagrees with the list repeats at every redraw")
+
+        asked = 0
+        let offline = make { _ in asked += 1; throw Offline() }
+        for _ in 0..<40 {
+            _ = offline.isLiked(song)
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertEqual(asked, 3, "failed checks go on for as long as the song shows")
+    }
+
     func testSigningOutForgetsEverything() {
         let cache = make { _ in nil }
         cache.list([song], complete: true, started: Date())

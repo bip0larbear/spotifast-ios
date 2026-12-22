@@ -21,6 +21,9 @@ enum CoverCache {
     }()
     private static var running: [String: Task<UIImage?, Never>] = [:]
 
+    /// iOS is short of memory: covers can be read from the phone again.
+    static func empty() { memory.removeAllObjects() }
+
     private static func key(_ url: String, _ pixels: Int) -> String { "\(url)#\(pixels)" }
 
     static func cached(_ url: String, pixels: Int) -> UIImage? {
@@ -170,6 +173,34 @@ struct Notice: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// Waiting for Spotify. After a while it says so and offers to try again,
+/// so no page can spin with no way out.
+struct LoadingNotice: View {
+    @Environment(\.theme) private var theme
+    var after: Double = 8
+    let retry: () -> Void
+    @State private var slow = false
+    @State private var tries = 0
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ProgressView()
+            if slow {
+                Text("This is taking longer than usual.").font(.subheadline).foregroundStyle(theme.dim)
+                Button("Try again") { slow = false; tries += 1; retry() }
+                    .font(.subheadline.weight(.semibold))
+                    .accessibilityIdentifier("loadingRetry")
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity)
+        .task(id: tries) {
+            try? await Task.sleep(for: .seconds(after))
+            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.25)) { slow = true } }
+        }
     }
 }
 

@@ -280,6 +280,22 @@ final class TouchTests: XCTestCase {
                       || app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lyrics'")).count > 0, "no lyrics while it plays on the PC")
     }
 
+    /// A list that never arrives says so and offers Try again, instead of
+    /// spinning with no way out; Try again then loads it.
+    func testAStuckListOffersTryAgain() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoStuck"]
+        app.launch()
+        app.buttons["tab-Library"].tap()
+        let liked = app.text("Liked Songs").firstMatch
+        XCTAssertTrue(liked.waitForExistence(timeout: 5))
+        liked.tap()
+        let retry = app.buttons["loadingRetry"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 15), "the list spins with no way out")
+        retry.tap()
+        XCTAssertTrue(app.text("Liked Songs song 1 with a fairly long title").firstMatch.waitForExistence(timeout: 8), "Try again didn't load it")
+    }
+
     /// Settings shows what the app stores, lets you pick how much, and clears
     /// it with one tap, still signed in.
     func testStorageShowsItsSizeAndClears() {

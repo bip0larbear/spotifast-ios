@@ -84,6 +84,7 @@ final class SpotifyAuth: ObservableObject {
         stored = nil
         connected = false
         LikedCache.shared.reset()
+        TrackLoads.shared.reset()
         message = "Disconnected"
     }
 
@@ -204,6 +205,7 @@ final class SpotifyAuth: ObservableObject {
     private func tokenRequest(_ form: [String: String]) async throws -> TokenReply {
         var request = URLRequest(url: URL(string: "https://accounts.spotify.com/api/token")!)
         request.httpMethod = "POST"
+        request.timeoutInterval = 20
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         var parts = URLComponents()
         parts.queryItems = form.map { URLQueryItem(name: $0.key, value: $0.value) }

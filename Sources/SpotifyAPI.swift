@@ -13,27 +13,35 @@ final class SpotifyAPI: ObservableObject {
         Self.current = self
     }
 
-    fileprivate func get(_ path: String) async throws -> Json.Dict {
-        Json.parse(try await send("GET", path))
+    fileprivate func get(_ path: String, background: Bool = false) async throws -> Json.Dict {
+        Json.parse(try await send("GET", path, background: background))
     }
 
     /// One call to api.spotify.com; throws with Spotify's own reason.
-    /// "Slow down" (429) waits as long as Spotify asks (it did nothing, so
-    /// any request may repeat), and a dropped read is tried again.
+    /// "Slow down" (429) waits when Spotify asks for a few seconds (it did
+    /// nothing, so any request may repeat) and says so when it asks for more;
+    /// a dropped read is tried again. Always answers within about 45 s.
+    /// `background`: a check nobody is waiting for, like a heart's. It keeps
+    /// quiet while Spotify wants fewer requests, leaving them to your taps.
     @discardableResult
-    private func send(_ method: String, _ path: String, body: [String: Any]? = nil) async throws -> Data {
+    private func send(_ method: String, _ path: String, body: [String: Any]? = nil, background: Bool = false) async throws -> Data {
+        let started = Date()
+        if background, let until = quietUntil, until > started { throw WebError.failed(Self.slowDown(until.timeIntervalSince(started))) }
         var attempt = 0
         while true {
             attempt += 1
             do {
                 return try await sendOnce(method, path, body: body)
-            } catch let wait as RetryAfter where attempt < 4 {
-                try await Task.sleep(nanoseconds: UInt64(min(10, max(1, wait.seconds)) * 1_000_000_000))
-            } catch let error as URLError where attempt < 3 && method == "GET" && Self.transient(error) {
+            } catch let limit as RetryAfter {
+                quietUntil = max(quietUntil ?? .distantPast, Date().addingTimeInterval(max(1, limit.seconds)))
+                guard !background, let wait = Self.retryWait(asked: limit.seconds, attempt: attempt, spent: Date().timeIntervalSince(started)) else {
+                    throw WebError.failed(Self.slowDown(limit.seconds))
+                }
+                try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            } catch let error as URLError where attempt < 3 && method == "GET" && Self.transient(error)
+                && Date().timeIntervalSince(started) < Self.patience {
                 // Only reads: a repeated add could add a song twice.
                 try await Task.sleep(nanoseconds: UInt64(attempt) * 700_000_000)
-            } catch let wait as RetryAfter {
-                throw WebError.failed("Spotify says slow down. Try again in \(Int(wait.seconds)) seconds.")
             } catch let error as URLError {
                 throw WebError.failed(Self.plain(error))
             }
@@ -41,6 +49,32 @@ final class SpotifyAPI: ObservableObject {
     }
 
     private struct RetryAfter: Error { let seconds: Double }
+
+    /// Until when Spotify asked for fewer requests.
+    private var quietUntil: Date?
+    /// No new try after this many seconds: better an answer than a spinner.
+    nonisolated static let patience: TimeInterval = 25
+
+    /// How long to wait before trying again after "slow down", or nil to give
+    /// up and say so: trying early only makes Spotify wait longer.
+    nonisolated static func retryWait(asked: Double, attempt: Int, spent: TimeInterval) -> Double? {
+        let wait = max(1, asked)
+        return attempt < 4 && wait <= 10 && spent + wait <= patience ? wait : nil
+    }
+
+    nonisolated static func slowDown(_ seconds: Double) -> String {
+        let wait = max(1, Int(seconds.rounded(.up)))
+        let minutes = (wait + 59) / 60
+        let text = wait < 90 ? "\(wait) second\(wait == 1 ? "" : "s")" : minutes < 90 ? "\(minutes) minutes" : "\((minutes + 59) / 60) hours"
+        return "Spotify is getting too many requests. Try again in \(text)."
+    }
+
+    /// A request may take 40 s in all, however slowly it trickles in.
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForResource = 40
+        return URLSession(configuration: config)
+    }()
 
     /// What a network error means, in plain words.
     private static func plain(_ error: URLError) -> String {
@@ -68,7 +102,7 @@ final class SpotifyAPI: ObservableObject {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try? JSONSerialization.data(withJSONObject: body)
         }
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await Self.session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             let json = Json.parse(data)
@@ -242,11 +276,11 @@ extension SpotifyAPI {
         }
         let joined = uris.map(encoded).joined(separator: ",")
         var list: [Bool]?
-        if let data = try? await send("GET", "/me/library/contains?uris=\(joined)") {
+        if let data = try? await send("GET", "/me/library/contains?uris=\(joined)", background: true) {
             list = (try? JSONSerialization.jsonObject(with: data)) as? [Bool]
         }
         if list?.count != uris.count {
-            let data = try await send("GET", "/me/tracks/contains?ids=\(uris.map(spotifyId).joined(separator: ","))")
+            let data = try await send("GET", "/me/tracks/contains?ids=\(uris.map(spotifyId).joined(separator: ","))", background: true)
             list = (try? JSONSerialization.jsonObject(with: data)) as? [Bool]
         }
         guard let list, list.count == uris.count else { throw URLError(.cannotParseResponse) }
@@ -322,7 +356,10 @@ extension SpotifyAPI {
 extension SpotifyAPI {
     /// A playlist's or Liked Songs' songs, page by page: the first page at once,
     /// the rest in batches behind it. Nothing is cut off at a fixed size.
-    func trackPages(_ item: MusicItem) -> AsyncThrowingStream<[Track], Error> {
+    /// `first` sees the first page and how many songs there are in all, and
+    /// returns false when the rest isn't needed.
+    typealias FirstPage = @MainActor (_ page: [Track], _ total: Int?) -> Bool
+    func trackPages(_ item: MusicItem, first wanted: @escaping FirstPage = { _, _ in true }) -> AsyncThrowingStream<[Track], Error> {
         let isLiked = item.kind == .liked
         let base = isLiked ? "/me/tracks?limit=50" : "/playlists/\(item.id)/items?limit=100"
         let size = isLiked ? 50 : 100
@@ -330,7 +367,9 @@ extension SpotifyAPI {
             let task = Task { @MainActor in
                 do {
                     let first = try await self.get(base + "&offset=0")
-                    continuation.yield(Self.songs(first, liked: isLiked))
+                    let songs = Self.songs(first, liked: isLiked)
+                    guard wanted(songs, first["total"] as? Int) else { continuation.finish(); return }
+                    continuation.yield(songs)
                     guard let total = (first["total"] as? Int).map({ min($0, 10_000) }) else {
                         // No total in the answer: follow Spotify's own next links instead.
                         var next = first["next"] as? String
@@ -374,24 +413,6 @@ extension SpotifyAPI {
                           : ((entry["item"] as? Json.Dict) ?? (entry["track"] as? Json.Dict))
             return Json.track(t ?? [:])
         }
-    }
-}
-
-/// Songs of pages already opened, kept on the phone so they show at once next time.
-enum TrackCache {
-    private static func file(_ key: String) -> URL {
-        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("songs", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent(key.replacingOccurrences(of: "/", with: "_") + ".json")
-    }
-
-    static func read(_ key: String) -> [Track]? {
-        guard let data = try? Data(contentsOf: file(key)) else { return nil }
-        return try? JSONDecoder().decode([Track].self, from: data)
-    }
-
-    static func write(_ key: String, _ tracks: [Track]) {
-        if let data = try? JSONEncoder().encode(tracks) { try? data.write(to: file(key), options: .atomic) }
     }
 }
 
@@ -511,9 +532,13 @@ extension SpotifyAPI {
     }
 
     /// What's playing on another device right now, if anything.
-    func remotePlayback() async -> RemotePlayback? {
+    func remotePlayback() async -> RemotePlayback? { (try? await remotePlayback(background: false)) ?? nil }
+
+    /// The same, telling "nothing plays" (nil) from "couldn't ask" (throws).
+    func remotePlayback(background: Bool) async throws -> RemotePlayback? {
         if Demo.on { return nil }
-        guard let reply = try? await get("/me/player"), let d = reply["device"] as? Json.Dict,
+        let reply = try await get("/me/player", background: background)
+        guard let d = reply["device"] as? Json.Dict,
               let id = d["id"] as? String, let name = d["name"] as? String,
               let item = reply["item"] as? Json.Dict, let track = Json.track(item) else { return nil }
         let device = SpotifyDevice(id: id, name: name, type: d["type"] as? String ?? "", active: true)
@@ -577,9 +602,10 @@ extension SpotifyAPI {
     /// What plays next on the device playing now: the songs you queued
     /// there first, then its playlist or album (Spotify mixes the two in one
     /// list, at most about 20).
-    func upcomingQueue() async -> [Track] {
+    func upcomingQueue() async throws -> [Track] {
         if Demo.on { return [] }
-        guard let reply = try? await get("/me/player/queue"), let items = reply["queue"] as? [Json.Dict] else { return [] }
+        let reply = try await get("/me/player/queue")
+        guard let items = reply["queue"] as? [Json.Dict] else { return [] }
         return items.compactMap { Json.track($0) }
     }
 

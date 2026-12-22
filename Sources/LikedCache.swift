@@ -26,6 +26,12 @@ final class LikedCache: ObservableObject {
     private var flush: Task<Void, Never>?
     private var failures = 0
     private var askedForList = false
+    /// Songs whose check didn't settle it (Spotify disagrees with the list,
+    /// or couldn't be reached), and when to ask again. Without this every
+    /// redraw of a heart asked again, enough for Spotify to refuse the app.
+    private var rest: [String: Date] = [:]
+    /// How long to leave those alone, in seconds.
+    var restTime: TimeInterval = 300
 
     /// What to ask, replaced in tests. Nil: not signed in.
     var ask: @MainActor ([String]) async throws -> [String: Bool]? = { uris in
@@ -49,7 +55,7 @@ final class LikedCache: ObservableObject {
         let key = TrackLoads.key(.liked)
         Task { [weak self] in
             // Off the main thread: a big library is a big file.
-            let saved = await Task.detached { TrackCache.read(key)?.map(\.uri) ?? [] }.value
+            let saved = await Task.detached { TrackStore.shared.read(key)?.map(\.uri) ?? [] }.value
             guard let self, !self.listIsFresh, self.listed.isEmpty else { return }
             self.listed = Set(saved).filter { self.changed[$0] == nil }
         }
@@ -76,7 +82,8 @@ final class LikedCache: ObservableObject {
     }
 
     func want(_ uri: String) {
-        guard uri.hasPrefix("spotify:track:"), liked[uri] == nil, !asking.contains(uri) else { return }
+        guard uri.hasPrefix("spotify:track:"), liked[uri] == nil, !asking.contains(uri), !waiting.contains(uri) else { return }
+        if let until = rest[uri], until > Date() { return }
         waiting.insert(uri)
         checkSoon()
     }
@@ -97,6 +104,7 @@ final class LikedCache: ObservableObject {
         if complete {
             listIsFresh = true
             vouched = []
+            rest = [:]
             let all = Set(uris)
             let gone = listed.filter { !all.contains($0) && (changed[$0] ?? .distantPast) < started }
             listed = listed.subtracting(gone).union(current)
@@ -109,6 +117,7 @@ final class LikedCache: ObservableObject {
     /// Asks again about one song (after Save in changes it).
     func refresh(_ uri: String) {
         // Keeps showing what it knew while it asks again (no flicker).
+        rest[uri] = nil
         guard uri.hasPrefix("spotify:track:"), !asking.contains(uri) else { return }
         waiting.insert(uri)
         checkSoon()
@@ -117,7 +126,7 @@ final class LikedCache: ObservableObject {
     /// Forgets everything, e.g. after signing out.
     func reset() {
         flush?.cancel(); flush = nil
-        liked = [:]; listed = []; changed = [:]; vouched = []; waiting = []; asking = []
+        liked = [:]; listed = []; changed = [:]; vouched = []; waiting = []; asking = []; rest = [:]
         failures = 0; listIsFresh = false; askedForList = false
     }
 
@@ -148,7 +157,11 @@ final class LikedCache: ObservableObject {
         guard !failed.isEmpty else { failures = 0; return }
         // A weak signal: try again a few times instead of leaving the heart
         // empty for the whole song.
-        guard failures < retryWaits.count else { failures = 0; return }
+        guard failures < retryWaits.count else {
+            failures = 0
+            for uri in failed { rest[uri] = Date().addingTimeInterval(restTime) }
+            return
+        }
         waiting.formUnion(failed)
         checkSoon(after: retryWaits[failures])
         failures += 1
@@ -157,6 +170,7 @@ final class LikedCache: ObservableObject {
     private func learn(_ uri: String, _ value: Bool) {
         if !value, listed.contains(uri) || vouched.contains(uri) {
             // The saved list says otherwise: load the list once and go by it.
+            rest[uri] = Date().addingTimeInterval(restTime)
             if !listIsFresh, !askedForList { askedForList = true; loadList() }
             return
         }

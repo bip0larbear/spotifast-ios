@@ -8,6 +8,7 @@ struct SettingsView: View {
     @AppStorage(SpotifyAuth.clientKey) private var clientId = ""
     @AppStorage("pairLink") private var pairLink = ""
     @AppStorage("songLink") private var songLink = ""
+    @AppStorage(CrashNotes.key) private var lastClose = ""
     @AppStorage("perSongSpeed") private var perSongSpeed = false
     @AppStorage("theme") private var themeId = Theme.midnight.id
     @AppStorage(HelloLog.countKey) private var count = 0
@@ -125,6 +126,12 @@ struct SettingsView: View {
                     LabeledContent("Last songs took to start", value: model.startTimes.isEmpty ? "None yet" :
                         model.startTimes.suffix(5).map { String(format: "%.1f s", $0) }.joined(separator: ", "))
                     LabeledContent("Last playlist's first page", value: loads.lastFirstPage.map { String(format: "%.1f s", $0) } ?? "None yet")
+                    if !lastClose.isEmpty {
+                        LabeledContent("Last time it closed by itself", value: lastClose)
+                        if FileManager.default.fileExists(atPath: CrashNotes.report.path) {
+                            ShareLink("Share the crash report", item: CrashNotes.report)
+                        }
+                    }
                     LabeledContent("Music picked up after stalling", value: "\(model.rescues) times")
                     LabeledContent("Gaps in the sound", value: model.gapLog.isEmpty ? "None" : "\(model.gapLog.count) recent")
                         .accessibilityIdentifier("gapCount")

@@ -400,7 +400,7 @@ final class AppModel: ObservableObject {
     func continueHere(_ remote: RemotePlayback, api: SpotifyAPI) async {
         // The songs you queued there come along, in order (read before the
         // other device stops, while Spotify still has its queue).
-        let upcoming = await api.upcomingQueue()
+        let upcoming = (try? await api.upcomingQueue()) ?? []
         var list = [remote.track]
         var start = 0
         var source: MusicItem?
@@ -1003,9 +1003,20 @@ final class AppModel: ObservableObject {
         guard elsewhereWatch == nil, !Demo.on else { return }
         elsewhereWatch = Task { @MainActor [weak self] in
             defer { self?.elsewhereWatch = nil }
+            var failures = 0
             while let self, !Task.isCancelled, !self.playing {
                 guard let api = SpotifyAPI.current else { return }
-                if let remote = await api.remotePlayback(), !AppModel.isSelf(remote.device.name) {
+                let answer: RemotePlayback?
+                do { answer = try await api.remotePlayback(background: true); failures = 0 } catch {
+                    // No signal, or too many requests: ask less, then stop.
+                    failures += 1
+                    if failures >= 5 { self.elsewhere = nil; return }
+                    try? await Task.sleep(nanoseconds: 30_000_000_000)
+                    continue
+                }
+                // It started playing here while Spotify was answering.
+                if self.playing { return }
+                if let remote = answer, !AppModel.isSelf(remote.device.name) {
                     let known = self.elsewhere?.uri == remote.track.uri ? self.elsewhere?.track : nil
                     self.elsewhere = Elsewhere(device: remote.device.name, uri: remote.track.uri,
                                                positionMs: Double(remote.progressMs), durationMs: Double(remote.track.durationMs),
@@ -1015,7 +1026,8 @@ final class AppModel: ObservableObject {
                     self.elsewhere = nil
                     return
                 }
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                // Paused there: nothing moves, so looking now and then is enough.
+                try? await Task.sleep(nanoseconds: answer?.playing == true ? 4_000_000_000 : 15_000_000_000)
             }
         }
     }
@@ -1925,11 +1937,14 @@ extension AppModel {
                 if !up { self?.offlineSince = self?.offlineSince ?? Date() } else { self?.offlineSince = nil }
             }
             guard up else { return }
-            Task { @MainActor in self?.reconnectIfDown() }
+            Task { @MainActor in self?.reconnectIfDown(); TrackLoads.shared.retryFailed() }
         }
         network.start(queue: DispatchQueue(label: "network"))
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reconnectIfDown() }
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { CoverCache.empty() }
         }
     }
 

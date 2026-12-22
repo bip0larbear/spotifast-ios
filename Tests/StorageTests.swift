@@ -36,6 +36,15 @@ final class StorageTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: other.path))
     }
 
+    func testLikedSongsListIsNeverTidiedAway() throws {
+        let store = TrackStore(folder: folder)
+        _ = try file("liked-liked.json", daysOld: 200)
+        let old = try file("playlist-x.json", daysOld: 200)
+        store.tidy()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("liked-liked.json").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+    }
+
     func testOldFilesGoAndRecentOnesStay() throws {
         let old = try file("old", daysOld: 40), recent = try file("recent", daysOld: 3)
         XCTAssertGreaterThanOrEqual(Storage.size(of: folder), 20_000)

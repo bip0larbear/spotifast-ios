@@ -196,7 +196,7 @@ struct SaveInSheet: View {
         for item in library.editablePlaylists {
             if Demo.on {
                 if Demo.saved[item.id, default: []].contains(track.uri) { found.insert(item.id) }
-            } else if let songs = TrackCache.read(TrackLoads.key(item)), songs.contains(where: { $0.uri == track.uri }) {
+            } else if let songs = TrackStore.shared.read(TrackLoads.key(item)), songs.contains(where: { $0.uri == track.uri }) {
                 found.insert(item.id)
             }
         }

@@ -48,7 +48,7 @@ struct SearchView: View {
                 } else if let error {
                     Notice(text: error) { Task { await run() } }
                 } else if searching && results.isEmpty {
-                    ProgressView().padding(40)
+                    LoadingNotice { Task { await run() } }
                 } else if results.isEmpty {
                     Notice(text: "Nothing found for “\(text)”.")
                 } else {

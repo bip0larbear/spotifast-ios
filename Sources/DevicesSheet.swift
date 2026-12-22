@@ -69,9 +69,9 @@ struct DevicesSheet: View {
                                 .accessibilityIdentifier("reconnectDevices")
                         }
                     } else if loading {
-                        ProgressView()
+                        LoadingNotice { Task { await load() } }
                     } else if let problem {
-                        Text(problem).font(.footnote).foregroundStyle(theme.dim)
+                        Notice(text: problem) { Task { await load() } }
                     } else if devices.isEmpty {
                         Text("No other Spotify devices are on. Open Spotify on your PC and it shows up here.")
                             .font(.footnote).foregroundStyle(theme.dim)

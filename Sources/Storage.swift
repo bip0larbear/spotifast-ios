@@ -30,10 +30,10 @@ enum SongCacheSize: Int, CaseIterable, Identifiable {
     }
 }
 
-/// Everything Spotifast keeps only to be quick: songs, waveforms, covers,
-/// lyrics and song lists. All of it is in Caches, which iOS may empty when
+/// Everything Spotifast keeps only to be quick: songs, waveforms, covers
+/// and lyrics. All of it is in Caches, which iOS may empty when
 /// the phone is full, and can be fetched again. The sign-in, themes,
-/// settings and queue live elsewhere and are never touched here.
+/// settings, queue and song lists (`TrackStore`) live elsewhere and are never touched here.
 enum Storage {
     static var caches: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0] }
     static var songs: URL { caches.appendingPathComponent("Spotifast", isDirectory: true) }
@@ -69,9 +69,9 @@ enum Storage {
     }
 
     /// Files in a folder not written for `days` days.
-    static func removeOld(in folder: URL, days: Double) {
+    static func removeOld(in folder: URL, days: Double, keeping: String? = nil) {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        for file in files {
+        for file in files where keeping.map({ !file.lastPathComponent.hasPrefix($0) }) ?? true {
             guard let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
                   Date().timeIntervalSince(date) > days * 24 * 3600 else { continue }
             try? FileManager.default.removeItem(at: file)
@@ -82,13 +82,13 @@ enum Storage {
     /// song lists of pages not opened for two months go too.
     static func tidy() {
         removeOld(in: caches.appendingPathComponent("lyrics"), days: 30)
-        removeOld(in: caches.appendingPathComponent("songs"), days: 60)
+        TrackStore.shared.tidy()
     }
 
     static func clear(engine: Engine?) {
         engine?.clearCache()
         CoverCache.urlCache.removeAllCachedResponses()
-        for folder in ["lyrics", "songs"] { removeOld(in: caches.appendingPathComponent(folder), days: -1) }
+        removeOld(in: caches.appendingPathComponent("lyrics"), days: -1)
     }
 }
 

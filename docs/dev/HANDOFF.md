@@ -862,3 +862,24 @@ At launch, half-downloaded `.tmp*` files are removed, and lyrics older than
 settings and queue. Reading the saved sign-in no longer scans the songs.
 Tests: `the_song_cache_moves_shrinks_and_clears`, `StorageTests`,
 `testStorageShowsItsSizeAndClears`.
+
+
+## Liked Songs wouldn't load (owner, 22 Dec, on cellular)
+
+Found by reading, not proven on the phone: a heart whose check disagreed with
+the Liked Songs list never kept the answer, so every redraw asked Spotify
+again, and other-device polling ran every 4 s even while paused. Too many
+requests make Spotify refuse the app, and Liked Songs (50 a page, all pages
+at every opening, saved only when every page came) suffers most. Now:
+`LikedCache` leaves an unsettled song alone for 5 minutes; checks nobody waits
+for are sent as `background` and keep quiet while Spotify asks for it; a long
+"slow down" fails at once with how long; a request answers within about 45 s.
+`TrackLoads` keeps the songs that came (`.part`), loads only the first page of
+Liked Songs when nothing changed, and retries when the signal is back. Song
+lists moved to Application Support (`TrackStore`), so neither iOS nor Clear
+cache empties them; Disconnect does. `LoadingNotice` offers Try again after
+8 s on every list that waits (playlists, Liked Songs, albums, artists, search,
+devices, the other device's queue). The crash that day has no known cause:
+`CrashNotes` (MetricKit) now records why iOS closed the app, in Settings >
+Developer: reliability. Covers in memory go on a memory warning.
+Tests: `TrackLoadsTests`, `LikedCacheTests`, `testAStuckListOffersTryAgain`.

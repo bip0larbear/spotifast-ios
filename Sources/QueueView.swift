@@ -112,6 +112,8 @@ struct RemoteQueue: View {
     @EnvironmentObject private var api: SpotifyAPI
     @State private var upcoming: [Track] = []
     @State private var loading = true
+    @State private var problem: String?
+    @State private var tries = 0
 
     var body: some View {
         NavigationStack {
@@ -121,7 +123,9 @@ struct RemoteQueue: View {
                 }
                 Section {
                     if loading {
-                        ProgressView().listRowBackground(theme.background)
+                        LoadingNotice { tries += 1 }.listRowBackground(theme.background)
+                    } else if let problem {
+                        Notice(text: problem) { tries += 1 }.listRowBackground(theme.background)
                     } else if upcoming.isEmpty {
                         Text("Nothing is queued there.").foregroundStyle(theme.dim).listRowBackground(theme.background)
                     } else {
@@ -139,8 +143,13 @@ struct RemoteQueue: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Close") { dismiss() } } }
             .accessibilityIdentifier("remoteQueue")
         }
-        .task(id: model.uri) {
-            upcoming = await api.upcomingQueue()
+        .task(id: "\(model.uri) \(tries)") {
+            if upcoming.isEmpty { loading = true }
+            problem = nil
+            do { upcoming = try await api.upcomingQueue() } catch {
+                if Task.isCancelled { return }
+                if upcoming.isEmpty { problem = error.localizedDescription }
+            }
             loading = false
         }
         .presentationDetents([.large])
