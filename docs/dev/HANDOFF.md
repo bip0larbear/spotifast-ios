@@ -535,6 +535,15 @@ the top of Themes; Auto follows the phone, checked each time the app comes
 back). A saved specific look ("ember-night", older choices, `-theme` in
 tests) stays that look. Custom and shared themes stay single tiles.
 
+## Now Playing scrolls to the Lyrics card, as Spotify (owner, 22 Dec)
+
+Upright, Now Playing fills the screen less a 64 pt peek
+(`NowPlayingView.lyricsPeek`), so the cover is nearly full width (up to
+560 pt); the Lyrics card sits below, its top showing, and the page scrolls
+down to it. Pull-to-close works only at the top of that scroll. Sideways
+and wide screens keep the card beside the controls. The theme test checks
+the card's top is in the bottom fifth and the cover near full width.
+
 ## The theme editor is a canvas, not a form (owner, 22 Dec)
 
 Owner: "too wordy, not visual", like Wallpaper Engine or MS Paint. Now a big

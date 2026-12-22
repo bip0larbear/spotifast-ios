@@ -651,7 +651,14 @@ final class ThemeEdgeTests: XCTestCase {
             let lyrics = app.text("Lyrics").firstMatch
             if lyrics.waitForExistence(timeout: 3) {
                 XCTAssertLessThanOrEqual(lyrics.frame.maxY, window.maxY, "\(theme): Lyrics card is cut off at the bottom (\(lyrics.frame))")
+                // As Spotify: the card only peeks at the bottom, leaving the room to the cover.
+                XCTAssertGreaterThan(lyrics.frame.minY, window.height * 0.8, "\(theme): the Lyrics card takes room from the cover (\(lyrics.frame))")
             } else { XCTFail("\(theme): no Lyrics card on Now Playing") }
+            let cover = app.descendants(matching: .any)["nowPlayingCover"]
+            if cover.exists && window.height > window.width {
+                XCTAssertGreaterThan(cover.frame.width, min(window.width - 60, 520) * 0.85,
+                                     "\(theme): the cover isn't near full width (\(cover.frame.width) of \(window.width))")
+            }
             // Every filled button's icon must show against its own fill.
             for name in ["Play", "Pause", "speedButton"] {
                 // The biggest match: Now Playing's own, not the mini player's under it.

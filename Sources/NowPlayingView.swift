@@ -21,6 +21,11 @@ struct NowPlayingView: View {
     /// The start of a touch that is working a control (seek bar, ring): the
     /// screen's own swipes leave it alone.
     @State private var blocked: CGPoint?
+    /// The page is scrolled down toward the Lyrics card: pulling down then
+    /// scrolls back up instead of closing.
+    @State private var scrolledDown = false
+    /// How much of the Lyrics card shows at the bottom before scrolling.
+    static let lyricsPeek: CGFloat = 64
     /// True while the cover is sliding to the next song.
     @State private var skipping = false
     @State private var closing = false
@@ -49,34 +54,47 @@ struct NowPlayingView: View {
             // the same views, so turning mid-song doesn't reload anything.
             let wide = geo.size.width > geo.size.height && geo.size.width >= 600
             let layout = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 8)) : AnyLayout(VStackLayout(spacing: 0))
-            VStack(spacing: 0) {
-                topBar
-                // Upload-page themes put the title at the top, over the art.
-                if theme.titleSpot == .top && !wide { titleRow }
-                layout {
-                    coverArea
-                        .frame(maxHeight: wide ? geo.size.height - 120 : nil)
-                        // Upright, the cover is sized first but only from what's
-                        // left after the title, controls and Lyrics card's least
-                        // room, so on a small phone with big type the card isn't
-                        // pushed off screen; the gap above the card takes the rest.
-                        .layoutPriority(wide ? 0 : 1)
-                    VStack(spacing: 0) {
-                        if theme.liveLyric {
-                            LiveLyricLine(clock: model.clock)
-                                .padding(.horizontal, 24).padding(.top, 14)
+            if wide {
+                VStack(spacing: 0) {
+                    topBar
+                    layout {
+                        coverArea.frame(maxHeight: geo.size.height - 120)
+                        VStack(spacing: 0) {
+                            lowerStack(wide: true)
+                            Spacer(minLength: 8)
+                            LyricsPreview(clock: model.clock) { showLyrics = true }
+                                .padding(.horizontal, 12).padding(.bottom, 12)
                         }
-                        if theme.titleSpot == .belowCover || wide { titleRow }
-                        ScrubBar(clock: model.clock)
-                            .padding(.horizontal, 24).padding(.top, 16)
-                        controls
-                        footer
-                        Spacer(minLength: 8)
-                        LyricsPreview(clock: model.clock) { showLyrics = true }
-                            .padding(.horizontal, 12).padding(.bottom, 12)
+                        .frame(maxWidth: 520)
                     }
-                    .frame(maxWidth: wide ? 520 : .infinity)
                 }
+            } else {
+                // Upright, as Spotify: the player fills the screen with a big
+                // cover, and the Lyrics card only peeks at the bottom; scroll
+                // down to it.
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        VStack(spacing: 0) {
+                            topBar
+                            // Upload-page themes put the title at the top, over the art.
+                            if theme.titleSpot == .top { titleRow }
+                            coverArea
+                                // Sized first, from what the title and controls leave.
+                                .layoutPriority(1)
+                            lowerStack(wide: false)
+                            Spacer(minLength: 4)
+                        }
+                        .frame(height: max(420, geo.size.height - Self.lyricsPeek))
+                        LyricsPreview(clock: model.clock) { showLyrics = true }
+                            .padding(.horizontal, 12).padding(.bottom, 24)
+                            .accessibilityIdentifier("lyricsCard")
+                    }
+                    .background(GeometryReader { g in
+                        Color.clear.preference(key: PlayerScrollKey.self, value: g.frame(in: .named("playerScroll")).minY)
+                    })
+                }
+                .coordinateSpace(name: "playerScroll")
+                .onPreferenceChange(PlayerScrollKey.self) { scrolledDown = $0 < -2 }
             }
         }
         .foregroundStyle(.white)
@@ -114,7 +132,7 @@ struct NowPlayingView: View {
             DragGesture(minimumDistance: 20, coordinateSpace: .global)
                 .updating($pullTouch) { _, touching, _ in touching = true }
                 .onChanged { value in
-                    guard axis(for: value) == .vertical else { return }
+                    guard axis(for: value) == .vertical, !scrolledDown else { return }
                     pull = max(0, value.translation.height)
                 }
                 .onEnded { value in
@@ -428,7 +446,8 @@ struct NowPlayingView: View {
                 .accessibilityHint("Shows it full screen")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("nowPlayingCover")
-                .frame(maxWidth: 360)
+                // Nearly full width, as Spotify (bounded on an iPad held upright).
+                .frame(maxWidth: 560)
                 .padding(.horizontal, 24).padding(.top, 20)
                 .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
                 .scaleEffect(model.playing || model.loading ? 1 : 0.9)
@@ -546,6 +565,21 @@ struct NowPlayingView: View {
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         .padding(.horizontal, 24).padding(.top, 18)
+    }
+
+    /// The live lyric line, title, seek bar, controls and footer.
+    private func lowerStack(wide: Bool) -> some View {
+        VStack(spacing: 0) {
+            if theme.liveLyric {
+                LiveLyricLine(clock: model.clock)
+                    .padding(.horizontal, 24).padding(.top, 14)
+            }
+            if theme.titleSpot == .belowCover || wide { titleRow }
+            ScrubBar(clock: model.clock)
+                .padding(.horizontal, 24).padding(.top, 16)
+            controls
+            footer
+        }
     }
 
     private var speedText: String {
@@ -741,4 +775,10 @@ struct DriftingArt: View {
         FullArtBackground(url: url, floor: floor, drift: on ? clock.ms / max(1, durationMs) : nil)
             .animation(.linear(duration: 0.15), value: clock.ms)
     }
+}
+
+
+private struct PlayerScrollKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }

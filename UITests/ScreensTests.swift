@@ -106,8 +106,8 @@ final class ScreensTests: XCTestCase {
 
         let lyricsCard = app.text("Lyrics").firstMatch
         _ = lyricsCard.waitForExistence(timeout: 4)
-        // Now Playing doesn't scroll: the card must fit on screen with every
-        // theme, even on the smallest phone.
+        // The card peeks at the bottom (scroll down for more), but its top
+        // must be on screen with every theme, even on the smallest phone.
         XCTAssertLessThanOrEqual(lyricsCard.frame.maxY, app.frame.maxY,
                                  "Lyrics card is cut off at the bottom of Now Playing: \(lyricsCard.frame) on a \(app.frame.height) pt screen")
         tap(lyricsCard, "lyrics card")
