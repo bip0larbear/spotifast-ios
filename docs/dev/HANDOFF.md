@@ -453,6 +453,21 @@ button still only likes / unlikes (they can't show a sheet). Every other
 picker should reach this level: the speed sheet, the equalizer presets, the
 theme editor's choice lists and the device list.
 
+## Canvas (looping song videos), asked 22 Dec: likely doable, not built
+
+Not in the public Web API, but the playback core already speaks the same
+channel the official apps use: librespot's `get_extended_metadata` with
+`ExtensionKind::CANVAS_V1`, and `canvaz.proto` (`EntityCanvazResponse`, a
+video URL per song) is already compiled in `core/vendor/librespot`. Risks:
+unofficial, so it can stop working when Spotify changes it (the app falls
+back to the cover); account risk is the same as the playback core's.
+Costs: a few MB of video per song the first time (cache them), and video
+decoding uses some battery. Plan once the owner says go: a one-song proof
+first (log only whether a URL comes back, never the token); then muted
+looping video behind or in place of the cover, tap the cover to switch
+video / art (remembered), Settings: Canvas on/off and Wi-Fi only, pauses
+with the music, follows playback speed, themes decide where it shows.
+
 ## Own items: delete, rename, copy (owner, 22 Dec)
 
 Every item the owner makes can be deleted, renamed and copied wherever it
