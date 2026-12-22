@@ -244,6 +244,25 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 3), "no way back to the album")
     }
 
+    /// The output button opens one list: this iPhone's outputs, then your
+    /// Spotify devices; picking one asks first (speed and reverb stay here),
+    /// then hands the song over and pauses here.
+    func testOutputButtonListsPhoneAndSpotifyDevices() {
+        openNowPlaying()
+        let button = app.buttons["outputPicker"]
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "no output button")
+        button.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["phoneOutputs"].waitForExistence(timeout: 5), "no Bluetooth/AirPlay choice for this iPhone")
+        let pc = app.buttons["device-demopc"]
+        XCTAssertTrue(pc.waitForExistence(timeout: 5), "Spotify devices aren't listed")
+        pc.tap()
+        let go = app.buttons["Play on Demo PC"]
+        XCTAssertTrue(go.waitForExistence(timeout: 3), "no warning before handing the song over")
+        go.tap()
+        XCTAssertTrue(app.text("Playing on Demo PC").firstMatch.waitForExistence(timeout: 5), "no word that it moved")
+        XCTAssertTrue(app.buttons["Play"].firstMatch.waitForExistence(timeout: 5), "Spotifast kept playing after handing over")
+    }
+
     /// The keyboard never stays up over another tab or page, and
     /// scrolling a list puts it away.
     func testKeyboardGoesAwayWhenLeavingOrScrolling() {

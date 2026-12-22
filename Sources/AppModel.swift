@@ -300,6 +300,30 @@ final class AppModel: ObservableObject {
     }
 
     /// Plays one song from a pasted Spotify link.
+    /// Where the next song started by `playCurrent` begins (taking over
+    /// from another device at the spot it was at).
+    private var startAtMs: Double?
+
+    /// Takes over what another Spotify device was playing, at the same
+    /// spot: the same playlist or album around it when it can be loaded.
+    func continueHere(_ remote: RemotePlayback, api: SpotifyAPI) async {
+        var list = [remote.track]
+        var start = 0
+        var source: MusicItem?
+        if let context = remote.context, let tracks = try? await api.contextTracks(context),
+           let at = tracks.firstIndex(where: { $0.uri == remote.track.uri }) {
+            list = tracks
+            start = at
+            source = context
+        }
+        startAtMs = Double(remote.progressMs)
+        swipeUntil = .distantPast
+        play(tracks: list, start: start, from: source?.name ?? "", source: source)
+    }
+
+    /// The position you're hearing, for handing the song to another device.
+    var heardMs: Int { Int(heardNow()) }
+
     func play(link: String) {
         queue = []
         index = 0
@@ -482,7 +506,8 @@ final class AppModel: ObservableObject {
         durationMs = Double(track.durationMs)
         positionMs = 0
         if track.cover != coverUrl { setCover(track.cover) }
-        startEngine(link: track.uri)
+        startEngine(link: track.uri, from: startAtMs ?? 0)
+        startAtMs = nil
         saveSession()
     }
 

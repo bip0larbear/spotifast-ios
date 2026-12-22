@@ -546,6 +546,20 @@ picker. Same source as the mini player's green device name.
 `OutputIconTests`. Next, if the owner agrees: one picker with this phone's
 outputs and Spotify Connect devices (`/me/player/devices`, transfer).
 
+## Play on: this iPhone and your Spotify devices (owner OK'd re-approval, 22 Dec)
+
+The output button opens `DevicesSheet`: this iPhone (current output, Apple's
+`AVRoutePickerView` for Bluetooth/AirPlay), "Continue here" when another
+device is playing (pauses it, plays the same song and playlist/album here
+at its position via `continueHere` and `startAtMs`), then the Spotify
+devices from `/me/player/devices`; picking one warns that speed, reverb and
+EQ stay here, then `playThere` (context + offset + position) and pauses.
+New scopes `user-read-playback-state`, `user-modify-playback-state`; the
+granted scope is now kept (`Stored.scope`) and an older sign-in shows
+"Connect again" in the sheet (`canUseDevices`). Spotify Premium needed.
+Not done: Spotifast appearing in Spotify's own device list (librespot Spirc);
+"Continue here" covers taking a song back from the PC without it.
+
 ## The keyboard goes away (owner, 22 Dec)
 
 It stayed up after switching from Search to Library. `Keyboard.hide()` runs

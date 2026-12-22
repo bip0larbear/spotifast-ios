@@ -40,6 +40,8 @@ final class SpotifyAuth: ObservableObject {
         "playlist-modify-public", "playlist-modify-private",
         "user-library-read", "user-library-modify",
         "user-read-private", "user-read-recently-played",
+        // Your Spotify devices, to hand a song to your PC and take it back.
+        "user-read-playback-state", "user-modify-playback-state",
     ].joined(separator: " ")
 
     private struct Stored: Codable {
@@ -47,7 +49,18 @@ final class SpotifyAuth: ObservableObject {
         var refresh: String
         var access: String
         var expires: Date
+        /// What Spotify allowed; nil for a sign-in from before this was kept.
+        var scope: String? = nil
     }
+
+    /// Whether this sign-in may see and use your Spotify devices. False for
+    /// a sign-in from before the devices permission: connect again.
+    var canUseDevices: Bool {
+        Demo.on || (stored?.scope?.contains("user-modify-playback-state") ?? false)
+    }
+
+    /// The app ID of the current sign-in, to connect again with it.
+    var clientId: String? { stored?.clientId }
 
     @Published private(set) var connected = false
     @Published var message = ""
@@ -119,7 +132,8 @@ final class SpotifyAuth: ObservableObject {
                 clientId: clientId,
                 refresh: reply.refresh ?? "",
                 access: reply.access,
-                expires: Date().addingTimeInterval(reply.expiresIn - 30)
+                expires: Date().addingTimeInterval(reply.expiresIn - 30),
+                scope: reply.scope
             )
             keep(saved)
             message = "Connected"
@@ -150,6 +164,7 @@ final class SpotifyAuth: ObservableObject {
             current.access = reply.access
             current.expires = Date().addingTimeInterval(reply.expiresIn - 30)
             if let newRefresh = reply.refresh, !newRefresh.isEmpty { current.refresh = newRefresh }
+            if let scope = reply.scope { current.scope = scope }
             self.keep(current)
             return current.access
         }
@@ -182,6 +197,7 @@ final class SpotifyAuth: ObservableObject {
         var access: String
         var refresh: String?
         var expiresIn: TimeInterval
+        var scope: String?
     }
 
     private func tokenRequest(_ form: [String: String]) async throws -> TokenReply {
@@ -201,7 +217,8 @@ final class SpotifyAuth: ObservableObject {
         return TokenReply(
             access: access,
             refresh: json["refresh_token"] as? String,
-            expiresIn: (json["expires_in"] as? Double) ?? 3600
+            expiresIn: (json["expires_in"] as? Double) ?? 3600,
+            scope: json["scope"] as? String
         )
     }
 

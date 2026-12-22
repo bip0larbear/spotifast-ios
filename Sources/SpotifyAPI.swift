@@ -468,3 +468,100 @@ extension SpotifyAPI {
         }
     }
 }
+
+/// One of your Spotify devices (your PC's Spotify, a speaker, a TV).
+struct SpotifyDevice: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let type: String
+    let active: Bool
+
+    /// An icon for the kind of device Spotify says it is.
+    var icon: String {
+        switch type.lowercased() {
+        case "computer": return "desktopcomputer"
+        case "smartphone": return "iphone"
+        case "tablet": return "ipad"
+        case "speaker": return "hifispeaker.fill"
+        case "tv", "castvideo": return "tv"
+        case "automobile": return "car.fill"
+        case "gameconsole": return "gamecontroller.fill"
+        default: return "hifispeaker.fill"
+        }
+    }
+}
+
+/// What another device is playing, to take it over here.
+struct RemotePlayback {
+    let device: SpotifyDevice
+    let track: Track
+    let progressMs: Int
+    let playing: Bool
+    let context: MusicItem?
+}
+
+extension SpotifyAPI {
+    func devices() async throws -> [SpotifyDevice] {
+        if Demo.on {
+            return [SpotifyDevice(id: "demopc", name: "Demo PC", type: "Computer", active: false),
+                    SpotifyDevice(id: "demospeaker", name: "Kitchen speaker", type: "Speaker", active: false)]
+        }
+        let reply = try await get("/me/player/devices")
+        return Json.dicts(reply["devices"]).compactMap { d in
+            guard let id = d["id"] as? String, let name = d["name"] as? String else { return nil }
+            return SpotifyDevice(id: id, name: name, type: d["type"] as? String ?? "", active: d["is_active"] as? Bool ?? false)
+        }
+    }
+
+    /// What's playing on another device right now, if anything.
+    func remotePlayback() async -> RemotePlayback? {
+        if Demo.on { return nil }
+        guard let reply = try? await get("/me/player"), let d = reply["device"] as? Json.Dict,
+              let id = d["id"] as? String, let name = d["name"] as? String,
+              let item = reply["item"] as? Json.Dict, let track = Json.track(item) else { return nil }
+        let device = SpotifyDevice(id: id, name: name, type: d["type"] as? String ?? "", active: true)
+        var context: MusicItem?
+        if let c = reply["context"] as? Json.Dict, let uri = c["uri"] as? String {
+            let parts = uri.split(separator: ":").map(String.init)
+            if parts.count >= 3 {
+                switch parts[1] {
+                case "playlist": context = MusicItem(id: parts[2], kind: .playlist, name: "", subtitle: "Playlist", cover: nil)
+                case "album": context = MusicItem(id: parts[2], kind: .album, name: track.album, subtitle: "Album", cover: track.cover)
+                default: break
+                }
+            }
+            if uri.hasSuffix(":collection") { context = MusicItem.liked }
+        }
+        return RemotePlayback(device: device, track: track, progressMs: reply["progress_ms"] as? Int ?? 0,
+                              playing: reply["is_playing"] as? Bool ?? false, context: context)
+    }
+
+    /// The songs around a song another device was playing.
+    func contextTracks(_ item: MusicItem) async throws -> [Track] {
+        switch item.kind {
+        case .album: return try await albumTracks(item)
+        case .playlist: return try await playlistTracks(id: item.id)
+        case .liked: return try await likedSongs(pages: 10)
+        case .artist: return []
+        }
+    }
+
+    /// Hands a song to another device at the same spot.
+    func playThere(_ device: SpotifyDevice, track: Track, positionMs: Int, context: MusicItem?) async throws {
+        if Demo.on { return }
+        var body: [String: Any] = ["position_ms": positionMs]
+        if let context, context.kind == .album || context.kind == .playlist {
+            body["context_uri"] = "spotify:\(context.kind.rawValue):\(context.id)"
+            body["offset"] = ["uri": track.uri]
+        } else {
+            body["uris"] = [track.uri]
+        }
+        try await send("PUT", "/me/player/play?device_id=\(device.id)", body: body)
+    }
+
+    /// Pauses another device after taking its song over.
+    func pauseThere(_ device: SpotifyDevice) async {
+        if Demo.on { return }
+        _ = try? await send("PUT", "/me/player/pause?device_id=\(device.id)")
+    }
+}
