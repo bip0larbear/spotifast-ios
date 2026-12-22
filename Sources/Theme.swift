@@ -251,6 +251,9 @@ struct ThemeSpec: Codable, Equatable {
     /// "white" or "bigRound".
     var playButton: String?
     var glass: Bool?
+    /// "belowCover" or "top".
+    var titleSpot: String?
+    var artBlur: Bool?
 
     func theme(prefix: String = "") -> Theme? {
         guard let bg = Self.color(background), let tile = Self.color(tile), let text = Self.color(text),
@@ -270,7 +273,9 @@ struct ThemeSpec: Codable, Equatable {
                      seekBar: SeekBarStyle(rawValue: seekBar ?? "") ?? .line,
                      layout: PlayerLayout(rawValue: layout ?? "") ?? .classic,
                      playButton: PlayButtonStyle(rawValue: playButton ?? "") ?? .white,
-                     glass: glass ?? false)
+                     glass: glass ?? false,
+                     titleSpot: TitleSpot(rawValue: titleSpot ?? "") ?? .belowCover,
+                     artBlur: artBlur ?? false)
     }
 
     /// "#RRGGBB" or "RRGGBB".

@@ -535,6 +535,20 @@ the top of Themes; Auto follows the phone, checked each time the app comes
 back). A saved specific look ("ember-night", older choices, `-theme` in
 tests) stays that look. Custom and shared themes stay single tiles.
 
+## The theme editor is a canvas, not a form (owner, 22 Dec)
+
+Owner: "too wordy, not visual", like Wallpaper Engine or MS Paint. Now a big
+live Now Playing (`EditorCanvas`) is the canvas; touching a part (background,
+cover, title, seek bar, buttons) selects it (dashed outline) and opens its
+tray below: swatches plus the colour wheel (`SwatchRow`), styles as pictures
+(`PictureChip`, `LayoutPicture`, `PlayPicture`, `SeekPreview`), a corner
+slider. Drag the title up/down to move it top / under the cover. Undo/redo
+(60 steps, a slider drag is one step) and a sun/moon light-dark switch at
+the top; Start (templates), share, delete and tile colour under More.
+Still to do: a custom theme with both looks (edit light and dark of one
+theme, shown as one split tile), pinch to resize where it makes sense.
+`testEditorPartsOpenTheirToolsAndUndoWorks`.
+
 ## Artist names open the artist (owner, 22 Dec)
 
 Songs and albums keep every artist (`ArtistRef`). The album header's names

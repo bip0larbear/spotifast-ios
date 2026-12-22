@@ -81,7 +81,8 @@ extension ThemeSpec {
                   text: look.text.hex, dim: look.dim.hex, accent: look.switchOn.hex, dark: look.scheme == .dark,
                   coverTint: look.tintsFromCover, radius: Double(look.tileRadius), font: font,
                   seekBar: look.seekBar.rawValue, layout: look.layout.rawValue,
-                  playButton: look.playButton.rawValue, glass: look.glass)
+                  playButton: look.playButton.rawValue, glass: look.glass,
+                  titleSpot: look.titleSpot.rawValue, artBlur: look.artBlur)
     }
 
     /// A short line under the name, from the parts chosen.
@@ -118,8 +119,12 @@ struct ThemeEdit: Identifiable, Hashable {
     }
 }
 
-/// Settings > Themes > New theme (or Edit): start from any theme, then swap
-/// parts and colours, with the result drawn live at the top.
+/// Settings > Themes > New theme (or Edit). Made to be looked at, like a
+/// paint program: a big live Now Playing is the canvas; touch a part of it
+/// (background, cover, title, seek bar, buttons) and its tools open below:
+/// swatches and a colour wheel, pictures of each style, a slider. Drag the
+/// title up or down to move it. Undo and redo, light or dark, and the rarely
+/// used options are under More.
 struct ThemeEditor: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -127,10 +132,15 @@ struct ThemeEditor: View {
     @State private var spec: ThemeSpec
     @State private var template: String?
     @State private var confirmDelete = false
+    @State private var tool: EditorTool
+    @State private var history: [ThemeSpec] = []
+    @State private var redo: [ThemeSpec] = []
+    @State private var showMore = false
     let isNew: Bool
 
     init(edit: ThemeEdit) {
         _spec = State(initialValue: edit.spec)
+        _tool = State(initialValue: edit.isNew ? .start : .background)
         isNew = edit.isNew
     }
 
@@ -138,90 +148,16 @@ struct ThemeEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                ThemePreview(look: look)
-                PlayerPreview(look: look)
-            }
-            .frame(height: 220)
-            .padding(.horizontal, 16).padding(.vertical, 10)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Preview of \(spec.name)")
-            .accessibilityIdentifier("themePreview")
-            Form {
-                Section("Name") {
-                    TextField("Name", text: $spec.name)
-                        .accessibilityIdentifier("themeName")
-                }
-                Section {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(Theme.everything.filter { $0.id != spec.id }) { item in
-                                templateChip(item)
-                            }
-                        }
-                        .padding(.horizontal, 16).padding(.vertical, 6)
-                    }
-                    .listRowInsets(EdgeInsets())
-                } header: {
-                    Text("Start from")
-                } footer: {
-                    Text("Takes that theme's colours and parts. Change any of them below.")
-                }
-                Section("Now Playing") {
-                    choice("Layout", part(\.layout, PlayerLayout.classic), PlayerLayout.allCases) { $0.name }
-                    choice("Seek bar", part(\.seekBar, SeekBarStyle.line), SeekBarStyle.allCases) { $0.name }
-                    choice("Play button", part(\.playButton, PlayButtonStyle.white), PlayButtonStyle.allCases) { $0.name }
-                    Toggle("Frosted glass", isOn: flag(\.glass))
-                }
-                Section {
-                    Toggle("Light theme", isOn: Binding(get: { spec.dark == false }, set: { spec.dark = !$0 }))
-                    colour("Background", \.background)
-                    colour("Tiles", \.tile)
-                    colour("Text", \.text)
-                    colour("Dim text", \.dim)
-                    colour("Accent", \.accent)
-                    Toggle("Colour Now Playing from the cover", isOn: flag(\.coverTint))
-                } header: {
-                    Text("Colours")
-                }
-                Section("Shape and type") {
-                    HStack {
-                        Text("Corners")
-                        Slider(value: Binding(get: { spec.radius ?? 6 }, set: { spec.radius = $0.rounded() }), in: 0...20)
-                    }
-                    // Chips with the clean tap, not iOS's segmented picker (which
-                    // switches when a swipe ends on it).
-                    HStack(spacing: 8) {
-                        ForEach([("Default", "default"), ("Rounded", "rounded"), ("Serif", "serif"), ("Mono", "monospaced")], id: \.1) { title, key in
-                            Chip(title: title, on: (spec.font ?? "default") == key) { spec.font = key }
-                                .accessibilityIdentifier("font-\(key)")
-                        }
-                    }
-                }
-                if !isNew {
-                    Section {
-                        // Plain text: anyone can paste it into Themes > Add a shared theme.
-                        ShareLink(item: ThemeFile.text(for: spec), subject: Text(spec.name),
-                                  preview: SharePreview("\(spec.name) – a Spotifast theme")) {
-                            Label("Share theme", systemImage: "square.and.arrow.up")
-                        }
-                        .accessibilityIdentifier("shareTheme")
-                    } footer: {
-                        Text("Shares the theme as plain text: its colours and parts, nothing else. Never your account, music or anything about you.")
-                    }
-                    Section {
-                        Button("Delete theme", role: .destructive) { confirmDelete = true }
-                            .accessibilityIdentifier("deleteTheme")
-                            // Anchored to the button, so iOS shows it there on every size.
-                            .confirmationDialog("Delete \(spec.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                                Button("Delete theme", role: .destructive) { delete() }
-                            } message: {
-                                Text("You can undo this on the Themes page.")
-                            }
-                    }
-                }
-            }
-            .scrollContentBackground(.hidden)
+            topRow
+            EditorCanvas(look: look, selected: tool, pick: { part in withAnimation(.easeOut(duration: 0.15)) { tool = part } },
+                         moveTitle: { spot in change { $0.titleSpot = spot.rawValue } })
+                .padding(.horizontal, 24).padding(.vertical, 8)
+                .layoutPriority(1)
+            toolBar
+            tray
+                .frame(height: 150)
+                .frame(maxWidth: .infinity)
+                .background(theme.tile.opacity(0.5))
         }
         .background(theme.background.ignoresSafeArea())
         .navigationTitle(isNew ? "New theme" : "Edit theme")
@@ -233,68 +169,241 @@ struct ThemeEditor: View {
                     .accessibilityIdentifier("saveTheme")
             }
         }
+        .sheet(isPresented: $showMore) { moreSheet }
     }
 
-    /// A row that opens a list of choices, on a clean tap only (iOS's own
-    /// picker opens when a swipe ends on it).
-    private func choice<T: Hashable & Identifiable>(_ title: String, _ value: Binding<T>, _ all: [T],
-                                                     name: @escaping (T) -> String) -> some View {
-        Menu {
-            Picker(title, selection: value) {
-                ForEach(all) { Text(name($0)).tag($0) }
-            }
-        } label: {
-            HStack {
-                Text(title).foregroundStyle(theme.text)
-                Spacer()
-                Text(name(value.wrappedValue)).foregroundStyle(theme.dim)
-                Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(theme.dim)
-            }
-            .contentShape(Rectangle())
+    // MARK: Top: name, undo, redo, light or dark
+
+    private var topRow: some View {
+        HStack(spacing: 10) {
+            TextField("Name", text: $spec.name)
+                .font(.headline)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("themeName")
+            icon("arrow.uturn.backward", "Undo", id: "editorUndo", enabled: !history.isEmpty) { undo() }
+            icon("arrow.uturn.forward", "Redo", id: "editorRedo", enabled: !redo.isEmpty) { redoLast() }
+            icon(spec.dark == false ? "sun.max.fill" : "moon.fill", spec.dark == false ? "Light look" : "Dark look",
+                 id: "editorLightDark", enabled: true) { change { $0.dark = !($0.dark ?? true) } }
         }
-        .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
+        .padding(.horizontal, 16).padding(.top, 8)
+    }
+
+    private func icon(_ name: String, _ label: String, id: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: name).font(.body.weight(.semibold))
+                .frame(width: 40, height: 40)
+                .background(theme.tile, in: Circle())
+                .foregroundStyle(enabled ? theme.text : theme.dim.opacity(0.5))
+        }
+        .disabled(!enabled)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+
+    // MARK: Tools
+
+    private var toolBar: some View {
+        HStack(spacing: 0) {
+            ForEach(EditorTool.allCases) { item in
+                Button {
+                    if item == .more { showMore = true } else { withAnimation(.easeOut(duration: 0.15)) { tool = item } }
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: item.icon).font(.system(size: 18, weight: .semibold))
+                        Text(item.title).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .foregroundStyle(tool == item ? look.switchOn : theme.dim)
+                }
+                .accessibilityLabel(item.title)
+                .accessibilityAddTraits(tool == item ? .isSelected : [])
+                .accessibilityIdentifier("tool-\(item.rawValue)")
+            }
+        }
+        .padding(.horizontal, 4)
+        .background(theme.background)
+    }
+
+    @ViewBuilder private var tray: some View {
+        switch tool {
+        case .start:
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(Theme.everything.filter { $0.id != spec.id }) { templateChip($0) }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+            }
+        case .background:
+            VStack(alignment: .leading, spacing: 10) {
+                SwatchRow(label: "Background", hex: binding(\.background))
+                HStack(spacing: 10) {
+                    PictureChip(on: spec.coverTint == true, label: "Colour from cover", id: "bg-cover") {
+                        Image(systemName: "photo.fill").font(.title3)
+                    } action: { change { $0.coverTint = !($0.coverTint ?? false) } }
+                    PictureChip(on: spec.artBlur == true, label: "Blurred art", id: "bg-blur") {
+                        Image(systemName: "drop.halffull").font(.title3)
+                    } action: { change { $0.artBlur = !($0.artBlur ?? false) } }
+                    PictureChip(on: spec.glass == true, label: "Glass", id: "bg-glass") {
+                        Image(systemName: "square.on.square.dashed").font(.title3)
+                    } action: { change { $0.glass = !($0.glass ?? false) } }
+                }
+            }
+            .padding(16)
+        case .cover:
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    ForEach(PlayerLayout.allCases) { layout in
+                        PictureChip(on: (spec.layout ?? "classic") == layout.rawValue, label: layout.name, id: "layout-\(layout.rawValue)") {
+                            LayoutPicture(layout: layout, accent: look.switchOn)
+                        } action: { change { $0.layout = layout.rawValue } }
+                    }
+                }
+                HStack(spacing: 10) {
+                    Image(systemName: "square").foregroundStyle(theme.dim)
+                    Slider(value: Binding(get: { spec.radius ?? 6 }, set: { new in change(merging: true) { $0.radius = new.rounded() } }), in: 0...24)
+                        .tint(look.switchOn)
+                        .accessibilityLabel("Corners")
+                        .accessibilityIdentifier("cornerSlider")
+                    Image(systemName: "app").foregroundStyle(theme.dim)
+                }
+            }
+            .padding(16)
+        case .title:
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    ForEach([("default", Font.Design.default), ("rounded", .rounded), ("serif", .serif), ("monospaced", .monospaced)], id: \.0) { key, design in
+                        PictureChip(on: (spec.font ?? "default") == key, label: key.capitalized, id: "font-\(key)") {
+                            Text("Aa").font(.system(size: 22, weight: .bold, design: design))
+                        } action: { change { $0.font = key } }
+                    }
+                    PictureChip(on: spec.titleSpot == TitleSpot.top.rawValue, label: "Title at the top", id: "title-top") {
+                        Image(systemName: "arrow.up.to.line").font(.title3)
+                    } action: { change { $0.titleSpot = $0.titleSpot == TitleSpot.top.rawValue ? TitleSpot.belowCover.rawValue : TitleSpot.top.rawValue } }
+                }
+                SwatchRow(label: "Text", hex: binding(\.text))
+            }
+            .padding(16)
+        case .seek:
+            VStack(alignment: .leading, spacing: 10) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(SeekBarStyle.allCases) { style in
+                            PictureChip(on: (spec.seekBar ?? "line") == style.rawValue, label: style.name, id: "seek-\(style.rawValue)") {
+                                SeekPreview(look: look.with { $0.seekBar = style }).frame(width: 52)
+                            } action: { change { $0.seekBar = style.rawValue } }
+                        }
+                    }
+                }
+                SwatchRow(label: "Accent", hex: binding(\.accent))
+            }
+            .padding(16)
+        case .buttons:
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    ForEach(PlayButtonStyle.allCases) { style in
+                        PictureChip(on: (spec.playButton ?? "white") == style.rawValue, label: style.name, id: "play-\(style.rawValue)") {
+                            PlayPicture(style: style, accent: look.switchOn)
+                        } action: { change { $0.playButton = style.rawValue } }
+                    }
+                }
+                SwatchRow(label: "Dim text and icons", hex: binding(\.dim))
+            }
+            .padding(16)
+        case .more:
+            EmptyView()
+        }
+    }
+
+    private var moreSheet: some View {
+        NavigationStack {
+            Form {
+                Section("Tiles and rows") {
+                    ColorPicker("Tile colour", selection: Binding(get: { ThemeSpec.color(spec.tile) ?? .gray },
+                                                                  set: { c in change(merging: true) { $0.tile = c.hex } }), supportsOpacity: false)
+                }
+                if !isNew {
+                    Section {
+                        ShareLink(item: ThemeFile.text(for: spec), subject: Text(spec.name),
+                                  preview: SharePreview("\(spec.name) – a Spotifast theme")) {
+                            Label("Share theme", systemImage: "square.and.arrow.up")
+                        }
+                        .accessibilityIdentifier("shareTheme")
+                    } footer: {
+                        Text("Only colours and parts. Never your account, music or anything about you.")
+                    }
+                    Section {
+                        Button("Delete theme", role: .destructive) { confirmDelete = true }
+                            .accessibilityIdentifier("deleteTheme")
+                            .confirmationDialog("Delete \(spec.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                                Button("Delete theme", role: .destructive) { showMore = false; delete() }
+                            } message: {
+                                Text("You can undo this on the Themes page.")
+                            }
+                    }
+                }
+            }
+            .navigationTitle("More")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { showMore = false } } }
+        }
+        .presentationDetents([.medium, .large])
+        .cleanTaps()
     }
 
     private func templateChip(_ item: Theme) -> some View {
         let chosen = template == item.id
         return Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
-                spec = ThemeSpec(from: item, id: spec.id, name: spec.name)
-                template = item.id
+            change {
+                $0 = ThemeSpec(from: item, id: $0.id, name: $0.name)
             }
+            template = item.id
         } label: {
-            HStack(spacing: 6) {
-                ZStack {
-                    Circle().fill(item.background)
-                    Circle().fill(item.switchOn).padding(5)
-                }
-                .frame(width: 20, height: 20)
-                .overlay(Circle().strokeBorder(theme.dim.opacity(0.4), lineWidth: 1))
-                Text(item.name).font(.subheadline).lineLimit(1).fixedSize()
+            VStack(spacing: 6) {
+                ThemePreview(look: item)
+                    .frame(width: 64, height: 96)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(chosen ? look.switchOn : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1))
+                Text(item.name).font(.caption2.weight(.semibold)).lineLimit(1).frame(width: 72)
+                    .foregroundStyle(theme.text)
             }
-            .padding(.horizontal, 10).padding(.vertical, 7)
-            .foregroundStyle(chosen ? theme.background : theme.text)
-            .background(chosen ? theme.text : theme.tile, in: Capsule())
         }
+        .accessibilityLabel(item.name)
         .accessibilityIdentifier("template-\(item.id)")
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
-    private func colour(_ title: String, _ key: WritableKeyPath<ThemeSpec, String>) -> some View {
-        ColorPicker(title, selection: Binding(
-            get: { ThemeSpec.color(spec[keyPath: key]) ?? .gray },
-            set: { spec[keyPath: key] = $0.hex }
-        ), supportsOpacity: false)
+    // MARK: Changes, undo and redo
+
+    /// Changes the theme, remembering the step for Undo. `merging` folds a
+    /// slider's many small steps into one.
+    private func change(merging: Bool = false, _ edit: (inout ThemeSpec) -> Void) {
+        var next = spec
+        edit(&next)
+        guard next != spec else { return }
+        if !(merging && lastWasMerge) { history.append(spec) }
+        if history.count > 60 { history.removeFirst() }
+        lastWasMerge = merging
+        redo.removeAll()
+        withAnimation(.easeInOut(duration: 0.2)) { spec = next }
+    }
+    @State private var lastWasMerge = false
+
+    private func undo() {
+        guard let last = history.popLast() else { return }
+        redo.append(spec)
+        lastWasMerge = false
+        withAnimation(.easeInOut(duration: 0.2)) { spec = last }
     }
 
-    private func part<P: RawRepresentable & Hashable>(_ key: WritableKeyPath<ThemeSpec, String?>, _ fallback: P) -> Binding<P>
-    where P.RawValue == String {
-        Binding(get: { P(rawValue: spec[keyPath: key] ?? "") ?? fallback },
-                set: { spec[keyPath: key] = $0.rawValue })
+    private func redoLast() {
+        guard let next = redo.popLast() else { return }
+        history.append(spec)
+        withAnimation(.easeInOut(duration: 0.2)) { spec = next }
     }
 
-    private func flag(_ key: WritableKeyPath<ThemeSpec, Bool?>) -> Binding<Bool> {
-        Binding(get: { spec[keyPath: key] ?? false }, set: { spec[keyPath: key] = $0 })
+    private func binding(_ key: WritableKeyPath<ThemeSpec, String>) -> Binding<String> {
+        Binding(get: { spec[keyPath: key] }, set: { new in change { $0[keyPath: key] = new } })
     }
 
     private func save() {
@@ -309,6 +418,273 @@ struct ThemeEditor: View {
         CustomThemes.shared.remove(spec.id)
         if themeId == spec.id { themeId = Theme.midnight.id }
         dismiss()
+    }
+}
+
+/// The editor's tools, one per part of the canvas.
+enum EditorTool: String, CaseIterable, Identifiable {
+    case start, background, cover, title, seek, buttons, more
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .start: "Start"
+        case .background: "Back"
+        case .cover: "Cover"
+        case .title: "Text"
+        case .seek: "Seek"
+        case .buttons: "Buttons"
+        case .more: "More"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .start: "wand.and.stars"
+        case .background: "paintbrush.fill"
+        case .cover: "photo"
+        case .title: "textformat"
+        case .seek: "waveform"
+        case .buttons: "play.circle"
+        case .more: "ellipsis.circle"
+        }
+    }
+}
+
+/// The big live Now Playing the editor draws on. Each part can be touched
+/// to pick its tools; the picked part is outlined. The title can be dragged
+/// to the top or back under the cover.
+struct EditorCanvas: View {
+    let look: Theme
+    let selected: EditorTool
+    let pick: (EditorTool) -> Void
+    let moveTitle: (TitleSpot) -> Void
+    @State private var titleDrag: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            let side = min(w * 0.78, h * 0.5)
+            ZStack {
+                background(w: w, h: h)
+                    .onTapGesture { pick(.background) }
+                VStack(spacing: h * 0.025) {
+                    if look.titleSpot == .top { titleBlock(h: h) }
+                    cover(side: side)
+                    if look.titleSpot != .top { titleBlock(h: h) }
+                    seek
+                    buttons
+                }
+                .padding(.horizontal, w * 0.08)
+                .padding(.vertical, h * 0.04)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(selected == .background ? look.switchOn : .white.opacity(0.15), style: outline(selected == .background)))
+            .environment(\.colorScheme, look.scheme)
+        }
+        .aspectRatio(9 / 16, contentMode: .fit)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("themePreview")
+    }
+
+    private func outline(_ on: Bool) -> StrokeStyle {
+        StrokeStyle(lineWidth: on ? 3 : 1, dash: on ? [8, 5] : [])
+    }
+
+    @ViewBuilder private func background(w: CGFloat, h: CGFloat) -> some View {
+        let art = LinearGradient(colors: [look.switchOn.opacity(0.9), look.tile, look.background], startPoint: .topLeading, endPoint: .bottomTrailing)
+        if look.layout == .fullArt || look.artBlur {
+            ZStack { look.background; art.blur(radius: look.artBlur ? 20 : 0).opacity(0.85) }
+        } else if look.tintsFromCover {
+            LinearGradient(colors: [look.switchOn.opacity(0.55), look.background], startPoint: .top, endPoint: .bottom)
+        } else {
+            look.background
+        }
+    }
+
+    private func cover(side: CGFloat) -> some View {
+        let art = LinearGradient(colors: [look.switchOn.opacity(0.9), look.tile, look.background], startPoint: .topLeading, endPoint: .bottomTrailing)
+        return Group {
+            if look.layout == .disc {
+                Circle().fill(art).overlay(Circle().fill(look.background).frame(width: side * 0.14))
+            } else {
+                RoundedRectangle(cornerRadius: look.coverRadius * side / 300, style: .continuous).fill(art)
+            }
+        }
+        .frame(width: side, height: side)
+        .overlay(selection(.cover, radius: look.layout == .disc ? side / 2 : look.coverRadius * side / 300 + 4))
+        .contentShape(Rectangle())
+        .onTapGesture { pick(.cover) }
+        .accessibilityElement()
+        .accessibilityLabel("Cover")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("canvas-cover")
+    }
+
+    private func titleBlock(h: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Song title").font(.system(size: 20, weight: .bold, design: look.fontDesign)).foregroundStyle(look.text)
+            Text("Artist").font(.system(size: 15, design: look.fontDesign)).foregroundStyle(look.dim)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(6)
+        .overlay(selection(.title, radius: 8))
+        .offset(y: titleDrag)
+        .contentShape(Rectangle())
+        .onTapGesture { pick(.title) }
+        .gesture(DragGesture(minimumDistance: 8)
+            .onChanged { titleDrag = $0.translation.height; pick(.title) }
+            .onEnded { g in
+                // Drag far enough up or down to move the title there.
+                if g.translation.height < -h * 0.2 { moveTitle(.top) }
+                else if g.translation.height > h * 0.2 { moveTitle(.belowCover) }
+                withAnimation(.spring(duration: 0.3)) { titleDrag = 0 }
+            })
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Drag up or down to move it")
+        .accessibilityIdentifier("canvas-title")
+    }
+
+    private var seek: some View {
+        SeekPreview(look: look)
+            .frame(height: look.seekBar == .mirror ? 30 : 16)
+            .padding(4)
+            .overlay(selection(.seek, radius: 6))
+            .contentShape(Rectangle())
+            .onTapGesture { pick(.seek) }
+            .accessibilityElement()
+            .accessibilityLabel("Seek bar")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("canvas-seek")
+    }
+
+    private var buttons: some View {
+        HStack {
+            Image(systemName: "backward.fill")
+            Spacer()
+            PlayPicture(style: look.playButton, accent: look.switchOn).scaleEffect(1.3)
+            Spacer()
+            Image(systemName: "forward.fill")
+        }
+        .font(.title3)
+        .foregroundStyle(look.text)
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .overlay(selection(.buttons, radius: 10))
+        .contentShape(Rectangle())
+        .onTapGesture { pick(.buttons) }
+        .accessibilityElement()
+        .accessibilityLabel("Buttons")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("canvas-buttons")
+    }
+
+    private func selection(_ part: EditorTool, radius: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .strokeBorder(look.switchOn, style: StrokeStyle(lineWidth: 2.5, dash: [7, 4]))
+            .padding(-4)
+            .opacity(selected == part ? 1 : 0)
+    }
+}
+
+/// A row of colour swatches, then the colour wheel for any other colour.
+struct SwatchRow: View {
+    @Environment(\.theme) private var theme
+    let label: String
+    @Binding var hex: String
+
+    static let swatches = ["#000000", "#121212", "#1E1E2A", "#FFFFFF", "#F2F2F2", "#1DB954", "#FF5500",
+                           "#E91429", "#FF2D55", "#8B7CFF", "#0A84FF", "#FFD60A", "#30D158", "#8E8E93"]
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ColorPicker(label, selection: Binding(get: { ThemeSpec.color(hex) ?? .gray }, set: { hex = $0.hex }), supportsOpacity: false)
+                    .labelsHidden()
+                    .frame(width: 34, height: 34)
+                    .accessibilityIdentifier("wheel-\(label)")
+                ForEach(Self.swatches, id: \.self) { swatch in
+                    let on = swatch.caseInsensitiveCompare(hex) == .orderedSame
+                    Button { hex = swatch } label: {
+                        Circle().fill(ThemeSpec.color(swatch) ?? .gray)
+                            .frame(width: 30, height: 30)
+                            .overlay(Circle().strokeBorder(theme.dim.opacity(0.4), lineWidth: 1))
+                            .overlay(Circle().strokeBorder(theme.text, lineWidth: on ? 3 : 0).padding(-4))
+                            .padding(2)
+                    }
+                    .accessibilityLabel("\(label) \(swatch)")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, 4)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// A choice shown as a picture, with a short label under it.
+struct PictureChip<Picture: View>: View {
+    @Environment(\.theme) private var theme
+    let on: Bool
+    let label: String
+    let id: String
+    @ViewBuilder let picture: () -> Picture
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                picture()
+                    .frame(width: 56, height: 44)
+                    .background(theme.tile, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(on ? theme.text : .clear, lineWidth: 2.5))
+                Text(label).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(width: 60)
+            }
+            .foregroundStyle(theme.text)
+        }
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier(id)
+    }
+}
+
+/// A tiny drawing of a Now Playing layout.
+struct LayoutPicture: View {
+    let layout: PlayerLayout
+    let accent: Color
+    var body: some View {
+        ZStack {
+            switch layout {
+            case .classic:
+                VStack(spacing: 3) { RoundedRectangle(cornerRadius: 2).fill(accent).frame(width: 22, height: 22); Capsule().frame(width: 22, height: 3) }
+            case .fullArt:
+                RoundedRectangle(cornerRadius: 4).fill(accent.opacity(0.8)).frame(width: 30, height: 36)
+                    .overlay(alignment: .bottom) { Capsule().fill(.white).frame(width: 20, height: 3).padding(.bottom, 5) }
+            case .disc:
+                Circle().fill(accent).frame(width: 26, height: 26).overlay(Circle().fill(.black).frame(width: 5))
+            }
+        }
+    }
+}
+
+/// A tiny drawing of a play button style.
+struct PlayPicture: View {
+    let style: PlayButtonStyle
+    let accent: Color
+    var body: some View {
+        switch style {
+        case .white:
+            Image(systemName: "play.fill").font(.system(size: 12)).foregroundStyle(.black)
+                .frame(width: 28, height: 28).background(.white, in: Circle())
+        case .bigRound:
+            Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(.white)
+                .frame(width: 32, height: 32).background(accent, in: Circle())
+        case .bare:
+            Image(systemName: "play.fill").font(.system(size: 20))
+        }
     }
 }
 

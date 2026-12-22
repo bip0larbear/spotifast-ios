@@ -259,6 +259,30 @@ final class TouchTests: XCTestCase {
         }
     }
 
+    /// The theme editor is visual: touch a part of the big preview to get
+    /// its tools, pick a style from pictures, and Undo puts it back.
+    func testEditorPartsOpenTheirToolsAndUndoWorks() {
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].tap()
+        let seekPart = app.descendants(matching: .any)["canvas-seek"]
+        XCTAssertTrue(seekPart.waitForExistence(timeout: 5), "the preview's seek bar can't be touched")
+        seekPart.tap()
+        XCTAssertTrue(app.buttons["tool-seek"].isSelected, "touching the seek bar didn't open its tools")
+        let wave = app.buttons["seek-wave"]
+        XCTAssertTrue(wave.waitForExistence(timeout: 3), "no pictures of seek bar styles")
+        let wasOn = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'seek-' AND selected == true")).firstMatch.identifier
+        wave.tap()
+        XCTAssertTrue(wave.isSelected, "picking a style didn't take")
+        app.buttons["editorUndo"].tap()
+        XCTAssertFalse(wave.isSelected, "Undo didn't put the style back")
+        if !wasOn.isEmpty { XCTAssertTrue(app.buttons[wasOn].isSelected, "Undo didn't restore \(wasOn)") }
+        app.descendants(matching: .any)["canvas-cover"].tap()
+        XCTAssertTrue(app.buttons["tool-cover"].isSelected, "touching the cover didn't open its tools")
+        XCTAssertTrue(app.sliders["cornerSlider"].exists, "no corner slider for the cover")
+    }
+
     func testQueueClosesByButtonAndByPull() {
         openNowPlaying()
         app.buttons["queueButton"].tap()
@@ -361,8 +385,11 @@ final class TouchTests: XCTestCase {
         let edit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'edit-custom-'")).firstMatch
         XCTAssertTrue(edit.exists)
         edit.tap()
+        // Rarely used things (share, delete) are under More.
+        XCTAssertTrue(app.buttons["tool-more"].waitForExistence(timeout: 5))
+        app.buttons["tool-more"].tap()
         let delete = app.buttons["deleteTheme"]
-        for _ in 0..<6 where !delete.isHittable { app.swipeUp() }
+        XCTAssertTrue(delete.waitForExistence(timeout: 3), "no Delete under More")
         delete.tap()
         let confirm = app.buttons.matching(identifier: "Delete theme").allElementsBoundByIndex.last { $0.isHittable }
         XCTAssertNotNil(confirm, "no confirm button")
