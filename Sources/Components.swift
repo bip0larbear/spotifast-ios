@@ -716,3 +716,57 @@ extension Color {
         return l < 0.07 ? .white : .black
     }
 }
+
+
+/// Three lines on the right of a row that can be moved, as Spotify and
+/// SoundCloud show them, so nobody has to guess the row can be dragged.
+/// Hidden in Edit mode, where the system shows its own.
+struct DragHandle: View {
+    @Environment(\.editMode) private var editMode
+    var color: Color = .secondary
+    var body: some View {
+        if editMode?.wrappedValue.isEditing != true {
+            Image(systemName: "line.3.horizontal")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(color)
+                .frame(width: 28, height: 28)
+                .accessibilityLabel("Touch and hold to move")
+                .accessibilityIdentifier("dragHandle")
+        }
+    }
+}
+
+/// A one-time tip for a gesture, shown above a list until it's dismissed.
+/// `key` is remembered, so each tip shows only once.
+struct GestureHint: View {
+    let key: String
+    let text: String
+    @AppStorage private var seen: Bool
+    @Environment(\.theme) private var theme
+
+    init(key: String, text: String) {
+        self.key = key
+        self.text = text
+        _seen = AppStorage(wrappedValue: false, "hint-" + key)
+    }
+
+    var body: some View {
+        if !seen {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "hand.draw").foregroundStyle(theme.link)
+                Text(text).font(.footnote).foregroundStyle(theme.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Button { withAnimation { seen = true } } label: {
+                    Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(theme.dim).hitTarget()
+                }
+                .accessibilityLabel("Got it")
+                .accessibilityIdentifier("hintDismiss-" + key)
+            }
+            .padding(12)
+            .background(theme.tile, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("hint-" + key)
+        }
+    }
+}

@@ -500,6 +500,15 @@ looping video behind or in place of the cover, tap the cover to switch
 video / art (remembered), Settings: Canvas on/off and Wi-Fi only, pauses
 with the music, follows playback speed, themes decide where it shows.
 
+## No hidden gestures (owner, 22 Dec)
+
+A new user must see that something can be dragged, swiped or held. Rows that
+move show `DragHandle` (three lines, as Spotify and SoundCloud do) and the
+list shows a one-time `GestureHint`: done for the queue and speed presets
+(`testQueueShowsDragHandlesAndATipOnce`). Still to check: long-press menus
+on song rows (a visible "…" on each row), the theme tiles (have "…"), the
+equalizer, swipe-to-skip on the mini player, and the lyrics' tap-to-seek.
+
 ## Own items: delete, rename, copy (owner, 22 Dec)
 
 Every item the owner makes can be deleted, renamed and copied wherever it

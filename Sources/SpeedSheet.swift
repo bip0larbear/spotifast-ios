@@ -48,6 +48,10 @@ struct SpeedSheet: View {
                     .listRowBackground(Color.clear)
                 }
                 Section {
+                    if model.presets.count > 1 {
+                        GestureHint(key: "presets", text: "Touch and hold ≡ to reorder your presets. Swipe left on one to delete it.")
+                            .listRowBackground(Color.clear)
+                    }
                     ForEach(model.presets) { preset in
                         Button { model.apply(preset) } label: {
                             HStack {
@@ -56,6 +60,7 @@ struct SpeedSheet: View {
                                 Text(String(format: "%.2f", preset.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×").foregroundStyle(theme.dim)
                                 Image(systemName: "checkmark").foregroundStyle(theme.link)
                                     .opacity(isOn(preset) ? 1 : 0)
+                                if model.presets.count > 1 { DragHandle(color: theme.dim) }
                             }
                         }
                         .foregroundStyle(theme.text)

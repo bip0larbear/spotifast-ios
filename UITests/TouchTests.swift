@@ -207,6 +207,24 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(gone(app.buttons["closeNowPlaying"]))
     }
 
+    /// No hidden gestures: every song that can be moved in the queue shows
+    /// a drag handle, and a one-time tip says how to move and remove.
+    func testQueueShowsDragHandlesAndATipOnce() {
+        openNowPlaying()
+        app.buttons["queueButton"].tap()
+        let tip = app.descendants(matching: .any)["hint-queue"]
+        XCTAssertTrue(tip.waitForExistence(timeout: 5), "no tip on how to move songs in the queue")
+        let handles = app.images.matching(identifier: "dragHandle")
+        XCTAssertGreaterThan(handles.count, 1, "queue rows have no drag handle")
+        app.buttons["hintDismiss-queue"].tap()
+        XCTAssertTrue(tip.waitForNonExistence(timeout: 3), "the tip didn't go away")
+        app.buttons["Close"].firstMatch.tap()
+        sleep(1)
+        app.buttons["queueButton"].tap()
+        XCTAssertTrue(app.images.matching(identifier: "dragHandle").firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(tip.exists, "the tip came back after it was dismissed")
+    }
+
     func testQueueClosesByButtonAndByPull() {
         openNowPlaying()
         app.buttons["queueButton"].tap()

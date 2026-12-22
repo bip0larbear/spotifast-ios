@@ -14,9 +14,14 @@ struct QueueView: View {
                     Text("Nothing is queued. Play a playlist or an album and its songs show here.")
                         .foregroundStyle(theme.dim).listRowBackground(Color.clear)
                 } else {
+                    if model.queue.count > model.index + 1 {
+                        GestureHint(key: "queue", text: "Touch and hold ≡ to move a song. Swipe left on a song to remove it.")
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
                     if model.queue.indices.contains(model.index) {
                         Section {
-                            row(model.queue[model.index], at: model.index)
+                            row(model.queue[model.index], at: model.index, movable: false)
                         } header: { header("Now playing") }
                     }
                     let yours = model.index + 1
@@ -82,9 +87,12 @@ struct QueueView: View {
             .listRowInsets(EdgeInsets())
     }
 
-    private func row(_ track: Track, at offset: Int) -> some View {
-        Button { model.jump(to: offset) } label: { TrackRow(track: track, swipes: false) }
-            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-            .listRowBackground(theme.background)
+    private func row(_ track: Track, at offset: Int, movable: Bool = true) -> some View {
+        HStack(spacing: 4) {
+            Button { model.jump(to: offset) } label: { TrackRow(track: track, swipes: false) }
+                .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+            if movable { DragHandle(color: theme.dim) }
+        }
+        .listRowBackground(theme.background)
     }
 }
