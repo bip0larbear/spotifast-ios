@@ -225,16 +225,40 @@ extension SpotifyAPI {
     func relike(_ uri: String, addedAt: String?) async throws {
         guard let addedAt else { return try await setLiked(uri, true) }
         try await send("PUT", "/me/tracks", body: ["timestamped_ids": [["id": spotifyId(uri), "added_at": addedAt]]])
+        LikedCache.shared.set(uri, true)
     }
 
     func setLiked(_ uri: String, _ liked: Bool) async throws {
-        if Demo.on { Demo.store(uri, in: "liked", liked); return }
+        if Demo.on { Demo.store(uri, in: "liked", liked); LikedCache.shared.set(uri, liked); return }
         let method = liked ? "PUT" : "DELETE"
         do {
             try await send(method, "/me/library?uris=\(encoded(uri))")
         } catch {
             try await send(method, "/me/tracks?ids=\(spotifyId(uri))")
         }
+        LikedCache.shared.set(uri, liked)
+    }
+
+    /// Which of up to 40 songs are in Liked Songs, in one request.
+    func likedMany(_ uris: [String]) async throws -> [String: Bool] {
+        if Demo.on {
+            // With -demoLiked, songs numbered 3, 13, 23… start saved, for tests.
+            let seeded = ProcessInfo.processInfo.arguments.contains("-demoLiked")
+            return Dictionary(uniqueKeysWithValues: uris.map { uri in
+                (uri, Demo.saved["liked", default: []].contains(uri) || (seeded && uri.hasSuffix("3")))
+            })
+        }
+        let joined = uris.map(encoded).joined(separator: ",")
+        var list: [Bool]?
+        if let data = try? await send("GET", "/me/library/contains?uris=\(joined)") {
+            list = (try? JSONSerialization.jsonObject(with: data)) as? [Bool]
+        }
+        if list?.count != uris.count {
+            let data = try await send("GET", "/me/tracks/contains?ids=\(uris.map(spotifyId).joined(separator: ","))")
+            list = (try? JSONSerialization.jsonObject(with: data)) as? [Bool]
+        }
+        guard let list, list.count == uris.count else { return [:] }
+        return Dictionary(uniqueKeysWithValues: zip(uris, list).map { ($0, $1) })
     }
 
     func removeFromPlaylist(_ playlistId: String, uri: String) async throws {

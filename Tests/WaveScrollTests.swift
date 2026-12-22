@@ -63,3 +63,13 @@ final class PlainErrorTests: XCTestCase {
         XCTAssertFalse(AppModel.plain(EngineError.Failed("connect to 192.168.1.20:5000 refused")).contains("192.168"))
     }
 }
+
+final class LikedBatchTests: XCTestCase {
+    func testLongListsAreCheckedFortyAtATimeWithoutRepeats() {
+        let uris = (1...95).map { "spotify:track:t\($0)" } + ["spotify:track:t1"]
+        let chunks = LikedCache.chunks(uris)
+        XCTAssertEqual(chunks.count, 3)
+        XCTAssertTrue(chunks.allSatisfy { $0.count <= 40 })
+        XCTAssertEqual(chunks.flatMap { $0 }.count, 95, "a song was asked about twice")
+    }
+}

@@ -458,6 +458,7 @@ struct TrackRow: View {
             }
             Spacer(minLength: 0)
             if model.loading, model.currentUri == track.uri { ProgressView().tint(theme.switchOn) }
+            if auth.connected { SavedMark(track: track) }
             // The same menu as press-and-hold, where you can see it.
             Menu { menu } label: {
                 Image(systemName: "ellipsis")

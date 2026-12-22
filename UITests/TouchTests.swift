@@ -244,6 +244,26 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 3), "no way back to the album")
     }
 
+    /// Saved songs show a tick (or heart) on their row, on every page, and
+    /// tapping it opens Save in, as Spotify.
+    func testSavedSongsShowATickThatOpensSaveIn() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoLiked"]
+        app.launch()
+        let mark = app.buttons["savedMark"].firstMatch
+        // Home or library lists, then an album page.
+        openNowPlaying()
+        app.buttons["moreButton"].tap()
+        let album = app.buttons["action-goToAlbum"]
+        XCTAssertTrue(album.waitForExistence(timeout: 3), "no Go to album")
+        album.tap()
+        for _ in 0..<4 where !mark.exists { app.swipeUp() }
+        XCTAssertTrue(mark.waitForExistence(timeout: 8), "no saved tick on the album page's saved songs")
+        mark.tap()
+        XCTAssertTrue(app.buttons["saveIn-liked"].waitForExistence(timeout: 5), "the tick didn't open Save in")
+        XCTAssertTrue(app.buttons["saveIn-liked"].isSelected, "Liked Songs isn't ticked in Save in")
+    }
+
     /// Themes with a light and a dark look show once, as one tile, and the
     /// Appearance switch is there.
     func testEachThemeShowsOnceWithBothLooks() {
