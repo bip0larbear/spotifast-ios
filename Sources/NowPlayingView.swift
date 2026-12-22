@@ -71,6 +71,13 @@ struct NowPlayingView: View {
         .background {
             if theme.artBlur && theme.layout != .fullArt {
                 BlurredArtBackground(url: model.coverUrl, floor: floor).ignoresSafeArea()
+            } else if theme.layout == .fullArt && theme.chrome == .uploadPage {
+                // The art in a rounded card, a little in from the edges.
+                FullArtBackground(url: model.coverUrl, floor: floor)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding(6)
+                    .offset(x: drag / 3)
+                    .background(floor.ignoresSafeArea())
             } else if theme.layout == .fullArt {
                 FullArtBackground(url: model.coverUrl, floor: floor)
                     .offset(x: drag / 3)
@@ -143,7 +150,33 @@ struct NowPlayingView: View {
         .fullScreenCover(isPresented: $showLyrics) { LyricsView().cleanTaps() }
     }
 
-    private var topBar: some View {
+    @ViewBuilder private var topBar: some View {
+        if theme.chrome == .uploadPage {
+            // Just a round close button at the top right; the title sits
+            // under it, over the art.
+            HStack {
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.down").font(.body.weight(.bold))
+                        .frame(width: 36, height: 36)
+                        .background(Color.black.opacity(0.55), in: Circle())
+                        .hitTarget()
+                }
+                .accessibilityLabel("Close").accessibilityIdentifier("closeNowPlaying")
+            }
+            .overlay(alignment: .topTrailing) {
+                // Where the sound goes, under the close button.
+                RoutePicker().frame(width: 36, height: 36)
+                    .background(Color.black.opacity(0.55), in: Circle())
+                    .offset(y: 46)
+            }
+            .padding(.horizontal, 14).padding(.top, 8)
+        } else {
+            standardTopBar
+        }
+    }
+
+    private var standardTopBar: some View {
         HStack {
             Button { dismiss() } label: { Image(systemName: "chevron.down").font(.title3.weight(.semibold)).frame(width: 44, height: 44) }
                 .accessibilityLabel("Close").accessibilityIdentifier("closeNowPlaying")
@@ -179,6 +212,15 @@ struct NowPlayingView: View {
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
             }
             Spacer(minLength: 8)
+            if theme.chrome == .standard { likeButton }
+        }
+        .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : 18)
+        // Room for the device button under the round close button.
+        .padding(.trailing, theme.chrome == .uploadPage ? 44 : 0)
+        .task(id: model.uri) { await loadLike() }
+    }
+
+    private var likeButton: some View {
             Button { Task { await toggleLike() } } label: {
                 Image(systemName: liked == true ? "heart.fill" : "heart")
                     .font(.title2)
@@ -188,9 +230,6 @@ struct NowPlayingView: View {
             }
             .accessibilityLabel(liked == true ? "Remove from Liked Songs" : "Add to Liked Songs")
             .accessibilityIdentifier("likeButton")
-        }
-        .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : 18)
-        .task(id: model.uri) { await loadLike() }
     }
 
     private var currentTrack: Track? {
@@ -442,7 +481,7 @@ struct NowPlayingView: View {
             }
             .accessibilityIdentifier("speedButton")
             // Like Spotify: the device the sound is going to, in green.
-            if let device = model.outputDevice {
+            if theme.chrome == .standard, let device = model.outputDevice {
                 Label(device.name, systemImage: device.icon)
                     .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn)
                     .lineLimit(1).truncationMode(.tail)
@@ -452,13 +491,18 @@ struct NowPlayingView: View {
             }
             Spacer(minLength: 8)
             // Where the sound goes: AirPlay, Bluetooth, the phone.
-            RoutePicker().frame(width: 44, height: 44).padding(.trailing, 6)
+            if theme.chrome == .standard { RoutePicker().frame(width: 44, height: 44).padding(.trailing, 6) }
             if let track = currentTrack, let id = track.uri.split(separator: ":").last, let url = URL(string: "https://open.spotify.com/track/" + id) {
                 ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.title3).hitTarget() }
                     .padding(.trailing, 6)
             }
             Button { showQueue = true } label: { Image(systemName: "list.bullet").font(.title3).hitTarget() }
                 .accessibilityLabel("Queue").accessibilityIdentifier("queueButton")
+            if theme.chrome == .uploadPage {
+                // Upload-page themes: like and "…" join share and queue here.
+                likeButton.padding(.leading, 6)
+                moreMenu
+            }
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         .padding(.horizontal, 24).padding(.top, 18)

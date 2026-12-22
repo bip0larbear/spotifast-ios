@@ -354,9 +354,22 @@ before calling a UI change done.
    Share side by side at the top; still to copy: the mini player as its own
    floating glass capsule above glass tab "blobs" that shrinks into the tab
    bar while scrolling, and swiping the mini player to skip (already in the
-   app). Ember: current SoundCloud iPhone player couldn't be confirmed from
-   the web; ask the owner for screenshots of its Now Playing, "…" menu and
-   queue before rebuilding it further. Studio is meant to be 2000s desktop
+   app). Ember: rebuilt from the owner's 11 screenshots of current SoundCloud
+   (22 Dec; leave out ads and upsells). Done: art in a rounded card, title
+   and artist on black strips at the top left, round close at the top right
+   with the device button under it, like / share / queue / "…" in the bottom
+   row, in-app "…" sheet (`Theme.chrome = .uploadPage`). Still to do: the
+   "…" sheet header blurred in the cover's colour with a row of round share
+   buttons, and rows Like, Play next, Play last, Add to playlist, Start
+   station, Go to profile, View album; the mini player as a floating dark
+   capsule with a round pause ringed by orange progress, bold title, grey
+   artist in capitals, heart; the queue as "Next Up" (centred title, shuffle
+   and repeat at the right, "Currently playing", "Playing next" with a red
+   minus and drag handles); Library as a plain list with chevrons; playlist
+   and artist pages with a centred cover, "Playlist · N tracks · length",
+   heart, "…", shuffle and a big play; track rows with artist in capitals
+   and length; Search with All / Tracks / Profiles / Playlists / Albums
+   tabs and genre tiles; Home as carousels of big square covers. Studio is meant to be 2000s desktop
    iTunes; Spotifast, Photocopy, Red and black and Disc are original looks.
    Next, theme by theme: Studio
    (a desktop library: title, artist and time in a centred top display, the
