@@ -13,7 +13,6 @@ struct DevicesSheet: View {
     @State private var remote: RemotePlayback?
     @State private var loading = true
     @State private var problem: String?
-    @State private var confirm: SpotifyDevice?
     @State private var working = false
 
     var body: some View {
@@ -75,7 +74,7 @@ struct DevicesSheet: View {
                             .font(.footnote).foregroundStyle(theme.dim)
                     } else {
                         ForEach(devices) { device in
-                            Button { confirm = device } label: {
+                            Button { Task { await handOver(to: device) } } label: {
                                 HStack(spacing: 14) {
                                     Image(systemName: device.icon).font(.title3).foregroundStyle(theme.text).frame(width: 30)
                                     Text(device.name).font(.body).foregroundStyle(theme.text)
@@ -92,13 +91,6 @@ struct DevicesSheet: View {
             .navigationTitle("Play on")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { dismiss() } } }
-            .confirmationDialog(confirm.map { "Play on \($0.name)?" } ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
-                                titleVisibility: .visible, presenting: confirm) { device in
-                Button("Play on \(device.name)") { Task { await handOver(to: device) } }
-                Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text("The song carries on there from this spot. Speed, reverb and EQ only work while Spotifast plays.")
-            }
         }
         .task(id: auth.canUseDevices) { await load() }
     }

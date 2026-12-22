@@ -245,8 +245,8 @@ final class TouchTests: XCTestCase {
     }
 
     /// The output button opens one list: this iPhone's outputs, then your
-    /// Spotify devices; picking one asks first (speed and reverb stay here),
-    /// then hands the song over and pauses here.
+    /// Spotify devices; picking one hands the song over at once (no extra
+    /// tap) and pauses here.
     func testOutputButtonListsPhoneAndSpotifyDevices() {
         openNowPlaying()
         let button = app.buttons["outputPicker"]
@@ -256,11 +256,22 @@ final class TouchTests: XCTestCase {
         let pc = app.buttons["device-demopc"]
         XCTAssertTrue(pc.waitForExistence(timeout: 5), "Spotify devices aren't listed")
         pc.tap()
-        let go = app.buttons["Play on Demo PC"]
-        XCTAssertTrue(go.waitForExistence(timeout: 3), "no warning before handing the song over")
-        go.tap()
+        XCTAssertFalse(app.buttons["Play on Demo PC"].waitForExistence(timeout: 1), "picking a device asked first; it should just switch")
         XCTAssertTrue(app.text("Playing on Demo PC").firstMatch.waitForExistence(timeout: 5), "no word that it moved")
         XCTAssertTrue(app.buttons["Play"].firstMatch.waitForExistence(timeout: 5), "Spotifast kept playing after handing over")
+    }
+
+    /// Another device playing shows live in Spotifast, with play/pause
+    /// there and a way to carry on here.
+    func testAnotherDevicesPlaybackShowsLive() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoElsewhere"]
+        app.launch()
+        let bar = app.descendants(matching: .any)["elsewhereBar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 10), "what the PC plays isn't shown")
+        XCTAssertTrue(app.buttons["elsewherePlayPause"].exists, "no play/pause for the PC")
+        XCTAssertTrue(app.buttons["elsewhereHere"].exists, "no way to carry on here")
+        XCTAssertTrue(app.descendants(matching: .any)["Playing on Demo PC"].exists, "the device isn't named")
     }
 
     /// Signed out away from the computer: Home offers a sign-in on the

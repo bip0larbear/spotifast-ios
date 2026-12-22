@@ -560,6 +560,20 @@ extension SpotifyAPI {
     }
 
     /// Pauses another device after taking its song over.
+    /// One song's details, for showing what another device plays.
+    func track(uri: String) async -> Track? {
+        if Demo.on { return Demo.tracks("Elsewhere", count: 1).first }
+        guard let id = uri.split(separator: ":").last, uri.hasPrefix("spotify:track:"),
+              let t = try? await get("/tracks/\(id)") else { return nil }
+        return Json.track(t)
+    }
+
+    /// Pauses or plays whatever device is playing now.
+    func setPlayingElsewhere(_ on: Bool) async {
+        if Demo.on { return }
+        _ = try? await send("PUT", on ? "/me/player/play" : "/me/player/pause")
+    }
+
     func pauseThere(_ device: SpotifyDevice) async {
         if Demo.on { return }
         _ = try? await send("PUT", "/me/player/pause?device_id=\(device.id)")

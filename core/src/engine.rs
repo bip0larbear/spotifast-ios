@@ -59,6 +59,20 @@ pub enum EngineEvent {
     /// Spotify Connect: the song was taken to another device, or paused
     /// from there.
     ConnectPause { uri: String, position_ms: u32 },
+    /// Spotify Connect is up: tell it what's playing now.
+    ConnectReady,
+    /// Spotify Connect: what another device is playing, live (`device`
+    /// empty: nothing is playing anywhere).
+    ConnectElsewhere {
+        device: String,
+        uri: String,
+        context_uri: String,
+        position_ms: u32,
+        duration_ms: u32,
+        playing: bool,
+        shuffle: bool,
+        repeat: bool,
+    },
 }
 
 /// Swift's side: told about every [`EngineEvent`].
@@ -345,6 +359,25 @@ impl Engine {
         }
     }
 
+    /// Shuffle and repeat as Spotifast has them, for the PC to show.
+    pub fn connect_modes(&self, shuffle: bool, repeat_all: bool, repeat_one: bool) {
+        if let Some(p) = self.presence() {
+            p.modes(shuffle, repeat_all, repeat_one);
+        }
+    }
+
+    /// The phone's volume, 0–1, for the PC's volume slider.
+    pub fn connect_volume(&self, level: f32) {
+        if let Some(p) = self.presence() {
+            p.volume(level);
+        }
+    }
+
+    /// The speed the music plays at, so the PC's progress keeps pace.
+    pub fn connect_speed(&self, speed: f32) {
+        Presence::set_speed(speed);
+    }
+
     /// A song the PC sent is playing for real now.
     pub fn connect_adopt(&self, uri: String) {
         if let Some(p) = self.presence() {
@@ -398,18 +431,33 @@ impl Engine {
         let slot = Arc::clone(&self.presence);
         let listener = Arc::clone(&self.listener);
         let on = Arc::clone(&self.connect_on);
+        let ready = Arc::clone(&self.listener);
         self.runtime.spawn(async move {
             let report = move |remote: Remote| {
                 listener.on_event(match remote {
                     Remote::Play { uri, position_ms } => EngineEvent::ConnectPlay { uri, position_ms },
                     Remote::Pause { uri, position_ms } => EngineEvent::ConnectPause { uri, position_ms },
+                    Remote::Elsewhere(e) => EngineEvent::ConnectElsewhere {
+                        device: e.device,
+                        uri: e.uri,
+                        context_uri: e.context_uri,
+                        position_ms: e.position_ms,
+                        duration_ms: e.duration_ms,
+                        playing: e.playing,
+                        shuffle: e.shuffle,
+                        repeat: e.repeat,
+                    },
                 })
             };
             let started = tokio::time::timeout(SIGN_IN_TIMEOUT, Presence::start(DESKTOP_CLIENT_ID.to_owned(), credentials, report)).await;
             if let Ok(Ok(presence)) = started {
                 let presence = Arc::new(presence);
                 match slot.lock() {
-                    Ok(mut slot) if on.load(Ordering::SeqCst) && slot.is_none() => *slot = Some(presence),
+                    Ok(mut slot) if on.load(Ordering::SeqCst) && slot.is_none() => {
+                        *slot = Some(presence);
+                        // Started after the song: let the app tell it what's playing.
+                        ready.on_event(EngineEvent::ConnectReady);
+                    }
                     _ => presence.stop(),
                 }
             }

@@ -9,6 +9,7 @@
 //! it for real. Kept apart from the real player on purpose: if this part
 //! fails, the music doesn't.
 
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -35,8 +36,34 @@ const OURS_FOR: Duration = Duration::from_secs(4);
 pub enum Remote {
     /// A song was sent here: play it for real from this spot.
     Play { uri: String, position_ms: u32 },
-    /// It was taken elsewhere or paused from there.
+    /// Paused from another device.
     Pause { uri: String, position_ms: u32 },
+    /// What another device is playing, live: shown in Spotifast while
+    /// Spotifast itself isn't playing. `device` empty means nothing plays.
+    Elsewhere(ElsewhereState),
+}
+
+/// Another device's playback, as Spotify tells every device.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ElsewhereState {
+    pub device: String,
+    pub uri: String,
+    pub context_uri: String,
+    pub position_ms: u32,
+    pub duration_ms: u32,
+    pub playing: bool,
+    pub shuffle: bool,
+    pub repeat: bool,
+}
+
+/// The speed the music plays at, times 1000, so the silent copy keeps pace.
+static SPEED: AtomicU32 = AtomicU32::new(1000);
+
+/// Where a device's song is now: Spotify gives the position at a moment;
+/// while it plays, add the time since (at its speed).
+pub fn position_now(as_of_ms: i64, timestamp_ms: i64, now_ms: i64, playing: bool, speed: f64) -> u32 {
+    let gone = if playing { ((now_ms - timestamp_ms).max(0) as f64 * if speed > 0.0 { speed } else { 1.0 }) as i64 } else { 0 };
+    (as_of_ms + gone).clamp(0, u32::MAX as i64) as u32
 }
 
 /// Throws the sound away at the speed it would play, so the shadow's
@@ -47,7 +74,8 @@ impl Sink for PacedSilence {
     fn write(&mut self, packet: AudioPacket, _converter: &mut Converter) -> SinkResult<()> {
         if let AudioPacket::Samples(samples) = packet {
             let frames = samples.len() / CHANNELS;
-            std::thread::sleep(Duration::from_secs_f64(frames as f64 / f64::from(RATE)));
+            let speed = f64::from(SPEED.load(Ordering::Relaxed).max(250)) / 1000.0;
+            std::thread::sleep(Duration::from_secs_f64(frames as f64 / f64::from(RATE) / speed));
         }
         Ok(())
     }
@@ -77,7 +105,11 @@ pub struct Presence {
     session: Session,
     shadow: Arc<Player>,
     ours: Arc<Mutex<Ours>>,
-    current: Mutex<String>,
+    current: Arc<Mutex<String>>,
+    /// Whether "Spotifast" is the device playing in Spotify's eyes. While it
+    /// isn't, Spotify ignores play, pause and seeks: the next follow makes it
+    /// the device again and loads the song afresh.
+    active: Arc<AtomicBool>,
 }
 
 impl Presence {
@@ -106,8 +138,65 @@ impl Presence {
         tokio::spawn(run);
 
         let ours = Arc::new(Mutex::new(Ours::default()));
+        let active = Arc::new(AtomicBool::new(false));
+        let report = Arc::new(report);
+
+        // Which device plays, and what: Spotify tells every device. When it's
+        // another one, Spotifast shows it; when Spotifast stops being the one,
+        // the real player pauses (the PC took the song).
+        let me = session.device_id().to_owned();
+        let mut cluster = spirc.watch_cluster_state();
+        let mut player_state = spirc.watch_player_state();
+        let (watch_active, tell) = (Arc::clone(&active), Arc::clone(&report));
+        let current = Arc::new(Mutex::new(String::new()));
+        let current_uri = Arc::clone(&current);
+        tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    changed = cluster.changed() => if changed.is_err() { break },
+                    changed = player_state.changed() => if changed.is_err() { break },
+                }
+                let (active_id, device) = {
+                    let c = cluster.borrow();
+                    let id = c.active_device_id.clone().unwrap_or_default();
+                    let name = c.devices.get(&id).map(|d| d.device_alias.clone()).unwrap_or_default();
+                    (id, name)
+                };
+                let was_me = watch_active.load(Ordering::SeqCst);
+                if active_id == me {
+                    watch_active.store(true, Ordering::SeqCst);
+                    continue;
+                }
+                watch_active.store(false, Ordering::SeqCst);
+                let state = player_state.borrow().clone();
+                let elsewhere = match (active_id.is_empty(), state) {
+                    (false, Some(s)) => {
+                        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+                        let playing = s.is_playing && !s.is_paused;
+                        ElsewhereState {
+                            device,
+                            uri: s.track.as_ref().map(|t| t.uri.clone()).unwrap_or_default(),
+                            context_uri: s.context_uri.clone(),
+                            position_ms: position_now(s.position_as_of_timestamp, s.timestamp, now, playing, s.playback_speed),
+                            duration_ms: s.duration.clamp(0, u32::MAX as i64) as u32,
+                            playing,
+                            shuffle: s.options.shuffling_context,
+                            repeat: s.options.repeating_context || s.options.repeating_track,
+                        }
+                    }
+                    _ => ElsewhereState::default(),
+                };
+                // The PC took the song from Spotifast: pause here.
+                if was_me && !elsewhere.device.is_empty() {
+                    let uri = current_uri.lock().map(|u| u.clone()).unwrap_or_default();
+                    tell(Remote::Pause { uri, position_ms: 0 });
+                }
+                tell(Remote::Elsewhere(elsewhere));
+            }
+        });
         let mut events = shadow.get_player_event_channel();
         let watch = Arc::clone(&ours);
+        let events_report = Arc::clone(&report);
         tokio::spawn(async move {
             while let Some(event) = events.recv().await {
                 let remote = match event {
@@ -117,14 +206,15 @@ impl Presence {
                 };
                 let uri = match &remote {
                     Remote::Play { uri, .. } | Remote::Pause { uri, .. } => uri.clone(),
+                    Remote::Elsewhere(_) => continue,
                 };
                 let echo = watch.lock().map(|o| o.is_echo(&uri, Instant::now())).unwrap_or(true);
                 if !echo {
-                    report(remote);
+                    events_report(remote);
                 }
             }
         });
-        Ok(Presence { spirc, session, shadow, ours, current: Mutex::new(String::new()) })
+        Ok(Presence { spirc, session, shadow, ours, current, active })
     }
 
     fn note(&self, uri: &str) {
@@ -137,7 +227,8 @@ impl Presence {
     /// or album when there is one so the PC can carry on from there.
     pub fn follow(&self, uri: &str, context: Option<String>, position_ms: u32, playing: bool) {
         self.note(uri);
-        let same = self.current.lock().map(|c| *c == uri).unwrap_or(false);
+        let active = self.active.load(Ordering::SeqCst);
+        let same = active && self.current.lock().map(|c| *c == uri).unwrap_or(false);
         if same {
             let _ = self.spirc.set_position_ms(position_ms);
             let _ = if playing { self.spirc.play() } else { self.spirc.pause() };
@@ -158,6 +249,8 @@ impl Presence {
         };
         let _ = self.spirc.activate();
         let _ = self.spirc.load(request);
+        // Spotify confirms in a moment; until then, don't load it again.
+        self.active.store(true, Ordering::SeqCst);
     }
 
     pub fn pause(&self, uri: &str) {
@@ -168,6 +261,22 @@ impl Presence {
     pub fn resume(&self, uri: &str) {
         self.note(uri);
         let _ = self.spirc.play();
+    }
+
+    /// Shuffle and repeat as Spotifast has them, for the PC to show.
+    pub fn modes(&self, shuffle: bool, repeat_all: bool, repeat_one: bool) {
+        let _ = self.spirc.shuffle(shuffle);
+        let _ = self.spirc.repeat(repeat_all);
+        let _ = self.spirc.repeat_track(repeat_one);
+    }
+
+    /// The phone's volume (0–1), for the PC's volume slider.
+    pub fn volume(&self, level: f32) {
+        let _ = self.spirc.set_volume((level.clamp(0.0, 1.0) * 65535.0) as u16);
+    }
+
+    pub fn set_speed(speed: f32) {
+        SPEED.store((speed.clamp(0.25, 4.0) * 1000.0) as u32, Ordering::Relaxed);
     }
 
     pub fn seek(&self, uri: &str, position_ms: u32) {
@@ -194,6 +303,14 @@ impl Presence {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn another_devices_position_moves_while_it_plays() {
+        assert_eq!(position_now(10_000, 1_000, 4_000, true, 1.0), 13_000);
+        assert_eq!(position_now(10_000, 1_000, 4_000, false, 1.0), 10_000, "paused: stays");
+        assert_eq!(position_now(10_000, 1_000, 3_000, true, 1.5), 13_000, "at 1.5x it moves faster");
+        assert_eq!(position_now(10_000, 5_000, 4_000, true, 1.0), 10_000, "clock skew never goes back");
+    }
 
     #[test]
     fn our_own_commands_are_not_taken_for_the_pc() {

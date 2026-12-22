@@ -37,6 +37,8 @@ final class AppModel: ObservableObject {
     /// The code to approve at Spotify's pairing page, while signing in on the phone.
     @Published var phoneSignIn: PhoneSignIn?
     @Published var phoneSignInMessage = ""
+    /// What another device is playing, live, while Spotifast isn't.
+    @Published var elsewhere: Elsewhere?
     /// No sign-in to play with on this phone (Home offers one).
     @Published var needsSignIn = false
 
@@ -66,9 +68,9 @@ final class AppModel: ObservableObject {
     @Published var userQueued = 0
     // Every change, from any button, a new play or a restored session, is
     // shown on the lock screen and in the car straight away.
-    @Published var shuffle = false { didSet { if shuffle != oldValue { showModes() } } }
+    @Published var shuffle = false { didSet { if shuffle != oldValue { showModes(); tellConnectModes() } } }
     /// 0 off, 1 repeat the queue, 2 repeat this song.
-    @Published var repeatMode = 0 { didSet { if repeatMode != oldValue { showModes() } } }
+    @Published var repeatMode = 0 { didSet { if repeatMode != oldValue { showModes(); tellConnectModes() } } }
     var repeatAll: Bool { repeatMode == 1 }
     /// A page to show over everything: set by Go to album and Go to artist.
     @Published var openItem: MusicItem?
@@ -212,6 +214,10 @@ final class AppModel: ObservableObject {
             outputDevice = OutputDevice.current()
             signedInAs = Demo.account
             needsSignIn = ProcessInfo.processInfo.arguments.contains("-demoSignedOut")
+            if ProcessInfo.processInfo.arguments.contains("-demoElsewhere") {
+                elsewhere = Elsewhere(device: "Demo PC", uri: queue[1].uri, positionMs: 30_000, durationMs: Double(queue[1].durationMs),
+                                      playing: true, at: Date(), track: queue[1])
+            }
             status = "Demo"
             return
         }
@@ -714,7 +720,60 @@ final class AppModel: ObservableObject {
     private func syncConnect(_ now: Date) {
         guard playing, now.timeIntervalSince(lastConnectSync) > 10, !currentUri.isEmpty else { return }
         lastConnectSync = now
-        engine?.connectSeek(uri: currentUri, positionMs: UInt32(heardNow()))
+        // Follow, not just seek: if another device took over and gave it
+        // back, Spotify needs the song loaded again, not a seek it ignores.
+        engine?.connectFollow(uri: currentUri, contextUri: contextUri, positionMs: UInt32(heardNow()), playing: true)
+        tellConnectVolume()
+    }
+
+    /// Tells Spotify's device list everything Spotifast is playing now: song,
+    /// spot, playlist, shuffle, repeat, speed and volume.
+    func tellConnect() {
+        guard !currentUri.isEmpty else { return }
+        engine?.connectSpeed(speed: Float(speed))
+        engine?.connectFollow(uri: currentUri, contextUri: contextUri, positionMs: UInt32(heardNow()), playing: playing)
+        tellConnectModes()
+        tellConnectVolume()
+    }
+
+    private func tellConnectModes() {
+        engine?.connectModes(shuffle: shuffle, repeatAll: repeatMode == 1, repeatOne: repeatMode == 2)
+    }
+
+    private var toldVolume: Float = -1
+    private func tellConnectVolume() {
+        let level = AVAudioSession.sharedInstance().outputVolume
+        guard abs(level - toldVolume) > 0.01 else { return }
+        toldVolume = level
+        engine?.connectVolume(level: level)
+    }
+
+    /// Another device's playback, live (Spotify tells every device).
+    private func showElsewhere(device: String, uri: String, positionMs: UInt32, durationMs: UInt32, playing remotePlaying: Bool) {
+        guard !device.isEmpty, !uri.isEmpty else { elsewhere = nil; return }
+        let known = elsewhere?.uri == uri ? elsewhere?.track : nil
+        elsewhere = Elsewhere(device: device, uri: uri, positionMs: Double(positionMs), durationMs: Double(durationMs),
+                              playing: remotePlaying, at: Date(), track: known)
+        guard known == nil else { return }
+        Task { @MainActor in
+            guard let track = await SpotifyAPI.current?.track(uri: uri), self.elsewhere?.uri == uri else { return }
+            self.elsewhere?.track = track
+        }
+    }
+
+    /// "Continue here" from the bar: Spotifast takes the song from the
+    /// other device at its spot, in its playlist or album.
+    func takeOverElsewhere() async {
+        guard let api = SpotifyAPI.current else { return }
+        if let remote = await api.remotePlayback() {
+            await api.pauseThere(remote.device)
+            await continueHere(remote, api: api)
+        } else if let e = elsewhere {
+            await api.setPlayingElsewhere(false)
+            play(link: e.uri, from: e.nowMs)
+        }
+        elsewhere = nil
+        say("Continuing here", icon: "iphone")
     }
 
     /// Another Spotify app sent a song to "Spotifast": play it for real here,
@@ -795,6 +854,7 @@ final class AppModel: ObservableObject {
                 self.tapAt = nil
             }
             status = "Playing"
+            elsewhere = nil
             engine?.connectFollow(uri: uri, contextUri: contextUri, positionMs: UInt32(positionMs), playing: true)
         case .paused(let uri, _):
             self.uri = uri
@@ -838,6 +898,11 @@ final class AppModel: ObservableObject {
         case .waveform(let uri):
             guard uri == self.uri, let bars = engine?.waveform(uri: uri) else { return }
             withAnimation(.easeOut(duration: 0.6)) { waveform = Array(bars) }
+        case .connectReady:
+            if playing { tellConnect() }
+        case .connectElsewhere(let device, let uri, _, let positionMs, let durationMs, let remotePlaying, _, _):
+            showElsewhere(device: device, uri: uri, positionMs: positionMs, durationMs: durationMs, playing: remotePlaying)
+            return
         case .connectPlay(let uri, let positionMs):
             connectPlay(uri: uri, positionMs: Int(positionMs))
         case .connectPause(let uri, _):
@@ -914,7 +979,7 @@ final class AppModel: ObservableObject {
         let speedChanged = abs(next - speed) > 0.0001
         let reverbChanged = reverbNext != reverb
         guard speedChanged || reverbChanged else { return }
-        if speedChanged { speed = next; audio.setSpeed(next) }
+        if speedChanged { speed = next; audio.setSpeed(next); engine?.connectSpeed(speed: Float(next)) }
         if reverbChanged { reverb = reverbNext; audio.setReverb(reverbNext) }
         if !uri.isEmpty, perSongSpeed || songSpeeds[uri] != nil {
             songSpeeds[uri] = SpeedPreset(name: "", speed: speed, reverb: reverb)
@@ -1791,4 +1856,25 @@ enum InterruptionRule {
         guard wasPlaying, iosSaysResume else { return .stayPaused }
         return callGoingOn ? .waitForCallToEnd : .resume
     }
+}
+
+
+/// Another Spotify device's playback, shown live while Spotifast isn't playing.
+struct Elsewhere: Equatable {
+    var device: String
+    var uri: String
+    var positionMs: Double
+    var durationMs: Double
+    var playing: Bool
+    /// When Spotify said where it was.
+    var at: Date
+    var track: Track?
+
+    /// Where it is now: it keeps moving while it plays.
+    func positionMs(at now: Date) -> Double {
+        let moved = playing ? now.timeIntervalSince(at) * 1000 : 0
+        return min(durationMs > 0 ? durationMs : .infinity, positionMs + moved)
+    }
+
+    var nowMs: Double { positionMs(at: Date()) }
 }

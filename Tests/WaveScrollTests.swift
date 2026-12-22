@@ -120,3 +120,16 @@ final class OutputIconTests: XCTestCase {
         }
     }
 }
+
+
+/// Another device's progress keeps moving while it plays, and stops at the end.
+final class ElsewhereTests: XCTestCase {
+    func testProgressMovesWhilePlayingAndStopsWhenPaused() {
+        let start = Date()
+        var e = Elsewhere(device: "PC", uri: "spotify:track:a", positionMs: 10_000, durationMs: 12_000, playing: true, at: start, track: nil)
+        XCTAssertEqual(e.positionMs(at: start.addingTimeInterval(1)), 11_000, accuracy: 1)
+        XCTAssertEqual(e.positionMs(at: start.addingTimeInterval(5)), 12_000, accuracy: 1, "never past the end")
+        e.playing = false
+        XCTAssertEqual(e.positionMs(at: start.addingTimeInterval(5)), 10_000, accuracy: 1)
+    }
+}

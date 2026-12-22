@@ -584,8 +584,21 @@ own Playing/Paused events not answering us (`Ours.is_echo`, 4 s) become
 `/me/player` when allowed) or `ConnectPause` (PC took it: pause here).
 Doesn't carry over: songs you queued in Spotifast, smart shuffle order,
 Liked Songs as the context (the PC gets the song alone), speed/reverb.
-Known risk: at speeds below 1× the shadow can reach a song's end first and
-move on before the real player does; the next real song re-syncs it.
+Keeping it in step (owner: swapping worked but the PC didn't show what
+Spotifast played): Presence tracks whether "Spotifast" is the active device
+from `watch_cluster_state`; while it isn't, Spotify ignores play/seek, so
+`follow` re-activates and reloads. Causes fixed: presence started after the
+song and only ever got seeks (now `ConnectReady` → `tellConnect`), and the
+10 s re-sync only seeked (now follows). Also told: shuffle/repeat
+(`connect_modes`), phone volume (`connect_volume`), speed (the silent sink
+paces at the playing speed, `connect_speed`). The other way: when another
+device plays, `watch_player_state` → `ConnectElsewhere` → `model.elsewhere`
+and `ElsewhereBar` in place of the mini player (song, cover, live progress,
+play/pause there via Web API, "Continue here"). Still not shared: your
+queued songs and smart-shuffle order (Spotify's queue is its own), speed as
+such (Spotify's apps always show 1×; progress keeps pace by re-syncs),
+reverb/EQ. `ElsewhereTests`, `testAnotherDevicesPlaybackShowsLive`, Rust
+`another_devices_position_moves_while_it_plays`.
 Untested on a device: needs the owner to try PC ↔ phone.
 
 ## Editor: every option, other screens (owner, 22 Dec)
@@ -607,13 +620,13 @@ The output button opens `DevicesSheet`: this iPhone (current output, Apple's
 `AVRoutePickerView` for Bluetooth/AirPlay), "Continue here" when another
 device is playing (pauses it, plays the same song and playlist/album here
 at its position via `continueHere` and `startAtMs`), then the Spotify
-devices from `/me/player/devices`; picking one warns that speed, reverb and
-EQ stay here, then `playThere` (context + offset + position) and pauses.
+devices from `/me/player/devices`; picking one hands over at once (owner:
+no confirmation tap; confirmations only where it can't be undone or touches
+the account), via `playThere` (context + offset + position), and pauses.
 New scopes `user-read-playback-state`, `user-modify-playback-state`; the
 granted scope is now kept (`Stored.scope`) and an older sign-in shows
 "Connect again" in the sheet (`canUseDevices`). Spotify Premium needed.
-Not done: Spotifast appearing in Spotify's own device list (librespot Spirc);
-"Continue here" covers taking a song back from the PC without it.
+Spotifast in Spotify's own device list: see the section below.
 
 ## The keyboard goes away (owner, 22 Dec)
 
