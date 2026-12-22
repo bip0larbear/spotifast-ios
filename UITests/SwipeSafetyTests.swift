@@ -185,9 +185,10 @@ final class SwipeSafetyTests: XCTestCase {
         // Wait for toasts from opening the screen to go.
         sleep(2)
         var names: [String] = []
+        firstSeen = [:]
         for e in everything() where touchable(e) != nil {
             let name = e.identifier.isEmpty ? e.label : e.identifier
-            if !names.contains(name) { names.append(name) }
+            if !names.contains(name) { names.append(name); firstSeen[name] = e.frame }
             if names.count >= limit { break }
         }
         XCTAssertFalse(names.isEmpty, "\(screen): no buttons found to try")
@@ -202,7 +203,7 @@ final class SwipeSafetyTests: XCTestCase {
             var tries = 0
             while found == nil, tries < 4 {
                 tries += 1
-                bringBack(name, in: all)
+                bringBack(name, in: all, attempt: tries)
                 all = everything()
                 found = all.first(where: { ($0.identifier.isEmpty ? $0.label : $0.identifier) == name && touchable($0, in: all) != nil })
             }
@@ -258,7 +259,10 @@ final class SwipeSafetyTests: XCTestCase {
     /// Moves the page so the named button is back in view: raises a sheet an
     /// earlier drag lowered, and scrolls back a page or row that drifted.
     /// Slow drags that stop before letting go, so nothing coasts.
-    private func bringBack(_ name: String, in all: [XCUIElementSnapshot]) {
+    /// Where each button was before any swipe, to put its row back.
+    private var firstSeen: [String: CGRect] = [:]
+
+    private func bringBack(_ name: String, in all: [XCUIElementSnapshot], attempt: Int = 1) {
         // The screen couldn't be read: wait rather than drag blind.
         guard !all.isEmpty else { sleep(1); return }
         let origin = app.coordinate(withNormalizedOffset: .zero)
@@ -276,12 +280,24 @@ final class SwipeSafetyTests: XCTestCase {
         }
         let mid = CGPoint(x: screen.midX, y: screen.midY)
         guard let e = all.first(where: { ($0.identifier.isEmpty ? $0.label : $0.identifier) == name }) else {
-            // Not on the page at all: a list dropped it after it scrolled away (always
-            // upward here, since the drags drift pages down). Scroll back up a little.
-            drag(from: mid, by: CGVector(dx: 0, dy: 200))
+            // Not on the page at all: a list dropped it after it scrolled away.
+            // If it sat in a sideways row, that row drifted: drag it back to its
+            // start. Otherwise the page drifted down: scroll back up.
+            if let was = firstSeen[name], attempt % 2 == 1,
+               all.contains(where: { $0.elementType == .scrollView && $0.frame.height < 320 && $0.frame.contains(CGPoint(x: screen.midX, y: was.midY)) }) {
+                drag(from: CGPoint(x: screen.midX, y: was.midY), by: CGVector(dx: 300, dy: 0))
+            } else {
+                drag(from: mid, by: CGVector(dx: 0, dy: 200))
+            }
             return
         }
         let f = e.frame
+        if f.maxY < 60 {
+            // Scrolled up under the top bar: tapping the status bar takes the page to its top.
+            origin.withOffset(CGVector(dx: screen.midX, dy: 4)).tap()
+            usleep(700_000)
+            return
+        }
         if f.midX < 20 || f.midX > screen.width - 20 {
             // A sideways row drifted: drag that row back.
             let dx = max(-250, min(250, screen.midX - f.midX))

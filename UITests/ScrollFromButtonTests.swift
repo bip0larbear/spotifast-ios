@@ -172,7 +172,7 @@ final class ScrollFromButtonTests: XCTestCase {
         // page behind a sheet.
         func holderOf(_ b: XCUIElementSnapshot) -> XCUIElementSnapshot? {
             let c = CGPoint(x: b.frame.midX, y: b.frame.midY)
-            return all.filter { $0.elementType == .scrollView && $0.frame.height >= 320 && $0.frame.contains(c) }
+            return all.filter { [.scrollView, .table, .collectionView].contains($0.elementType) && $0.frame.height >= 320 && ($0.frame.contains(c) || $0.frame.intersects(b.frame)) }
                 .min { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
         }
         // Well inside its own scroll view too: an iPad sheet ends mid-screen.

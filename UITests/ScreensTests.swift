@@ -106,6 +106,7 @@ final class ScreensTests: XCTestCase {
 
         // On a small phone the card sits under the controls: scroll to it like a thumb.
         let lyricsCard = app.text("Lyrics").firstMatch
+        _ = lyricsCard.waitForExistence(timeout: 4)
         // A drag that starts on the scrubber or a slider moves that instead,
         // so try a few starting points until the card is in view.
         for dy in [0.75, 0.88, 0.62, 0.95] where lyricsCard.exists && lyricsCard.frame.maxY > app.frame.maxY - 40 {
