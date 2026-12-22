@@ -44,7 +44,7 @@ struct SeekTrack: View {
                 VStack(spacing: 0) {
                 if !bubbles.isEmpty {
                     LyricBubbles(bubbles: bubbles, fraction: fraction, accent: accent, width: width, long: long, shift: shift)
-                        .frame(width: width, height: 30)
+                        .frame(width: width, height: 38)
                 }
                 ZStack(alignment: .leading) {
                     VStack(spacing: 2) {
@@ -328,24 +328,41 @@ struct FullArtBackground: View {
     /// 0…1 through the song when the art drifts (SoundCloud), else nil.
     var drift: Double? = nil
     var body: some View {
-        ZStack {
-            floor
-            Cover(url: url, radius: 0)
-                .modifier(ArtDrift(progress: drift))
-            LinearGradient(stops: [.init(color: .black.opacity(0.25), location: 0),
-                                   .init(color: .clear, location: 0.25),
-                                   .init(color: floor.opacity(0.75), location: 0.55),
-                                   .init(color: floor, location: 0.8)],
-                           startPoint: .top, endPoint: .bottom)
+        GeometryReader { geo in
+            // The whole cover, full width at the top, over a blurred copy that
+            // fills the rest: filling a tall screen with a square cover would
+            // cut off over half of it.
+            ZStack(alignment: .top) {
+                floor
+                Cover(url: url, radius: 0)
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .scaleEffect(1.3)
+                    .blur(radius: 40)
+                    .overlay(Color.black.opacity(0.3))
+                    .clipped()
+                Cover(url: url, radius: 0)
+                    .modifier(ArtDrift(progress: drift))
+                    .frame(width: geo.size.width, height: geo.size.width)
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.75), .init(color: .clear, location: 1)],
+                                         startPoint: .top, endPoint: .bottom))
+                LinearGradient(stops: [.init(color: .black.opacity(0.25), location: 0),
+                                       .init(color: .clear, location: 0.2),
+                                       .init(color: floor.opacity(0.6), location: 0.55),
+                                       .init(color: floor, location: 0.85)],
+                               startPoint: .top, endPoint: .bottom)
+            }
         }
     }
 }
 
-
-/// SoundCloud's slow pan: over the song the art zooms from whole to 1.35×
-/// and slides toward one side. Driven by the song position, so it follows
+/// SoundCloud's slow pan: over the song the art zooms gently from whole to
+/// at most `ArtDrift.maxZoom` and slides a little to one side, so the cover
+/// stays recognisable the whole time (Canvas videos use the same limits). Driven by the song position, so it follows
 /// the speed, stops on pause and jumps on a seek.
 struct ArtDrift: ViewModifier {
+    static let maxZoom = 1.12
+    /// A share of the width; never more than the zoom leaves room for.
+    static let maxShift: CGFloat = 0.05
     let progress: Double?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -355,8 +372,8 @@ struct ArtDrift: ViewModifier {
             GeometryReader { geo in
                 content
                     .frame(width: geo.size.width, height: geo.size.height)
-                    .scaleEffect(1 + 0.35 * p)
-                    .offset(x: -geo.size.width * 0.12 * p, y: -geo.size.height * 0.04 * p)
+                    .scaleEffect(1 + (ArtDrift.maxZoom - 1) * p)
+                    .offset(x: -geo.size.width * ArtDrift.maxShift * p)
             }
             .clipped()
         } else {
@@ -366,9 +383,10 @@ struct ArtDrift: ViewModifier {
 }
 
 
-/// Lyrics where SoundCloud puts comments: a small note mark rides the
-/// waveform at each line's time, and the line being sung pops up in a
-/// bubble at the playhead until the next one arrives from the right.
+/// Lyrics where SoundCloud puts comments. Small marks ride the waveform at
+/// each line's time, thinned so they never touch. The next line to be sung
+/// rides in a bubble from its mark toward the playhead and fades as it
+/// arrives, so it never repeats the line the lyrics card shows.
 struct LyricBubbles: View {
     let bubbles: [(at: Double, text: String)]
     let fraction: Double
@@ -377,36 +395,55 @@ struct LyricBubbles: View {
     let long: CGFloat
     let shift: CGFloat
 
+    static let gap: CGFloat = 16
+
+    /// The marks to draw: at most one per `gap` points of waveform.
+    static func spaced(_ xs: [CGFloat], gap: CGFloat = gap) -> [Int] {
+        var kept: [Int] = []
+        var last = -CGFloat.infinity
+        for (i, x) in xs.enumerated() where x - last >= gap {
+            kept.append(i)
+            last = x
+        }
+        return kept
+    }
+
     var body: some View {
-        let current = bubbles.lastIndex { $0.at <= fraction }
-        ZStack(alignment: .bottomLeading) {
-            ForEach(Array(bubbles.enumerated()), id: \.offset) { i, line in
-                let x = shift + long * line.at
-                if x > -8 && x < width + 8 && i != current {
-                    Image(systemName: "music.note")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(line.at <= fraction ? accent : .white.opacity(0.8))
-                        .frame(width: 14, height: 14)
-                        .background(.black.opacity(0.6), in: Circle())
-                        .position(x: x, y: 23)
+        let xs = bubbles.map { long * $0.at }
+        let next = bubbles.firstIndex { $0.at > fraction }
+        ZStack(alignment: .topLeading) {
+            ForEach(Self.spaced(xs), id: \.self) { i in
+                let x = shift + xs[i]
+                if x > -6 && x < width + 6 {
+                    Circle()
+                        .fill(bubbles[i].at <= fraction ? accent : .white.opacity(0.85))
+                        .frame(width: 6, height: 6)
+                        .position(x: x, y: 33)
                 }
             }
-            if let current {
-                HStack(spacing: 5) {
+            if let next {
+                let x = shift + xs[next]
+                // Fades in from the right and out as it nears the playhead.
+                let toHead = x - width / 2
+                let shown = min(1, max(0, (toHead - 6) / 40)) * min(1, max(0, (width + 20 - x) / 60))
+                HStack(spacing: 4) {
                     Image(systemName: "music.note").font(.system(size: 9, weight: .bold)).foregroundStyle(accent)
-                    Text(bubbles[current].text).font(.caption.weight(.semibold)).lineLimit(1)
+                    Text(bubbles[next].text).font(.caption2.weight(.semibold)).lineLimit(1)
                 }
                 .foregroundStyle(.white)
-                .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(.black.opacity(0.8), in: Capsule())
-                .frame(maxWidth: width - 24)
+                .padding(.horizontal, 7).padding(.vertical, 3)
+                .background(.black.opacity(0.75), in: Capsule())
+                .frame(maxWidth: width * 0.48, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
-                .position(x: width / 2, y: 14)
-                .id(current)
-                .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
+                // Rides in with its mark from the right edge, stops just past the playhead.
+                .offset(x: max(width / 2 + 4, x - 7), y: 4)
+                .opacity(shown)
+                .id(next)
                 .accessibilityIdentifier("lyricBubble")
             }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: current)
+        .frame(width: width, height: 38, alignment: .topLeading)
+        .clipped()
+        .animation(.easeOut(duration: 0.25), value: next)
     }
 }

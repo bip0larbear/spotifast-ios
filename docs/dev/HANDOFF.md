@@ -507,6 +507,19 @@ looping video behind or in place of the cover, tap the cover to switch
 video / art (remembered), Settings: Canvas on/off and Wi-Fi only, pauses
 with the music, follows playback speed, themes decide where it shows.
 
+## Owner's first look at the SoundCloud build (22 Dec)
+
+"A HUGE improvement" but: the art cropped too far (a square cover filling a
+tall screen loses over half of it) — now the whole cover sits full width at
+the top over a blurred copy, and the drift is gentle (`ArtDrift.maxZoom`
+1.12, `maxShift` 5%; Canvas must use the same limits). The waveform lyrics
+felt off (marks bunched, bubble on the marks, the same line as the lyrics
+card) — now marks are thinned to 16 pt apart and small, and the bubble shows
+the coming line riding in from its mark, fading at the playhead. The lyrics
+card showed a half-cut line above the sung one — now the sung line sits at
+its top. Raw engine errors now read plainly (`AppModel.plain`); a song with
+no Canvas says so.
+
 ## A control's drag is never the screen's swipe (owner, 22 Dec)
 
 Dragging the disc's ring pulled Now Playing down (the left of the ring runs

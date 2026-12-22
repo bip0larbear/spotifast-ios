@@ -201,7 +201,13 @@ impl Engine {
         match answer {
             Err(_) => Err(EngineError::Failed("Spotify Canvas timed out".into())),
             Ok(Ok(bytes)) => Ok(canvas_url(&bytes)),
-            Ok(Err(error)) if error.kind == librespot_core::error::ErrorKind::NotFound => Ok(None),
+            // Spotify answers a song with no Canvas with an empty reply.
+            Ok(Err(error))
+                if error.kind == librespot_core::error::ErrorKind::NotFound
+                    || error.to_string().contains("expected an entry") =>
+            {
+                Ok(None)
+            }
             Ok(Err(error)) => Err(EngineError::Failed(format!("Spotify Canvas: {error}"))),
         }
     }

@@ -120,7 +120,7 @@ final class AppModel: ObservableObject {
         switch result {
         case .success(let url?): return url.hasPrefix("https://") ? "Yes: this song has a Canvas video" : "Got an answer, but not a video link"
         case .success(nil): return "No Canvas for this song (try another)"
-        case .failure(let error): return "Couldn't ask: " + Redact.text(Self.describe(error))
+        case .failure(let error): return "Couldn't check: " + Self.plain(error)
         }
     }
 
@@ -253,7 +253,7 @@ final class AppModel: ObservableObject {
             try engine?.signInWithPairing(pairingJson: String(decoding: data, as: UTF8.self))
             status = "Signing in…"
         } catch {
-            status = "Couldn't sign in: \(Self.describe(error))"
+            status = "Couldn't sign in: \(Self.plain(error))"
         }
     }
 
@@ -563,7 +563,7 @@ final class AppModel: ObservableObject {
             try engine?.play(link: link, positionMs: UInt32(max(0, ms)))
             needsLoad = false
         } catch {
-            status = "Couldn't play: \(Self.describe(error))"
+            status = "Couldn't play: \(Self.plain(error))"
             loading = false
             loadingSince = nil
             tapAt = nil
@@ -1117,6 +1117,27 @@ final class AppModel: ObservableObject {
     static func describe(_ error: Error) -> String {
         if case EngineError.Failed(let message) = error { return message }
         return error.localizedDescription
+    }
+
+    /// An engine error in plain words for the screen: the common causes
+    /// named simply, anything else as a short "something went wrong", and
+    /// never an address or key.
+    static func plain(_ error: Error) -> String {
+        let raw = describe(error)
+        let text = raw.lowercased()
+        if text.contains("not signed in") { return "sign in first." }
+        if text.contains("timed out") || text.contains("timeout") { return "Spotify took too long to answer. Try again." }
+        if text.contains("network") || text.contains("connection") || text.contains("offline") || text.contains("dns") {
+            return "no connection to Spotify. Check your internet and try again."
+        }
+        if text.contains("invalid state") || text.contains("expected") || text.contains("protobuf") || text.contains("parse") {
+            return "Spotify sent an answer the app didn't understand. Try again later."
+        }
+        if text.contains("401") || text.contains("permission") || text.contains("unauthor") {
+            return "Spotify said no. Sign out and sign in again in Settings."
+        }
+        let short = Redact.text(raw)
+        return short.count <= 60 ? short : "something went wrong. Try again."
     }
 }
 

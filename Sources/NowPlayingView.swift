@@ -577,7 +577,7 @@ struct ScrubBar: View {
     @StateObject private var lyrics = LyricsStore()
 
     private var showsBubbles: Bool { theme.waveBubbles && theme.waveScroll && theme.seekBar == .mirror }
-    private var mirrorHeight: CGFloat { showsBubbles && lyrics.synced ? 94 : 64 }
+    private var mirrorHeight: CGFloat { showsBubbles && lyrics.synced ? 102 : 64 }
 
     /// The song's synced lines as waveform bubbles; none without synced lyrics.
     private func bubbleLines(total: Double) -> [(at: Double, text: String)] {
@@ -667,7 +667,7 @@ struct LyricsPreview: View {
                     Text("No lyrics found").font(.title3.weight(.bold)).foregroundStyle(.white.opacity(0.7))
                         .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
                 } else if lyrics.synced {
-                    GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 21, spacing: 8, anchor: 0.33, interactive: false)
+                    GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 21, spacing: 8, anchor: 0, interactive: false, fadeTop: false)
                         .frame(height: 78)
                         .allowsHitTesting(false)
                 } else {

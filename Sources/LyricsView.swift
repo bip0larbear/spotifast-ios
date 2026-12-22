@@ -230,6 +230,8 @@ struct GlideLyrics: View {
     /// How far down the view the sung line's top rests (0 to 1).
     var anchor: CGFloat
     var interactive = true
+    /// Fade the top edge (off where the sung line sits at the very top).
+    var fadeTop = true
     var onTap: ((LyricLine) -> Void)?
 
     @State private var heights: [Int: CGFloat] = [:]
@@ -275,8 +277,8 @@ struct GlideLyrics: View {
         .clipped()
         .mask(
             LinearGradient(stops: [
-                .init(color: .clear, location: 0),
-                .init(color: .black, location: 0.10),
+                .init(color: fadeTop ? .clear : .black, location: 0),
+                .init(color: .black, location: fadeTop ? 0.10 : 0),
                 .init(color: .black, location: 0.88),
                 .init(color: .clear, location: 1),
             ], startPoint: .top, endPoint: .bottom)
