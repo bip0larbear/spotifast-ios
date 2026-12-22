@@ -546,6 +546,17 @@ picker. Same source as the mini player's green device name.
 `OutputIconTests`. Next, if the owner agrees: one picker with this phone's
 outputs and Spotify Connect devices (`/me/player/devices`, transfer).
 
+## Lyrics agree everywhere (owner, 22 Dec)
+
+Owner: the live line, the Lyrics card and the lane disagreed; full screen
+was right. Causes: every lyric view made its own `LyricsStore` and looked
+the lyrics up itself, so one could get Spotify's timing and another LRCLIB's
+(a line or two apart); and the card was set to show the next line when the
+lane was on. Now `LyricsStore.shared` is the only store (one lookup per
+song, in its own task so a closing view can't cancel it), the live line uses
+`current(at:)` like the card and full screen, and the card shows the current
+line. `LyricsAgreeTests`.
+
 ## Spotifast in Spotify's device list (owner asked for both ways, 22 Dec)
 
 `core/src/presence.rs`: a second session (same saved sign-in, same client

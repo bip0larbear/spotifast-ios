@@ -608,7 +608,7 @@ struct ScrubBar: View {
     @State private var dragging = false
     @State private var value: Double = 0
     @State private var startMs: Double = 0
-    @StateObject private var lyrics = LyricsStore()
+    @ObservedObject private var lyrics = LyricsStore.shared
 
     private var showsBubbles: Bool { theme.waveBubbles && theme.waveScroll && theme.seekBar == .mirror }
     private var mirrorHeight: CGFloat { showsBubbles && lyrics.synced ? 102 : 64 }
@@ -684,7 +684,7 @@ struct LyricsPreview: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.theme) private var theme
     @ObservedObject var clock: PlaybackClock
-    @StateObject private var lyrics = LyricsStore()
+    @ObservedObject private var lyrics = LyricsStore.shared
     let open: () -> Void
 
     var body: some View {
@@ -698,8 +698,9 @@ struct LyricsPreview: View {
                     Text("No lyrics found").font(.title3.weight(.bold)).foregroundStyle(.white.opacity(0.7))
                         .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
                 } else if lyrics.synced {
-                    GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 21, spacing: 8, anchor: 0, interactive: false, fadeTop: false,
-                                lead: theme.waveBubbles && theme.waveScroll && theme.seekBar == .mirror ? 1 : 0)
+                    // The line being sung at the top, as everywhere else (it
+                    // used to show the next line when the lane was on).
+                    GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 21, spacing: 8, anchor: 0, interactive: false, fadeTop: false)
                         .frame(height: 78)
                         .allowsHitTesting(false)
                 } else {

@@ -13,6 +13,15 @@ final class LyricsStore: ObservableObject {
     @Published var synced = false
     @Published var loading = false
     private var loadedFor = ""
+    /// The song being looked up now, so views asking at once share one lookup.
+    private var loadingFor = ""
+
+    /// One store for the whole app: the live line, the Lyrics card, the lane
+    /// on the waveform and full-screen lyrics all read the same lines, so
+    /// they always agree on which line is being sung. (Each view used to
+    /// look its own lyrics up; one could get Spotify's timing and another
+    /// LRCLIB's, a line or two apart.)
+    static let shared = LyricsStore()
 
     private static var cache: [String: Fetched] = [:]
 
@@ -40,7 +49,15 @@ final class LyricsStore: ObservableObject {
 
     func load(model: AppModel) async {
         let uri = model.uri
-        guard !uri.isEmpty, uri != loadedFor else { return }
+        guard !uri.isEmpty, uri != loadedFor, uri != loadingFor else { return }
+        loadingFor = uri
+        // Its own task: a view closing mid-lookup must not stop it for the
+        // other views waiting on the same lines.
+        await Task { @MainActor in await self.fetch(model: model, uri: uri) }.value
+        if loadingFor == uri { loadingFor = "" }
+    }
+
+    private func fetch(model: AppModel, uri: String) async {
         // Show "loading" at once, not the old song's lyrics or "No lyrics found".
         loading = true
         lines = []
@@ -144,7 +161,7 @@ struct LyricsView: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var model: AppModel
-    @StateObject private var lyrics = LyricsStore()
+    @ObservedObject private var lyrics = LyricsStore.shared
     /// How far the page is pulled down by a drag that started on the header.
     @State private var pull: CGFloat = 0
 

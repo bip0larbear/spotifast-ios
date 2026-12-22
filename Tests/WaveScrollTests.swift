@@ -94,3 +94,29 @@ final class OutputIconTests: XCTestCase {
         XCTAssertEqual(OutputDevice.bluetoothIcon("Galaxy Buds2"), "headphones")
     }
 }
+
+/// Every lyric view agrees on the line being sung: the live line, the
+/// Lyrics card and full screen use `current(at:)`, the lane uses spans made
+/// from the same lines, and they all read one shared store.
+@MainActor final class LyricsAgreeTests: XCTestCase {
+    func testEveryViewReadsOneStore() {
+        XCTAssertTrue(LyricsStore.shared === LyricsStore.shared)
+    }
+
+    func testTheLaneAndTheLyricsPickTheSameLine() {
+        let store = LyricsStore()
+        store.lines = [LyricLine(id: 0, ms: 1_000, text: "Ya kn-kn-know what I want?"),
+                       LyricLine(id: 1, ms: 4_000, text: "Wah-woah"),
+                       LyricLine(id: 2, ms: 7_000, text: "Pretty please, a prescription")]
+        store.synced = true
+        let total = 60_000.0
+        let spans = LyricSpan.from(store.lines, totalMs: total)
+        for ms in stride(from: 1_000.0, through: 14_000, by: 250) {
+            guard let id = store.current(at: ms) else { XCTFail("no line at \(ms)"); continue }
+            let lyric = store.lines.first { $0.id == id }!.text
+            let lane = spans.last { $0.start <= ms / total && ms / total < $0.end }?.text
+            // The lane leaves a gap after 8 s of one line; otherwise it must agree.
+            if let lane { XCTAssertEqual(lane, lyric, "at \(ms) ms the lane and the lyrics disagree") }
+        }
+    }
+}

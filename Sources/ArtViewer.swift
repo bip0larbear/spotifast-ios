@@ -71,13 +71,13 @@ struct ArtViewer: View {
 struct LiveLyricLine: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var clock: PlaybackClock
-    @StateObject private var lyrics = LyricsStore()
+    @ObservedObject private var lyrics = LyricsStore.shared
 
     private var line: String? {
         guard lyrics.synced else { return nil }
-        let now = clock.ms
-        let current = lyrics.lines.last { ($0.ms ?? .infinity) <= now }
-        let text = current?.text.trimmingCharacters(in: .whitespaces) ?? ""
+        // The same current line as the Lyrics card and full screen.
+        guard let id = lyrics.current(at: clock.ms), let current = lyrics.lines.first(where: { $0.id == id }) else { return nil }
+        let text = current.text.trimmingCharacters(in: .whitespaces)
         return text.isEmpty ? nil : text
     }
 
