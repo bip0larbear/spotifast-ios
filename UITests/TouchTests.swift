@@ -386,6 +386,50 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5), "Go to queue didn't open the queue")
     }
 
+    /// Like Spotify: the first tap on the like button likes the song, the
+    /// next opens "Save in", where Liked Songs and playlists can be ticked
+    /// and unticked together and saved with Done, with Undo.
+    func testLikeThenSaveInManyPlacesWithUndo() {
+        openNowPlaying()
+        let like = app.buttons["likeButton"]
+        XCTAssertTrue(like.waitForExistence(timeout: 5))
+        sleep(1)
+        like.tap()
+        XCTAssertTrue(app.text("Added to Liked Songs").waitForExistence(timeout: 3), "first tap didn't like the song")
+        sleep(2)
+        like.tap()
+        let liked = app.buttons["saveIn-liked"]
+        XCTAssertTrue(liked.waitForExistence(timeout: 5), "second tap didn't open Save in")
+        XCTAssertTrue(liked.isSelected, "Save in doesn't show the song is in Liked Songs")
+        for id in ["newPlaylist", "saveInSort", "saveInDone"] {
+            XCTAssertTrue(app.buttons[id].exists || app.descendants(matching: .any)[id].exists, "Save in has no \(id)")
+        }
+        XCTAssertTrue(app.searchFields.firstMatch.exists, "Save in has no search field")
+        // Song counts under the names.
+        XCTAssertTrue(app.text("7 songs").exists, "no song count under a playlist")
+
+        let first = app.buttons["saveIn-demolist1"]
+        let second = app.buttons["saveIn-demolist2"]
+        XCTAssertTrue(first.exists && second.exists)
+        first.tap(); second.tap()
+        XCTAssertTrue(first.isSelected && second.isSelected, "rows don't tick")
+        app.buttons["saveInDone"].tap()
+        XCTAssertTrue(app.text("Saved in 3 places").waitForExistence(timeout: 3), "no confirmation after Done")
+        XCTAssertTrue(app.buttons["toastUndo"].exists, "no Undo")
+
+        // Opening it again shows the ticks kept; search narrows the list.
+        sleep(6)
+        like.tap()
+        XCTAssertTrue(app.buttons["saveIn-demolist2"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["saveIn-demolist2"].isSelected, "saved playlist not ticked next time")
+        XCTAssertTrue(app.buttons["saveIn-recent-demolist1"].exists, "no Recently added to section")
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("Playlist 12")
+        XCTAssertTrue(app.buttons["saveIn-demolist12"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["saveIn-demolist3"].exists, "search didn't narrow the list")
+    }
+
     // MARK: Speed sheet: own presets only, deletable, one Done
 
     func testPresetsSaveDeleteAndOneDone() {

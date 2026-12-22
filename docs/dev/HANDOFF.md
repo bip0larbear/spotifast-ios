@@ -440,6 +440,19 @@ before calling a UI change done.
 9. Later: themes with special layouts (Media Player, click-wheel), artist top songs, stats, device control, Spotify Connect,
    playlist song removal, offline favourites, PC speed sync (only if the owner says).
 
+## Saving songs (owner, 22 Dec)
+
+The like button works as Spotify's: the first tap likes, the next opens
+"Save in" (`SaveInSheet`): search, New playlist, Liked Songs first, a tick on
+every place the song already is (playlists known from their saved song
+lists), tick many, Done saves all with Undo, sort (Recents, A–Z, Recently
+added to), a "Recently added to" section, song counts, each playlist's own
+cover. Spotify-style themes show a plus that becomes a green tick. Tested by
+`testLikeThenSaveInManyPlacesWithUndo`. The lock screen and CarPlay like
+button still only likes / unlikes (they can't show a sheet). Every other
+picker should reach this level: the speed sheet, the equalizer presets, the
+theme editor's choice lists and the device list.
+
 ## Own items: delete, rename, copy (owner, 22 Dec)
 
 Every item the owner makes can be deleted, renamed and copied wherever it

@@ -7,6 +7,12 @@ enum Demo {
     /// A made-up account, so tests can check Settings keeps it hidden.
     static let account = "demo-account-7f3k9q"
 
+    /// Where demo songs are saved ("liked" or a playlist id), for tests.
+    static var saved: [String: Set<String>] = [:]
+    static func store(_ uri: String, in list: String, _ on: Bool) {
+        if on { saved[list, default: []].insert(uri) } else { saved[list]?.remove(uri) }
+    }
+
     static let on = ProcessInfo.processInfo.arguments.contains("-demo")
 
     static func tracks(_ prefix: String, count: Int) -> [Track] {
@@ -21,7 +27,7 @@ enum Demo {
     static var playlists: [MusicItem] {
         var list = (1...30).map { n in
             MusicItem(id: "demolist\(n)", kind: .playlist, name: "Playlist \(n)", subtitle: "Playlist · Demo user", cover: nil,
-                      ownerId: "demo", collaborative: false)
+                      ownerId: "demo", collaborative: false, count: n * 7)
         }
         // The last row: screenshots check it can be scrolled clear and tapped.
         list.append(MusicItem(id: "demolast", kind: .playlist, name: "Last playlist", subtitle: "Playlist · Demo user", cover: nil,

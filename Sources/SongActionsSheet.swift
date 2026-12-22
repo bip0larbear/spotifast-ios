@@ -31,7 +31,7 @@ struct SongActionsSheet: View {
                         ShareLink(item: url) { row("square.and.arrow.up", "Share") }
                             .accessibilityIdentifier("action-share")
                     }
-                    button("text.badge.plus", "Add to playlist", id: "action-addToPlaylist", actions.addToPlaylist)
+                    button("text.badge.plus", "Save in playlist", id: "action-addToPlaylist", actions.addToPlaylist)
                     button("text.line.last.and.arrowtriangle.forward", "Add to queue", id: "action-addToQueue", actions.addToQueue)
                     button("list.bullet", "Go to queue", id: "action-goToQueue", actions.goToQueue)
                     if let go = actions.goToAlbum { button("square.stack", "Go to album", id: "action-goToAlbum", go) }

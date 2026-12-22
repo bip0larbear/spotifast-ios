@@ -25,6 +25,8 @@ struct MusicItem: Identifiable, Hashable, Codable {
     /// Playlists only: who owns it and whether others may add to it.
     var ownerId: String? = nil
     var collaborative: Bool? = nil
+    /// Playlists only: how many songs, when Spotify says.
+    var count: Int? = nil
 
     static let liked = MusicItem(id: "liked", kind: .liked, name: "Liked Songs", subtitle: "Playlist", cover: nil)
 }
@@ -74,7 +76,8 @@ enum Json {
         guard let id = p["id"] as? String, let name = p["name"] as? String else { return nil }
         let owner = (p["owner"] as? Dict)?["display_name"] as? String
         return MusicItem(id: id, kind: .playlist, name: name, subtitle: owner.map { "Playlist · \($0)" } ?? "Playlist", cover: cover(p),
-                         ownerId: (p["owner"] as? Dict)?["id"] as? String, collaborative: p["collaborative"] as? Bool)
+                         ownerId: (p["owner"] as? Dict)?["id"] as? String, collaborative: p["collaborative"] as? Bool,
+                         count: ((p["items"] as? Dict)?["total"] ?? (p["tracks"] as? Dict)?["total"]) as? Int)
     }
 
     static func album(_ a: Dict) -> MusicItem? {

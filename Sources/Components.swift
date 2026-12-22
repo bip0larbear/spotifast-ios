@@ -542,7 +542,7 @@ struct TrackRow: View {
         if let context, context.kind == .playlist, canEdit(context) {
             Button(role: .destructive) { removeIt() } label: { Label("Remove from this playlist", systemImage: "minus.circle") }
         }
-        Button { model.addTarget = track } label: { Label("Add to playlist…", systemImage: "music.note.list") }
+        Button { model.addTarget = track } label: { Label("Save in playlist…", systemImage: "music.note.list") }
         if track.albumId != nil { Button { model.goToAlbum(track) } label: { Label("Go to album", systemImage: "square.stack") } }
         if track.artistId != nil { Button { model.goToArtist(track) } label: { Label("Go to artist", systemImage: "music.mic") } }
         ShareLink(item: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? ""))!) {

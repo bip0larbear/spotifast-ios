@@ -80,7 +80,7 @@ struct RootView: View {
         .animation(.easeInOut(duration: 0.2), value: model.toast)
         .fullScreenCover(isPresented: $showNow) { NowPlayingView().cleanTaps() }
         .sheet(isPresented: $showSettings) { SettingsView().cleanTaps() }
-        .sheet(item: $model.addTarget) { track in AddToPlaylistSheet(track: track).cleanTaps() }
+        .sheet(item: $model.addTarget) { track in SaveInSheet(track: track).cleanTaps() }
         .sheet(item: $model.openItem) { item in
             NavigationStack {
                 ItemView(item: item)
@@ -208,43 +208,6 @@ struct MiniProgress: View {
 }
 
 /// Pick a playlist to add a song to.
-struct AddToPlaylistSheet: View {
-    @Environment(\.theme) private var theme
-    @Environment(\.dismiss) private var dismiss
-    @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var api: SpotifyAPI
-    @EnvironmentObject private var library: Library
-    let track: Track
-
-    var body: some View {
-        NavigationStack {
-            List(library.editablePlaylists) { item in
-                Button {
-                    Task {
-                        do {
-                            try await api.addToPlaylist(item.id, uri: track.uri)
-                            model.say("Added to \(item.name)")
-                            dismiss()
-                        } catch {
-                            model.say(error.localizedDescription)
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 12) {
-                        Cover(url: item.cover, radius: 4).frame(width: 44, height: 44)
-                        Text(item.name).foregroundStyle(theme.text)
-                    }
-                }
-            }
-            .navigationTitle("Add to playlist")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Cancel") { dismiss() } } }
-            .overlay { if library.editablePlaylists.isEmpty { Text("No playlists you can add to").foregroundStyle(theme.dim) } }
-        }
-        .presentationDetents([.medium, .large])
-    }
-}
-
 private struct BarHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }

@@ -8,6 +8,8 @@ struct NowPlayingView: View {
     @State private var showSpeed = false
     @State private var showQueue = false
     @State private var showActions = false
+    /// The song whose "Save in" sheet is open over Now Playing.
+    @State private var savingTrack: Track?
     @State private var showLyrics = false
     @State private var drag: CGFloat = 0
     /// How far the screen has been pulled down to close.
@@ -139,6 +141,12 @@ struct NowPlayingView: View {
         // rows look disabled.
         .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, darkTheme) }
         .sheet(isPresented: $showQueue) { QueueView().cleanTaps().environment(\.theme, darkTheme) }
+        .sheet(item: $savingTrack) { track in
+            SaveInSheet(track: track).cleanTaps().environment(\.theme, darkTheme)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .savedPlacesChanged)) { note in
+            if note.object as? String == model.uri { Task { await loadLike() } }
+        }
         .sheet(isPresented: $showActions) {
             if let track = currentTrack {
                 SongActionsSheet(track: track, coverUrl: model.coverUrl, actions: songActions(track))
@@ -220,9 +228,12 @@ struct NowPlayingView: View {
         .task(id: model.uri) { await loadLike() }
     }
 
+    private var spotifyLike: Bool { theme.menus == .sheet && theme.chrome == .standard }
+
     private var likeButton: some View {
             Button { Task { await toggleLike() } } label: {
-                Image(systemName: liked == true ? "heart.fill" : "heart")
+                // Spotify-like themes: a plus that turns into a green tick.
+                Image(systemName: spotifyLike ? (liked == true ? "checkmark.circle.fill" : "plus.circle") : (liked == true ? "heart.fill" : "heart"))
                     .font(.title2)
                     .foregroundStyle(liked == true ? theme.switchOn : .white)
                     .opacity(liked == nil ? 0.5 : 1)
@@ -252,7 +263,7 @@ struct NowPlayingView: View {
     private func songActions(_ track: Track) -> SongActions {
         SongActions(
             share: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? "")),
-            addToPlaylist: { showActions = false; showAddTo(track) },
+            addToPlaylist: { showActions = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { savingTrack = track } },
             addToQueue: { showActions = false; model.addToQueue(track) },
             goToQueue: { showActions = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showQueue = true } },
             goToAlbum: track.albumId == nil ? nil : { showActions = false; showGo { model.goToAlbum(track) } },
@@ -272,7 +283,7 @@ struct NowPlayingView: View {
                         Label("Share", systemImage: "square.and.arrow.up")
                     }
                 }
-                Button { showAddTo(track) } label: { Label("Add to playlist…", systemImage: "text.badge.plus") }
+                Button { savingTrack = track } label: { Label("Save in playlist…", systemImage: "text.badge.plus") }
                 if track.albumId != nil { Button { showGo { model.goToAlbum(track) } } label: { Label("Go to album", systemImage: "square.stack") } }
                 if track.artistId != nil { Button { showGo { model.goToArtist(track) } } label: { Label("Go to artist", systemImage: "music.mic") } }
             }
@@ -325,6 +336,13 @@ struct NowPlayingView: View {
         let uri = model.uri
         liked = !was
         Haptics.success()
+        // Already liked: like Spotify, the next tap asks where else to keep it
+        // (Liked Songs can be unticked there).
+        if was, let track = currentTrack, track.uri == uri {
+            liked = was
+            savingTrack = track
+            return
+        }
         if !was {
             model.say("Added to Liked Songs", icon: "heart.fill")
             do { try await api.setLiked(uri, true) } catch { liked = was; model.say(error.localizedDescription) }

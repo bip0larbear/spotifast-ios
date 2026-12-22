@@ -192,6 +192,7 @@ extension SpotifyAPI {
     /// Whether the song is in Liked Songs. The 2026 API checks by URI under
     /// /me/library; the older /me/tracks is the fallback.
     func isLiked(_ uri: String) async throws -> Bool {
+        if Demo.on { return Demo.saved["liked", default: []].contains(uri) }
         if let data = try? await send("GET", "/me/library/contains?uris=\(encoded(uri))"),
            let list = try? JSONSerialization.jsonObject(with: data) as? [Bool], let first = list.first { return first }
         let data = try await send("GET", "/me/tracks/contains?ids=\(spotifyId(uri))")
@@ -227,6 +228,7 @@ extension SpotifyAPI {
     }
 
     func setLiked(_ uri: String, _ liked: Bool) async throws {
+        if Demo.on { Demo.store(uri, in: "liked", liked); return }
         let method = liked ? "PUT" : "DELETE"
         do {
             try await send(method, "/me/library?uris=\(encoded(uri))")
@@ -236,6 +238,7 @@ extension SpotifyAPI {
     }
 
     func removeFromPlaylist(_ playlistId: String, uri: String) async throws {
+        if Demo.on { Demo.store(uri, in: playlistId, false); return }
         do {
             try await send("DELETE", "/playlists/\(playlistId)/items", body: ["items": [["uri": uri]]])
         } catch {
@@ -243,7 +246,18 @@ extension SpotifyAPI {
         }
     }
 
+    /// A new private playlist of your own.
+    func createPlaylist(named name: String) async throws -> MusicItem {
+        if Demo.on { return MusicItem(id: "demo-new-\(UUID().uuidString.prefix(6))", kind: .playlist, name: name, subtitle: "Playlist", cover: nil, count: 0) }
+        let data = try await send("POST", "/me/playlists", body: ["name": name, "public": false])
+        guard let json = try JSONSerialization.jsonObject(with: data) as? Json.Dict, let item = Json.playlist(json) else {
+            throw URLError(.cannotParseResponse)
+        }
+        return item
+    }
+
     func addToPlaylist(_ playlistId: String, uri: String) async throws {
+        if Demo.on { Demo.store(uri, in: playlistId, true); return }
         do {
             try await send("POST", "/playlists/\(playlistId)/items", body: ["uris": [uri]])
         } catch {
