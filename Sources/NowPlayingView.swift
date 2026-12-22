@@ -47,18 +47,8 @@ struct NowPlayingView: View {
     }
 
     var body: some View {
-        if model.controlsElsewhere {
-            // Another device has the song: Now Playing shows and works it,
-            // like Spotify, until this phone plays again.
-            ElsewherePlayer(embedded: true)
-        } else {
-            localPlayer
-        }
-    }
-
-    private var localPlayer: some View {
         let base = (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase
-        return GeometryReader { geo in
+        GeometryReader { geo in
             // Sideways or on a wide screen (iPad, an unfolded phone), the cover
             // sits beside the controls instead of above them. AnyLayout keeps
             // the same views, so turning mid-song doesn't reload anything.
@@ -463,13 +453,13 @@ struct NowPlayingView: View {
                 .frame(maxWidth: 560)
                 .padding(.horizontal, 24).padding(.top, 20)
                 .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
-                .scaleEffect(model.playing || model.loading ? 1 : 0.9)
-                .animation(.spring(duration: 0.35), value: model.playing)
+                .scaleEffect(model.audible || model.loading ? 1 : 0.9)
+                .animation(.spring(duration: 0.35), value: model.audible)
                 .offset(x: drag)
                 .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
                 .gesture(swipe)
         case .disc:
-            DiscCover(url: model.coverUrl, spinning: model.playing, arc: theme.seekBar == .arc, clock: model.clock)
+            DiscCover(url: model.coverUrl, spinning: model.audible, arc: theme.seekBar == .arc, clock: model.clock)
                 .frame(maxWidth: 320)
                 .neighborCover(drag: drag, gap: 72, radius: 400)
                 .padding(.horizontal, 36).padding(.top, 24)
@@ -524,7 +514,7 @@ struct NowPlayingView: View {
         let symbol = big ? theme.switchOn.ink(preferring: .white) : bare || theme.glass ? Color.white : Color.black
         Group {
             if model.loading { ProgressView().tint(symbol).scaleEffect(1.3) }
-            else { Image(systemName: model.playing ? "pause.fill" : "play.fill") }
+            else { Image(systemName: model.audible ? "pause.fill" : "play.fill") }
         }
         .font(.system(size: big ? 36 : bare ? 46 : 32))
         .foregroundStyle(symbol)
@@ -534,12 +524,12 @@ struct NowPlayingView: View {
         // hid the icon on every round-button theme.
         .surface(theme.glass && !big && !bare, big ? theme.switchOn : bare ? .clear : .white, in: Circle())
         .background { if big { Circle().fill(theme.switchOn).shadow(color: theme.switchOn.opacity(0.45), radius: 14, y: 4) } }
-        .accessibilityLabel(model.playing ? "Pause" : "Play")
+        .accessibilityLabel(model.audible ? "Pause" : "Play")
     }
 
     private var footer: some View {
         HStack {
-            Button { showSpeed = true } label: {
+            if !model.mirroring { Button { showSpeed = true } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "speedometer")
                     Text(speedText).monospacedDigit().lineLimit(1).fixedSize()
@@ -550,9 +540,15 @@ struct NowPlayingView: View {
                 .foregroundStyle(abs(model.speed - 1) > 0.001 ? theme.switchOn.ink(preferring: .black) : Color.white)
                 .hitTarget()
             }
-            .accessibilityIdentifier("speedButton")
+            .accessibilityIdentifier("speedButton") }
             // Like Spotify: the device the sound is going to, in green.
-            if theme.chrome == .standard, let device = model.outputDevice {
+            if theme.chrome == .standard, model.mirroring, let e = model.elsewhere {
+                Label(e.device, systemImage: "desktopcomputer")
+                    .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn)
+                    .lineLimit(1).truncationMode(.tail)
+                    .layoutPriority(-1)
+                    .accessibilityIdentifier("outputDevice")
+            } else if theme.chrome == .standard, let device = model.outputDevice {
                 Label(device.name, systemImage: device.icon)
                     .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn)
                     .lineLimit(1).truncationMode(.tail)
@@ -591,6 +587,9 @@ struct NowPlayingView: View {
                 .padding(.horizontal, 24).padding(.top, 16)
             controls
             footer
+            // Using the phone as a remote: the device's volume, and a way
+            // to bring the song back here.
+            if model.mirroring { RemoteStrip().padding(.horizontal, 24).padding(.top, 6) }
         }
     }
 
@@ -853,5 +852,50 @@ struct NeighborCover: ViewModifier {
 extension View {
     func neighborCover(drag: CGFloat, gap: CGFloat, radius: CGFloat, fill: Bool = false) -> some View {
         modifier(NeighborCover(drag: drag, gap: gap, radius: radius, fill: fill))
+    }
+}
+
+
+/// Under Now Playing while another device plays: its volume, and Continue
+/// here (speed, reverb and EQ only work on this phone, so they're hidden).
+struct RemoteStrip: View {
+    @Environment(\.theme) private var theme
+    @EnvironmentObject private var model: AppModel
+    @State private var volume: Double?
+
+    var body: some View {
+        if let e = model.elsewhere {
+            VStack(spacing: 10) {
+                if let level = e.volume {
+                    HStack(spacing: 10) {
+                        Image(systemName: "speaker.fill").font(.caption)
+                        Slider(value: Binding(get: { volume ?? Double(level) }, set: { volume = $0 }), in: 0...100) { editing in
+                            if !editing { volume = nil }
+                        }
+                        .tint(.white)
+                        .onChange(of: volume) { _, v in if let v { model.setVolumeElsewhere(Int(v)) } }
+                        .accessibilityLabel("Volume on \(e.device)")
+                        .accessibilityIdentifier("remoteVolume")
+                        Image(systemName: "speaker.wave.3.fill").font(.caption)
+                    }
+                    .foregroundStyle(.white.opacity(0.8))
+                }
+                Button { Task { await model.takeOverElsewhere() } } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "desktopcomputer")
+                        Text("Playing on \(e.device)").lineLimit(1)
+                        Spacer(minLength: 6)
+                        Text("Continue here").fontWeight(.bold)
+                        Image(systemName: "iphone.and.arrow.forward")
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .foregroundStyle(theme.switchOn.ink(preferring: .black))
+                    .background(theme.switchOn, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                .buttonStyle(CleanTapStyle(pressedOpacity: 0.7))
+                .accessibilityIdentifier("remoteContinueHere")
+            }
+        }
     }
 }

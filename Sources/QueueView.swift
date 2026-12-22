@@ -8,6 +8,10 @@ struct QueueView: View {
     @State private var editing = false
 
     var body: some View {
+        if model.mirroring { RemoteQueue() } else { localQueue }
+    }
+
+    private var localQueue: some View {
         NavigationStack {
             List {
                 if model.queue.isEmpty {
@@ -94,5 +98,53 @@ struct QueueView: View {
             if movable { DragHandle(color: theme.dim) }
         }
         .listRowBackground(theme.background)
+    }
+}
+
+
+/// The queue of the device the phone is working as a remote: what Spotify
+/// says plays next there. Spotify lets an app add to it but not move or
+/// remove songs, so this list is to look at.
+struct RemoteQueue: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var api: SpotifyAPI
+    @State private var upcoming: [Track] = []
+    @State private var loading = true
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let now = model.nowTrack {
+                    Section { TrackRow(track: now, swipes: false).listRowBackground(theme.background) } header: { Text("Now playing") }
+                }
+                Section {
+                    if loading {
+                        ProgressView().listRowBackground(theme.background)
+                    } else if upcoming.isEmpty {
+                        Text("Nothing is queued there.").foregroundStyle(theme.dim).listRowBackground(theme.background)
+                    } else {
+                        ForEach(Array(upcoming.enumerated()), id: \.offset) { pair in
+                            TrackRow(track: pair.element, swipes: false).listRowBackground(theme.background)
+                        }
+                    }
+                } header: { Text("Next on \(model.elsewhere?.device ?? "your other device")") }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(theme.background)
+            .navigationTitle("Queue")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Close") { dismiss() } } }
+            .accessibilityIdentifier("remoteQueue")
+        }
+        .task(id: model.uri) {
+            upcoming = await api.upcomingQueue()
+            loading = false
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .tint(theme.text)
     }
 }

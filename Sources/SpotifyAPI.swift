@@ -498,6 +498,11 @@ struct RemotePlayback {
     let progressMs: Int
     let playing: Bool
     let context: MusicItem?
+    var shuffle = false
+    /// 0 off, 1 the playlist, 2 this song (as Spotifast counts).
+    var repeatMode = 0
+    /// The device's volume, 0–100, when it has one.
+    var volume: Int?
 }
 
 extension SpotifyAPI {
@@ -532,8 +537,11 @@ extension SpotifyAPI {
             }
             if uri.hasSuffix(":collection") { context = MusicItem.liked }
         }
+        let repeatMode = switch reply["repeat_state"] as? String { case "context": 1; case "track": 2; default: 0 }
         return RemotePlayback(device: device, track: track, progressMs: reply["progress_ms"] as? Int ?? 0,
-                              playing: reply["is_playing"] as? Bool ?? false, context: context)
+                              playing: reply["is_playing"] as? Bool ?? false, context: context,
+                              shuffle: reply["shuffle_state"] as? Bool ?? false, repeatMode: repeatMode,
+                              volume: d["volume_percent"] as? Int)
     }
 
     /// The songs around a song another device was playing.
@@ -598,6 +606,19 @@ extension SpotifyAPI {
     func skipElsewhere(next: Bool) async {
         if Demo.on { return }
         _ = try? await send("POST", next ? "/me/player/next" : "/me/player/previous")
+    }
+
+    /// Shuffle and repeat on the device playing now.
+    func setModesElsewhere(shuffle: Bool? = nil, repeatMode: Int? = nil) async {
+        if Demo.on { return }
+        if let shuffle { _ = try? await send("PUT", "/me/player/shuffle?state=\(shuffle)") }
+        if let repeatMode { _ = try? await send("PUT", "/me/player/repeat?state=\(["off", "context", "track"][max(0, min(2, repeatMode))])") }
+    }
+
+    /// The volume of the device playing now, 0–100.
+    func setVolumeElsewhere(_ percent: Int) async {
+        if Demo.on { return }
+        _ = try? await send("PUT", "/me/player/volume?volume_percent=\(max(0, min(100, percent)))")
     }
 
     /// Moves the song playing on another device.

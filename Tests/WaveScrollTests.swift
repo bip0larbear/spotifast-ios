@@ -209,3 +209,27 @@ final class HandoffPositionTests: XCTestCase {
         XCTAssertFalse(AppModel.needsHandoffFix(reported: 90_800, expected: 91_500))
     }
 }
+
+
+/// Working another device from the phone: what's shown follows it, and
+/// this phone's own song comes back when it stops.
+@MainActor final class RemoteMirrorTests: XCTestCase {
+    func testScreensShowTheOtherDeviceAndComeBack() {
+        let model = AppModel.current ?? AppModel()
+        guard !model.playing else { return }
+        let before = model.uri
+        let track = Demo.tracks("Remote", count: 1)[0]
+        model.elsewhere = Elsewhere(device: "Desk PC", uri: track.uri, positionMs: 12_000, durationMs: 200_000,
+                                    playing: true, at: Date(), track: track, shuffle: true, repeatMode: 2, volume: 40)
+        XCTAssertTrue(model.mirroring)
+        XCTAssertEqual(model.uri, track.uri, "Now Playing should show the PC's song")
+        XCTAssertEqual(model.title, track.name)
+        XCTAssertTrue(model.audible, "the play button should show it playing there")
+        XCTAssertTrue(model.shuffle, "shuffle should show the PC's")
+        XCTAssertEqual(model.repeatMode, 2)
+        XCTAssertEqual(model.nowTrack?.uri, track.uri, "saving should save the PC's song")
+        model.elsewhere = nil
+        XCTAssertFalse(model.mirroring)
+        XCTAssertEqual(model.uri, before, "this phone's own song should come back")
+    }
+}

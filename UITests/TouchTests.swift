@@ -261,21 +261,23 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["Play"].firstMatch.waitForExistence(timeout: 5), "Spotifast kept playing after handing over")
     }
 
-    /// Another device playing shows live in Spotifast, with play/pause
-    /// there and a way to carry on here.
+    /// Another device playing shows in Spotifast's own screens, as Spotify's
+    /// remote: the mini player names the device, Now Playing keeps the
+    /// theme's page (lyrics, save, shuffle, queue) and adds the device's
+    /// volume and Continue here, without speed.
     func testAnotherDevicesPlaybackShowsLive() {
         app.terminate()
         app.launchArguments = ["-demo", "-demoElsewhere"]
         app.launch()
-        let bar = app.descendants(matching: .any)["elsewhereBar"]
-        XCTAssertTrue(bar.waitForExistence(timeout: 10), "what the PC plays isn't shown")
-        XCTAssertTrue(app.buttons["elsewherePlayPause"].exists, "no play/pause for the PC")
-        XCTAssertTrue(app.buttons["elsewhereHere"].exists, "no way to carry on here")
+        let mini = app.descendants(matching: .any)["miniElsewhere"]
+        XCTAssertTrue(mini.waitForExistence(timeout: 10), "the mini player doesn't say the PC is playing")
         XCTAssertTrue(app.descendants(matching: .any)["Playing on Demo PC"].exists, "the device isn't named")
-        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
-        XCTAssertTrue(app.sliders["elsewhereSeek"].waitForExistence(timeout: 5), "no full player for the other device")
-        XCTAssertTrue(app.buttons["elsewhereNext"].exists && app.buttons["elsewherePrevious"].exists, "no skip for the other device")
-        XCTAssertTrue(app.buttons["elsewherePlayerPlayPause"].exists)
+        app.descendants(matching: .any)["miniPlayer"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["remoteContinueHere"].waitForExistence(timeout: 5), "no Continue here on Now Playing")
+        XCTAssertTrue(app.sliders["remoteVolume"].exists, "no volume for the PC")
+        XCTAssertFalse(app.buttons["speedButton"].exists, "speed can't work on the PC; it should be hidden")
+        XCTAssertTrue(app.descendants(matching: .any)["lyricsCard"].exists || app.descendants(matching: .any)["liveLyric"].exists
+                      || app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lyrics'")).count > 0, "no lyrics while it plays on the PC")
     }
 
     /// Signed out away from the computer: Home offers a sign-in on the

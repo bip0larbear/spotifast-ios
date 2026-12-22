@@ -38,7 +38,24 @@ final class AppModel: ObservableObject {
     @Published var phoneSignIn: PhoneSignIn?
     @Published var phoneSignInMessage = ""
     /// What another device is playing, live, while Spotifast isn't.
-    @Published var elsewhere: Elsewhere? { didSet { if (elsewhere == nil) != (oldValue == nil) || elsewhere?.uri != oldValue?.uri || elsewhere?.playing != oldValue?.playing || elsewhere?.track != oldValue?.track { updateLockScreen() } } }
+    @Published var elsewhere: Elsewhere? { didSet { mirrorElsewhere() } }
+    /// This phone's own song, kept while the screens show another device's.
+    private var localShown: LocalShown?
+    private struct LocalShown {
+        var uri, title, artist, albumName: String
+        var coverUrl: String?
+        var durationMs, positionMs: Double
+        var waveform: [UInt8]?
+        var shuffle: Bool
+        var repeatMode: Int
+    }
+    /// Now Playing, the mini player and the lock screen show the other
+    /// device's song (and work it), as Spotify's remote does.
+    var mirroring: Bool { localShown != nil }
+    /// Whether the music shown is playing: here, or on the device shown.
+    var audible: Bool { playing || (mirroring && elsewhere?.playing == true) }
+    /// Setting shuffle and repeat to show the other device's: no side effects.
+    private var showingModes = false
     /// Another device is playing and this phone isn't: the controls (mini
     /// bar, Now Playing, lock screen) work that device, like Spotify's.
     var controlsElsewhere: Bool { elsewhere != nil && !playing }
@@ -83,9 +100,9 @@ final class AppModel: ObservableObject {
     }
     // Every change, from any button, a new play or a restored session, is
     // shown on the lock screen and in the car straight away.
-    @Published var shuffle = false { didSet { if shuffle != oldValue { showModes(); tellConnectModes() } } }
+    @Published var shuffle = false { didSet { if shuffle != oldValue, !showingModes { showModes(); tellConnectModes() } } }
     /// 0 off, 1 repeat the queue, 2 repeat this song.
-    @Published var repeatMode = 0 { didSet { if repeatMode != oldValue { showModes(); tellConnectModes() } } }
+    @Published var repeatMode = 0 { didSet { if repeatMode != oldValue, !showingModes { showModes(); tellConnectModes() } } }
     var repeatAll: Bool { repeatMode == 1 }
     /// A page to show over everything: set by Go to album and Go to artist.
     @Published var openItem: MusicItem?
@@ -239,7 +256,9 @@ final class AppModel: ObservableObject {
             needsSignIn = ProcessInfo.processInfo.arguments.contains("-demoSignedOut")
             if ProcessInfo.processInfo.arguments.contains("-demoElsewhere") {
                 elsewhere = Elsewhere(device: "Demo PC", uri: queue[1].uri, positionMs: 30_000, durationMs: Double(queue[1].durationMs),
-                                      playing: true, at: Date(), track: queue[1])
+                                      playing: true, at: Date(), track: queue[1], volume: 60)
+                // Observers don't run inside init.
+                mirrorElsewhere()
             }
             status = "Demo"
             return
@@ -435,6 +454,12 @@ final class AppModel: ObservableObject {
     /// Adds after the other songs you queued and before the rest of the
     /// playlist (swipe right on a song), as Spotify does.
     func addToQueue(_ track: Track) {
+        if controlsElsewhere, let e = elsewhere {
+            // Using the phone as a remote: it goes in that device's queue.
+            Task { await SpotifyAPI.current?.addToQueueThere([track]) }
+            say("Added to the queue on \(e.device)", icon: "text.badge.plus")
+            return
+        }
         guard queue.indices.contains(index) else {
             startFresh(with: track)
             say("Playing", icon: "play.fill")
@@ -486,6 +511,7 @@ final class AppModel: ObservableObject {
     }
 
     func playNext(_ track: Track) {
+        if controlsElsewhere { addToQueue(track); return }
         guard queue.indices.contains(index) else {
             startFresh(with: track)
             say("Playing", icon: "play.fill")
@@ -498,7 +524,10 @@ final class AppModel: ObservableObject {
         preloadNext()
     }
 
-    func cycleRepeat() { repeatMode = (repeatMode + 1) % 3; updateLockScreen() }
+    func cycleRepeat() {
+        if controlsElsewhere { repeatElsewhere(); return }
+        repeatMode = (repeatMode + 1) % 3; updateLockScreen()
+    }
 
     /// Stops the music after `minutes`, or when the song ends. Nil cancels.
     func setSleep(minutes: Int?, atEndOfSong: Bool = false) {
@@ -516,6 +545,7 @@ final class AppModel: ObservableObject {
     }
 
     func toggleShuffle() {
+        if controlsElsewhere { shuffleElsewhere(); return }
         shuffle.toggle()
         guard queue.indices.contains(index) else { return }
         let current = queue[index]
@@ -665,6 +695,7 @@ final class AppModel: ObservableObject {
     }
 
     private func startEngine(link: String, from ms: Double = 0) {
+        localShown = nil
         userPaused = false
         loading = true
         loadingSince = Date()
@@ -821,16 +852,80 @@ final class AppModel: ObservableObject {
     }
 
     /// Another device's playback, live (Spotify tells every device).
-    private func showElsewhere(device: String, uri: String, positionMs: UInt32, durationMs: UInt32, playing remotePlaying: Bool) {
+    private func showElsewhere(device: String, uri: String, positionMs: UInt32, durationMs: UInt32, playing remotePlaying: Bool,
+                               shuffle remoteShuffle: Bool, repeatOn: Bool) {
         guard !device.isEmpty, !uri.isEmpty else { elsewhere = nil; return }
         let known = elsewhere?.uri == uri ? elsewhere?.track : nil
+        // Connect says repeat on or off; keep "this song" if the Web API said so.
+        let repeatMode = repeatOn ? max(1, elsewhere?.repeatMode ?? 1) : 0
         elsewhere = Elsewhere(device: device, uri: uri, positionMs: Double(positionMs), durationMs: Double(durationMs),
-                              playing: remotePlaying, at: Date(), track: known)
+                              playing: remotePlaying, at: Date(), track: known, shuffle: remoteShuffle,
+                              repeatMode: repeatMode, volume: elsewhere?.volume)
         guard known == nil else { return }
         Task { @MainActor in
             guard let track = await SpotifyAPI.current?.track(uri: uri), self.elsewhere?.uri == uri else { return }
             self.elsewhere?.track = track
         }
+    }
+
+    /// Shows the other device's song in this phone's screens, keeping this
+    /// phone's own to put back when the other device stops.
+    private func mirrorElsewhere() {
+        guard let e = elsewhere, !playing, !loading else { endMirror(restore: elsewhere == nil); return }
+        if localShown == nil {
+            localShown = LocalShown(uri: uri, title: title, artist: artist, albumName: albumName, coverUrl: coverUrl,
+                                    durationMs: durationMs, positionMs: positionMs, waveform: waveform,
+                                    shuffle: shuffle, repeatMode: repeatMode)
+        }
+        if uri != e.uri || (e.track != nil && title != e.track?.name) {
+            uri = e.uri
+            title = e.track?.name ?? ""
+            artist = e.track?.artists ?? e.device
+            albumName = e.track?.album ?? ""
+            durationMs = e.durationMs
+            waveform = engine?.waveform(uri: e.uri).map { Array($0) }
+            if e.track?.cover != coverUrl { setCover(e.track?.cover) }
+        }
+        positionMs = e.nowMs
+        showingModes = true
+        shuffle = e.shuffle
+        repeatMode = e.repeatMode
+        showingModes = false
+        updateLockScreen()
+    }
+
+    /// Back to this phone's own song (unless it's playing, which shows its own).
+    private func endMirror(restore: Bool) {
+        guard let local = localShown else { return }
+        localShown = nil
+        guard restore, !playing, !loading else { return }
+        uri = local.uri; title = local.title; artist = local.artist; albumName = local.albumName
+        durationMs = local.durationMs; positionMs = local.positionMs; waveform = local.waveform
+        showingModes = true
+        shuffle = local.shuffle; repeatMode = local.repeatMode
+        showingModes = false
+        setCover(local.coverUrl)
+        updateLockScreen()
+    }
+
+    func shuffleElsewhere() {
+        guard let e = elsewhere else { return }
+        elsewhere?.shuffle = !e.shuffle
+        Task { await SpotifyAPI.current?.setModesElsewhere(shuffle: !e.shuffle) }
+    }
+
+    func repeatElsewhere() {
+        guard let e = elsewhere else { return }
+        let next = (e.repeatMode + 1) % 3
+        elsewhere?.repeatMode = next
+        Task { await SpotifyAPI.current?.setModesElsewhere(repeatMode: next) }
+    }
+
+    /// The other device's volume, 0–100 (a slider; sent when it settles).
+    func setVolumeElsewhere(_ percent: Int) {
+        guard elsewhere != nil else { return }
+        elsewhere?.volume = percent
+        settle("remoteVolume", after: 0.25) { Task { await SpotifyAPI.current?.setVolumeElsewhere(percent) } }
     }
 
     func playPauseElsewhere() {
@@ -904,7 +999,8 @@ final class AppModel: ObservableObject {
                     let known = self.elsewhere?.uri == remote.track.uri ? self.elsewhere?.track : nil
                     self.elsewhere = Elsewhere(device: remote.device.name, uri: remote.track.uri,
                                                positionMs: Double(remote.progressMs), durationMs: Double(remote.track.durationMs),
-                                               playing: remote.playing, at: Date(), track: known ?? remote.track)
+                                               playing: remote.playing, at: Date(), track: known ?? remote.track,
+                                               shuffle: remote.shuffle, repeatMode: remote.repeatMode, volume: remote.volume)
                 } else {
                     self.elsewhere = nil
                     return
@@ -1057,8 +1153,9 @@ final class AppModel: ObservableObject {
             withAnimation(.easeOut(duration: 0.6)) { waveform = Array(bars) }
         case .connectReady:
             if playing { tellConnect() }
-        case .connectElsewhere(let device, let uri, _, let positionMs, let durationMs, let remotePlaying, _, _):
-            showElsewhere(device: device, uri: uri, positionMs: positionMs, durationMs: durationMs, playing: remotePlaying)
+        case .connectElsewhere(let device, let uri, _, let positionMs, let durationMs, let remotePlaying, let remoteShuffle, let remoteRepeat):
+            showElsewhere(device: device, uri: uri, positionMs: positionMs, durationMs: durationMs, playing: remotePlaying,
+                          shuffle: remoteShuffle, repeatOn: remoteRepeat)
             return
         case .connectPlay(let uri, let positionMs):
             connectPlay(uri: uri, positionMs: Int(positionMs))
@@ -1114,6 +1211,7 @@ final class AppModel: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 120_000_000)
                 self?.watchForStalls()
+                if let self, self.mirroring, let e = self.elsewhere { self.positionMs = e.nowMs }
                 guard let self, self.playing else { continue }
                 if let at = self.sleepAt, Date() >= at {
                     self.sleepAt = nil
@@ -1454,14 +1552,14 @@ final class AppModel: ObservableObject {
         if controlsElsewhere, let e = elsewhere {
             // Like Spotify: the lock screen shows and works the other device.
             var info: [String: Any] = [
-                MPMediaItemPropertyTitle: e.track?.name ?? "Playing on \(e.device)",
-                MPMediaItemPropertyArtist: e.track.map { "\($0.artists) · on \(e.device)" } ?? e.device,
+                MPMediaItemPropertyTitle: e.track?.name ?? title,
+                MPMediaItemPropertyArtist: "\(e.track?.artists ?? artist) · on \(e.device)",
                 MPMediaItemPropertyPlaybackDuration: e.durationMs / 1000,
                 MPNowPlayingInfoPropertyElapsedPlaybackTime: e.nowMs / 1000,
                 MPNowPlayingInfoPropertyPlaybackRate: e.playing ? 1.0 : 0.0,
                 MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
             ]
-            if e.track?.cover == coverUrl, let artwork { info[MPMediaItemPropertyArtwork] = artwork }
+            if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
             MPNowPlayingInfoCenter.default().nowPlayingInfo = info
             MPRemoteCommandCenter.shared().nextTrackCommand.isEnabled = true
             return
@@ -1584,6 +1682,7 @@ extension AppModel {
     /// otherwise built from what is playing, so saving it always works.
     var nowTrack: Track? {
         guard !uri.isEmpty else { return nil }
+        if mirroring, let track = elsewhere?.track, track.uri == uri { return track }
         if queue.indices.contains(index), queue[index].uri == uri { return queue[index] }
         if let match = queue.first(where: { $0.uri == uri }) { return match }
         return Track(uri: uri, name: title, artists: artist, album: albumName, durationMs: Int(durationMs), cover: coverUrl)
@@ -2058,6 +2157,11 @@ struct Elsewhere: Equatable {
     /// When Spotify said where it was.
     var at: Date
     var track: Track?
+    var shuffle = false
+    /// 0 off, 1 the playlist, 2 this song.
+    var repeatMode = 0
+    /// The device's volume, 0–100, when Spotify says.
+    var volume: Int?
 
     /// Where it is now: it keeps moving while it plays.
     func positionMs(at now: Date) -> Double {

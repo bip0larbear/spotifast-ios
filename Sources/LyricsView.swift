@@ -206,7 +206,7 @@ struct LyricsView: View {
                 Button { model.previous() } label: { Image(systemName: "backward.fill") }
                 Spacer()
                 Button { model.togglePause() } label: {
-                    Group { if model.loading { ProgressView().tint(.black).scaleEffect(1.3) } else { Image(systemName: model.playing ? "pause.fill" : "play.fill") } }
+                    Group { if model.loading { ProgressView().tint(.black).scaleEffect(1.3) } else { Image(systemName: model.audible ? "pause.fill" : "play.fill") } }
                         .font(.system(size: 30)).foregroundStyle(.black)
                         .frame(width: 64, height: 64).background(.white, in: Circle())
                 }

@@ -50,11 +50,9 @@ struct RootView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-                if let elsewhere = model.elsewhere, !model.playing {
-                    // Another device is playing: show it live, like Spotify.
-                    ElsewhereBar(elsewhere: elsewhere)
-                        .padding(.horizontal, 8).padding(.bottom, 6)
-                } else if model.hasTrack {
+                // Another device playing shows here too (`mirroring`), with
+                // the device's name in place of the artist, like Spotify.
+                if model.hasTrack {
                     MiniPlayer { showNow = true }
                         .padding(.horizontal, 8).padding(.bottom, 6)
                 }
@@ -155,6 +153,12 @@ struct MiniPlayer: View {
                 Marquee(text: peeked?.name ?? model.title, font: .footnote.weight(.semibold))
                 if let peeked {
                     Text(peeked.artists).font(.caption).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+                } else if model.mirroring, let e = model.elsewhere {
+                    Label(e.device, systemImage: "desktopcomputer")
+                        .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn).lineLimit(1)
+                        .labelStyle(.titleAndIcon)
+                        .accessibilityLabel("Playing on \(e.device)")
+                        .accessibilityIdentifier("miniElsewhere")
                 } else if let device = model.outputDevice {
                     // Like Spotify: the device in green instead of the artist.
                     Label(device.name, systemImage: device.icon)
@@ -180,7 +184,7 @@ struct MiniPlayer: View {
                 .accessibilityLabel(liked == true ? "Saved. Change where it's saved" : "Save")
                 .accessibilityIdentifier("miniSave")
             }
-            Button { showSpeed = true } label: {
+            if !model.mirroring { Button { showSpeed = true } label: {
                 Text(String(format: "%.2f", model.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×")
                     .font(.caption.weight(.bold)).monospacedDigit()
                     .lineLimit(1).fixedSize()
@@ -189,10 +193,10 @@ struct MiniPlayer: View {
                     .foregroundStyle(offSpeed ? theme.switchOn.ink(preferring: .black) : Color.white)
                     .hitTarget()
             }
-            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+            .buttonStyle(CleanTapStyle(pressedOpacity: 1)) }
             Button { model.togglePause() } label: {
                 Group {
-                    if model.loading { ProgressView().tint(.white) } else { Image(systemName: model.playing ? "pause.fill" : "play.fill").font(.title3) }
+                    if model.loading { ProgressView().tint(.white) } else { Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title3) }
                 }
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
@@ -337,144 +341,5 @@ struct PageStack<Content: View>: View {
                 path.append(item)
                 model.openItem = nil
             }
-    }
-}
-
-
-/// What another Spotify device is playing, live: its song, cover and
-/// progress, play/pause there, and a tap to carry on here.
-struct ElsewhereBar: View {
-    @Environment(\.theme) private var theme
-    @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var api: SpotifyAPI
-    let elsewhere: Elsewhere
-    @State private var showPlayer = false
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Cover(url: elsewhere.track?.cover, radius: 4).frame(width: 40, height: 40)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(elsewhere.track?.name ?? "Playing elsewhere").font(.footnote.weight(.semibold)).lineLimit(1)
-                Label(elsewhere.device, systemImage: "hifispeaker.and.homepod")
-                    .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn).lineLimit(1)
-                    .accessibilityLabel("Playing on \(elsewhere.device)")
-            }
-            Spacer(minLength: 0)
-            Button { Task { await model.takeOverElsewhere() } } label: {
-                Image(systemName: "iphone.and.arrow.forward").font(.title3).hitTarget()
-            }
-            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-            .accessibilityLabel("Continue here")
-            .accessibilityIdentifier("elsewhereHere")
-            Button { model.playPauseElsewhere() } label: {
-                Image(systemName: elsewhere.playing ? "pause.fill" : "play.fill").font(.title3)
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-            .accessibilityIdentifier("elsewherePlayPause")
-        }
-        .foregroundStyle(.white)
-        .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 8)
-        .surface(theme.glass, theme.playerBase, in: RoundedRectangle(cornerRadius: theme.glass ? 16 : 8, style: .continuous))
-        .overlay(alignment: .bottom) {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                GeometryReader { geo in
-                    let f = elsewhere.durationMs > 0 ? elsewhere.positionMs(at: context.date) / elsewhere.durationMs : 0
-                    Capsule().fill(Color.white).frame(width: geo.size.width * min(1, max(0, f)), height: 2)
-                }
-                .frame(height: 2).padding(.horizontal, 10)
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("elsewhereBar")
-        .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
-        .contentShape(Rectangle())
-        .onTapGesture { showPlayer = true }
-        .sheet(isPresented: $showPlayer) { ElsewherePlayer() }
-    }
-}
-
-
-/// Now Playing for another device, like Spotify's: its song, cover and
-/// progress live, and play/pause, skip and seek working that device.
-struct ElsewherePlayer: View {
-    @Environment(\.theme) private var theme
-    @Environment(\.dismiss) private var dismiss
-    @EnvironmentObject private var model: AppModel
-    @State private var dragMs: Double?
-    /// Shown inside Now Playing (which stays open when this phone takes
-    /// over), rather than as a sheet of its own.
-    var embedded = false
-
-    var body: some View {
-        VStack(spacing: 22) {
-            if embedded {
-                HStack {
-                    Button { dismiss() } label: { Image(systemName: "chevron.down").font(.title3.weight(.semibold)).frame(width: 44, height: 44) }
-                        .accessibilityLabel("Close")
-                    Spacer()
-                }
-            } else {
-                Capsule().fill(.white.opacity(0.3)).frame(width: 36, height: 5).padding(.top, 8)
-            }
-            if let e = model.elsewhere {
-                Cover(url: e.track?.cover, radius: 10)
-                    .aspectRatio(1, contentMode: .fit).frame(maxWidth: 420)
-                    .shadow(color: .black.opacity(0.4), radius: 18, y: 8)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(e.track?.name ?? "Playing elsewhere").font(.title2.weight(.bold)).lineLimit(1)
-                    Text(e.track?.artists ?? "").font(.body).foregroundStyle(theme.dim).lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                TimelineView(.periodic(from: .now, by: 0.5)) { context in
-                    let now = dragMs ?? e.positionMs(at: context.date)
-                    VStack(spacing: 4) {
-                        Slider(value: Binding(get: { now }, set: { dragMs = $0 }), in: 0...max(1, e.durationMs)) { editing in
-                            if !editing, let ms = dragMs { model.seekElsewhere(ms: ms); dragMs = nil }
-                        }
-                        .tint(.white)
-                        .accessibilityIdentifier("elsewhereSeek")
-                        HStack {
-                            Text(Self.time(now)); Spacer(); Text(Self.time(e.durationMs))
-                        }
-                        .font(.caption.monospacedDigit()).foregroundStyle(theme.dim)
-                    }
-                }
-                HStack(spacing: 44) {
-                    Button { model.skipElsewhere(next: false) } label: { Image(systemName: "backward.fill").font(.title) }
-                        .accessibilityIdentifier("elsewherePrevious")
-                    Button { model.playPauseElsewhere() } label: {
-                        Image(systemName: e.playing ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 66))
-                    }
-                    .accessibilityIdentifier("elsewherePlayerPlayPause")
-                    Button { model.skipElsewhere(next: true) } label: { Image(systemName: "forward.fill").font(.title) }
-                        .accessibilityIdentifier("elsewhereNext")
-                }
-                .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
-                Label("Playing on \(e.device)", systemImage: "hifispeaker.and.homepod")
-                    .font(.footnote.weight(.semibold)).foregroundStyle(theme.switchOn)
-                Button { Task { await model.takeOverElsewhere(); if !embedded { dismiss() } } } label: {
-                    Label("Continue here", systemImage: "iphone.and.arrow.forward").font(.headline)
-                        .frame(maxWidth: .infinity).padding(.vertical, 6)
-                }
-                .buttonStyle(.borderedProminent).tint(theme.switchOn).foregroundStyle(.black)
-                .accessibilityIdentifier("elsewherePlayerHere")
-            } else {
-                // The other device stopped, or this phone took over.
-                Text("Nothing is playing on your other devices.").foregroundStyle(theme.dim)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 24)
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(theme.playerBase.ignoresSafeArea())
-        .onChange(of: model.playing) { _, now in if now, !embedded { dismiss() } }
-        .accessibilityIdentifier("elsewherePlayer")
-    }
-
-    static func time(_ ms: Double) -> String {
-        let s = max(0, Int(ms / 1000))
-        return String(format: "%d:%02d", s / 60, s % 60)
     }
 }

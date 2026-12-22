@@ -811,3 +811,20 @@ PC if it's more than 4 s off (`handoffPosition`, `needsHandoffFix`), then
 (so the remote state shows even if Connect's live updates don't come; also
 started after sign-in). Now Playing shows `ElsewherePlayer(embedded:)`
 while `controlsElsewhere`. `HandoffPositionTests`.
+
+
+## The phone as a remote: the full Now Playing (owner, 22 Dec)
+
+The bare "Playing on BRAIN" page is gone. While another device plays and
+this phone doesn't, `mirrorElsewhere` keeps this phone's song aside
+(`localShown`) and puts the other device's song, cover (so tint and album
+colours follow), duration, position (moved by the ticker), shuffle and
+repeat (`showingModes`: no side effects) into the model's own fields, so
+the theme's Now Playing, lyrics (live line, card, full screen), the lane,
+the mini player, Save in/heart (`nowTrack` = the remote track), "…" and the
+lock screen all show it. `audible` drives play icons and motion. Controls
+route to the Web API while `controlsElsewhere`: play/pause, next, previous,
+seek, shuffle, repeat, add to queue (to that device's queue), volume
+(`RemoteStrip`, with Continue here). Speed is hidden. The queue screen shows
+`RemoteQueue` (Spotify lets apps add, not move or remove). When the other
+device stops, `endMirror` puts this phone's song back. `RemoteMirrorTests`.
