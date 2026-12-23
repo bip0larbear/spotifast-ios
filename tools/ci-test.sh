@@ -83,6 +83,7 @@ case "$SHARD" in
     group unit small 10 SpotifastTests
     group small-screens small 30 ScreensTests ThemeEdgeTests ;;
   light-screens)
+    group small-preview small 20 PreviewTests
     group small-light light 30 ScreensTests ThemeEdgeTests ;;
   touch-swipe-a)
     group small-touch small 25 TouchTests RotationTests

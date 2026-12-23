@@ -98,15 +98,16 @@ struct LibraryView: View {
                             let isPlaying = model.playingSource?.id == item.id && model.hasTrack
                             NavigationLink(value: item) {
                                 HStack(spacing: 14) {
-                                    ItemCover(item: item, radius: 4).frame(width: 64, height: 64)
+                                    ItemCover(item: item, radius: 4).frame(width: 64, height: 64).editorPart(.cover, "screen-tile")
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(item.name).font(.body.weight(.semibold)).lineLimit(1)
                                             .foregroundStyle(isPlaying ? theme.switchOn : theme.text)
-                                        Text(item.subtitle).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1)
+                                            .editorPart(.title, "screen-text")
+                                        Text(item.subtitle).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1).editorPart(.buttons, "screen-dim")
                                     }
                                     Spacer(minLength: 0)
                                     if isPlaying {
-                                        Image(systemName: "speaker.wave.2.fill").font(.footnote).foregroundStyle(theme.switchOn)
+                                        Image(systemName: "speaker.wave.2.fill").font(.footnote).foregroundStyle(theme.switchOn).editorPart(.seek, "screen-accent")
                                     }
                                 }
                                 .padding(.horizontal, 16).padding(.vertical, 7)

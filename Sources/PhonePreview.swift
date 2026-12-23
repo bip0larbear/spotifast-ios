@@ -1,0 +1,354 @@
+import SwiftUI
+import UIKit
+
+/// The app's own screens, drawn small in a theme that isn't in use yet: the
+/// real Now Playing, Library, album page and Home, with the song playing
+/// now. Not a drawing of them, so a theme can't look one way here and
+/// another way in use.
+
+private struct PreviewingKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// True inside the theme editor's small screens: nothing there asks
+    /// Spotify for anything or changes the screen around it.
+    var previewing: Bool {
+        get { self[PreviewingKey.self] }
+        set { self[PreviewingKey.self] = newValue }
+    }
+}
+
+/// The screens the editor can show the theme on.
+enum CanvasScreen: String, CaseIterable, Identifiable {
+    case nowPlaying, library, album, home
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .nowPlaying: "Playing"
+        case .library: "Library"
+        case .album: "Album"
+        case .home: "Home"
+        }
+    }
+}
+
+// MARK: Parts that can be touched
+
+extension View {
+    /// Names a part of a real screen, so the editor can find it in its
+    /// preview and open the tools for it. Does nothing outside the editor.
+    func editorPart(_ tool: EditorTool, _ id: String) -> some View { modifier(EditorPartMark(tool: tool, id: id)) }
+}
+
+private struct EditorPartMark: ViewModifier {
+    @Environment(\.previewing) private var previewing
+    let tool: EditorTool
+    let id: String
+    func body(content: Content) -> some View {
+        if previewing { content.background(PartMarker(tool: tool, id: id)) } else { content }
+    }
+}
+
+private struct PartMarker: UIViewRepresentable {
+    let tool: EditorTool
+    let id: String
+    func makeUIView(context: Context) -> PartMarkerView { PartMarkerView(tool: tool, id: id) }
+    func updateUIView(_ view: PartMarkerView, context: Context) { view.tool = tool; view.id = id }
+}
+
+/// An empty view the size of a part; UIKit can say where it is through
+/// scaling and navigation pages alike.
+final class PartMarkerView: UIView {
+    var tool: EditorTool
+    var id: String
+    init(tool: EditorTool, id: String) {
+        self.tool = tool
+        self.id = id
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+    }
+    required init?(coder: NSCoder) { nil }
+}
+
+/// A part and where it is in the preview.
+struct PreviewPart: Equatable {
+    let tool: EditorTool
+    let id: String
+    let frame: CGRect
+
+    /// What can be touched: parts inside the picture and not under the bars
+    /// at its foot, the biggest first so a smaller part lies on top.
+    static func reachable(_ parts: [PreviewPart], in size: CGSize) -> [PreviewPart] {
+        let picture = CGRect(origin: .zero, size: size)
+        let bars = parts.filter { $0.id == miniId || $0.id == tabsId }.map(\.frame.minY).min() ?? .infinity
+        return parts.compactMap { part -> PreviewPart? in
+            let seen = part.frame.intersection(picture)
+            guard !seen.isNull, seen.width > 2, seen.height > 2 else { return nil }
+            if part.id != miniId, part.id != tabsId, seen.midY > bars { return nil }
+            return PreviewPart(tool: part.tool, id: part.id, frame: seen)
+        }
+        .sorted { $0.frame.width * $0.frame.height > $1.frame.width * $1.frame.height }
+    }
+
+    static let miniId = "screen-mini", tabsId = "screen-tabs"
+}
+
+// MARK: The small phone
+
+/// This phone's screen, for a preview with the same shape and room.
+@MainActor enum PhoneShape {
+    static var window: UIWindow? {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first { $0.isKeyWindow }
+    }
+    static var size: CGSize {
+        let size = window?.bounds.size ?? .zero
+        return size.width > 0 && size.height > 0 ? size : CGSize(width: 393, height: 852)
+    }
+    static var insets: UIEdgeInsets { window?.safeAreaInsets ?? .zero }
+}
+
+/// One of the app's screens in `look`, as big as the space given.
+struct PhonePreview: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var api: SpotifyAPI
+    @EnvironmentObject private var auth: SpotifyAuth
+    @EnvironmentObject private var library: Library
+    let look: Theme
+    var screen: CanvasScreen = .nowPlaying
+    /// Told where the parts are, when someone wants to know.
+    var found: (([PreviewPart]) -> Void)?
+
+    var body: some View {
+        PhoneHost(content: PreviewScreen(look: look, screen: screen)
+                    // Nothing playing: a sample song.
+                    .environmentObject(model.hasTrack ? model : AppModel.sample)
+                    .environmentObject(api).environmentObject(auth).environmentObject(library),
+                  dark: screen == .nowPlaying || look.scheme == .dark, found: found)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The real screen, dressed as the app dresses it.
+private struct PreviewScreen: View {
+    let look: Theme
+    let screen: CanvasScreen
+    @EnvironmentObject private var model: AppModel
+    @State private var barHeight: CGFloat = 0
+
+    var body: some View {
+        Group {
+            switch screen {
+            case .nowPlaying: NowPlayingView()
+            case .library: tab(.library) { LibraryView(showSettings: .constant(false)) }
+            case .home: tab(.home) { HomeView(showSettings: .constant(false)) }
+            case .album: tab(.library) { PageStack { ItemView(item: album).cleanBack().id(album.id) } }
+            }
+        }
+        .cleanTaps()
+        .environment(\.theme, look)
+        .environment(\.previewing, true)
+        // Pages opened elsewhere (Go to album) never open in here.
+        .environment(\.tabShown, false)
+        .tint(look.text)
+        .fontDesign(look.fontDesign)
+    }
+
+    private func tab<Page: View>(_ tab: RootTab, @ViewBuilder _ page: () -> Page) -> some View {
+        ZStack {
+            look.background.ignoresSafeArea()
+            page().environment(\.barHeight, barHeight)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { RootBars(tab: .constant(tab), height: $barHeight) }
+    }
+
+    /// The album of the song playing.
+    private var album: MusicItem {
+        let track = model.nowTrack
+        let by = track?.artists.components(separatedBy: ", ").first ?? ""
+        return MusicItem(id: track?.albumId ?? "preview", kind: .album, name: track?.album ?? model.albumName,
+                         subtitle: by.isEmpty ? "Album" : "Album · \(by)", cover: track?.cover ?? model.coverUrl,
+                         artists: (track?.artistList).flatMap { $0.isEmpty ? nil : Array($0.prefix(1)) })
+    }
+}
+
+/// Lays its content out at this phone's full size, then shrinks the picture.
+private struct PhoneHost<Content: View>: UIViewControllerRepresentable {
+    let content: Content
+    let dark: Bool
+    let found: (([PreviewPart]) -> Void)?
+
+    func makeUIViewController(context: Context) -> PhoneHostController<Content> { PhoneHostController(content) }
+
+    func updateUIViewController(_ controller: PhoneHostController<Content>, context: Context) {
+        controller.found = found
+        controller.host.overrideUserInterfaceStyle = dark ? .dark : .light
+        withTransaction(context.transaction) { controller.host.rootView = content }
+        controller.place()
+    }
+}
+
+private final class PhoneHostController<Content: View>: UIViewController {
+    let host: UIHostingController<Content>
+    var found: (([PreviewPart]) -> Void)?
+    private var last: [PreviewPart] = []
+    private var timer: Timer?
+    private var width: UIUserInterfaceSizeClass?
+
+    init(_ content: Content) {
+        host = UIHostingController(rootView: content)
+        super.init(nibName: nil, bundle: nil)
+    }
+    required init?(coder: NSCoder) { nil }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .clear
+        view.clipsToBounds = true
+        // To look at: touches and VoiceOver go to the editor's own parts.
+        view.isUserInteractionEnabled = false
+        view.accessibilityElementsHidden = true
+        // Typing the theme's name must not squeeze the picture.
+        host.safeAreaRegions = .container
+        host.view.backgroundColor = .clear
+        addChild(host)
+        view.addSubview(host.view)
+        host.didMove(toParent: self)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        place()
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        place()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        timer?.invalidate()
+        guard found != nil else { return }
+        // A few times a second is plenty: parts move only when the theme changes.
+        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.look() }
+        }
+        look()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        timer?.invalidate()
+        timer = nil
+    }
+
+    func place() {
+        guard isViewLoaded, view.bounds.width > 0 else { return }
+        let phone = PhoneShape.size, room = PhoneShape.insets, own = view.safeAreaInsets
+        // The status bar and home bar take the same room as on the phone.
+        let extra = UIEdgeInsets(top: max(0, room.top - own.top), left: max(0, room.left - own.left),
+                                 bottom: max(0, room.bottom - own.bottom), right: max(0, room.right - own.right))
+        if host.additionalSafeAreaInsets != extra { host.additionalSafeAreaInsets = extra }
+        if let wide = PhoneShape.window?.traitCollection.horizontalSizeClass, wide != width {
+            width = wide
+            host.traitOverrides.horizontalSizeClass = wide
+        }
+        let scale = min(view.bounds.width / phone.width, view.bounds.height / phone.height)
+        host.view.transform = .identity
+        host.view.bounds = CGRect(origin: .zero, size: phone)
+        host.view.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+        host.view.transform = CGAffineTransform(scaleX: scale, y: scale)
+    }
+
+    private func look() {
+        guard let found else { return }
+        var parts: [PreviewPart] = []
+        func visit(_ v: UIView) {
+            if v.isHidden { return }
+            if let mark = v as? PartMarkerView {
+                parts.append(PreviewPart(tool: mark.tool, id: mark.id, frame: mark.convert(mark.bounds, to: view).integral))
+            }
+            v.subviews.forEach(visit)
+        }
+        visit(host.view)
+        let now = PreviewPart.reachable(parts, in: view.bounds.size)
+        guard now != last else { return }
+        last = now
+        found(now)
+    }
+}
+
+// MARK: Full size
+
+/// The theme at full size, exactly as it will look. A tap goes back.
+struct FullPreview: View {
+    @Environment(\.dismiss) private var dismiss
+    let look: Theme
+    let screen: CanvasScreen
+    @State private var hint = true
+
+    var body: some View {
+        PhonePreview(look: look, screen: screen)
+            .ignoresSafeArea()
+            .overlay(alignment: .center) {
+                if hint {
+                    Text("Tap anywhere to go back").font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .background(.regularMaterial, in: Capsule())
+                        .transition(.opacity)
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { dismiss() }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Preview at full size")
+            .accessibilityHint("Goes back to the editor")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("fullPreview")
+            .preferredColorScheme(screen == .nowPlaying ? .dark : look.scheme)
+            .task {
+                try? await Task.sleep(for: .seconds(2))
+                withAnimation(.easeOut(duration: 0.4)) { hint = false }
+            }
+    }
+}
+
+// MARK: A sample song
+
+extension AppModel {
+    nonisolated static let sampleUri = "spotify:track:sample"
+
+    /// Shown in previews when nothing is playing. No engine and no sign-in:
+    /// it can't play, and nothing about it is asked of Spotify.
+    static let sample = AppModel(sample: ())
+}
+
+/// The sample song's own picture and words.
+@MainActor enum Sample {
+    static let tracks: [Track] = ["Sample song", "Second song", "Third song", "Fourth song", "Fifth song"].enumerated().map { i, name in
+        Track(uri: i == 0 ? AppModel.sampleUri : AppModel.sampleUri + "\(i)", name: name, artists: "Sample artist", album: "Sample album",
+              durationMs: 200_000 + i * 9_000, cover: cover?.link, albumId: "sample", artistId: nil)
+    }
+
+    static let cover: (link: String, color: UIColor?)? = {
+        let size = CGSize(width: 640, height: 640)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let colors = [UIColor(red: 0.98, green: 0.55, blue: 0.35, alpha: 1).cgColor, UIColor(red: 0.45, green: 0.2, blue: 0.6, alpha: 1).cgColor]
+            if let blend = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 1]) {
+                context.cgContext.drawLinearGradient(blend, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+            }
+            UIColor(white: 1, alpha: 0.85).setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 190, y: 190, width: 260, height: 260))
+        }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("sample-cover.png")
+        guard let data = image.pngData(), (try? data.write(to: file)) != nil else { return nil }
+        return (file.absoluteString, image.averageColor)
+    }()
+
+    /// Words with times for the sample song (and for tests that ask).
+    static func lyrics(for uri: String) -> [LyricLine]? {
+        guard uri == AppModel.sampleUri || (Demo.on && ProcessInfo.processInfo.arguments.contains("-demoLyrics")) else { return nil }
+        return (0..<50).map { LyricLine(id: $0, ms: Double($0) * 4_000, text: "Line \($0 + 1) of the words being sung") }
+    }
+}

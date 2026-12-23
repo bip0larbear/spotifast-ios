@@ -909,3 +909,22 @@ Rules now, for any new code:
   pulling down loads everything. Artists, albums and songs are kept an hour.
 - The other device is looked at when its song ends or every 2 min.
 Tests: `RequestGateTests`, `TrackLoadsTests`, `LikedCacheTests`.
+
+## The theme editor shows the real screens (owner, 22 Dec)
+
+The preview was a drawing and didn't match: "Lyric lane" could be lit with no
+lane anywhere. `PhonePreview` now hosts the app's own `NowPlayingView`,
+`LibraryView`, `ItemView` and `HomeView` at the phone's full size and shrinks
+the picture. Never draw a stand-in for a screen there again.
+
+- It uses the live `AppModel` (song, cover, position, lyrics), or
+  `AppModel.sample` when nothing is playing.
+- `\.previewing` is on inside: no Web API requests (`SpotifyAPI.has` lets the
+  album page use answers already kept), no change to the sheet around it.
+- `.editorPart(tool, id)` on a real view makes it touchable in the editor. A
+  new part of a screen needs only that.
+- `ThemeSpec.settle`: options that need another one bring it (lane → sliding
+  mirrored waveform; arc → disc; drift → full art), and ones that can't show
+  are switched off. A lit option can always be seen.
+- The button beside the screen switch shows the theme at full size.
+- `PreviewTests` compares preview and real screen, picture against picture.

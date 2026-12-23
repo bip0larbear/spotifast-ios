@@ -26,6 +26,7 @@ struct ItemView: View {
     /// An artist's Popular list shows 5 songs, or 10 after "See more".
     @State private var showAllPopular = false
     @EnvironmentObject private var library: Library
+    @Environment(\.previewing) private var previewing
 
     private var shared: Bool { item.kind == .liked || item.kind == .playlist }
     private var key: String { TrackLoads.key(item) }
@@ -125,7 +126,9 @@ struct ItemView: View {
         .task { await load() }
         .task(id: headerItem.cover) { await loadTint() }
         .task(id: item.id) {
+            if previewing, !api.has(item) { return }
             info = await api.pageInfo(item)
+            if previewing { return }
             if item.kind != .liked, !isMine { saved = await api.isSaved(item) }
         }
         .modifier(FindInList(on: shared, text: $filter))
@@ -166,6 +169,7 @@ struct ItemView: View {
             ItemCover(item: headerItem, radius: 6)
                 .aspectRatio(1, contentMode: .fit)
                 .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.68, 320) }
+                .editorPart(.cover, "screen-cover")
                 .shadow(color: .black.opacity(0.45), radius: 18, y: 10)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
@@ -177,12 +181,13 @@ struct ItemView: View {
                 .font(.title2.weight(.heavy))
                 .foregroundStyle(theme.text)
                 .lineLimit(2)
+                .editorPart(.title, "screen-albumTitle")
                 .padding(.top, 18)
                 .background(GeometryReader { geo in
                     Color.clear.preference(key: TitleBottom.self, value: geo.frame(in: .named("page")).maxY)
                 })
             ownerRow.padding(.top, 8)
-            Text(kindLine).font(.footnote).foregroundStyle(theme.dim).padding(.top, 6).monospacedDigit()
+            Text(kindLine).font(.footnote).foregroundStyle(theme.dim).editorPart(.buttons, "screen-albumInfo").padding(.top, 6).monospacedDigit()
             actionRow.padding(.top, 6)
         }
         .padding(.horizontal, 16)
@@ -329,6 +334,7 @@ struct ItemView: View {
                     .foregroundStyle(theme.switchOn.ink(preferring: .black))
                     .frame(width: 56, height: 56)
                     .background(theme.switchOn, in: Circle())
+                    .editorPart(.seek, "screen-play")
                     .contentTransition(.symbolEffect(.replace))
             }
             .accessibilityLabel(isThisPlaying && model.playing ? "Pause" : "Play")
@@ -396,6 +402,13 @@ struct ItemView: View {
         }
         if shared {
             loads.load(item, api: api, again: again)
+            return
+        }
+        if previewing, !api.has(item) {
+            // The theme editor's picture: the album's songs already here.
+            let here = model.queue.filter { $0.albumId == item.id }
+            ownTracks = here.isEmpty ? [model.nowTrack].compactMap { $0 } : here
+            ownLoading = false
             return
         }
         ownRun += 1

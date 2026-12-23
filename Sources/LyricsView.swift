@@ -58,6 +58,11 @@ final class LyricsStore: ObservableObject {
     }
 
     private func fetch(model: AppModel, uri: String) async {
+        if let sample = Sample.lyrics(for: uri) {
+            lines = sample; synced = true; source = ""; loading = false
+            loadedFor = uri
+            return
+        }
         // Show "loading" at once, not the old song's lyrics or "No lyrics found".
         loading = true
         lines = []

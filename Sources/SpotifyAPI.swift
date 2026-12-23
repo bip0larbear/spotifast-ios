@@ -71,6 +71,12 @@ final class SpotifyAPI: ObservableObject {
     private var gate = RequestGate.load()
     /// Artists, albums and songs looked up in the last hour: they don't change.
     private var kept: [String: (data: Data, until: Date)] = [:]
+    /// This album was looked up in the last hour: its page needs no request.
+    func has(_ album: MusicItem) -> Bool {
+        if Demo.on { return true }
+        return ["/albums/\(album.id)", "/albums/\(album.id)/tracks?limit=50"].allSatisfy { (kept[$0]?.until ?? .distantPast) > Date() }
+    }
+
     /// No new try after this many seconds: better an answer than a spinner.
     nonisolated static let patience: TimeInterval = 25
 

@@ -49,25 +49,7 @@ struct RootView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                // Another device playing shows here too (`mirroring`), with
-                // the device's name in place of the artist, like Spotify.
-                if model.hasTrack {
-                    MiniPlayer { showNow = true }
-                        .padding(.horizontal, 8).padding(.bottom, 6)
-                }
-                TabBar(tab: $tab) { resets[$0, default: 0] += 1 }
-            }
-            .background(alignment: .bottom) {
-                // Lists fade out behind the mini player instead of showing through the gap.
-                LinearGradient(colors: [theme.background.opacity(0), theme.background.opacity(0.92), theme.background],
-                               startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea(edges: .bottom)
-            }
-            .background(GeometryReader { geo in
-                Color.clear.preference(key: BarHeightKey.self, value: geo.size.height)
-            })
-            .onPreferenceChange(BarHeightKey.self) { barHeight = $0 }
+            RootBars(tab: $tab, height: $barHeight, open: { showNow = true }) { resets[$0, default: 0] += 1 }
         }
         .overlay(alignment: .bottom) {
             if let text = model.toast {
@@ -97,6 +79,41 @@ struct RootView: View {
             }
         }
         .task(id: auth.connected) { await library.load(api: api) }
+    }
+}
+
+/// The mini player and the tabs, over the foot of every tab.
+struct RootBars: View {
+    @Environment(\.theme) private var theme
+    @EnvironmentObject private var model: AppModel
+    @Binding var tab: RootTab
+    /// How tall they are, for the lists' bottom room.
+    @Binding var height: CGFloat
+    var open: () -> Void = {}
+    var again: (RootTab) -> Void = { _ in }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Another device playing shows here too (`mirroring`), with
+            // the device's name in place of the artist, like Spotify.
+            if model.hasTrack {
+                MiniPlayer { open() }
+                    .editorPart(.background, PreviewPart.miniId)
+                    .padding(.horizontal, 8).padding(.bottom, 6)
+            }
+            TabBar(tab: $tab, again: again)
+                .editorPart(.background, PreviewPart.tabsId)
+        }
+        .background(alignment: .bottom) {
+            // Lists fade out behind the mini player instead of showing through the gap.
+            LinearGradient(colors: [theme.background.opacity(0), theme.background.opacity(0.92), theme.background],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .background(GeometryReader { geo in
+            Color.clear.preference(key: BarHeightKey.self, value: geo.size.height)
+        })
+        .onPreferenceChange(BarHeightKey.self) { height = $0 }
     }
 }
 

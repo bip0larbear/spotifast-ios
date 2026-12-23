@@ -38,7 +38,7 @@ struct HomeView: View {
                     } else if library.playlists.isEmpty, let error = library.error {
                         Notice(text: error) { Task { await library.load(api: api, force: true) } }
                     } else {
-                        Text(greeting).font(.title.weight(.bold)).padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
+                        Text(greeting).font(.title.weight(.bold)).editorPart(.title, "screen-heading").padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
                         // Two columns on every iPhone (even the widest is under 3 x 168);
                         // more on an unfolded phone or iPad.
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 8)], spacing: 8) {
@@ -158,6 +158,7 @@ struct Tile: View {
             }
         }
         .frame(height: 56)
+        .editorPart(.cover, "screen-tile")
         .background(theme.tile)
         .clipShape(RoundedRectangle(cornerRadius: theme.tileRadius, style: .continuous))
     }

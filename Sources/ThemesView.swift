@@ -387,7 +387,11 @@ struct AddThemeView: View {
                     }
                     if let found, let look = found.spec.theme() {
                         HStack(alignment: .top, spacing: 14) {
-                            ThemePreview(look: look).frame(width: 150)
+                            // The real Now Playing in this theme, with your song.
+                            PhonePreview(look: look.followingCover(CoverTint.shared.color))
+                                .aspectRatio(PhoneShape.size.width / PhoneShape.size.height, contentMode: .fit)
+                                .frame(width: 170)
+                                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(found.spec.name).font(.headline).foregroundStyle(theme.text)
                                 Text(found.spec.summary.isEmpty ? "Colours" : found.spec.summary)

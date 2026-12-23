@@ -33,6 +33,7 @@ struct NowPlayingView: View {
     @GestureState private var coverTouch = false
     @GestureState private var pullTouch = false
     @ObservedObject private var control = ControlDrag.state
+    @Environment(\.previewing) private var previewing
     @ObservedObject private var likes = LikedCache.shared
     private var liked: Bool? { auth.connected ? model.nowLiked : nil }
     @EnvironmentObject private var api: SpotifyAPI
@@ -125,12 +126,12 @@ struct NowPlayingView: View {
         .background(floor.ignoresSafeArea())
         // Now Playing is always dark like Spotify's (white text, light status
         // bar), whatever the theme or the phone's light/dark setting.
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(previewing ? nil : .dark)
         // The rounded corners while pulling down; the mask reaches the top edge so
         // the background stays behind the status bar and Dynamic Island.
         .mask { RoundedRectangle(cornerRadius: pull > 0 ? 28 : 0, style: .continuous).ignoresSafeArea() }
         // While pulled down, the app shows behind, not a white page.
-        .presentationBackground(.clear)
+        .modifier(ClearBehind(on: !previewing))
         .offset(y: pull)
         .simultaneousGesture(
             // The screen follows your finger down, and closes if you pull far enough.
@@ -161,7 +162,7 @@ struct NowPlayingView: View {
             if pull != 0, !closing { withAnimation(.spring(duration: 0.3)) { pull = 0 } }
         }
         .overlay(alignment: .top) {
-            if let text = model.toast {
+            if let text = model.toast, !previewing {
                 ToastLabel(text: text, icon: model.toastIcon).font(.footnote.weight(.semibold))
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(.regularMaterial, in: Capsule())
@@ -255,6 +256,7 @@ struct NowPlayingView: View {
             Spacer(minLength: 8)
             if theme.chrome == .standard { likeButton }
         }
+        .editorPart(.title, "canvas-title")
         .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : 18)
         // Room for the device button under the round close button.
         .padding(.trailing, theme.chrome == .uploadPage ? 44 : 0)
@@ -409,6 +411,7 @@ struct NowPlayingView: View {
         case .classic:
             Cover(url: model.coverUrl, radius: theme.coverRadius)
                 .aspectRatio(1, contentMode: .fit)
+                .editorPart(.cover, "canvas-cover")
                 .neighborCover(drag: drag, gap: 48, radius: theme.coverRadius)
                 .accessibilityElement()
                 .accessibilityLabel("Album cover")
@@ -427,6 +430,7 @@ struct NowPlayingView: View {
         case .disc:
             DiscCover(url: model.coverUrl, spinning: model.audible, arc: theme.seekBar == .arc, clock: model.clock)
                 .frame(maxWidth: 320)
+                .editorPart(.cover, "canvas-cover")
                 .neighborCover(drag: drag, gap: 72, radius: 400)
                 .padding(.horizontal, 36).padding(.top, 24)
                 .offset(x: drag)
@@ -435,6 +439,7 @@ struct NowPlayingView: View {
         case .fullArt:
             Color.clear
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .editorPart(.cover, "canvas-cover")
                 .contentShape(Rectangle())
                 .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
                 .gesture(swipe)
@@ -546,13 +551,15 @@ struct NowPlayingView: View {
         VStack(spacing: 0) {
             if theme.liveLyric {
                 LiveLyricLine(clock: model.clock)
+                    .editorPart(.title, "canvas-lyric")
                     .padding(.horizontal, 24).padding(.top, 14)
             }
             if theme.titleSpot == .belowCover || wide { titleRow }
             ScrubBar(clock: model.clock)
+                .editorPart(.seek, "canvas-seek")
                 .padding(.horizontal, 24).padding(.top, 16)
-            controls
-            footer
+            controls.editorPart(.buttons, "canvas-buttons")
+            footer.editorPart(.buttons, "canvas-footer")
             // Using the phone as a remote: the device's volume, and a way
             // to bring the song back here.
             if model.mirroring { RemoteStrip().padding(.horizontal, 24).padding(.top, 6) }
@@ -781,6 +788,14 @@ struct DriftingArt: View {
     }
 }
 
+
+/// While Now Playing is pulled down, the app shows behind it.
+private struct ClearBehind: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.presentationBackground(.clear) } else { content }
+    }
+}
 
 private struct PlayerScrollKey: PreferenceKey {
     static let defaultValue: CGFloat = 0

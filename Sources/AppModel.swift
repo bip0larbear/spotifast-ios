@@ -236,6 +236,19 @@ final class AppModel: ObservableObject {
     /// Siri and Shortcuts reach the running app through this.
     static weak var current: AppModel?
 
+    /// The sample song for previews: a song to show, no engine (see `AppModel.sample`).
+    init(sample: Void) {
+        queue = Sample.tracks
+        let now = Sample.tracks[0]
+        uri = now.uri; title = now.name; artist = now.artists; albumName = now.album
+        coverUrl = now.cover
+        durationMs = Double(now.durationMs)
+        waveform = Demo.waveform
+        playingFrom = now.album
+        tint = Sample.cover?.color.map { Color(uiColor: $0.darkened()) }
+        clock.ms = durationMs * 0.4
+    }
+
     init() {
         Self.current = self
         events.model = self
@@ -1720,7 +1733,7 @@ extension AppModel {
     /// Whether the song shown is in Liked Songs: the same answer for Now
     /// Playing and the mini player, in every theme.
     var nowLiked: Bool? {
-        uri.isEmpty ? nil : LikedCache.shared.isLiked(uri, fromLiked: playsFromLiked)
+        uri == Self.sampleUri ? true : uri.isEmpty ? nil : LikedCache.shared.isLiked(uri, fromLiked: playsFromLiked)
     }
 
     var nowTrack: Track? {
