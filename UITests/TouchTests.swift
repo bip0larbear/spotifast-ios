@@ -469,9 +469,9 @@ final class TouchTests: XCTestCase {
         app.buttons["Change order"].tap()
         let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
         XCTAssertTrue(handles.element(boundBy: 3).waitForExistence(timeout: 5), "nothing to drag")
-        XCTAssertFalse(app.buttons["Save"].isEnabled, "Save with nothing changed")
+        XCTAssertFalse(app.navigationBars["Change order"].buttons["Save"].isEnabled, "Save with nothing changed")
         handles.element(boundBy: 0).press(forDuration: 0.6, thenDragTo: handles.element(boundBy: 3))
-        let save = app.buttons["Save"]
+        let save = app.navigationBars["Change order"].buttons["Save"]
         let on = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: save)
         wait(for: [on], timeout: 5)
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -514,7 +514,7 @@ final class TouchTests: XCTestCase {
         app.buttons["Ends at, one second later"].tap()
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "repeat-part"; shot.lifetime = .keepAlways; add(shot)
-        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars["Repeat a part"].buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Playback speed"].buttons["Close"].waitForExistence(timeout: 5))
         app.navigationBars["Playback speed"].buttons["Close"].tap()
         let pill = app.buttons["partPill"]

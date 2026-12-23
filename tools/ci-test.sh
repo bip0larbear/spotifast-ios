@@ -55,7 +55,13 @@ group() {
   local start=$SECONDS
   # perl's alarm is a time limit that works on a stock Mac (no `timeout` there).
   # Set only for the light pass: the swipe test skips itself whenever it is set.
-  env ${theme:+TEST_RUNNER_SCREENS_THEME=$theme} perl -e 'alarm shift; exec @ARGV' $((minutes * 60)) \
+  # Out of time, the tests are asked to stop first, so their pictures are kept.
+  env ${theme:+TEST_RUNNER_SCREENS_THEME=$theme} perl -e '
+      my $limit = shift; my $pid = fork; if (!$pid) { exec @ARGV; exit 127 }
+      my $late = 0;
+      $SIG{ALRM} = sub { kill($late++ ? "KILL" : "INT", $pid); alarm 90 };
+      alarm $limit; 1 while waitpid($pid, 0) < 0;
+      exit($late ? 142 : $? & 127 ? 1 : $? >> 8)' $((minutes * 60)) \
     xcodebuild test-without-building \
       -project Spotifast.xcodeproj -scheme Spotifast \
       -destination "id=$udid" -derivedDataPath dd \
@@ -78,6 +84,13 @@ group() {
   fi
 }
 
+# touch_part N OF: every OF-th touch test, starting at the N-th. All of them
+# in one go outgrew the time limits.
+touch_part() {
+  grep -oE 'func test[A-Za-z0-9]+' UITests/TouchTests.swift | awk -v n="$1" -v of="$2" 'NR % of == n - 1 { print "TouchTests/" $2 }'
+}
+
+# shellcheck disable=SC2046,SC2086
 case "$SHARD" in
   unit-screens)
     group unit small 10 SpotifastTests
@@ -91,7 +104,8 @@ case "$SHARD" in
   light-edges)
     group small-light-edges light 45 ThemeEdgeTests ;;
   touch-swipe-a)
-    group small-touch small 25 TouchTests RotationTests
+    group small-touch-1 small 25 $(touch_part 1 2) RotationTests
+    group small-touch-2 small 25 $(touch_part 2 2)
     group small-swipe-a small 15 SwipeSafetyTests/testHome SwipeSafetyTests/testSettings SwipeSafetyTests/testEqualizer ;;
   swipe-b)
     group small-scroll small 13 ScrollFromButtonTests
@@ -100,23 +114,31 @@ case "$SHARD" in
     xcrun simctl list runtimes | grep -i ios
     group new-ios-scroll small 10 ScrollFromButtonTests
     group new-ios-edge small 15 ThemeEdgeTests
-    group new-ios-touch small 25 TouchTests ;;
+    group new-ios-touch-1 small 25 $(touch_part 1 2)
+    group new-ios-touch-2 small 25 $(touch_part 2 2) ;;
   swipe-c)
     group small-resources small 25 SpeedTests ResourceTests
     group small-swipe-c small 20 SwipeSafetyTests/testPlaylist SwipeSafetyTests/testSpeedSheet SwipeSafetyTests/testThemes SwipeSafetyTests/testNowPlaying
-    group small-swipe-editor small 15 SwipeSafetyTests/testThemeEditor ;;
+    group small-swipe-editor small 15 SwipeSafetyTests/testThemeEditor SwipeSafetyTests/testThemeEditorColours ;;
   ipad)
     # iPad and the foldable come after iPhone: screens, touch, scroll and turning.
     # Two parts each, so a long screens pass can't stop the rest unsaved.
-    group ipad ipad 35 ScreensTests TouchTests
+    group ipad-1 ipad 30 ScreensTests $(touch_part 1 2)
+    group ipad-2 ipad 25 $(touch_part 2 2)
     group ipad-scroll ipad 15 ScrollFromButtonTests RotationTests
-    group fold fold 35 ScreensTests TouchTests
+    group fold-1 fold 30 ScreensTests $(touch_part 1 2)
+    group fold-2 fold 25 $(touch_part 2 2)
     group fold-scroll fold 15 ScrollFromButtonTests RotationTests ;;
   large)
-    group large large 45 ScreensTests TouchTests ThemeEdgeTests ;;
+    group large-1 large 30 ScreensTests $(touch_part 1 2)
+    group large-2 large 45 $(touch_part 2 2) ThemeEdgeTests ;;
   only)
-    # shellcheck disable=SC2086
-    group "only-${PHONE:-small}" "${PHONE:-small}" 25 $ONLY ;;
+    # Eight at a time, each lot with its own limit.
+    set -- $ONLY; lot=1
+    while [ $# -gt 0 ]; do
+      now=(); while [ $# -gt 0 ] && [ ${#now[@]} -lt 8 ]; do now+=("$1"); shift; done
+      group "only-${PHONE:-small}-$lot" "${PHONE:-small}" 25 "${now[@]}"; lot=$((lot + 1))
+    done ;;
   *) echo "Unknown share: $SHARD"; exit 2 ;;
 esac
 

@@ -68,6 +68,7 @@ final class SwipeSafetyTests: XCTestCase {
         app.buttons["speedButton"].tap()
         // Until then the page under the sheet is what gets read.
         XCTAssertTrue(app.staticTexts["Playback speed"].waitForExistence(timeout: 10), "Speed didn't open")
+        sheetBar = "Playback speed"
         walk("Speed")
     }
 
@@ -112,10 +113,19 @@ final class SwipeSafetyTests: XCTestCase {
         app.buttons["newTheme"].tap()
         sleep(1)
         walk("Theme editor")
-        // The rest of the page: pickers, switches, colours, font.
-        for _ in 0..<3 { app.swipeUp() }
+    }
+
+    /// The colour tools: swatches, the colour wheel, the album's colour.
+    func testThemeEditorColours() {
+        executionTimeAllowance = 600
+        launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        app.buttons["newTheme"].tap()
+        XCTAssertTrue(app.buttons["tool-background"].waitForExistence(timeout: 8))
+        app.buttons["tool-background"].tap()
         sleep(1)
-        walk("Theme editor, lower", limit: 30)
+        walk("Theme editor, colours", limit: 30)
     }
 
     private func openNowPlaying() {
@@ -147,6 +157,8 @@ final class SwipeSafetyTests: XCTestCase {
         return out
     }
     private var lastAll: [XCUIElementSnapshot] = []
+    /// The title of the sheet being tried, for one without a grabber to go by.
+    private var sheetBar: String?
 
     /// What a button press could change, leaving out where things are
     /// (a drag may scroll the page, which is fine).
@@ -329,6 +341,7 @@ final class SwipeSafetyTests: XCTestCase {
         let mini = all.first { $0.identifier == "miniPlayer" }?.frame ?? .null
         // A sheet covers what's above its grabber.
         let sheetTop = all.first { $0.elementType == .button && $0.label == "Sheet Grabber" }?.frame.minY
+            ?? all.first { sheetBar != nil && $0.elementType == .navigationBar && $0.identifier == sheetBar }?.frame.minY
         if let top = sheetTop, mid.y < top { return nil }
         // Hidden under the mini player and tab bar: a finger there touches the bar instead.
         if sheetTop == nil, !mini.isNull, mid.y > mini.minY - 4, !mini.contains(mid), !e.identifier.hasPrefix("tab-") { return nil }

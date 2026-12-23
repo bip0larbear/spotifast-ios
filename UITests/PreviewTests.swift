@@ -121,6 +121,11 @@ final class PreviewTests: XCTestCase {
         func shows(_ id: String) {
             let chip = app.buttons[id]
             guard chip.waitForExistence(timeout: 3) else { XCTFail("no \(id)"); return }
+            // Partly past the edge: bring its row along first, as a thumb would.
+            for _ in 0..<3 where chip.frame.maxX > app.frame.maxX - 8 {
+                let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.maxX - 60, dy: chip.frame.midY))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -160, dy: 0)), withVelocity: 300, thenHoldForDuration: 0.2)
+            }
             chip.tapHere(in: app)
             sleep(1)
             XCTAssertTrue(chip.isSelected, "\(id) isn't lit")
