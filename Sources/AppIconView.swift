@@ -1,35 +1,20 @@
 import SwiftUI
 
-/// The app's icons: one for each theme, a few for fun, the holidays, and the
-/// app's own in other colors. Drawn by `tools/make-icons.py`.
+/// The app's icons: its own mark, the round button with the triangle, made of
+/// something else for each theme, and two more. Drawn by `tools/make-icons.py`.
 enum AppIcon: String, CaseIterable, Identifiable {
-    case green = "Green", streak = "Streak"
+    case green = "Green"
     case midnight = "Midnight", ember = "Ember", studio = "Studio", photocopy = "Photocopy", velvet = "Velvet", glass = "Glass", disc = "Disc"
-    case puff = "Puff", fastNote = "FastNote", cassette = "Cassette", pixel = "Pixel", neon = "Neon"
-    case newYear = "NewYear", valentine = "Valentine", lunar = "Lunar", clover = "Clover", easter = "Easter", halloween = "Halloween", christmas = "Christmas"
-    case blue = "Blue", purple = "Purple", pink = "Pink", red = "Red", orange = "Orange", gold = "Gold", silver = "Silver"
+    case neon = "Neon", christmas = "Christmas"
     var id: String { rawValue }
-
-    struct Group: Identifiable {
-        let name: String
-        let icons: [AppIcon]
-        var id: String { name }
-    }
-
-    static let groups = [
-        Group(name: "Spotifast", icons: [.green, .streak]),
-        Group(name: "Themes", icons: [.midnight, .ember, .studio, .photocopy, .velvet, .glass, .disc]),
-        Group(name: "For fun", icons: [.puff, .fastNote, .cassette, .pixel, .neon]),
-        Group(name: "Holidays", icons: [.newYear, .lunar, .valentine, .clover, .easter, .halloween, .christmas]),
-        Group(name: "Colors", icons: [.blue, .purple, .pink, .red, .orange, .gold, .silver]),
-    ]
 
     var name: String {
         switch self {
         case .green: "Original"
-        case .fastNote: "Fast note"
-        case .newYear: "New Year"
-        case .lunar: "Lantern"
+        case .midnight: "Moon"
+        case .studio: "Silver"
+        case .photocopy: "Ink"
+        case .velvet: "Ruby"
         default: rawValue
         }
     }
@@ -83,23 +68,17 @@ struct AppIconView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                ForEach(AppIcon.groups) { group in
-                    Text(group.name).font(.title3.weight(.bold)).foregroundStyle(theme.text)
-                        .accessibilityAddTraits(.isHeader).padding(.top, 8)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 12)], spacing: 16) {
-                        ForEach(group.icons) { cell($0) }
-                    }
-                    if group.name == "Themes" {
-                        Toggle("Match my theme", isOn: Binding(get: { matches }, set: { on in
-                            matches = on
-                            if on, let icon = AppIcon.matching(Theme.named(themeId)) { pick(icon, byHand: false) }
-                        }))
-                        .tint(theme.switchOn).foregroundStyle(theme.text)
-                        .accessibilityIdentifier("iconMatchesTheme")
-                        Text("Picking another theme changes the icon too. Themes you made keep the icon you have.")
-                            .font(.footnote).foregroundStyle(theme.dim)
-                    }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 12)], spacing: 16) {
+                    ForEach(AppIcon.allCases) { cell($0) }
                 }
+                Toggle("Match my theme", isOn: Binding(get: { matches }, set: { on in
+                    matches = on
+                    if on, let icon = AppIcon.matching(Theme.named(themeId)) { pick(icon, byHand: false) }
+                }))
+                .tint(theme.switchOn).foregroundStyle(theme.text)
+                .accessibilityIdentifier("iconMatchesTheme").padding(.top, 12)
+                Text("Picking another theme changes the icon too. Themes you made keep the icon you have.")
+                    .font(.footnote).foregroundStyle(theme.dim)
             }
             .padding(20)
         }

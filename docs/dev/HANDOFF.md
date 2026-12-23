@@ -1140,6 +1140,9 @@ The first case of each is the standard look (Midnight, Spotifast). The editor's
 Pages tool sets them and shows the page each changes. `testPagesInEveryTheme`
 takes a picture of every page in every theme.
 
-App icons: before adding or changing one, have a helper who sees only the
-picture (no name, no notes) say what it shows and what app it is for. Redraw
-what they can't read.
+App icons (owner, 23 Dec): about ten, all really good, and every one is the
+Spotifast mark itself: the round button with the triangle, at the same size and
+place, made of something else. No other subjects: a set of 55 drawn things and
+an uneven cloud were dropped for that. Before adding or changing one, run
+`tools/judge-icons.py`: two judges who don't know the names must both pass it
+by the rules written there.

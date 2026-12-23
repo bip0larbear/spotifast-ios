@@ -1,26 +1,15 @@
-"""Makes the other app icons: the main one in other colors, and the drawings
-in icon_art.py, which Edge or Chrome turns into pictures. Otherwise only
-Python's own library. Run from the repo's folder:
+"""Makes the other app icons from the drawings in icon_art.py, which Edge or
+Chrome turns into pictures. Otherwise only Python's own library. Run from the
+repo's folder:
 
-    python tools/make-icons.py            all of them
-    python tools/make-icons.py Halloween  just some
+    python tools/make-icons.py         all of them
+    python tools/make-icons.py Ember   just some
 """
-import colorsys, json, os, pathlib, shutil, struct, subprocess, sys, tempfile, zlib
+import json, os, pathlib, shutil, struct, subprocess, sys, tempfile, zlib
 
 from icon_art import ART, page
 
 ASSETS = "Sources/Assets.xcassets"
-# name: (hue to turn green into, how much colour is left, brightness)
-ICONS = {
-    "Blue": (0.60, 0.95, 1.0),
-    "Purple": (0.74, 0.75, 1.0),
-    "Pink": (0.92, 0.80, 1.05),
-    "Red": (0.995, 0.88, 1.0),
-    "Orange": (0.075, 0.95, 1.08),
-    "Gold": (0.13, 0.85, 1.05),
-    "Silver": (0.60, 0.05, 1.3),
-}
-GREEN = 0.39
 
 
 def read(path):
@@ -121,25 +110,6 @@ def main():
         if not wanted or name in wanted: save(name, *drawn(name))
     w, h, rows = read(f"{ASSETS}/AppIcon.appiconset/icon-1024.png")
     write(folder("IconPreview-Green", "imageset", "preview.png", {"idiom": "universal"}), *smaller(w, rows, 4))
-    for name, (hue, colour, light) in ICONS.items():
-        if wanted and name not in wanted: continue
-        seen = {}
-
-        def turn(r, g, b):
-            h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
-            # Near-black and white stay; the few in-between shades keep their distance.
-            new = colorsys.hsv_to_rgb((hue + (h - GREEN if s > 0.05 else 0)) % 1, min(1, s * colour), min(1, v * light))
-            return bytes(round(c * 255) for c in new)
-
-        out = []
-        for line in rows:
-            fresh = bytearray()
-            for x in range(0, w * 3, 3):
-                key = bytes(line[x:x + 3])
-                if key not in seen: seen[key] = turn(*key)
-                fresh += seen[key]
-            out.append(fresh)
-        save(name, w, out)
 
 
 if __name__ == "__main__":
