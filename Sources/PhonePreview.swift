@@ -143,7 +143,7 @@ private struct PreviewScreen: View {
             case .album: tab(.library) { PageStack { ItemView(item: album).cleanBack().id(album.id) } }
             }
         }
-        .cleanTaps()
+        .cleanTaps(ownMessages: true)
         .environment(\.theme, look)
         .environment(\.previewing, true)
         // Pages opened elsewhere (Go to album) never open in here.
