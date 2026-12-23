@@ -1117,9 +1117,6 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.sliders["cornerSlider"].exists, "no corner slider for the cover")
     }
 
-    /// The editor shows the theme on other screens too (Library, an album,
-    /// Home); touching a part there picks it, and the scrolling waveform,
-    /// lyric lane and live lyric are there to switch on.
     /// A picture of every tray, for the people in tools/judge-editor.md.
     func testEditorTrays() {
         app.buttons["settingsButton"].tap()
@@ -1152,6 +1149,9 @@ final class TouchTests: XCTestCase {
         }
     }
 
+    /// The editor shows the theme on other screens too (Library, an album,
+    /// Home); touching a part there picks it, and the scrolling waveform,
+    /// lyric lane and live lyric are there to switch on.
     func testEditorShowsOtherScreensAndEveryOption() {
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()

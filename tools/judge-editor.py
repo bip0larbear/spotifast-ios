@@ -18,7 +18,7 @@ def names(enum):
     body = body.split("var icon")[0]
     found = re.findall(r'case (?:\.\w+(?:, )?)+: (?:return )?"([^"]+)"', body)
     # A one-line switch also names the symbols: those aren't shown as words.
-    return found or [n for n in re.findall(r'"([^"]+)"', body) if n[0].isupper()]
+    return [n for n in found or re.findall(r'"([^"]+)"', body) if n[0].isupper()]
 
 
 def options(block):
