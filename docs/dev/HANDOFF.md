@@ -1012,6 +1012,13 @@ theme's parts, so custom themes get one): card (Ember), melt (Glass), panel
 (Studio), slab (Photocopy), stage (Red and black). Same fade and tap for all;
 the Disc keeps its disc. Pictures: `canvas-*` and `canvas-idle-*` in the tests.
 
+A playlist never gets lost by itself (22 Dec, 9:17 PM): the silent Connect copy
+moved on in its own order when a song ended, the app took that for the PC
+sending a song, and with Spotify refusing the playlist it played that song
+alone (`play(link:)`). Now only a real request from another device counts
+(`asked_by_others`, `Asked`), and a handed-over song keeps the queue
+(`QueueState.take`). `play(link:)` is for pasted links or an empty queue.
+
 A liked state that isn't known shows a dotted ring (`LikeIcon`), never a plus:
 an old copy of Liked Songs can say "saved" but not "not saved".
 

@@ -182,6 +182,27 @@ pub struct PlayerUpdateEvent {
     pub reason: PlayerUpdateReason,
 }
 
+/// Spotifast: how often another device asked this one to change what plays.
+static ASKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Spotifast: goes up with every play, pause, skip or transfer another device
+/// asks for; a song that merely ends and moves on doesn't count.
+pub fn asked_by_others() -> u64 {
+    ASKED.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+fn changes_playback(command: &Command) -> bool {
+    matches!(
+        command,
+        Command::Transfer(_)
+            | Command::Play(_)
+            | Command::Pause(_)
+            | Command::Resume(_)
+            | Command::SkipNext(_)
+            | Command::SkipPrev(_)
+    )
+}
+
 struct SpircTask {
     disconnected_playback: Arc<Mutex<Option<Arc<PlaybackSnapshot>>>>,
     player: Arc<Player>,
@@ -1559,6 +1580,11 @@ impl SpircTask {
         &mut self,
         (request, sender): RequestReply,
     ) -> Result<(), Error> {
+        // Spotifast: counted before it's carried out, so its results are known
+        // for another device's doing.
+        if request.sent_by_device_id != self.session.device_id() && changes_playback(&request.command) {
+            ASKED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
         self.connect_state.set_last_command(request.clone());
 
         debug!(

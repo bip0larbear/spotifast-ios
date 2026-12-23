@@ -435,6 +435,10 @@ final class AppModel: ObservableObject {
             list = tracks
             start = at
             source = context
+        } else if upcoming.isEmpty, takeInQueue(remote.track.uri, from: Double(remote.progressMs), track: remote.track) {
+            // Its playlist wouldn't open (no signal, or Spotify refusing):
+            // never at the cost of the one here.
+            return
         }
         startAtMs = Double(remote.progressMs)
         swipeUntil = .distantPast
@@ -479,12 +483,29 @@ final class AppModel: ObservableObject {
     var heardMs: Int { Int(heardNow()) }
 
     func play(link: String, from ms: Double = 0) {
+        // Nothing of the playlist before may stay behind: its page went on
+        // showing as playing. The song joins the queue when its details come.
+        expectsMore = false
+        playingSource = nil
         queue = []
         index = 0
         userQueued = 0; nowQueued = false
         originalOrder = []
         playingFrom = ""
         startEngine(link: link, from: ms)
+    }
+
+    /// Another device handed over a song, and only the song is known: plays it
+    /// without losing the playlist here. In the queue already, the queue moves
+    /// to it; otherwise it plays as a song you queued and the playlist goes on
+    /// after it. False with no queue to keep.
+    func takeInQueue(_ link: String, from ms: Double, track: Track? = nil) -> Bool {
+        var state = queueState
+        guard state.take(track ?? Track(uri: link, name: "", artists: "", album: "", durationMs: 0, cover: nil)) else { return false }
+        queueState = state
+        startAtMs = ms
+        playCurrent()
+        return true
     }
 
     /// Adds after the other songs you queued and before the rest of the
@@ -1093,7 +1114,7 @@ final class AppModel: ObservableObject {
             await continueHere(remote, api: api)
         } else if let e = elsewhere {
             await api.setPlayingElsewhere(false)
-            play(link: e.uri, from: e.nowMs)
+            if !takeInQueue(e.uri, from: e.nowMs, track: e.track) { play(link: e.uri, from: e.nowMs) }
         }
         elsewhere = nil
         say("Continuing here", icon: "iphone")
@@ -1112,9 +1133,23 @@ final class AppModel: ObservableObject {
             if let api = SpotifyAPI.current, let remote = await api.remotePlayback(), remote.track.uri == uri {
                 await continueHere(RemotePlayback(device: remote.device, track: remote.track, progressMs: positionMs,
                                                   playing: true, context: remote.context), api: api)
-            } else {
+            } else if !takeInQueue(uri, from: Double(positionMs)) {
                 play(link: uri, from: Double(positionMs))
             }
+        }
+    }
+
+    /// The song playing is always in the queue, with its name: one started
+    /// from a link alone goes in now that Spotify said what it is.
+    private func fillQueue(_ track: Track) {
+        if queue.isEmpty {
+            queue = [track]
+            index = 0
+            originalOrder = queue
+            saveSession()
+        } else if queue.indices.contains(index), queue[index].uri == track.uri, queue[index].name.isEmpty {
+            queue[index] = track
+            saveSession()
         }
     }
 
@@ -1208,6 +1243,7 @@ final class AppModel: ObservableObject {
             self.artist = artist
             self.albumName = album
             durationMs = Double(duration)
+            fillQueue(Track(uri: uri, name: title, artists: artist, album: album, durationMs: Int(duration), cover: cover))
             if cover != coverUrl { setCover(cover) }
             applySpeed(for: uri)
             preloadNext()
@@ -1833,6 +1869,8 @@ extension AppModel {
     /// Puts a song first in an empty queue without starting it, ready to play from the app.
     func stageWithoutPlaying(_ track: Track) {
         userQueued = 0; nowQueued = false
+        expectsMore = false
+        playingSource = nil
         queue = [track]
         originalOrder = [track]
         index = 0

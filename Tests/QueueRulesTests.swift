@@ -37,6 +37,39 @@ final class QueueRulesTests: XCTestCase {
         XCTAssertEqual(s.tracks[s.index + 1].uri, mine[1].uri, "the other queued song should still come next")
     }
 
+    /// 22 Dec: a song taken for one sent from the PC replaced a playlist of
+    /// 557 songs, with nothing next.
+    func testASongHandedOverNeverLosesThePlaylist() {
+        var s = QueueState(tracks: list, index: 1, userQueued: 0)
+        XCTAssertTrue(s.take(list[3]))
+        XCTAssertEqual(s.index, 3, "a song of the playlist: the playlist moves to it")
+        XCTAssertEqual(s.tracks, list)
+        XCTAssertTrue(s.take(list[0]))
+        XCTAssertEqual(s.index, 0)
+
+        XCTAssertTrue(s.take(mine[0]))
+        XCTAssertEqual(now(s), mine[0].uri)
+        XCTAssertTrue(s.next(repeatAll: false))
+        XCTAssertEqual(now(s), list[1].uri, "the playlist must go on after it")
+        XCTAssertEqual(s.tracks, list)
+
+        var none = QueueState(tracks: [], index: 0, userQueued: 0)
+        XCTAssertFalse(none.take(list[0]))
+    }
+
+    /// Header, queue, next button and the playlist's page all tell the same.
+    @MainActor func testASongFromALinkLeavesNothingOfThePlaylistBehind() {
+        let model = AppModel(sample: ())
+        model.playingSource = .liked
+        model.playingFrom = "Liked Songs"
+        model.play(link: "spotify:track:x")
+        XCTAssertNil(model.playingSource, "the playlist's page still shows as playing")
+        XCTAssertEqual(model.playingFrom, "")
+        model.handle(.track(uri: "spotify:track:x", title: "X", artist: "A", album: "B", durationMs: 1000, coverUrl: nil))
+        XCTAssertEqual(model.queue.map(\.uri), ["spotify:track:x"])
+        XCTAssertFalse(model.canNext)
+    }
+
     func testJumpingPastQueuedSongsDropsThem() {
         var s = start()
         s.jump(to: 4)                                   // playlist song 2

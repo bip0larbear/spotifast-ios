@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use librespot_connect::{ConnectConfig, LoadRequest, LoadRequestOptions, PlayingTrack, Spirc};
+use librespot_connect::{asked_by_others, ConnectConfig, LoadRequest, LoadRequestOptions, PlayingTrack, Spirc};
 use librespot_core::authentication::Credentials;
 use librespot_core::config::DeviceType;
 use librespot_core::{Session, SessionConfig};
@@ -102,6 +102,30 @@ impl Ours {
     }
 }
 
+/// Tells the PC's doing from the shadow's own: the shadow moves on by itself
+/// when a song ends (in its own order, which isn't Spotifast's), skips one it
+/// can't get, or starts another when a playlist won't open. Taken for the PC,
+/// that threw away the playlist being played.
+#[derive(Default)]
+pub struct Asked {
+    /// Requests already accounted for.
+    seen: u64,
+}
+
+impl Asked {
+    /// The shadow moved on by itself: whatever was asked before is over.
+    pub fn settle(&mut self, asked: u64) {
+        self.seen = asked;
+    }
+
+    /// Whether what the shadow just did is something another device asked for.
+    pub fn is_theirs(&mut self, asked: u64) -> bool {
+        let theirs = asked > self.seen;
+        self.seen = asked;
+        theirs
+    }
+}
+
 pub struct Presence {
     spirc: Spirc,
     session: Session,
@@ -112,6 +136,8 @@ pub struct Presence {
     /// isn't, Spotify ignores play, pause and seeks: the next follow makes it
     /// the device again and loads the song afresh.
     active: Arc<AtomicBool>,
+    /// The shadow is on another song than the real player: load it again.
+    strayed: Arc<AtomicBool>,
 }
 
 impl Presence {
@@ -201,11 +227,19 @@ impl Presence {
         let mut events = shadow.get_player_event_channel();
         let watch = Arc::clone(&ours);
         let events_report = Arc::clone(&report);
+        let strayed = Arc::new(AtomicBool::new(false));
+        let (stray, real) = (Arc::clone(&strayed), Arc::clone(&current));
+        let mut asked = Asked::default();
+        asked.settle(asked_by_others());
         tokio::spawn(async move {
             while let Some(event) = events.recv().await {
                 let remote = match event {
                     PlayerEvent::Playing { track_id, position_ms, .. } => Remote::Play { uri: track_id.to_uri(), position_ms },
                     PlayerEvent::Paused { track_id, position_ms, .. } => Remote::Pause { uri: track_id.to_uri(), position_ms },
+                    PlayerEvent::EndOfTrack { .. } | PlayerEvent::Unavailable { .. } => {
+                        asked.settle(asked_by_others());
+                        continue;
+                    }
                     _ => continue,
                 };
                 let uri = match &remote {
@@ -213,12 +247,17 @@ impl Presence {
                     Remote::Elsewhere(_) => continue,
                 };
                 let echo = watch.lock().map(|o| o.is_echo(&uri, Instant::now())).unwrap_or(true);
-                if !echo {
+                if echo {
+                    continue;
+                }
+                if asked.is_theirs(asked_by_others()) {
                     events_report(remote);
+                } else if real.lock().map(|r| *r != uri).unwrap_or(false) {
+                    stray.store(true, Ordering::SeqCst);
                 }
             }
         });
-        Ok(Presence { spirc, session, shadow, ours, current, active })
+        Ok(Presence { spirc, session, shadow, ours, current, active, strayed })
     }
 
     fn note(&self, uri: &str) {
@@ -232,8 +271,9 @@ impl Presence {
     pub fn follow(&self, uri: &str, context: Option<String>, position_ms: u32, playing: bool) {
         self.note(uri);
         let active = self.active.load(Ordering::SeqCst);
-        let same = active && self.current.lock().map(|c| *c == uri).unwrap_or(false);
-        if same {
+        let strayed = self.strayed.swap(false, Ordering::SeqCst);
+        let known = active && self.current.lock().map(|c| *c == uri).unwrap_or(false);
+        if known && !strayed {
             let _ = self.spirc.set_position_ms(position_ms);
             let _ = if playing { self.spirc.play() } else { self.spirc.pause() };
             return;
@@ -247,6 +287,8 @@ impl Presence {
             context_options: None,
             playing_track: Some(PlayingTrack::Uri(uri.to_owned())),
         };
+        // It left this very song: its playlist led it elsewhere, so the song alone.
+        let context = if known { None } else { context };
         let request = match context {
             Some(context) => LoadRequest::from_context_uri(context, options),
             None => LoadRequest::from_tracks(vec![uri.to_owned()], options),
@@ -292,6 +334,7 @@ impl Presence {
     /// following it doesn't load it again.
     pub fn adopt(&self, uri: &str) {
         self.note(uri);
+        self.strayed.store(false, Ordering::SeqCst);
         if let Ok(mut c) = self.current.lock() {
             *c = uri.to_owned();
         }
@@ -314,6 +357,17 @@ mod tests {
         assert_eq!(position_now(10_000, 1_000, 4_000, false, 1.0), 10_000, "paused: stays");
         assert_eq!(position_now(10_000, 1_000, 3_000, true, 1.5), 13_000, "at 1.5x it moves faster");
         assert_eq!(position_now(10_000, 5_000, 4_000, true, 1.0), 10_000, "clock skew never goes back");
+    }
+
+    #[test]
+    fn a_song_that_ends_is_not_the_pc_sending_the_next() {
+        let mut asked = Asked::default();
+        asked.settle(3);
+        assert!(!asked.is_theirs(3), "nobody asked: the shadow moved on by itself");
+        assert!(asked.is_theirs(4), "the PC sent a song");
+        assert!(!asked.is_theirs(4), "one request, one answer");
+        asked.settle(5);
+        assert!(!asked.is_theirs(5), "asked before the song ended, then it moved on");
     }
 
     #[test]

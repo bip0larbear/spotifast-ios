@@ -57,6 +57,21 @@ struct QueueState: Equatable {
         return true
     }
 
+    /// Plays a song handed over from elsewhere, keeping the rest: the nearest
+    /// place it has in the queue (ahead first), or right after the song
+    /// playing, as one you queued. False with nothing playing to keep.
+    mutating func take(_ track: Track) -> Bool {
+        guard tracks.indices.contains(index) else { return false }
+        let ahead = tracks[index...].firstIndex { $0.uri == track.uri }
+        if let at = ahead ?? tracks[..<index].lastIndex(where: { $0.uri == track.uri }) {
+            jump(to: at)
+            return true
+        }
+        tracks.insert(track, at: index + 1)
+        userQueued += 1
+        return next(repeatAll: false)
+    }
+
     /// Jumps to a song in the queue. Queued songs skipped over are gone, as
     /// if they had played.
     mutating func jump(to target: Int) {
