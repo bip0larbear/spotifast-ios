@@ -1140,9 +1140,11 @@ The first case of each is the standard look (Midnight, Spotifast). The editor's
 Pages tool sets them and shows the page each changes. `testPagesInEveryTheme`
 takes a picture of every page in every theme.
 
-App icons (owner, 23 Dec): about ten, all really good, and every one is the
+App icons (owner, 23 Dec): only really good ones, 30 so far, and every one is the
 Spotifast mark itself: the round button with the triangle, at the same size and
 place, made of something else. No other subjects: a set of 55 drawn things and
 an uneven cloud were dropped for that. Before adding or changing one, run
 `tools/judge-icons.py`: two judges who don't know the names must both pass it
-by the rules written there.
+by the rules written there. He asked to stop adding once new ideas mostly fail:
+the last batch lost four of nine (Pizza, Beach ball, Jupiter, Speaker), so it
+stopped there. Ice, Lava and Marble failed too.

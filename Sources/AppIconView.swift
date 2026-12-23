@@ -1,12 +1,32 @@
 import SwiftUI
 
 /// The app's icons: its own mark, the round button with the triangle, made of
-/// something else for each theme, and two more. Drawn by `tools/make-icons.py`.
+/// something else for each theme, and more. Drawn by `tools/make-icons.py`;
+/// a new one must pass `tools/judge-icons.py` first.
 enum AppIcon: String, CaseIterable, Identifiable {
     case green = "Green"
     case midnight = "Midnight", ember = "Ember", studio = "Studio", photocopy = "Photocopy", velvet = "Velvet", glass = "Glass", disc = "Disc"
-    case neon = "Neon", christmas = "Christmas"
+    case gold = "Gold", diamond = "Diamond", wood = "Wood", neon = "Neon"
+    case vinyl = "Vinyl", mirrorBall = "MirrorBall", pixel = "Pixel", pokerChip = "PokerChip", basketball = "Basketball"
+    case sunset = "Sunset", eclipse = "Eclipse", earth = "Earth", galaxy = "Galaxy", rainbow = "Rainbow"
+    case donut = "Donut", cookie = "Cookie", citrus = "Citrus", kiwi = "Kiwi", watermelon = "Watermelon"
+    case lantern = "Lantern", pumpkin = "Pumpkin", christmas = "Christmas"
     var id: String { rawValue }
+
+    struct Group: Identifiable {
+        let name: String
+        let icons: [AppIcon]
+        var id: String { name }
+    }
+
+    static let groups = [
+        Group(name: "Themes", icons: [.green, .midnight, .ember, .studio, .photocopy, .velvet, .glass, .disc]),
+        Group(name: "Materials", icons: [.gold, .diamond, .wood, .neon]),
+        Group(name: "Play", icons: [.vinyl, .mirrorBall, .pixel, .pokerChip, .basketball]),
+        Group(name: "Sky", icons: [.sunset, .eclipse, .earth, .galaxy, .rainbow]),
+        Group(name: "Food", icons: [.donut, .cookie, .citrus, .kiwi, .watermelon]),
+        Group(name: "Holidays", icons: [.lantern, .pumpkin, .christmas]),
+    ]
 
     var name: String {
         switch self {
@@ -15,6 +35,10 @@ enum AppIcon: String, CaseIterable, Identifiable {
         case .studio: "Silver"
         case .photocopy: "Ink"
         case .velvet: "Ruby"
+        case .mirrorBall: "Mirror ball"
+        case .pixel: "Pixel coin"
+        case .pokerChip: "Poker chip"
+        case .citrus: "Orange slice"
         default: rawValue
         }
     }
@@ -68,23 +92,31 @@ struct AppIconView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 12)], spacing: 16) {
-                    ForEach(AppIcon.allCases) { cell($0) }
+                ForEach(AppIcon.groups) { group in
+                    Text(group.name).font(.title3.weight(.bold)).foregroundStyle(theme.text)
+                        .accessibilityAddTraits(.isHeader).padding(.top, 8)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 12)], spacing: 16) {
+                        ForEach(group.icons) { cell($0) }
+                    }
+                    if group.name == "Themes" { matching }
                 }
-                Toggle("Match my theme", isOn: Binding(get: { matches }, set: { on in
-                    matches = on
-                    if on, let icon = AppIcon.matching(Theme.named(themeId)) { pick(icon, byHand: false) }
-                }))
-                .tint(theme.switchOn).foregroundStyle(theme.text)
-                .accessibilityIdentifier("iconMatchesTheme").padding(.top, 12)
-                Text("Picking another theme changes the icon too. Themes you made keep the icon you have.")
-                    .font(.footnote).foregroundStyle(theme.dim)
             }
             .padding(20)
         }
         .background(theme.background)
         .navigationTitle("App icon")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private var matching: some View {
+        Toggle("Match my theme", isOn: Binding(get: { matches }, set: { on in
+            matches = on
+            if on, let icon = AppIcon.matching(Theme.named(themeId)) { pick(icon, byHand: false) }
+        }))
+        .tint(theme.switchOn).foregroundStyle(theme.text)
+        .accessibilityIdentifier("iconMatchesTheme")
+        Text("Picking another theme changes the icon too. Themes you made keep the icon you have.")
+            .font(.footnote).foregroundStyle(theme.dim)
     }
 
     private func cell(_ icon: AppIcon) -> some View {

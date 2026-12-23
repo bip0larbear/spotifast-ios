@@ -707,13 +707,17 @@ final class TouchTests: XCTestCase {
         let row = app.buttons["appIconRow"]
         for _ in 0..<4 where !row.isHittable { app.swipeUp() }
         row.tap()
-        for name in ["Green", "Midnight", "Ember", "Disc", "Neon", "Christmas"] {
+        for name in ["Green", "Midnight", "Ember", "Disc", "Gold"] {
             XCTAssertTrue(app.buttons["icon-\(name)"].waitForExistence(timeout: 5), name)
         }
         XCTAssertEqual(app.switches["iconMatchesTheme"].value as? String, "0", "the icon changes by itself without being asked")
         XCTAssertTrue(app.buttons["icon-Green"].isSelected)
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "app-icons"; shot.lifetime = .keepAlways; add(shot)
+        for _ in 0..<5 where !app.buttons["icon-Christmas"].isHittable { app.swipeUp() }
+        XCTAssertTrue(app.buttons["icon-Christmas"].isHittable)
+        let more = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        more.name = "app-icons-more"; more.lifetime = .keepAlways; add(more)
     }
 
     /// What you play most, at the foot of Home: songs, then artists, whose pages open.
