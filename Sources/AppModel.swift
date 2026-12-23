@@ -1693,31 +1693,24 @@ extension UIColor {
 
 /// Where the song is, in milliseconds.
 final class PlaybackClock: ObservableObject {
-    @Published var ms: Double = 0 { didSet { at = Date() } }
+    @Published var ms: Double = 0 {
+        didSet {
+            at = Date()
+            if Self.isStep(from: oldValue, to: ms) { movedAt = at }
+        }
+    }
+    /// When the song last moved on by itself.
+    private(set) var movedAt = Date.distantPast
+
+    /// Moving on, not standing still (loading, buffering) or jumping (a seek,
+    /// another song).
+    static func isStep(from old: Double, to new: Double) -> Bool { new > old && new - old < 1500 }
+
+    /// Whether the song is really moving: a few ticks without a step and it isn't.
+    func moving(_ date: Date) -> Bool { date.timeIntervalSince(movedAt) < 0.4 }
     /// When `ms` was last set (the ticker sets it about eight times a second).
     private(set) var at = Date()
 
-    /// The song position at `date`, carried on smoothly between ticks. Song
-    /// time runs at the playback speed: at 0.5× it moves half as fast.
-    func now(_ date: Date, playing: Bool, speed: Double) -> Double {
-        Self.position(from: ms, since: date.timeIntervalSince(at), playing: playing, speed: speed)
-    }
-
-    static func position(from ms: Double, since seconds: TimeInterval, playing: Bool, speed: Double) -> Double {
-        guard playing else { return ms }
-        // Never run on far past the last real tick (a stall, a slow tick).
-        return ms + min(0.3, max(0, seconds)) * 1000 * speed
-    }
-}
-
-/// Anything that moves with the music moves with the song's own position, so
-/// it follows the playback speed, stops on pause and follows a scrub.
-enum MusicMotion {
-    /// Degrees the Disc cover has turned at a song position: a third of a turn
-    /// every 20 seconds of song (18° a second at 1×).
-    static func discAngle(atMs ms: Double) -> Double {
-        (ms / 1000 * 18).truncatingRemainder(dividingBy: 360)
-    }
 }
 
 extension AppModel {

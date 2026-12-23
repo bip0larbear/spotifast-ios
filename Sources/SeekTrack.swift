@@ -210,6 +210,9 @@ struct DiscCover: View {
     @ObservedObject var clock: PlaybackClock
     @State private var dragFraction: Double?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var spin = DiscSpin()
+    /// Stopped for good (paused a while): nothing to draw each frame.
+    @State private var atRest = true
 
     /// The ring leaves a gap at the bottom: it runs from 150° round to 390°.
     private let start = 150.0, sweep = 240.0
@@ -221,16 +224,19 @@ struct DiscCover: View {
             let total = max(1, model.durationMs)
             let fraction = dragFraction ?? min(1, max(0, clock.ms / total))
             ZStack {
-                TimelineView(.animation(paused: !spinning || reduceMotion)) { context in
-                    // Turns with the song itself: faster or slower with the speed,
-                    // still when paused, and along with you while you scrub.
-                    let at = dragFraction.map { $0 * total } ?? clock.now(context.date, playing: spinning, speed: model.speed)
-                    let angle = MusicMotion.discAngle(atMs: at)
-                    Cover(url: url, radius: side)
-                        .clipShape(Circle())
-                        .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 1))
-                        .overlay(Circle().fill(.black.opacity(0.85)).frame(width: side * 0.09))
-                        .rotationEffect(.degrees(reduceMotion ? 0 : angle))
+                TimelineView(.animation(paused: atRest || reduceMotion)) { context in
+                    // Turns while the song really moves on, faster or slower with
+                    // its speed; eases to a stop on pause, stands while loading,
+                    // and goes along with you while you scrub.
+                    let angle = spin.turn(to: context.date, moving: spinning && !model.loading && clock.moving(context.date),
+                                          speed: model.mirroring ? 1 : model.speed, draggedMs: dragFraction.map { $0 * total })
+                    DiscFace(style: theme.discStyle, angle: reduceMotion ? 0 : angle) { Cover(url: url, radius: 0) }
+                }
+                .task(id: spinning) {
+                    if spinning { atRest = false; return }
+                    // Time to slow down first.
+                    try? await Task.sleep(for: .seconds(2))
+                    if !Task.isCancelled { atRest = true }
                 }
                 .padding(ring + 8)
                 .shadow(color: .black.opacity(0.4), radius: 16, y: 8)

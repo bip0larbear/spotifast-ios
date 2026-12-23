@@ -102,8 +102,9 @@ struct ThemesView: View {
         }
         Button {
             let copy = custom.duplicate(item)
+            // Once the menu has gone: a page opened while it closes is dropped.
             // "Make a copy to edit" opens the copy; Duplicate stays on the list.
-            if !own { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { editing = ThemeEdit(spec: copy, isNew: false) } }
+            if !own { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { editing = ThemeEdit(spec: copy, isNew: false) } }
             else { model.say("Made \(copy.name)", icon: "plus.square.on.square") }
         } label: { Label(own ? "Duplicate" : "Make a copy to edit", systemImage: "plus.square.on.square") }
         if own {
@@ -298,8 +299,7 @@ struct ThemePreview: View {
                     .clipShape(RoundedRectangle(cornerRadius: min(look.coverRadius, 8), style: .continuous))
                     .padding(.horizontal, 10)
             case .disc:
-                art.clipShape(Circle()).aspectRatio(1, contentMode: .fit)
-                    .overlay(Circle().fill(look.background).frame(width: 10, height: 10))
+                DiscFace(style: look.discStyle) { art }
                     .overlay {
                         if look.seekBar == .arc {
                             ZStack {

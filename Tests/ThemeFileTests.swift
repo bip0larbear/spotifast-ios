@@ -28,6 +28,16 @@ final class ThemeFileTests: XCTestCase {
         XCTAssertNotNil(s.theme())
     }
 
+    /// Every option a theme can have comes through sharing, for every built-in look.
+    func testSharingKeepsEveryOption() {
+        for look in Theme.builtIn + [Theme.disc.with { $0.discStyle = .vinyl }] {
+            let spec = ThemeSpec(from: look, id: "own-same", name: "Shared")
+            guard case .success(let found) = ThemeFile.read(ThemeFile.text(for: spec), id: "own-same") else { XCTFail("\(look.id) didn't read back"); continue }
+            XCTAssertEqual(found.spec, spec, look.id)
+            XCTAssertTrue(found.ignored.isEmpty, "\(look.id): \(found.ignored)")
+        }
+    }
+
     func testShareThenAddGivesTheSameTheme() {
         let s = try! XCTUnwrap(spec(good))
         let again = try! XCTUnwrap(spec(ThemeFile.text(for: s)))

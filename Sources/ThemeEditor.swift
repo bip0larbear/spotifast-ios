@@ -98,6 +98,7 @@ extension ThemeSpec {
         waveScroll = look.waveScroll
         artDrift = look.artDrift
         waveBubbles = look.waveBubbles
+        discStyle = look.discStyle.rawValue
     }
 
     /// Some options only show together with another: the lyric lane lies over
@@ -241,6 +242,10 @@ struct ThemeEditor: View {
         .padding(.horizontal, 16).padding(.top, 8)
     }
 
+    private var discArt: some View {
+        LinearGradient(colors: [look.switchOn, look.tile], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
     /// An on/off option shown as a picture chip.
     private func toggle(_ label: String, _ symbol: String, id: String, _ key: WritableKeyPath<ThemeSpec, Bool?>) -> some View {
         PictureChip(on: spec[keyPath: key] == true, label: label, id: id) {
@@ -331,6 +336,12 @@ struct ThemeEditor: View {
                     PictureChip(on: spec.chrome == PlayerChrome.uploadPage.rawValue, label: "Card layout", id: "cover-card") {
                         Image(systemName: "rectangle.portrait.inset.filled").font(.title3)
                     } action: { change { $0.chrome = $0.chrome == PlayerChrome.uploadPage.rawValue ? PlayerChrome.standard.rawValue : PlayerChrome.uploadPage.rawValue } }
+                    // Which disc spins; picking one shows the disc.
+                    ForEach(DiscStyle.allCases) { style in
+                        PictureChip(on: look.layout == .disc && look.discStyle == style, label: style.name, id: "disc-\(style.rawValue)") {
+                            DiscFace(style: style) { discArt }.frame(width: 36, height: 36)
+                        } action: { change { $0.discStyle = style.rawValue; $0.layout = PlayerLayout.disc.rawValue } }
+                    }
                 }
             }
             .padding(16)
@@ -714,7 +725,7 @@ struct LayoutPicture: View {
                 RoundedRectangle(cornerRadius: 4).fill(accent.opacity(0.8)).frame(width: 30, height: 36)
                     .overlay(alignment: .bottom) { Capsule().fill(.white).frame(width: 20, height: 3).padding(.bottom, 5) }
             case .disc:
-                Circle().fill(accent).frame(width: 26, height: 26).overlay(Circle().fill(.black).frame(width: 5))
+                DiscFace(style: .cd) { accent }.frame(width: 32, height: 32)
             }
         }
     }

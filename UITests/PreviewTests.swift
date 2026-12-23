@@ -144,7 +144,7 @@ final class PreviewTests: XCTestCase {
         for id in ["play-bigRound", "play-bare"] { shows(id) }
         app.buttons["tool-cover"].tap(); sleep(1)
         before = preview("themePreview")
-        for id in ["layout-disc", "layout-fullArt", "cover-card"] { shows(id) }
+        for id in ["disc-cd", "disc-vinyl", "layout-fullArt", "cover-card"] { shows(id) }
     }
 
     /// The button beside the screen switch shows the theme at full size; a

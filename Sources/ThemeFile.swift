@@ -59,6 +59,11 @@ enum ThemeFile {
         if let v = spec.layout { fields["layout"] = v }
         if let v = spec.playButton { fields["playButton"] = v }
         if let v = spec.glass { fields["glass"] = v }
+        if let v = spec.titleSpot { fields["titleSpot"] = v }
+        if let v = spec.menus { fields["menus"] = v }
+        if let v = spec.chrome { fields["chrome"] = v }
+        if let v = spec.discStyle { fields["discStyle"] = v }
+        for (key, path) in flags { if let v = spec[keyPath: path] { fields[key] = v } }
         guard let data = try? JSONSerialization.data(withJSONObject: fields, options: [.prettyPrinted, .sortedKeys]),
               let text = String(data: data, encoding: .utf8) else { return "" }
         return text
@@ -93,7 +98,13 @@ enum ThemeFile {
         return specs
     }
 
-    private static let known: Set<String> = Set([marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
+    /// The on/off options, by the name they're shared under.
+    private static let flags: [(String, WritableKeyPath<ThemeSpec, Bool?>)] = [
+        ("artBlur", \.artBlur), ("titleTags", \.titleTags), ("titleTicker", \.titleTicker), ("liveLyric", \.liveLyric),
+        ("waveScroll", \.waveScroll), ("artDrift", \.artDrift), ("waveBubbles", \.waveBubbles),
+    ]
+
+    private static let known: Set<String> = Set(["titleSpot", "menus", "chrome", "discStyle"] + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
                                                  "seekBar", "layout", "playButton", "glass"] + colourKeys)
 
     private static func read(fields: [String: Any], id: String, needsMarker: Bool) -> Swift.Result<Result, Problem> {
@@ -135,7 +146,7 @@ enum ThemeFile {
         let name = clean(rawName, max: 30)
         let detail = (fields["detail"] as? String).map { clean($0, max: 80) }
 
-        let spec = ThemeSpec(
+        var spec = ThemeSpec(
             id: id, name: name.isEmpty ? "Shared theme" : name, detail: detail?.isEmpty == false ? detail : nil,
             background: colours["background"]!, tile: colours["tile"]!, text: colours["text"]!,
             dim: colours["dim"]!, accent: colours["accent"]!,
@@ -145,6 +156,11 @@ enum ThemeFile {
             layout: pick("layout", from: PlayerLayout.allCases.map(\.rawValue)),
             playButton: pick("playButton", from: PlayButtonStyle.allCases.map(\.rawValue)),
             glass: flag("glass"))
+        spec.titleSpot = pick("titleSpot", from: TitleSpot.allCases.map(\.rawValue))
+        spec.menus = pick("menus", from: MenuStyle.allCases.map(\.rawValue))
+        spec.chrome = pick("chrome", from: PlayerChrome.allCases.map(\.rawValue))
+        spec.discStyle = pick("discStyle", from: DiscStyle.allCases.map(\.rawValue))
+        for (key, path) in flags { spec[keyPath: path] = flag(key) }
         return .success(Result(spec: spec, ignored: ignored))
     }
 

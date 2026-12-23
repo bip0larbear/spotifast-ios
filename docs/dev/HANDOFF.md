@@ -928,3 +928,16 @@ the picture. Never draw a stand-in for a screen there again.
   are switched off. A lit option can always be seen.
 - The button beside the screen switch shows the theme at full size.
 - `PreviewTests` compares preview and real screen, picture against picture.
+
+## The disc is a CD or a record, and turns only while the song moves (owner, 22 Dec)
+
+- `DiscFace` is the only drawing of a disc (Now Playing, the swipe's next
+  disc, theme tiles, the editor). `Theme.discStyle`: `.cd` (default) or
+  `.vinyl`; both are in the editor's Cover tools.
+- It twitched while a song was marked playing but wasn't moving: the position
+  was guessed ahead for 0.3 s and snapped back at each tick. The guess is
+  gone. `PlaybackClock.moving` says whether the position really advanced, and
+  `DiscSpin` eases the turning up and down and never turns back. Drive any
+  new motion the same way, never from `playing`.
+- Sharing a theme dropped ten options (lane, live lyric, tags, card layout…).
+  `ThemeFile` now carries all of them; `testSharingKeepsEveryOption` checks.

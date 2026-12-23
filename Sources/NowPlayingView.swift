@@ -431,7 +431,7 @@ struct NowPlayingView: View {
             DiscCover(url: model.coverUrl, spinning: model.audible, arc: theme.seekBar == .arc, clock: model.clock)
                 .frame(maxWidth: 320)
                 .editorPart(.cover, "canvas-cover")
-                .neighborCover(drag: drag, gap: 72, radius: 400)
+                .neighborCover(drag: drag, gap: 72, radius: 400, disc: true)
                 .padding(.horizontal, 36).padding(.top, 24)
                 .offset(x: drag)
                 .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
@@ -812,13 +812,23 @@ struct NeighborCover: ViewModifier {
     let gap: CGFloat
     let radius: CGFloat
     var fill = false
+    var disc = false
+    @Environment(\.theme) private var theme
 
     func body(content: Content) -> some View {
         content.overlay {
             GeometryReader { geo in
                 if drag != 0, let track = drag < 0 ? model.upNext : model.upPrevious {
-                    Cover(url: track.cover, radius: radius)
-                        .aspectRatio(contentMode: fill ? .fill : .fit)
+                    Group {
+                        if disc {
+                            // As big as the one it follows, inside the ring's room.
+                            DiscFace(style: theme.discStyle) { Cover(url: track.cover, radius: 0) }
+                                .padding(theme.seekBar == .arc ? 30 : 8)
+                        } else {
+                            Cover(url: track.cover, radius: radius)
+                                .aspectRatio(contentMode: fill ? .fill : .fit)
+                        }
+                    }
                         .frame(width: geo.size.width, height: geo.size.height)
                         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
                         .offset(x: drag < 0 ? geo.size.width + gap : -(geo.size.width + gap))
@@ -831,8 +841,8 @@ struct NeighborCover: ViewModifier {
 }
 
 extension View {
-    func neighborCover(drag: CGFloat, gap: CGFloat, radius: CGFloat, fill: Bool = false) -> some View {
-        modifier(NeighborCover(drag: drag, gap: gap, radius: radius, fill: fill))
+    func neighborCover(drag: CGFloat, gap: CGFloat, radius: CGFloat, fill: Bool = false, disc: Bool = false) -> some View {
+        modifier(NeighborCover(drag: drag, gap: gap, radius: radius, fill: fill, disc: disc))
     }
 }
 

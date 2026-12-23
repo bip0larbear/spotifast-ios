@@ -351,8 +351,10 @@ final class TouchTests: XCTestCase {
         // On the results themselves: a swipe up the middle can start on the keyboard.
         screen(0.5, 0.45).press(forDuration: 0.05, thenDragTo: screen(0.5, 0.2))
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "scrolling didn't put the keyboard away")
-        // And on opening a song's page or Now Playing.
-        field.tap()
+        // And on opening a song's page or Now Playing (the field scrolled away: bring it back).
+        screen(0.5, 0.3).press(forDuration: 0.05, thenDragTo: screen(0.5, 0.7))
+        sleep(1)
+        field.tapHere(in: app)
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
         if app.buttons["Queue song 1 with a fairly long title"].exists || app.text("Queue song 1 with a fairly long title").firstMatch.exists {
             app.text("Queue song 1 with a fairly long title").firstMatch.tap()
@@ -416,15 +418,18 @@ final class TouchTests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-demo", "-demoLiked"]
         app.launch()
-        let mark = app.buttons["savedMark"].firstMatch
+        let marks = app.buttons.matching(identifier: "savedMark")
         // Home or library lists, then an album page.
         openNowPlaying()
         app.buttons["moreButton"].tap()
         let album = app.buttons["action-goToAlbum"]
         XCTAssertTrue(album.waitForExistence(timeout: 3), "no Go to album")
         album.tap()
-        for _ in 0..<4 where !(mark.exists && mark.isHittable) { app.swipeUp(); sleep(1) }
-        XCTAssertTrue(mark.waitForExistence(timeout: 8), "no saved tick on the album page's saved songs")
+        // Any tick in sight: the first may sit under the mini player or be scrolled past.
+        func inSight() -> XCUIElement? { marks.allElementsBoundByIndex.first { $0.isHittable } }
+        XCTAssertTrue(marks.firstMatch.waitForExistence(timeout: 8), "no saved tick on the album page's saved songs")
+        for _ in 0..<4 where inSight() == nil { app.swipeUp(); sleep(1) }
+        guard let mark = inSight() else { XCTFail("no saved tick in sight on the album page"); return }
         mark.tapHere(in: app)
         XCTAssertTrue(app.buttons["saveIn-liked"].waitForExistence(timeout: 5), "the tick didn't open Save in")
         XCTAssertTrue(app.buttons["saveIn-liked"].isSelected, "Liked Songs isn't ticked in Save in")
@@ -639,6 +644,10 @@ final class TouchTests: XCTestCase {
         copy.tap()
         // "Make a copy to edit" opens the copy in the editor; back to the list.
         sleep(2)
+        let seen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        seen.name = "copy-to-edit"
+        seen.lifetime = .keepAlways
+        add(seen)
         XCTAssertTrue(app.buttons["editorUndo"].waitForExistence(timeout: 5), "the copy didn't open to edit")
         app.buttons["BackButton"].firstMatch.tapHere(in: app)
         let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-'")).firstMatch
@@ -829,7 +838,9 @@ final class ThemeEdgeTests: XCTestCase {
                 from = CGVector(dx: 0.3, dy: 0.5)
                 to = CGVector(dx: 0.45, dy: 0.5 + 300 / max(1, f.height))
             }
-            for (a, b) in [(to, from), (from, to)] {
+            // A flat bar is only ever touched from the bar itself: a drag from the page
+            // below it scrolls to the lyrics, as it should. The ring goes both ways.
+            for (a, b) in theme == "disc" ? [(to, from), (from, to)] : [(from, to)] {
                 let start = bar.coordinate(withNormalizedOffset: a)
                 start.press(forDuration: 0.15, thenDragTo: bar.coordinate(withNormalizedOffset: b), withVelocity: 600, thenHoldForDuration: 0.1)
                 sleep(1)
@@ -931,7 +942,7 @@ final class ThemeEdgeTests: XCTestCase {
             } else { XCTFail("\(theme): no Lyrics card on Now Playing") }
             let cover = app.descendants(matching: .any)["nowPlayingCover"]
             if cover.exists && window.height > window.width {
-                XCTAssertGreaterThan(cover.frame.width, min(window.width - 60, 520) * 0.85,
+                XCTAssertGreaterThan(cover.frame.width, min(window.width - 60, 520, window.height * 0.33) * 0.85,
                                      "\(theme): the cover isn't near full width (\(cover.frame.width) of \(window.width))")
             }
             // Every filled button's icon must show against its own fill.

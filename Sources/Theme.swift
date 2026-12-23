@@ -29,6 +29,8 @@ struct Theme: Identifiable, Equatable {
     var seekBar: SeekBarStyle = .line
     /// How Now Playing is laid out.
     var layout: PlayerLayout = .classic
+    /// What the Disc layout spins: a CD or a record.
+    var discStyle: DiscStyle = .cd
     /// The play button on Now Playing.
     var playButton: PlayButtonStyle = .white
     /// Frosted glass for the mini player, play button and pills (Liquid Glass on iOS 26).
@@ -272,6 +274,8 @@ struct ThemeSpec: Codable, Equatable {
     var artDrift: Bool? = nil
     /// The lyric lane along the waveform.
     var waveBubbles: Bool? = nil
+    /// "cd" or "vinyl", for the disc layout.
+    var discStyle: String? = nil
 
     func theme(prefix: String = "") -> Theme? {
         let isDark = dark ?? true
@@ -316,6 +320,7 @@ struct ThemeSpec: Codable, Equatable {
                 t.waveScroll = waveScroll ?? false
                 t.artDrift = artDrift ?? false
                 t.waveBubbles = waveBubbles ?? false
+                t.discStyle = DiscStyle(rawValue: discStyle ?? "") ?? .cd
             }
     }
 

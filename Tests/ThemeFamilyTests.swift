@@ -38,6 +38,7 @@ final class EditorCoversEveryOptionTests: XCTestCase {
             guard let back = ThemeSpec(from: t, id: "x", name: t.name).theme() else { XCTFail("\(t.id) didn't come back"); continue }
             XCTAssertEqual(back.seekBar, t.seekBar, t.id)
             XCTAssertEqual(back.layout, t.layout, t.id)
+            XCTAssertEqual(back.discStyle, t.discStyle, t.id)
             XCTAssertEqual(back.playButton, t.playButton, t.id)
             XCTAssertEqual(back.glass, t.glass, t.id)
             XCTAssertEqual(back.titleSpot, t.titleSpot, t.id)
