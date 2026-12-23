@@ -103,6 +103,11 @@ extension ThemeSpec {
         pillMini = look.pillMini
         lineTabs = look.lineTabs
         songLengths = look.songLengths
+        coverBars = look.coverBars
+        stripes = look.stripes
+        reflection = look.reflection
+        display = look.display
+        volumeBar = look.volumeBar
         outlineIcons = look.outlineIcons
         discStyle = look.discStyle.rawValue
     }
@@ -117,6 +122,8 @@ extension ThemeSpec {
         if seekBar == SeekBarStyle.arc.rawValue, old.seekBar != seekBar { layout = PlayerLayout.disc.rawValue }
         if artDrift == true, old.artDrift != true { layout = PlayerLayout.fullArt.rawValue }
         if tapToPlay == true, old.tapToPlay != true { layout = PlayerLayout.fullArt.rawValue; chrome = PlayerChrome.uploadPage.rawValue }
+        if display == true, old.display != true { seekBar = SeekBarStyle.line.rawValue; titleSpot = TitleSpot.belowCover.rawValue }
+        if reflection == true, old.reflection != true { layout = PlayerLayout.classic.rawValue }
         if artBlur == true, old.artBlur != true, layout == PlayerLayout.fullArt.rawValue { layout = PlayerLayout.classic.rawValue }
         dropHidden()
     }
@@ -126,6 +133,8 @@ extension ThemeSpec {
         if waveBubbles == true, waveScroll != true { waveBubbles = false }
         if artDrift == true, layout != PlayerLayout.fullArt.rawValue { artDrift = false }
         if artBlur == true, layout == PlayerLayout.fullArt.rawValue { artBlur = false }
+        if display == true, seekBar != SeekBarStyle.line.rawValue || titleSpot == TitleSpot.top.rawValue { display = false }
+        if reflection == true, layout != PlayerLayout.classic.rawValue { reflection = false }
         if tapToPlay == true, layout != PlayerLayout.fullArt.rawValue || chrome != PlayerChrome.uploadPage.rawValue { tapToPlay = false }
         if seekBar == SeekBarStyle.arc.rawValue, layout != PlayerLayout.disc.rawValue { seekBar = SeekBarStyle.line.rawValue }
     }
@@ -375,6 +384,10 @@ struct ThemeEditor: View {
                     PictureChip(on: spec.chrome == PlayerChrome.uploadPage.rawValue, label: "Card layout", id: "cover-card") {
                         Image(systemName: "rectangle.portrait.inset.filled").font(.title3)
                     } action: { change { $0.chrome = $0.chrome == PlayerChrome.uploadPage.rawValue ? PlayerChrome.standard.rawValue : PlayerChrome.uploadPage.rawValue } }
+                    PictureChip(on: spec.chrome == PlayerChrome.handset.rawValue, label: "Phone player", id: "cover-handset") {
+                        Image(systemName: "iphone").font(.title3)
+                    } action: { change { $0.chrome = $0.chrome == PlayerChrome.handset.rawValue ? PlayerChrome.standard.rawValue : PlayerChrome.handset.rawValue } }
+                    toggle("Reflection", "square.bottomhalf.filled", id: "cover-reflection", \.reflection)
                     // Which disc spins; picking one shows the disc.
                     ForEach(DiscStyle.allCases) { style in
                         PictureChip(on: look.layout == .disc && look.discStyle == style, label: style.name, id: "disc-\(style.rawValue)") {
@@ -399,6 +412,7 @@ struct ThemeEditor: View {
                 HStack(spacing: 8) {
                     toggle("Live lyric", "quote.bubble", id: "title-lyric", \.liveLyric)
                     toggle("Tags", "tag", id: "title-tags", \.titleTags)
+                    toggle("Display", "text.rectangle", id: "title-display", \.display)
                     toggle("Scrolls", "arrow.left.and.right.text.vertical", id: "title-ticker", \.titleTicker)
                 }
                 if spec.liveLyric == true { LyricNote() }
@@ -440,7 +454,10 @@ struct ThemeEditor: View {
                     HStack(spacing: 8) {
                         toggle("Round mini", "capsule", id: "buttons-pill", \.pillMini)
                         toggle("Line tabs", "underline", id: "buttons-tabs", \.lineTabs)
+                        toggle("Volume", "speaker.wave.2", id: "buttons-volume", \.volumeBar)
                         toggle("Song lengths", "clock", id: "buttons-lengths", \.songLengths)
+                        toggle("Bars on cover", "waveform", id: "buttons-bars", \.coverBars)
+                        toggle("Stripes", "line.3.horizontal", id: "buttons-stripes", \.stripes)
                         toggle("Thin icons", "house", id: "buttons-outline", \.outlineIcons)
                     }
                 }
@@ -821,6 +838,9 @@ struct PlayPicture: View {
                 .frame(width: 32, height: 32).background(accent, in: Circle())
         case .bare:
             Image(systemName: "play.fill").font(.system(size: 20))
+        case .metal:
+            Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(MetalFace.ink)
+                .frame(width: 32, height: 32).background { MetalFace() }
         }
     }
 }

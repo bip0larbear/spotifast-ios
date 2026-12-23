@@ -3,6 +3,7 @@ import SwiftUI
 /// The drawn part of the seek bar, in the theme's style. Touch handling stays
 /// in `ScrubBar`; this only draws.
 struct SeekTrack: View {
+    @Environment(\.playerInk) private var ink
     let style: SeekBarStyle
     let fraction: Double
     let width: CGFloat
@@ -16,6 +17,8 @@ struct SeekTrack: View {
     /// SoundCloud: the playhead stays mid-screen and the waveform slides
     /// under it (mirrored waveform only).
     var scroll = false
+    /// The line without its dot, thicker under the finger (a phone's own player).
+    var plain = false
     /// Lyric lines for the lane over the sliding waveform: where each starts
     /// and ends (song fractions) and its words.
     var bubbles: [LyricSpan] = []
@@ -28,12 +31,18 @@ struct SeekTrack: View {
         ZStack(alignment: .leading) {
             switch style {
             case .line:
-                Capsule().fill(.white.opacity(0.25)).frame(height: dragging ? 6 : 4)
-                    .overlay { LoadingSweep(active: loading).clipShape(Capsule()) }
-                Capsule().fill(.white).frame(width: x, height: dragging ? 6 : 4)
-                Circle().fill(.white)
-                    .frame(width: dragging ? 18 : 12, height: dragging ? 18 : 12)
-                    .offset(x: x - (dragging ? 9 : 6))
+                let thick: CGFloat = plain ? (dragging ? 13 : 7) : (dragging ? 6 : 4)
+                // The played part is cut to the same rounded ends.
+                Capsule().fill(ink.opacity(0.25))
+                    .overlay(alignment: .leading) { ink.opacity(plain && !dragging ? 0.8 : 1).frame(width: x) }
+                    .overlay { LoadingSweep(active: loading) }
+                    .clipShape(Capsule())
+                    .frame(height: thick)
+                if !plain {
+                    Circle().fill(ink)
+                        .frame(width: dragging ? 18 : 12, height: dragging ? 18 : 12)
+                        .offset(x: x - (dragging ? 9 : 6))
+                }
             case .wave:
                 WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading)
                     .frame(height: dragging ? 40 : 34)

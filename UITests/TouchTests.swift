@@ -593,6 +593,47 @@ final class TouchTests: XCTestCase {
         }
     }
 
+    /// Glass is a phone's own player and Studio a desktop library: each has
+    /// the parts of the kind of app it imitates, and nothing goes missing.
+    func testGlassAndStudioLookLikeWhatTheyImitate() {
+        continueAfterFailure = true
+        func keep(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        for theme in ["glass", "studio-day", "studio-night"] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-demoLyrics", "-demoPlaying", "-theme", theme]
+            app.launch()
+            XCTAssertTrue(app.buttons["tab-Library"].waitForExistence(timeout: 10))
+            app.buttons["tab-Library"].tap(); sleep(1)
+            keep("\(theme)-library")
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1'")).firstMatch.tap()
+            XCTAssertTrue(app.buttons["itemPlayButton"].waitForExistence(timeout: 5)); sleep(1)
+            app.swipeUp(); sleep(1)
+            keep("\(theme)-list")
+            XCTAssertEqual(app.buttons["miniNext"].exists, theme == "glass", "\(theme): Next on the mini player")
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+            XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5)); sleep(1)
+            keep("\(theme)-playing")
+            for id in ["speedButton", "queueButton"] {
+                XCTAssertTrue(app.buttons[id].isHittable, "\(theme): \(id) can't be reached")
+            }
+            if theme == "glass" {
+                XCTAssertFalse(app.buttons["shuffleButton"].exists, "glass: shuffle belongs in the queue")
+                app.buttons["queueButton"].tap()
+                XCTAssertTrue(app.buttons["queueShuffle"].waitForExistence(timeout: 5) && app.buttons["queueRepeat"].exists, "glass: no shuffle and repeat")
+                keep("glass-queue")
+                app.buttons["Close"].firstMatch.tap(); sleep(1)
+                app.buttons["lyricsButton"].tap()
+                XCTAssertTrue(app.buttons["closeLyrics"].waitForExistence(timeout: 5), "glass: the lyrics don't open")
+            } else {
+                XCTAssertTrue(app.otherElements["songDisplay"].exists, "\(theme): no display")
+                XCTAssertTrue(app.buttons["shuffleButton"].exists, "\(theme): no shuffle")
+            }
+        }
+    }
+
     /// Every icon color is there to see, and the app's own is the one in use.
     func testAppIconsCanBePicked() {
         app.buttons["settingsButton"].tap()
@@ -1476,7 +1517,7 @@ final class ThemeEdgeTests: XCTestCase {
             let diff = abs(a.0 - b.0) + abs(a.1 - b.1) + abs(a.2 - b.2)
             XCTAssertLessThan(diff, 60, "\(theme): status bar \(a) vs page \(b) — background stops below the status bar")
             let lyrics = app.text("Lyrics").firstMatch
-            if theme.hasPrefix("ember") {
+            if theme.hasPrefix("ember") || theme == "glass" {
                 XCTAssertTrue(app.buttons["lyricsButton"].isHittable, "\(theme): no way to the lyrics")
             } else if lyrics.waitForExistence(timeout: 3) {
                 XCTAssertLessThanOrEqual(lyrics.frame.minY + 40, window.maxY, "\(theme): Lyrics card is cut off at the bottom (\(lyrics.frame))")

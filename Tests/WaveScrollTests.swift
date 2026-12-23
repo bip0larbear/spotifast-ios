@@ -21,6 +21,15 @@ final class WaveScrollTests: XCTestCase {
             XCTAssertEqual(theme.artDrift, ember, theme.name)
             XCTAssertEqual(theme.waveBubbles, ember, theme.name)
             XCTAssertEqual([theme.tapsArt, theme.pillMini, theme.lineTabs, theme.songLengths, theme.outlineIcons], Array(repeating: ember, count: 5), theme.name)
+            let studio = theme.id.hasPrefix("studio"), glass = theme.id == "glass"
+            XCTAssertEqual([theme.stripes, theme.reflection, theme.display, theme.playButton == .metal], Array(repeating: studio, count: 4), theme.name)
+            XCTAssertEqual(theme.volumeBar, studio || glass, theme.name)
+            XCTAssertEqual(theme.chrome == .handset, glass, theme.name)
+            XCTAssertEqual(theme.coverBars, ember || glass, theme.name)
+            // Making a theme from it keeps all of that.
+            let copy = ThemeSpec(from: theme, id: "x", name: "Mine").theme()
+            XCTAssertEqual(copy.map { [$0.stripes, $0.reflection, $0.display, $0.volumeBar, $0.coverBars, $0.tapsArt] },
+                           [theme.stripes, theme.reflection, theme.display, theme.volumeBar, theme.coverBars, theme.tapsArt], theme.name)
         }
     }
 
@@ -35,7 +44,7 @@ final class WaveScrollTests: XCTestCase {
         XCTAssertEqual(old.filled().theme()?.pillMini, false)
         var plain = ThemeSpec(from: .midnight, id: "y", name: "Other")
         for part in ThemeSpec.cardParts { plain[keyPath: part] = nil }
-        XCTAssertEqual(ThemeSpec.cardParts.map { plain.filled()[keyPath: $0] }, Array(repeating: false, count: 5))
+        XCTAssertEqual(ThemeSpec.cardParts.map { plain.filled()[keyPath: $0] }, Array(repeating: false, count: ThemeSpec.cardParts.count))
     }
 
     /// Tap to play needs the art behind the card: picking it brings that.

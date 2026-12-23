@@ -275,12 +275,12 @@ struct ThemePreview: View {
 
     private var playButton: some View {
         let big = look.playButton == .bigRound
-        let bare = look.playButton == .bare
+        let bare = look.playButton == .bare, metal = look.playButton == .metal
         return Image(systemName: "play.fill")
             .font(.system(size: big ? 11 : bare ? 15 : 9))
-            .foregroundStyle(big ? look.switchOn.ink(preferring: .white) : bare || look.glass ? .white : .black)
+            .foregroundStyle(metal ? MetalFace.ink : big ? look.switchOn.ink(preferring: .white) : bare || look.glass ? .white : .black)
             .frame(width: big ? 30 : 24, height: big ? 30 : 24)
-            .background(Circle().fill(big ? look.switchOn : bare ? .clear : look.glass ? Color.white.opacity(0.25) : .white))
+            .background { if metal { MetalFace() } else { Circle().fill(big ? look.switchOn : bare ? .clear : look.glass ? Color.white.opacity(0.25) : .white) } }
             .shadow(color: big ? look.switchOn.opacity(0.5) : .clear, radius: 5)
     }
 
@@ -288,11 +288,14 @@ struct ThemePreview: View {
         // A small Now Playing, laid out by the same options as the real one.
         VStack(spacing: 6) {
             HStack {
-                Image(systemName: "chevron.down")
-                Spacer()
-                words(36, 4, 0.6)
-                Spacer()
-                Image(systemName: "ellipsis")
+                switch look.chrome {
+                case .standard:
+                    Image(systemName: "chevron.down"); Spacer(); words(36, 4, 0.6); Spacer(); Image(systemName: "ellipsis")
+                case .uploadPage:
+                    Spacer(); Image(systemName: "chevron.down").padding(3).background(.black.opacity(0.55), in: Circle())
+                case .handset:
+                    Spacer(); words(18, 3, 0.45); Spacer()
+                }
             }
             .font(.system(size: 8, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
             .padding(.top, 10)
@@ -301,7 +304,12 @@ struct ThemePreview: View {
             case .classic:
                 art.aspectRatio(1, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: min(look.coverRadius, 8), style: .continuous))
-                    .padding(.horizontal, 10)
+                    .overlay(alignment: .bottom) {
+                        if look.reflection {
+                            LinearGradient(colors: [look.tile.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom).frame(height: 9).offset(y: 10)
+                        }
+                    }
+                    .padding(.horizontal, 10).padding(.bottom, look.reflection ? 8 : 0)
             case .disc:
                 DiscFace(style: look.discStyle) { art }
                     .overlay {
@@ -317,13 +325,21 @@ struct ThemePreview: View {
             case .fullArt:
                 Spacer(minLength: 0)
             }
-            if look.titleSpot == .belowCover {
+            if look.display {
+                VStack(spacing: 2) {
+                    Text("Song title").font(.system(size: 10, weight: .bold, design: look.fontDesign))
+                    Text("Artist").font(.system(size: 8, design: look.fontDesign)).opacity(0.75)
+                    Capsule().fill(DisplayFace.ink.opacity(0.25)).frame(height: 2)
+                        .overlay(alignment: .leading) { Capsule().fill(DisplayFace.ink).frame(width: 30) }
+                }
+                .lineLimit(1).padding(5).frame(maxWidth: .infinity).modifier(DisplayFace())
+            } else if look.titleSpot == .belowCover {
                 HStack {
                     title
                     Image(systemName: "heart").font(.system(size: 9)).foregroundStyle(.white)
                 }
             }
-            if look.seekBar != .arc || look.layout != .disc {
+            if !look.display, look.seekBar != .arc || look.layout != .disc {
                 SeekPreview(look: look).frame(height: look.seekBar == .mirror ? 16 : 8)
             }
             HStack {
@@ -331,7 +347,7 @@ struct ThemePreview: View {
                     Image(systemName: "heart"); Spacer(); Image(systemName: "quote.bubble"); Spacer()
                     Image(systemName: "square.and.arrow.up"); Spacer(); Image(systemName: "list.bullet"); Spacer(); Image(systemName: "ellipsis")
                 } else {
-                Image(systemName: "shuffle")
+                if look.chrome != .handset { Image(systemName: "shuffle") }
                 Spacer()
                 Image(systemName: "backward.fill")
                 Spacer()
@@ -339,7 +355,7 @@ struct ThemePreview: View {
                 Spacer()
                 Image(systemName: "forward.fill")
                 Spacer()
-                Image(systemName: "repeat")
+                if look.chrome != .handset { Image(systemName: "repeat") }
                 }
             }
             .font(.system(size: 8, weight: .semibold)).foregroundStyle(.white)

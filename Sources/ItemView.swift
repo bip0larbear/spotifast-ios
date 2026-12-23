@@ -113,6 +113,7 @@ struct ItemView: View {
                                     TrackRow(track: track, showCover: item.kind != .album, context: shared ? item : nil)
                                 }
                                 .padding(.horizontal, 16).padding(.vertical, 6)
+                                .modifier(Striped(row: offset))
                             }
                             .buttonStyle(CleanTapStyle())
                         }

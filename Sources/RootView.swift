@@ -208,7 +208,7 @@ struct MiniPlayer: View {
     var body: some View {
         // `pillMini`: a pill with the play button in a ring of progress, and
         // no cover. Otherwise a card with the cover and a line under it.
-        let pill = theme.pillMini
+        let pill = theme.pillMini, skips = theme.chrome == .handset
         let shape = RoundedRectangle(cornerRadius: pill ? 32 : theme.glass ? 16 : 8, style: .continuous)
         HStack(spacing: 10) {
             if pill { ringPlay } else {
@@ -258,8 +258,8 @@ struct MiniPlayer: View {
                 .accessibilityLabel(LikeIcon.label(liked, saved: "Saved. Change where it's saved", unsaved: "Save"))
                 .accessibilityIdentifier("miniSave")
             }
-            // On the pill only when it isn't the usual speed: there is less room.
-            if !model.mirroring, !pill || offSpeed { Button { showSpeed = true } label: {
+            // On the pill and beside Next only when it isn't the usual speed: there is less room.
+            if !model.mirroring, !(pill || skips) || offSpeed { Button { showSpeed = true } label: {
                 Text(String(format: "%.2f", model.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×")
                     .font(.caption.weight(.bold)).monospacedDigit()
                     .lineLimit(1).fixedSize()
@@ -277,6 +277,12 @@ struct MiniPlayer: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1)) }
+            if skips, !pill {
+                Button { model.next() } label: { Image(systemName: "forward.fill").font(.title3).frame(width: 40, height: 44).contentShape(Rectangle()) }
+                    .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+                    .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)
+                    .accessibilityLabel("Next song").accessibilityIdentifier("miniNext")
+            }
         }
         .foregroundStyle(ink)
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 8)

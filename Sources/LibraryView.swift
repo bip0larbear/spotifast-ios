@@ -114,7 +114,7 @@ struct LibraryView: View {
                                 ForEach(items) { LibraryCell(item: $0) }
                             }
                             .padding(.horizontal, 16).padding(.top, 4)
-                        } else { ForEach(items) { item in
+                        } else { ForEach(Array(items.enumerated()), id: \.element.id) { row, item in
                             let isPlaying = model.playingSource?.id == item.id && model.hasTrack
                             NavigationLink(value: item) {
                                 HStack(spacing: 14) {
@@ -134,6 +134,7 @@ struct LibraryView: View {
                                     }
                                 }
                                 .padding(.horizontal, 16).padding(.vertical, 7)
+                                .modifier(Striped(row: row))
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(CleanTapStyle())

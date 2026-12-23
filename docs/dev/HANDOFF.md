@@ -1120,3 +1120,12 @@ Settings since 23 Dec: Account first, then Appearance, Playback, sound and
 storage. The day log, the reliability page and the engine are under
 Settings > Developer; signing in and the library are under "Sign-in and
 library". Older notes in this file name the old places.
+
+## Themes closer to what they imitate (23 Dec)
+
+`docs/dev/THEMES-COMPARED.md` has the side-by-side. New theme options:
+tapToPlay, pillMini, lineTabs, songLengths, coverBars, outlineIcons (nil in an
+upload-page theme made before them means yes, `ThemeSpec.filled`), stripes,
+reflection, display, volumeBar, `chrome: handset`, `playButton: metal`. Pieces are in
+`PlayerParts.swift`. Shuffle and repeat are in the queue on every theme.
+`-demoArt` gives the demo a drawn cover, `-demoPlaying` makes it look playing.

@@ -52,7 +52,9 @@ in before installing, so private themes never go online. Format:
 ```
 
 `font` is `default`, `rounded`, `serif` or `monospaced`; `dark`, `coverTint`,
-`radius`, `detail` and `font` are optional. A theme with a bad colour is skipped.
+`radius`, `detail` and `font` are optional. Layout options (`chrome`, `tapToPlay`,
+`pillMini`, `display`, `stripes` and the rest) are listed in `ThemeFile.flags`;
+`docs/dev/THEMES-COMPARED.md` shows what they are for. A theme with a bad colour is skipped.
 
 ## GitHub builds
 

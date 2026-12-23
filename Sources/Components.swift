@@ -455,6 +455,7 @@ struct TrackRow: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var api: SpotifyAPI
     @EnvironmentObject private var auth: SpotifyAuth
+    @Environment(\.rowGround) private var ground
     let track: Track
     var showCover = true
     /// Off in the queue screen, whose own swipe removes songs.
@@ -472,7 +473,7 @@ struct TrackRow: View {
     var body: some View {
         content
             .padding(.vertical, 2)
-            .background(theme.background)
+            .background(ground ?? theme.background)
             .offset(x: slide)
             .background { actionBackdrop }
             .simultaneousGesture(
@@ -521,7 +522,7 @@ struct TrackRow: View {
     }
 
     /// The moving bars lie on the cover, where there is one.
-    private var barsOnCover: Bool { theme.songLengths && showCover && model.uri == track.uri }
+    private var barsOnCover: Bool { theme.coverBars && showCover && model.uri == track.uri }
 
     private var content: some View {
         HStack(spacing: 12) {

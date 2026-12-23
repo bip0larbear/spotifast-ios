@@ -123,9 +123,9 @@ struct NowPlayingView: View {
                             lowerStack(wide: false).modifier(CanvasGround(look: canvasLook)).modifier(Faded(on: $bare))
                             if theme.tapsArt { uploadRow.modifier(Faded(on: $bare)) } else { Spacer(minLength: 4) }
                         }
-                        .frame(height: max(420, geo.size.height - (theme.tapsArt ? 0 : Self.lyricsPeek)))
-                        // Tap-to-play themes open the words from a button.
-                        if !theme.tapsArt { LyricsPreview(clock: model.clock) { showLyrics = true }
+                        .frame(height: max(420, geo.size.height - (theme.tapsArt || handset ? 0 : Self.lyricsPeek)))
+                        // Some themes open the words from a button instead.
+                        if !theme.tapsArt, !handset { LyricsPreview(clock: model.clock) { showLyrics = true }
                             // Under the panel it lies right on the video.
                             .background(.black.opacity(canvasLook == .panel ? 0.45 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .padding(.horizontal, 12).padding(.bottom, 24)
@@ -343,6 +343,14 @@ struct NowPlayingView: View {
                 .offset(y: 46)
             }
             .padding(.horizontal, 14).padding(.top, 8)
+        } else if handset {
+            // A handle: pull it down, or tap it.
+            Button { dismiss() } label: {
+                Capsule().fill(.white.opacity(0.45)).frame(width: 40, height: 5)
+                    .frame(maxWidth: .infinity).frame(height: 36).contentShape(Rectangle())
+            }
+            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+            .accessibilityLabel("Close").accessibilityIdentifier("closeNowPlaying")
         } else {
             standardTopBar
         }
@@ -404,7 +412,8 @@ struct NowPlayingView: View {
             }
             Spacer(minLength: 8)
             if video == nil || theme.layout == .disc { canvasSwitch }
-            if theme.chrome == .standard { likeButton }
+            if theme.chrome != .uploadPage { likeButton }
+            if handset { moreMenu.background { Circle().fill(.white.opacity(0.14)).frame(width: 32, height: 32) } }
         }
         .editorPart(.title, "canvas-title")
         .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : short ? 10 : 18)
@@ -412,12 +421,45 @@ struct NowPlayingView: View {
         .padding(.trailing, theme.chrome == .uploadPage ? 44 : 0)
     }
 
-    private var likeButton: some View {
+    /// The phone-player frame.
+    private var handset: Bool { theme.chrome == .handset }
+
+    /// The song in a pale display: names in the middle, the position under them.
+    private var displayPanel: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Group { if canvasFile != nil { canvasSwitch } else { Color.clear } }.frame(width: 46, height: 46)
+                VStack(spacing: 1) {
+                    Marquee(text: model.title, font: .headline, ticker: theme.titleTicker, hug: true)
+                    Button { if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } } } label: {
+                        HStack(spacing: 5) {
+                            if currentTrack?.explicit == true { ExplicitMark(ink: DisplayFace.ink.opacity(0.7), ground: .white) }
+                            Text(model.artist).font(.subheadline).opacity(0.75).lineLimit(1)
+                        }
+                    }
+                    .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+                }
+                .frame(maxWidth: .infinity)
+                likeButton(DisplayFace.ink)
+            }
+            .editorPart(.title, "canvas-title")
+            ScrubBar(clock: model.clock).editorPart(.seek, "canvas-seek").padding(.horizontal, 10)
+        }
+        .padding(.horizontal, 6).padding(.top, 6)
+        .modifier(DisplayFace())
+        .padding(.horizontal, 18).padding(.top, short ? 6 : 14)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("songDisplay")
+    }
+
+    private var likeButton: some View { likeButton(.white) }
+
+    private func likeButton(_ ink: Color) -> some View {
             Button { Task { await toggleLike() } } label: {
                 // Spotify-like themes: a plus that turns into a green tick.
                 LikeIcon(liked: liked, tick: theme.ticks)
                     .font(.title2)
-                    .foregroundStyle(liked == true ? theme.switchOn : .white)
+                    .foregroundStyle(liked == true ? theme.switchOn : ink)
                     .hitTarget()
             }
             .accessibilityLabel(LikeIcon.label(liked, saved: "Remove from Liked Songs", unsaved: "Add to Liked Songs"))
@@ -653,6 +695,7 @@ struct NowPlayingView: View {
             Cover(url: model.coverUrl, radius: theme.coverRadius)
                 .aspectRatio(1, contentMode: .fit)
                 .editorPart(.cover, "canvas-cover")
+                .modifier(Reflected(on: theme.reflection, url: model.coverUrl, radius: theme.coverRadius))
                 .neighborCover(drag: drag, gap: 48, radius: theme.coverRadius)
                 .accessibilityElement()
                 .accessibilityLabel("Album cover")
@@ -661,7 +704,7 @@ struct NowPlayingView: View {
                 .accessibilityIdentifier("nowPlayingCover")
                 // Nearly full width, as Spotify (bounded on an iPad held upright).
                 .frame(maxWidth: 560)
-                .padding(.horizontal, 24).padding(.top, short ? 4 : 20)
+                .padding(.horizontal, 24).padding(.top, short ? 4 : 20).padding(.bottom, theme.reflection ? (short ? 18 : 30) : 0)
                 .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
                 .scaleEffect(model.audible || model.loading ? 1 : 0.9)
                 .animation(.spring(duration: 0.35), value: model.audible)
@@ -693,40 +736,71 @@ struct NowPlayingView: View {
 
     private var controls: some View {
         HStack {
-            Button { model.toggleShuffle() } label: {
-                ModeIcon(symbol: "shuffle", on: model.shuffle, color: theme.switchOn)
+            // The phone-player frame has these two in the queue.
+            if !handset {
+                Button { model.toggleShuffle() } label: {
+                    ModeIcon(symbol: "shuffle", on: model.shuffle, color: theme.switchOn)
+                }
+                .accessibilityIdentifier("shuffleButton")
+                .accessibilityLabel("Shuffle")
+                .accessibilityValue(model.shuffle ? "On" : "Off")
             }
-            .accessibilityIdentifier("shuffleButton")
-            .accessibilityLabel("Shuffle")
-            .accessibilityValue(model.shuffle ? "On" : "Off")
             Spacer()
-            Button { model.previous() } label: { Image(systemName: "backward.fill").font(.title).hitTarget(56) }
+            Button { model.previous() } label: { skipFace("backward.fill") }
             Spacer()
             Button { model.togglePause() } label: { playButton }
             Spacer()
-            Button { model.next() } label: { Image(systemName: "forward.fill").font(.title).hitTarget(56) }
+            Button { model.next() } label: { skipFace("forward.fill") }
                 .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)
             Spacer()
-            Button { model.cycleRepeat() } label: {
-                ModeIcon(symbol: model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, color: theme.switchOn)
+            if !handset {
+                Button { model.cycleRepeat() } label: {
+                    ModeIcon(symbol: model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, color: theme.switchOn)
+                }
+                .accessibilityIdentifier("repeatButton")
+                .accessibilityLabel("Repeat")
+                .accessibilityValue(["Off", "All", "One"][model.repeatMode])
             }
-            .accessibilityIdentifier("repeatButton")
-            .accessibilityLabel("Repeat")
-            .accessibilityValue(["Off", "All", "One"][model.repeatMode])
         }
         .font(.title3)
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         .padding(.horizontal, 24).padding(.top, 10)
     }
 
+    @ViewBuilder private func skipFace(_ symbol: String) -> some View {
+        if theme.playButton == .metal {
+            Image(systemName: symbol).font(.body).foregroundStyle(MetalFace.ink)
+                .frame(width: 48, height: 48).background { MetalFace() }.hitTarget(56)
+        } else {
+            Image(systemName: symbol).font(handset ? .largeTitle : .title).hitTarget(56)
+        }
+    }
+
+    /// The phone player's bottom row: speed, lyrics, where it plays, queue.
+    private var handsetRow: some View {
+        HStack(spacing: 0) {
+            Group {
+                if !model.mirroring { roundSpeed }
+                Button { showLyrics = true } label: { Image(systemName: "quote.bubble").font(.title3).hitTarget() }
+                    .accessibilityLabel("Lyrics").accessibilityIdentifier("lyricsButton")
+                RoutePicker(showDevices: $showDevices).frame(width: 44, height: 44)
+                Button { showQueue = true } label: { Image(systemName: "list.bullet").font(.title3).hitTarget() }
+                    .accessibilityLabel("Queue").accessibilityIdentifier("queueButton")
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+        .padding(.horizontal, 24).padding(.top, short ? 4 : 12).padding(.bottom, 6)
+    }
+
     /// The play button in the theme's style.
     @ViewBuilder private var playButton: some View {
-        let big = theme.playButton == .bigRound
+        let big = theme.playButton == .bigRound, metal = theme.playButton == .metal
         // Right on a Canvas a plain icon gets lost: Spotify's white circle.
         let plainFits = canvasLook?.hasOwnGround ?? true
         let bare = theme.playButton == .bare && plainFits
-        let glass = theme.glass && plainFits
-        let symbol = big ? theme.switchOn.ink(preferring: .white) : bare || glass ? Color.white : Color.black
+        let glass = theme.glass && plainFits && !metal
+        let symbol = metal ? MetalFace.ink : big ? theme.switchOn.ink(preferring: .white) : bare || glass ? Color.white : Color.black
         Group {
             if model.loading { ProgressView().tint(symbol).scaleEffect(1.3) }
             else { Image(systemName: model.audible ? "pause.fill" : "play.fill") }
@@ -737,7 +811,8 @@ struct NowPlayingView: View {
         .contentShape(Circle())
         // The round style's own colour is the fill; a white layer on top of it
         // hid the icon on every round-button theme.
-        .surface(glass && !big && !bare, big ? theme.switchOn : bare ? .clear : .white, in: Circle())
+        .surface(glass && !big && !bare, big ? theme.switchOn : bare || metal ? .clear : .white, in: Circle())
+        .background { if metal { MetalFace() } }
         .background { if big { Circle().fill(theme.switchOn).shadow(color: theme.switchOn.opacity(0.45), radius: 14, y: 4) } }
         .accessibilityLabel(model.audible ? "Pause" : "Play")
     }
@@ -808,15 +883,19 @@ struct NowPlayingView: View {
                     .editorPart(.title, "canvas-lyric")
                     .padding(.horizontal, 24).padding(.top, 14)
             }
+            if theme.display, theme.titleSpot == .belowCover || wide { displayPanel } else {
             if theme.titleSpot == .belowCover || wide { titleRow }
             ScrubBar(clock: model.clock)
                 .editorPart(.seek, "canvas-seek")
                 // Tap-to-play: from edge to edge of the card, over the art.
                 .padding(.horizontal, theme.tapsArt && !wide ? 6 : 24).padding(.top, short ? 6 : 16)
                 .padding(.bottom, theme.tapsArt && !wide ? 18 : 0)
+            }
             if !theme.tapsArt || wide {
                 controls.editorPart(.buttons, "canvas-buttons")
-                footer.editorPart(.buttons, "canvas-footer")
+                // Another device's volume has its own slider below.
+                if theme.volumeBar, !model.mirroring { SystemVolume().padding(.horizontal, 28).padding(.top, short ? 4 : 14) }
+                if handset { handsetRow.editorPart(.buttons, "canvas-footer") } else { footer.editorPart(.buttons, "canvas-footer") }
             }
             // Using the phone as a remote: the device's volume, and a way
             // to bring the song back here.
@@ -846,6 +925,7 @@ struct ScrubBar: View {
 
     @EnvironmentObject private var model: AppModel
     @Environment(\.theme) private var theme
+    @Environment(\.playerInk) private var ink
     @ObservedObject var clock: PlaybackClock
     @State private var dragging = false
     @State private var value: Double = 0
@@ -874,7 +954,7 @@ struct ScrubBar: View {
                 let x = width * min(1, max(0, shown / total))
                 SeekTrack(style: style, fraction: min(1, max(0, shown / total)), width: width,
                           dragging: dragging, loading: model.loading, bars: model.waveform, accent: theme.switchOn,
-                          label: "\(Int(shown).clock) \(theme.waveScroll ? "|" : "/") \(Int(total).clock)", scroll: theme.waveScroll,
+                          label: "\(Int(shown).clock) \(theme.waveScroll ? "|" : "/") \(Int(total).clock)", scroll: theme.waveScroll, plain: theme.chrome == .handset,
                           bubbles: bubbleLines(total: total))
                     .frame(height: style == .mirror ? mirrorHeight : 44)
                 .contentShape(Rectangle())
@@ -914,10 +994,10 @@ struct ScrubBar: View {
                     Spacer()
                     if !dragging { PartPill().frame(height: 14) }
                     Spacer()
-                    // The song's length, as in Spotify.
-                    Text(Int(model.durationMs).clock)
+                    // The song's length, as in Spotify, or what is left of it.
+                    Text(theme.chrome == .handset ? "-" + Int(max(0, model.durationMs - shown)).clock : Int(model.durationMs).clock)
                 }
-                .font(.caption).foregroundStyle(.white.opacity(0.72)).monospacedDigit()
+                .font(.caption).foregroundStyle(ink.opacity(0.72)).monospacedDigit()
                 .offset(y: style == .arc ? 0 : -8)
             } else {
                 // The times are drawn on this waveform.

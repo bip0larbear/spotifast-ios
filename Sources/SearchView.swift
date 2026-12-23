@@ -144,12 +144,12 @@ struct SearchView: View {
 
     /// Songs found; a tap plays from there on through all of them.
     private func songRows(_ tracks: [Track]) -> some View {
-        ForEach(tracks) { track in
+        ForEach(Array(tracks.enumerated()), id: \.element.id) { row, track in
             Button {
                 rememberTyped()
                 model.play(tracks: results.tracks, start: results.tracks.firstIndex(of: track) ?? 0, from: "Search")
             } label: {
-                TrackRow(track: track).padding(.horizontal, 16).padding(.vertical, 6)
+                TrackRow(track: track).padding(.horizontal, 16).padding(.vertical, 6).modifier(Striped(row: row))
             }
             .buttonStyle(CleanTapStyle())
         }
