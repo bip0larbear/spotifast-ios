@@ -89,7 +89,9 @@ final class TrackLoads: ObservableObject {
             do {
                 let stream = pages(item) { [weak self] page, count in
                     guard let self, self.runs[key] == run else { return true }
-                    self.lastFirstPage = Date().timeIntervalSince(started)
+                    let took = Date().timeIntervalSince(started)
+                    self.lastFirstPage = took
+                    Waits.shared.note(.list, took, self.whole.contains(key) ? "saved copy already showing" : "\(count ?? 0) songs")
                     total = count
                     // The same songs on top and the same number of them:
                     // the other pages (dozens, in a big library) needn't
@@ -124,6 +126,7 @@ final class TrackLoads: ObservableObject {
             guard let self, self.runs[key] == run, !Task.isCancelled else { return }
             if let problem {
                 self.errors[key] = problem
+                DayLog.note("List didn't load", problem)
                 self.failed[key] = item
                 if !self.whole.contains(key), fresh.count >= self.lists[key]?.count ?? 0, !fresh.isEmpty {
                     self.store.write(key + Self.part, fresh)

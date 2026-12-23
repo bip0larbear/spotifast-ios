@@ -9,12 +9,15 @@ import Foundation
     enum Kind: String, CaseIterable {
         case open = "App opened", pick = "Song picked", skip = "Skip"
         case follow = "Next song by itself", reopen = "Play after reopening"
+        case seek = "Moved in the song", search = "Search", list = "List's first songs", device = "Switched device"
     }
 
     @Published private(set) var times: [Kind: [TimeInterval]] = [:]
 
-    func note(_ kind: Kind, _ seconds: TimeInterval) {
+    /// `detail`: for the day log, never a name.
+    func note(_ kind: Kind, _ seconds: TimeInterval, _ detail: String = "") {
         guard seconds >= 0, seconds < 120 else { return }
+        DayLog.note(kind.rawValue, String(format: "%.2f s", seconds) + (detail.isEmpty ? "" : " (\(detail))"))
         times[kind] = Array((times[kind, default: []] + [seconds]).suffix(20))
     }
 

@@ -1,0 +1,63 @@
+import XCTest
+@testable import Spotifast
+
+/// The log of a day's use: survives closing the app, stays small, names nobody.
+final class DayLogTests: XCTestCase {
+    private var file: URL!
+    override func setUp() { file = FileManager.default.temporaryDirectory.appendingPathComponent("log-\(UUID().uuidString).txt") }
+    override func tearDown() { try? FileManager.default.removeItem(at: file) }
+
+    func testLinesSurviveANewStart() {
+        DayLog(file: file).note("Skip", "0.40 s")
+        _ = DayLog(file: file).text()
+        // The first log's writes run on its own queue.
+        for _ in 0..<100 where !FileManager.default.fileExists(atPath: file.path) { usleep(20_000) }
+        let next = DayLog(file: file)
+        next.note("Offline")
+        let lines = next.text().split(separator: "\n")
+        XCTAssertEqual(lines.count, 2)
+        XCTAssertTrue(lines[0].hasSuffix("Skip: 0.40 s"), "\(lines)")
+        XCTAssertTrue(lines[1].hasSuffix("Offline"), "\(lines)")
+    }
+
+    func testLinksKeysAndAddressesStayOut() {
+        let log = DayLog(file: file)
+        log.note("Request failed", "http://10.0.0.7:8080/x?key=abcdefghijklmnopqrstuvwxyz0123\nspotify:track:4uLU6hMCjMI75M1A2tKUQC")
+        let text = log.text()
+        for secret in ["10.0.0.7", "abcdefghij", "4uLU6hMCjMI75M1A2tKUQC"] { XCTAssertFalse(text.contains(secret), text) }
+        XCTAssertEqual(text.filter { $0 == "\n" }.count, 1, "one thing, one line")
+    }
+
+    func testAFullLogDropsTheOldest() {
+        let log = DayLog(file: file, most: 4000)
+        for n in 0..<400 { log.note("Line", "\(n)") }
+        let text = log.text()
+        XCTAssertLessThan(text.utf8.count, 4200)
+        XCTAssertTrue(text.hasSuffix("Line: 399\n"))
+        XCTAssertFalse(text.contains("Line: 0\n"))
+    }
+
+    func testOffMeansNothingIsWritten() {
+        let log = DayLog(file: file, on: false)
+        log.note("Skip")
+        XCTAssertEqual(log.text(), "")
+    }
+
+    func testAFreezeIsTimedAndAPauseIsNot() {
+        var rule = FreezeRule()
+        XCTAssertTrue(rule.tick())
+        XCTAssertNil(rule.answered(), "answered at once")
+        XCTAssertTrue(rule.tick())
+        for _ in 0..<6 { XCTAssertFalse(rule.tick()) }
+        XCTAssertEqual(rule.answered(), 3)
+        // iOS paused the app after asking: no ticks went by.
+        XCTAssertTrue(rule.tick())
+        XCTAssertNil(rule.answered())
+    }
+
+    func testTheSharedFileHoldsTheSummaryAndTheLog() {
+        let whole = DayReport(summary: "Skip: 0.4 s").whole(log: "a line")
+        XCTAssertTrue(whole.hasPrefix("SUMMARY\nSkip: 0.4 s"))
+        XCTAssertTrue(whole.contains("LOG\na line"))
+    }
+}

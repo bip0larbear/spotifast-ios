@@ -130,6 +130,14 @@ struct SettingsView: View {
                 } header: { Text("Spotify Connect") } footer: {
                     Text("“\(AppModel.connectName)” shows up in Spotify’s device list on your PC: pick your PC there and the song carries on from this spot; pick \(AppModel.connectName) and the phone takes it over. Uses a little extra data while playing. Speed, reverb and EQ only work while Spotifast plays.")
                 }
+                Section {
+                    ShareLink(item: DayReport(summary: reliability), preview: SharePreview("Spotifast log")) {
+                        Label("Share the log", systemImage: "square.and.arrow.up")
+                    }
+                    .accessibilityIdentifier("shareLog")
+                } header: { Text("Developer: day log") } footer: {
+                    Text("What went slow or wrong over the last days, with times. It stays on this device until you share it, and holds no songs, searches or account.")
+                }
                 Section("Developer: reliability") {
                     ForEach(Waits.Kind.allCases, id: \.self) { kind in
                         if let line = waits.line(kind) { LabeledContent(kind.rawValue, value: line) }
@@ -167,5 +175,15 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { dismiss() } } }
         }
+    }
+
+    /// The reliability section in words, for the shared log.
+    private var reliability: String {
+        var lines = Waits.Kind.allCases.compactMap { kind in waits.line(kind).map { "\(kind.rawValue): \($0)" } }
+        lines += closes.map { "Closed by itself: \($0)" }
+        if !lastClose.isEmpty { lines.append("iOS said: \(lastClose)") }
+        lines.append("Picked up after stalling: \(model.rescues) times")
+        lines += ["Quality: Wi-Fi \(SoundQuality.saved(SoundQuality.wifiKey).name), cellular \(SoundQuality.saved(SoundQuality.cellularKey).name)"]
+        return lines.joined(separator: "\n")
     }
 }

@@ -807,12 +807,23 @@ final class AppModel: ObservableObject {
     /// Low Data Mode is on for the connection in use.
     private var savesData = false
     private var signal = SignalNote()
+    private var asksKbps: UInt32 = 0
+    /// For the day log.
+    private var connectionName: String {
+        (offlineSince != nil ? "offline" : paysForData ? "cellular" : "Wi-Fi") + (savesData ? ", Low Data Mode" : "") + ", \(asksKbps) kbps"
+    }
+    /// When the song was moved, until sound comes again.
+    private var soughtAt: Date?
 
     /// Tells the player which quality to ask for: as picked for the
     /// connection in use, and what it can carry.
     func applyQuality() {
         let picked = SoundQuality.saved(paysForData ? SoundQuality.cellularKey : SoundQuality.wifiKey)
-        engine?.setQuality(kbps: picked.kbps(weak: signal.isWeak(), savesData: savesData))
+        let kbps = picked.kbps(weak: signal.isWeak(), savesData: savesData)
+        guard let engine, kbps != asksKbps else { return }
+        asksKbps = kbps
+        engine.setQuality(kbps: kbps)
+        DayLog.note("Sound quality", connectionName)
     }
 
     /// Enough sound is waiting that other downloads can't hold it up.
@@ -891,6 +902,7 @@ final class AppModel: ObservableObject {
         positionMs = clamped
         heardBaseMs = clamped
         audio.dropEcho(over: 0.12)
+        soughtAt = playing && !loading ? Date() : nil
         engine?.seek(positionMs: UInt32(clamped))
         engine?.connectSeek(uri: currentUri, positionMs: UInt32(clamped))
         updateLockScreen()
@@ -1202,6 +1214,7 @@ final class AppModel: ObservableObject {
         case .signedIn(let username):
             signedInAs = username
             needsSignIn = false
+            DayLog.note("Spotify connected", connectionName)
             phoneSignIn = nil
             phoneSignInMessage = ""
             status = "Signed in"
@@ -1223,6 +1236,7 @@ final class AppModel: ObservableObject {
             // Opened while the PC plays: show it.
             if !playing { watchElsewhere() }
         case .signInFailed(let message):
+            DayLog.note("Spotify didn't connect", message)
             reconnecting = false
             if phoneSignIn != nil {
                 phoneSignIn = nil
@@ -1261,11 +1275,12 @@ final class AppModel: ObservableObject {
                 // How long the song took to start, for Settings.
                 let took = Date().timeIntervalSince(tapAt)
                 startTimes = Array((startTimes + [took]).suffix(10))
-                Waits.shared.note(startKind, took)
+                let steps = engine?.loadSteps(link: uri)
+                Waits.shared.note(startKind, took, [connectionName, steps].compactMap { $0 }.joined(separator: "; "))
                 signal.started(after: took)
                 applyQuality()
                 startKind = .pick
-                if let steps = engine?.loadSteps(link: uri) {
+                if let steps {
                     startSteps = Array(([String(format: "%.1f s: ", took) + steps] + startSteps).prefix(5))
                 }
                 self.tapAt = nil
@@ -1276,6 +1291,7 @@ final class AppModel: ObservableObject {
         case .paused(let uri, _):
             self.uri = uri
             engine?.connectPause(uri: uri)
+            DayLog.note("Paused", userPaused ? "by hand or iOS" : "by itself")
             positionMs = heardNow()
             playing = false
             loading = false
@@ -1303,16 +1319,19 @@ final class AppModel: ObservableObject {
             if endGuard.shouldMoveOn(after: uri) { finishWhenHeard() }
         case .unavailable:
             status = "That song isn't available"
+            DayLog.note("Song not available")
             loading = false
             say(status, icon: "exclamationmark.circle")
             if canNext { next() } else { playing = false; needsLoad = true }
         case .disconnected:
+            DayLog.note("Spotify's connection dropped", playing ? "while playing" : "")
             if playing { log(gap: "Spotify's connection dropped: signing in again", at: Date()) }
             // Resume this song where it was once the connection is back.
             if playing || loading, !currentUri.isEmpty { pendingPlay = (currentUri, heardNow()) }
             status = "Reconnecting…"
             reconnect()
         case .stopped:
+            if playing { DayLog.note("Player stopped") }
             positionMs = heardNow()
             playing = false
             needsLoad = true
@@ -1393,6 +1412,9 @@ final class AppModel: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 120_000_000)
                 self?.watchForStalls()
+                if let self {
+                    DayLog.state { "\(self.playing ? "playing" : "not playing"), \(self.connectionName), \(SpotifyAPI.current?.requestsThisHour ?? 0) requests this hour" }
+                }
                 self?.keepSystemPlayerRight()
                 if let self { LastRun.mark(playing: self.playing, canvas: CanvasStore.shared.file(for: self.uri) != nil) }
                 if let self, self.mirroring, let e = self.elsewhere { self.positionMs = e.nowMs }
@@ -1570,6 +1592,7 @@ final class AppModel: ObservableObject {
                     // iOS also reports "began" when the app was merely suspended; that is not a pause.
                     if (note.userInfo?[AVAudioSessionInterruptionWasSuspendedKey] as? Bool) == true { return }
                     self.interruptedAt = Date()
+                    DayLog.note("iOS paused the music", "a call, an alarm or another app")
                     // Already paused by the user before it: keep it that way afterwards.
                     // A second "began" during the same call keeps the first answer.
                     if !(self.calls.active && self.resumeAfterInterruption) { self.resumeAfterInterruption = self.playing }
@@ -2135,13 +2158,22 @@ extension AppModel {
         network.pathUpdateHandler = { [weak self] path in
             let up = path.status == .satisfied
             Task { @MainActor in
-                if !up { self?.offlineSince = self?.offlineSince ?? Date() } else { self?.offlineSince = nil }
+                guard let self else { return }
+                if !up {
+                    if self.offlineSince == nil { DayLog.note("Offline") }
+                    self.offlineSince = self.offlineSince ?? Date()
+                } else {
+                    if let since = self.offlineSince { DayLog.note("Online again", "after \(Int(-since.timeIntervalSinceNow)) s") }
+                    self.offlineSince = nil
+                }
             }
             let saves = path.isConstrained, pays = path.isExpensive
             Task { @MainActor in
                 guard let self else { return }
                 if self.savesData != saves || self.paysForData != pays { self.signal.connectionChanged() }
+                let before = self.connectionName
                 self.savesData = saves; self.paysForData = pays
+                if self.connectionName != before { DayLog.note("Connection", self.connectionName) }
                 self.applyQuality()
             }
             guard up else { return }
@@ -2168,6 +2200,10 @@ extension AppModel {
             lastFrames = frames
             lastProgress = now
             lastSound = now
+            if let at = soughtAt, now.timeIntervalSince(at) > 0.1 {
+                soughtAt = nil
+                Waits.shared.note(.seek, now.timeIntervalSince(at), connectionName)
+            }
             audio.keepSound()
         }
         restSound(now)
@@ -2179,7 +2215,7 @@ extension AppModel {
         let slowFor = loading && !userPaused ? now.timeIntervalSince(loadingSince ?? now) : 0
         let note = LoadRule.note(slowFor: slowFor, offline: offlineSince != nil, connecting: reconnecting || retryTask != nil,
                                  waitingForKey: slowFor > LoadRule.quiet && engine?.waitingForKey() == true)
-        if note != loadNote { loadNote = note }
+        if note != loadNote { loadNote = note; if let note { DayLog.note("Waiting for a song", note) } }
         let verdict = StallWatch.verdict(now: now, userPaused: userPaused, playing: playing, loading: loading,
                                          lastProgress: lastProgress, loadingSince: loadingSince,
                                          lastRescue: lastRescue, busy: reconnecting || retryTask != nil)
@@ -2200,10 +2236,12 @@ extension AppModel {
                 loadsGivenUp += 1
                 loadingSince = nil
                 loading = false
+                DayLog.note("Song skipped", "wouldn't load")
                 say("That song wouldn't load", icon: "exclamationmark.circle")
                 if canNext { next() } else { stopLoading() }
             case .stop:
                 stopLoading()
+                DayLog.note("Gave up loading songs")
                 say("Spotify isn't sending songs right now. Tap play to try again.", icon: "exclamationmark.circle")
             }
             return
@@ -2245,6 +2283,7 @@ extension AppModel {
     }
 
     private func log(gap text: String, at now: Date) {
+        DayLog.note("Sound", "\(text) (\(connectionName))")
         gapLog.insert("\(now.formatted(date: .omitted, time: .shortened)) · \(text)", at: 0)
         if gapLog.count > 8 { gapLog.removeLast(gapLog.count - 8) }
     }

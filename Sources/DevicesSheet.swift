@@ -122,8 +122,9 @@ struct DevicesSheet: View {
         working = true
         defer { working = false }
         do {
-            let at = model.heardMs
+            let at = model.heardMs, asked = Date()
             try await api.playThere(device, track: track, positionMs: at, context: model.playingSource)
+            Waits.shared.note(.device, Date().timeIntervalSince(asked))
             // Your queued songs go along, in order.
             await api.addToQueueThere(model.queuedHere, device: device)
             model.pause()

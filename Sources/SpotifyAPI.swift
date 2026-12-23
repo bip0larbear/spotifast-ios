@@ -32,8 +32,11 @@ final class SpotifyAPI: ObservableObject {
         var attempt = 0
         while true {
             switch gate.ask(area: area, background: background, now: Date()) {
-            case .no(let until): throw LimitError(until: until)
+            case .no(let until):
+                if !background { DayLog.note("Request held back", "\(area), \(Int(until.timeIntervalSinceNow)) s") }
+                throw LimitError(until: until)
             case .wait(let seconds):
+                DayLog.note("Request waits its turn", String(format: "%@, %.0f s", area, seconds))
                 try await Task.sleep(nanoseconds: UInt64((seconds + 0.05) * 1_000_000_000))
                 continue
             case .go: gate.save()
@@ -42,10 +45,14 @@ final class SpotifyAPI: ObservableObject {
             let first = started ?? Date()
             started = first
             do {
+                let asked = Date()
                 let data = try await sendOnce(method, path, body: body)
+                let took = Date().timeIntervalSince(asked)
+                if took > 3 { DayLog.note("Slow request", String(format: "%@ %@, %.1f s", method, area, took)) }
                 if keeps { AnswerStore.shared.write(path, data) }
                 return data
             } catch let limit as RetryAfter {
+                DayLog.note("Spotify said slow down", "\(area), \(Int(limit.seconds)) s\(limit.quota ? ", quota used up" : ""), \(gate.sent.count) requests this hour")
                 gate.refused(area: area, quota: limit.quota, seconds: limit.seconds, now: Date())
                 gate.save()
                 guard !background, !limit.quota,
@@ -53,11 +60,15 @@ final class SpotifyAPI: ObservableObject {
                     throw LimitError(until: Date().addingTimeInterval(max(1, limit.seconds)))
                 }
                 try await Task.sleep(nanoseconds: UInt64((wait + 0.1) * 1_000_000_000))
+            } catch let error as WebError {
+                DayLog.note("Request refused", "\(method) \(area): \(error.localizedDescription)")
+                throw error
             } catch let error as URLError where attempt < 3 && !background && method == "GET" && Self.transient(error)
                 && Date().timeIntervalSince(first) < Self.patience {
                 // Only reads: a repeated add could add a song twice.
                 try await Task.sleep(nanoseconds: UInt64(attempt) * 700_000_000)
             } catch let error as URLError {
+                if error.code != .cancelled { DayLog.note("Request failed", "\(method) \(area): network error \(error.code.rawValue)") }
                 throw WebError.failed(Self.plain(error))
             }
         }
@@ -66,6 +77,7 @@ final class SpotifyAPI: ObservableObject {
     private struct RetryAfter: Error { let seconds: Double; let quota: Bool }
 
     private var gate = RequestGate.load()
+    var requestsThisHour: Int { gate.sent.filter { $0.timeIntervalSinceNow > -3600 }.count }
     /// This album was looked up lately: its page needs no request.
     func has(_ album: MusicItem) -> Bool {
         if Demo.on { return true }

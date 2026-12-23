@@ -319,6 +319,14 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.text("Very high (320 kbps)").firstMatch.exists || app.buttons["Very high (320 kbps)"].exists, "Wi-Fi changed with it")
     }
 
+    /// The day log can be shared from Settings.
+    func testTheDayLogCanBeShared() {
+        app.buttons["settingsButton"].tap()
+        let share = app.descendants(matching: .any)["shareLog"].firstMatch
+        for _ in 0..<12 where !(share.exists && share.isHittable) { app.swipeUp() }
+        XCTAssertTrue(share.exists && share.isHittable, "no way to share the log")
+    }
+
     /// Settings shows what the app stores, lets you pick how much, and clears
     /// it with one tap, still signed in.
     func testStorageShowsItsSizeAndClears() {

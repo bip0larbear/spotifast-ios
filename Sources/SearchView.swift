@@ -146,7 +146,9 @@ struct SearchView: View {
         searching = true
         defer { searching = false }
         do {
+            let asked = Date()
             let found = try await api.search(query)
+            Waits.shared.note(.search, Date().timeIntervalSince(asked))
             SearchAnswers.shared.keep(found, for: query)
             if query == text.trimmingCharacters(in: .whitespaces) {
                 results = found

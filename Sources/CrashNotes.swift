@@ -43,6 +43,7 @@ final class CrashNotes: NSObject, MXMetricManagerSubscriber {
     }
 
     private func note(_ why: String, at date: Date) {
+        DayLog.note("iOS says about \(date.formatted(date: .abbreviated, time: .shortened))", String(why.prefix(160)))
         UserDefaults.standard.set("\(date.formatted(date: .abbreviated, time: .shortened)): \(String(why.prefix(160)))", forKey: Self.key)
     }
 }

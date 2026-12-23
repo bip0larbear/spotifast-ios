@@ -1048,6 +1048,13 @@ Page headers draw their own bar (`ItemView`, `clearTopEdge`): iOS 26's effect
 behind the bar cut the artist's picture. The test phones run iOS 18, so only
 the `scroll-new-ios` shard sees such things; it now runs `ThemeEdgeTests` too.
 
+## Day log (`DayLog.swift`)
+
+Settings > Developer: day log shares a text file: every timed wait with its
+network and quality, stalls, drops, pauses, held-back and refused requests,
+freezes, memory, battery and heat. Never names of songs, lists, searches,
+accounts or devices. Add a line for any new thing that can go wrong.
+
 ## Speed against spotifast-mobile (read 22 Dec 2026, its 0.4.0, MIT)
 
 From its code, not timed on a phone. No code copied.
