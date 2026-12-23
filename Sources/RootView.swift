@@ -160,29 +160,80 @@ struct TabBar: View {
     @Binding var tab: RootTab
     var again: (RootTab) -> Void = { _ in }
     var body: some View {
-        HStack {
+        switch theme.bar {
+        case .labels:
+            row.padding(.top, 8).padding(.bottom, 4)
+                .background(theme.tabBar.background(.bar).ignoresSafeArea(edges: .bottom))
+        case .floating:
+            row.padding(5)
+                .surface(theme.glass, theme.tile, in: Capsule())
+                .overlay { Capsule().strokeBorder(theme.text.opacity(0.1), lineWidth: 0.5) }
+                .padding(.horizontal, 28).padding(.bottom, 4)
+        case .metal:
+            row.padding(.horizontal, 6).padding(.vertical, 4)
+                .background {
+                    LinearGradient(colors: [theme.tile.under(.white, theme.scheme == .dark ? 0.12 : 0.6), theme.tile.under(.black, theme.scheme == .dark ? 0.25 : 0.12)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .ignoresSafeArea(edges: .bottom)
+                }
+                .overlay(alignment: .top) { theme.dim.opacity(0.5).frame(height: 0.5) }
+        case .words:
+            row.background(theme.background.ignoresSafeArea(edges: .bottom))
+                .overlay(alignment: .top) { theme.text.frame(height: 3) }
+        }
+    }
+
+    private var row: some View {
+        HStack(spacing: theme.bar == .words ? 0 : 8) {
             ForEach(RootTab.allCases, id: \.self) { item in
                 Button {
                     if tab == item { again(item) } else { tab = item }
                 } label: {
-                    VStack(spacing: 2) {
-                        Image(systemName: theme.outlineIcons && tab != item ? item.symbol.replacingOccurrences(of: ".fill", with: "") : item.symbol)
-                            .font(.system(size: 22, weight: theme.outlineIcons ? .light : .regular))
-                        Text(item.rawValue).font(.system(size: 10, weight: .medium))
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
-                    .foregroundStyle(tab == item ? theme.text : theme.dim)
-                    .scaleEffect(tab == item ? 1 : 0.94)
-                    .animation(.spring(duration: 0.25), value: tab)
+                    face(item, on: tab == item)
+                        .contentShape(Rectangle())
+                        .animation(.spring(duration: 0.25), value: tab)
                 }
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+                .accessibilityLabel(item.rawValue)
                 .accessibilityIdentifier("tab-\(item.rawValue)")
                 .accessibilityAddTraits(tab == item ? .isSelected : [])
             }
         }
-        .padding(.top, 8).padding(.bottom, 4)
-        .background(theme.tabBar.background(.bar).ignoresSafeArea(edges: .bottom))
+    }
+
+    @ViewBuilder private func face(_ item: RootTab, on: Bool) -> some View {
+        let icon = Image(systemName: theme.outlineIcons && !on ? item.symbol.replacingOccurrences(of: ".fill", with: "") : item.symbol)
+        let words = Text(item.rawValue).font(.system(size: 10, weight: .medium))
+        switch theme.bar {
+        case .labels:
+            VStack(spacing: 2) {
+                icon.font(.system(size: 22, weight: theme.outlineIcons ? .light : .regular))
+                words
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .foregroundStyle(on ? theme.text : theme.dim)
+            .scaleEffect(on ? 1 : 0.94)
+        case .floating:
+            VStack(spacing: 1) { icon.font(.system(size: 19)); words }
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .foregroundStyle(on ? theme.switchOn : theme.text)
+                .background(theme.text.opacity(on ? 0.1 : 0), in: Capsule())
+        case .metal:
+            VStack(spacing: 1) { icon.font(.system(size: 18)); words }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(on ? theme.switchOn : theme.text.opacity(0.8))
+                .background {
+                    // Pressed in: darker, with a shade along its top edge.
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(LinearGradient(colors: [.black.opacity(0.28), .black.opacity(0.1)], startPoint: .top, endPoint: .bottom))
+                        .opacity(on ? 1 : 0)
+                }
+        case .words:
+            Text(item.rawValue).font(.system(size: 15, weight: .heavy))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .foregroundStyle(on ? theme.background : theme.text)
+                .background(on ? theme.text : .clear)
+        }
     }
 }
 
@@ -209,7 +260,7 @@ struct MiniPlayer: View {
         // `pillMini`: a pill with the play button in a ring of progress, and
         // no cover. Otherwise a card with the cover and a line under it.
         let pill = theme.pillMini, skips = theme.chrome == .handset
-        let shape = RoundedRectangle(cornerRadius: pill ? 32 : theme.glass ? 16 : 8, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: pill || theme.bar == .floating ? 30 : theme.glass ? 16 : theme.bar == .words ? 0 : 8, style: .continuous)
         HStack(spacing: 10) {
             if pill { ringPlay } else {
             Cover(url: peeked?.cover ?? model.coverUrl, radius: 4).frame(width: 40, height: 40)

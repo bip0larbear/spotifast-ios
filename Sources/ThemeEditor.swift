@@ -101,7 +101,6 @@ extension ThemeSpec {
         waveBubbles = look.waveBubbles
         tapToPlay = look.tapToPlay
         pillMini = look.pillMini
-        lineTabs = look.lineTabs
         songLengths = look.songLengths
         coverBars = look.coverBars
         stripes = look.stripes
@@ -109,6 +108,8 @@ extension ThemeSpec {
         display = look.display
         volumeBar = look.volumeBar
         outlineIcons = look.outlineIcons
+        rowLines = look.rowLines
+        for page in Self.pages { self[keyPath: page.spec] = look[keyPath: page.theme] }
         discStyle = look.discStyle.rawValue
     }
 
@@ -283,6 +284,32 @@ struct ThemeEditor: View {
         LinearGradient(colors: [look.switchOn, look.tile], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
+    /// One page choice as a titled row of chips. Picking one shows the page
+    /// it changes, so there is always something to see.
+    private func choices<Choice: ScreenChoice>(_ title: String, _ kind: Choice.Type, _ key: WritableKeyPath<ThemeSpec, String?>,
+                                               _ id: String, on page: CanvasScreen) -> some View {
+        extras(title) {
+            ForEach(Choice.allCases, id: \.self) { choice in
+                PictureChip(on: (spec[keyPath: key] ?? Choice.allCases[0].rawValue) == choice.rawValue, label: choice.name, id: "\(id)-\(choice.rawValue)") {
+                    Image(systemName: choice.symbol).font(.title3)
+                } action: { screen = page; change { $0[keyPath: key] = choice.rawValue } }
+            }
+        }
+    }
+
+    private func extras<Row: View>(_ title: String, @ViewBuilder _ row: () -> Row) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(theme.dim).padding(.horizontal, 16)
+            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { row() }.padding(.horizontal, 16) }
+        }
+    }
+
+    private func pageToggle(_ label: String, _ symbol: String, id: String, _ key: WritableKeyPath<ThemeSpec, Bool?>, on page: CanvasScreen) -> some View {
+        PictureChip(on: spec[keyPath: key] == true, label: label, id: id) {
+            Image(systemName: symbol).font(.title3)
+        } action: { screen = page; change { $0[keyPath: key] = !($0[keyPath: key] ?? false) } }
+    }
+
     /// An on/off option shown as a picture chip.
     private func toggle(_ label: String, _ symbol: String, id: String, _ key: WritableKeyPath<ThemeSpec, Bool?>) -> some View {
         PictureChip(on: spec[keyPath: key] == true, label: label, id: id) {
@@ -345,6 +372,27 @@ struct ThemeEditor: View {
                 .id(startColours)
             }
             .padding(.top, 6)
+        case .pages:
+            VStack(alignment: .leading, spacing: 12) {
+                choices("Home", HomeStyle.self, \.home, "home", on: .home)
+                choices("Library", LibraryStyle.self, \.library, "library", on: .library)
+                choices("Playlist and album pages", HeaderStyle.self, \.header, "header", on: .album)
+                choices("Rows", RowStyle.self, \.rows, "rows", on: .library)
+                extras("Row details") {
+                    pageToggle("Lines", "rectangle.split.1x2", id: "rows-lines", \.rowLines, on: .album)
+                    pageToggle("Stripes", "line.3.horizontal", id: "rows-stripes", \.stripes, on: .album)
+                    pageToggle("Song lengths", "clock", id: "rows-lengths", \.songLengths, on: .album)
+                    pageToggle("Bars on cover", "waveform", id: "rows-bars", \.coverBars, on: .home)
+                }
+                choices("Section titles", HeadingStyle.self, \.headings, "headings", on: .home)
+                choices("Tabs over lists", TabsStyle.self, \.tabs, "tabs", on: .library)
+                choices("Bottom bar", BarStyle.self, \.bar, "bar", on: .library)
+                extras("Foot of the app") {
+                    pageToggle("Round mini player", "capsule", id: "bar-pill", \.pillMini, on: .library)
+                    pageToggle("Thin icons", "house", id: "bar-outline", \.outlineIcons, on: .library)
+                }
+            }
+            .padding(.vertical, 12)
         case .background:
             VStack(alignment: .leading, spacing: 10) {
                 SwatchRow(label: "Background", hex: binding(\.background))
@@ -452,13 +500,7 @@ struct ThemeEditor: View {
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        toggle("Round mini", "capsule", id: "buttons-pill", \.pillMini)
-                        toggle("Line tabs", "underline", id: "buttons-tabs", \.lineTabs)
                         toggle("Volume", "speaker.wave.2", id: "buttons-volume", \.volumeBar)
-                        toggle("Song lengths", "clock", id: "buttons-lengths", \.songLengths)
-                        toggle("Bars on cover", "waveform", id: "buttons-bars", \.coverBars)
-                        toggle("Stripes", "line.3.horizontal", id: "buttons-stripes", \.stripes)
-                        toggle("Thin icons", "house", id: "buttons-outline", \.outlineIcons)
                     }
                 }
                 SwatchRow(label: "Dim text and icons", hex: binding(\.dim))
@@ -610,11 +652,12 @@ struct ThemeEditor: View {
 
 /// The editor's tools, one per part of the canvas.
 enum EditorTool: String, CaseIterable, Identifiable {
-    case start, background, cover, title, seek, buttons, more
+    case start, pages, background, cover, title, seek, buttons, more
     var id: String { rawValue }
     var title: String {
         switch self {
         case .start: "Start"
+        case .pages: "Pages"
         case .background: "Back"
         case .cover: "Cover"
         case .title: "Text"
@@ -626,6 +669,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .start: "wand.and.stars"
+        case .pages: "rectangle.3.group"
         case .background: "paintbrush.fill"
         case .cover: "photo"
         case .title: "textformat"
@@ -638,6 +682,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
     var partName: String {
         switch self {
         case .start: "Theme"
+        case .pages: "Page layout"
         case .background: "Background"
         case .cover: "Cover"
         case .title: "Text"

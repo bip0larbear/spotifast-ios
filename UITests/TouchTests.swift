@@ -634,6 +634,69 @@ final class TouchTests: XCTestCase {
         }
     }
 
+    /// Every page in every theme: a picture of each, the way to the lists and
+    /// back, and the tabs still reachable.
+    func testPagesInEveryTheme() {
+        continueAfterFailure = true
+        func keep(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        let menus: Set<String> = ["ember-night", "glass", "redblack", "disc"]
+        for theme in ["midnight", "ember-night", "studio-day", "glass", "photocopy", "redblack", "disc"] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-theme", theme]
+            app.launch()
+            XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 10)); sleep(1)
+            keep("page-\(theme)-home")
+            app.swipeUp(); sleep(1)
+            keep("page-\(theme)-home-down")
+            app.buttons["tab-Library"].tap(); sleep(1)
+            keep("page-\(theme)-library")
+            if menus.contains(theme) {
+                let albums = app.buttons["libraryMenu-Albums"]
+                XCTAssertTrue(albums.waitForExistence(timeout: 5), "\(theme): no menu in Library")
+                albums.tap()
+                XCTAssertTrue(app.buttons["libraryLayout"].waitForExistence(timeout: 5), "\(theme): Albums didn't open")
+                app.buttons["BackButton"].tap(); sleep(1)
+            } else {
+                app.buttons["Albums"].firstMatch.tap(); sleep(1)
+                app.buttons["Playlists"].firstMatch.tap(); sleep(1)
+            }
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1'")).firstMatch.tap()
+            let play = app.buttons["itemPlayButton"]
+            XCTAssertTrue(play.waitForExistence(timeout: 5) && play.isHittable, "\(theme): no Play on a playlist"); sleep(1)
+            XCTAssertTrue(app.buttons["itemShuffleButton"].isHittable && app.buttons["itemMore"].isHittable && app.buttons["itemSort"].isHittable,
+                          "\(theme): a playlist's buttons can't all be reached")
+            keep("page-\(theme)-playlist")
+            app.buttons["tab-Search"].tap()
+            app.searchFields.firstMatch.tap(); app.typeText("song\n"); sleep(2)
+            keep("page-\(theme)-search")
+        }
+    }
+
+    /// The editor lays out the pages, and shows the page it changes.
+    func testTheEditorLaysOutThePages() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-theme", "midnight"]
+        app.launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].firstMatch.tap()
+        let tool = app.buttons["tool-pages"]
+        XCTAssertTrue(tool.waitForExistence(timeout: 8), "no Pages tool")
+        tool.tap(); sleep(1)
+        for id in ["home-feed", "library-menu", "header-centered", "rows-compact", "bar-floating"] {
+            let chip = app.buttons[id]
+            XCTAssertTrue(chip.waitForExistence(timeout: 5), "no \(id)")
+            chip.tapHere(in: app); sleep(2)
+            XCTAssertTrue(chip.isSelected, "\(id) isn't lit")
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "pages-\(id)"; shot.lifetime = .keepAlways; add(shot)
+        }
+    }
+
     /// Every icon color is there to see, and the app's own is the one in use.
     func testAppIconsCanBePicked() {
         app.buttons["settingsButton"].tap()

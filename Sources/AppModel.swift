@@ -303,8 +303,8 @@ final class AppModel: ObservableObject {
                 playingSource = .liked
             }
             outputDevice = OutputDevice.current()
-            signedInAs = Demo.account
             needsSignIn = ProcessInfo.processInfo.arguments.contains("-demoSignedOut")
+            signedInAs = needsSignIn ? nil : Demo.account
             // Looks like it plays; the clock stands still.
             playing = ProcessInfo.processInfo.arguments.contains("-demoPlaying")
             offline = ProcessInfo.processInfo.arguments.contains("-demoOffline")

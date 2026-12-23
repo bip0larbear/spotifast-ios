@@ -67,8 +67,16 @@ struct Theme: Identifiable, Equatable {
     var tapToPlay: Bool = false
     /// The mini player is a pill, with the song's progress round its play button.
     var pillMini: Bool = false
-    /// Tabs over a list are words with a line under the one you're on.
-    var lineTabs: Bool = false
+    /// The pages outside Now Playing, see ScreenStyles.swift.
+    var home: HomeStyle = .tiles
+    var library: LibraryStyle = .tabs
+    var rows: RowStyle = .regular
+    var tabs: TabsStyle = .chips
+    var header: HeaderStyle = .wash
+    var bar: BarStyle = .labels
+    var headings: HeadingStyle = .bold
+    /// Thin lines between rows.
+    var rowLines: Bool = false
     /// Song rows show their length.
     var songLengths: Bool = false
     /// The moving bars of the song playing lie on its cover, not by its name.
@@ -149,29 +157,33 @@ struct Theme: Identifiable, Equatable {
                                       dim: 0xA0A0A0, accent: 0xFF5500, cover: false, radius: 2, dark: true)
         .with { $0.seekBar = .mirror; $0.playButton = .bigRound; $0.layout = .fullArt
                 $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true; $0.menus = .sheet; $0.chrome = .uploadPage; $0.waveScroll = true; $0.artDrift = true; $0.waveBubbles = true
-                $0.tapToPlay = true; $0.pillMini = true; $0.lineTabs = true; $0.songLengths = true; $0.coverBars = true; $0.outlineIcons = true }
+                $0.tapToPlay = true; $0.pillMini = true; $0.tabs = .line; $0.home = .feed; $0.library = .plain; $0.rows = .roomy; $0.header = .banner; $0.songLengths = true; $0.coverBars = true; $0.outlineIcons = true }
     static let emberDay = make("ember-day", "Ember · Day", "Orange on white, tall mirrored waveform", bg: 0xFFFFFF, tile: 0xF2F2F2, text: 0x222222,
                                     dim: 0x888888, accent: 0xFF5500, cover: false, radius: 2, dark: false)
         .with { $0.seekBar = .mirror; $0.playButton = .bigRound; $0.layout = .fullArt
                 $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true; $0.menus = .sheet; $0.chrome = .uploadPage; $0.waveScroll = true; $0.artDrift = true; $0.waveBubbles = true
-                $0.tapToPlay = true; $0.pillMini = true; $0.lineTabs = true; $0.songLengths = true; $0.coverBars = true; $0.outlineIcons = true }
+                $0.tapToPlay = true; $0.pillMini = true; $0.tabs = .line; $0.home = .feed; $0.library = .plain; $0.rows = .roomy; $0.header = .banner; $0.songLengths = true; $0.coverBars = true; $0.outlineIcons = true }
     // Studio: a 2000s desktop music library. Brushed graphite or silver,
     // frosted panels, the song in a pale display, metal buttons, covers on a
     // shiny floor, striped lists.
     static let studioNight = make("studio-night", "Studio · Night", "Graphite desktop library, pale display, metal buttons", bg: 0x1A1B1F, tile: 0x2B2D33, text: 0xF4F5F7,
                                   dim: 0x9A9DA6, accent: 0x4FA3FF, cover: false, radius: 10, dark: true)
-        .with { $0.glass = true; $0.playButton = .metal; $0.display = true; $0.reflection = true; $0.stripes = true; $0.volumeBar = true }
+        .with { $0.glass = true; $0.playButton = .metal; $0.display = true; $0.reflection = true; $0.stripes = true; $0.volumeBar = true
+                $0.tabs = .buttons; $0.home = .list; $0.rows = .compact; $0.header = .split; $0.bar = .metal; $0.headings = .small; $0.songLengths = true }
     static let studioDay = make("studio-day", "Studio · Day", "Silver desktop library, pale display, metal buttons", bg: 0xEDEEF1, tile: 0xDCDEE3, text: 0x1C1C1E,
                                 dim: 0x5E6068, accent: 0x1E6FD9, cover: false, radius: 10, dark: false)
-        .with { $0.glass = true; $0.playButton = .metal; $0.display = true; $0.reflection = true; $0.stripes = true; $0.volumeBar = true }
+        .with { $0.glass = true; $0.playButton = .metal; $0.display = true; $0.reflection = true; $0.stripes = true; $0.volumeBar = true
+                $0.tabs = .buttons; $0.home = .list; $0.rows = .compact; $0.header = .split; $0.bar = .metal; $0.headings = .small; $0.songLengths = true }
     // Photocopy: a zine. Black and white, typewriter type, hard corners.
     static let photocopy = make("photocopy", "Photocopy", "Black and white zine, typewriter type, blocks", bg: 0x000000, tile: 0x141414, text: 0xFFFFFF,
                                 dim: 0xAAAAAA, accent: 0xFFFFFF, cover: false, radius: 0, dark: true)
-        .with { $0.seekBar = .blocks; $0.fontDesign = .monospaced }
+        .with { $0.seekBar = .blocks; $0.fontDesign = .monospaced
+                $0.tabs = .buttons; $0.home = .list; $0.rows = .compact; $0.header = .split; $0.bar = .words; $0.headings = .rule; $0.rowLines = true }
     // Red and black: a velvet stage. Full-screen art, serif, a bead bar.
     static let redBlack = make("redblack", "Red and black", "Velvet stage: full-screen art, serif, beads", bg: 0x0A0505, tile: 0x1F0A0C, text: 0xF5E9E9,
                                dim: 0xA88A8C, accent: 0xE11D2E, cover: false, radius: 2, dark: true)
-        .with { $0.seekBar = .dots; $0.fontDesign = .serif; $0.layout = .fullArt }
+        .with { $0.seekBar = .dots; $0.fontDesign = .serif; $0.layout = .fullArt
+                $0.tabs = .line; $0.home = .covers; $0.library = .plain; $0.rows = .roomy; $0.header = .banner }
 
     // Glass: a modern phone music app. A big rounded cover on its own blurred
     // colours, plain symbol controls, a thin seek line, Liquid Glass panels.
@@ -181,10 +193,12 @@ struct Theme: Identifiable, Equatable {
         tabBar: midnight.tabBar, link: midnight.link, switchOn: Color(red: 1, green: 0.27, blue: 0.42), tintsFromCover: true,
         tileRadius: 12, coverRadius: 12, scheme: .dark, fontDesign: .default,
         seekBar: .line, layout: .classic, playButton: .bare, glass: true, artBlur: true)
-        .with { $0.chrome = .handset; $0.volumeBar = true; $0.coverBars = true }
+        .with { $0.chrome = .handset; $0.volumeBar = true; $0.coverBars = true
+                $0.tabs = .buttons; $0.home = .covers; $0.library = .menu; $0.header = .centered; $0.bar = .floating; $0.rowLines = true }
     static let disc = make("disc", "Disc", "A spinning round cover with an arc seek bar", bg: 0x101014, tile: 0x1E1E26, text: 0xFFFFFF,
                            dim: 0x9A9AA8, accent: 0x8B7CFF, cover: true, radius: 12, dark: true)
-        .with { $0.layout = .disc; $0.seekBar = .arc; $0.playButton = .bigRound }
+        .with { $0.layout = .disc; $0.seekBar = .arc; $0.playButton = .bigRound
+                $0.home = .covers; $0.library = .menu; $0.header = .centered; $0.bar = .floating }
 
     static let builtIn: [Theme] = [midnight, spotifast,
                                    emberNight.with { $0.family = "ember" }, emberDay.with { $0.family = "ember" },
@@ -309,11 +323,10 @@ struct ThemeSpec: Codable, Equatable {
     var artDrift: Bool? = nil
     /// The lyric lane along the waveform.
     var waveBubbles: Bool? = nil
-    /// The six below came later. Nil in a card-layout theme from before
+    /// The five below came later. Nil in a card-layout theme from before
     /// them means yes: they are what that layout was imitating.
     var tapToPlay: Bool? = nil
     var pillMini: Bool? = nil
-    var lineTabs: Bool? = nil
     var songLengths: Bool? = nil
     var coverBars: Bool? = nil
     var outlineIcons: Bool? = nil
@@ -322,14 +335,38 @@ struct ThemeSpec: Codable, Equatable {
     var reflection: Bool? = nil
     var display: Bool? = nil
     var volumeBar: Bool? = nil
+    var rowLines: Bool? = nil
+    /// The layout of the pages, by name (ScreenStyles.swift). Nil is the
+    /// standard look, or Ember's in a card-layout theme from before them.
+    var home: String? = nil
+    var library: String? = nil
+    var rows: String? = nil
+    var tabs: String? = nil
+    var header: String? = nil
+    var bar: String? = nil
+    var headings: String? = nil
     /// "cd" or "vinyl", for the disc layout.
     var discStyle: String? = nil
 
-    static let cardParts: [WritableKeyPath<ThemeSpec, Bool?>] = [\.tapToPlay, \.pillMini, \.lineTabs, \.songLengths, \.coverBars, \.outlineIcons]
+    static let cardParts: [WritableKeyPath<ThemeSpec, Bool?>] = [\.tapToPlay, \.pillMini, \.songLengths, \.coverBars, \.outlineIcons]
+
+    /// The page layouts: the name each is shared under, where it is kept,
+    /// what a theme says for it, and the names allowed.
+    static let pages: [(name: String, spec: WritableKeyPath<ThemeSpec, String?>, theme: KeyPath<Theme, String>, all: [String])] = [
+        ("home", \.home, \.home.rawValue, HomeStyle.allCases.map(\.rawValue)),
+        ("library", \.library, \.library.rawValue, LibraryStyle.allCases.map(\.rawValue)),
+        ("rows", \.rows, \.rows.rawValue, RowStyle.allCases.map(\.rawValue)),
+        ("tabs", \.tabs, \.tabs.rawValue, TabsStyle.allCases.map(\.rawValue)),
+        ("header", \.header, \.header.rawValue, HeaderStyle.allCases.map(\.rawValue)),
+        ("bar", \.bar, \.bar.rawValue, BarStyle.allCases.map(\.rawValue)),
+        ("headings", \.headings, \.headings.rawValue, HeadingStyle.allCases.map(\.rawValue)),
+    ]
 
     /// With every option said, so the editor shows what the theme does.
     func filled() -> ThemeSpec {
         var spec = self
+        let model: Theme = chrome == PlayerChrome.uploadPage.rawValue ? .emberNight : .midnight
+        for page in Self.pages where spec[keyPath: page.spec] == nil { spec[keyPath: page.spec] = model[keyPath: page.theme] }
         for part in Self.cardParts where spec[keyPath: part] == nil {
             spec[keyPath: part] = chrome == PlayerChrome.uploadPage.rawValue && (part != \.tapToPlay || layout == PlayerLayout.fullArt.rawValue)
         }
@@ -382,7 +419,14 @@ struct ThemeSpec: Codable, Equatable {
                 t.waveBubbles = waveBubbles ?? false
                 t.tapToPlay = parts.tapToPlay ?? false
                 t.pillMini = parts.pillMini ?? false
-                t.lineTabs = parts.lineTabs ?? false
+                t.home = HomeStyle(rawValue: parts.home ?? "") ?? .tiles
+                t.library = LibraryStyle(rawValue: parts.library ?? "") ?? .tabs
+                t.rows = RowStyle(rawValue: parts.rows ?? "") ?? .regular
+                t.tabs = TabsStyle(rawValue: parts.tabs ?? "") ?? .chips
+                t.header = HeaderStyle(rawValue: parts.header ?? "") ?? .wash
+                t.bar = BarStyle(rawValue: parts.bar ?? "") ?? .labels
+                t.headings = HeadingStyle(rawValue: parts.headings ?? "") ?? .bold
+                t.rowLines = rowLines ?? false
                 t.songLengths = parts.songLengths ?? false
                 t.coverBars = parts.coverBars ?? false
                 t.stripes = stripes ?? false

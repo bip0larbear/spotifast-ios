@@ -20,7 +20,7 @@ final class WaveScrollTests: XCTestCase {
             XCTAssertEqual(theme.waveScroll, ember, theme.name)
             XCTAssertEqual(theme.artDrift, ember, theme.name)
             XCTAssertEqual(theme.waveBubbles, ember, theme.name)
-            XCTAssertEqual([theme.tapsArt, theme.pillMini, theme.lineTabs, theme.songLengths, theme.outlineIcons], Array(repeating: ember, count: 5), theme.name)
+            XCTAssertEqual([theme.tapsArt, theme.pillMini, theme.tabs == .line && theme.home == .feed, theme.outlineIcons], Array(repeating: ember, count: 4), theme.name)
             let studio = theme.id.hasPrefix("studio"), glass = theme.id == "glass"
             XCTAssertEqual([theme.stripes, theme.reflection, theme.display, theme.playButton == .metal], Array(repeating: studio, count: 4), theme.name)
             XCTAssertEqual(theme.volumeBar, studio || glass, theme.name)
@@ -31,6 +31,29 @@ final class WaveScrollTests: XCTestCase {
             XCTAssertEqual(copy.map { [$0.stripes, $0.reflection, $0.display, $0.volumeBar, $0.coverBars, $0.tapsArt] },
                            [theme.stripes, theme.reflection, theme.display, theme.volumeBar, theme.coverBars, theme.tapsArt], theme.name)
         }
+    }
+
+    /// The themes differ in their pages, not only their colours, and every
+    /// page choice survives the editor and sharing.
+    func testThemesLayOutThePagesDifferently() throws {
+        func pages(_ t: Theme) -> [String] { ThemeSpec.pages.map { t[keyPath: $0.theme] } }
+        for theme in Theme.builtIn {
+            let spec = ThemeSpec(from: theme, id: "x", name: "Mine")
+            let back = try XCTUnwrap(spec.theme())
+            XCTAssertEqual(pages(back), pages(theme), theme.name)
+            XCTAssertEqual(back.rowLines, theme.rowLines, theme.name)
+            let shared = try ThemeFile.read(ThemeFile.text(for: spec)).get()
+            XCTAssertEqual(shared.ignored, [], theme.name)
+            XCTAssertEqual(try pages(XCTUnwrap(shared.spec.theme())), pages(theme), theme.name)
+        }
+        let kinds = Set(["midnight", "ember-night", "studio-night", "glass", "photocopy", "redblack", "disc"].compactMap { id in
+            Theme.builtIn.first { $0.id == id }.map { pages($0).joined(separator: " ") }
+        })
+        XCTAssertEqual(kinds.count, 7, "two themes lay their pages out the same")
+        // A name that isn't one of the app's own is left out.
+        var odd = ThemeSpec(from: .midnight, id: "x", name: "Odd")
+        odd.home = "https://example.com"
+        XCTAssertEqual(try ThemeFile.read(ThemeFile.text(for: odd)).get().spec.home, nil)
     }
 
     /// A theme made from Ember before these options existed gets them; one

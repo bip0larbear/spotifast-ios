@@ -80,7 +80,7 @@ struct TopMusicView: View {
                         ForEach(Array(list.enumerated()), id: \.element.uri) { n, track in
                             Button { model.play(tracks: list, start: n, shuffled: model.shuffle, from: "Your top songs") } label: {
                                 HStack(spacing: 12) { place(n); TrackRow(track: track) }
-                                    .padding(.horizontal, 16).padding(.vertical, 6)
+                                    .padding(.horizontal, 16).padding(.vertical, theme.rows.gap)
                                     .modifier(Striped(row: n))
                             }
                             .buttonStyle(CleanTapStyle())

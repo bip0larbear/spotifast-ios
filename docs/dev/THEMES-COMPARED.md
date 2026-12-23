@@ -20,6 +20,9 @@ in the theme editor and in shared themes.
 | Search tabs | words with a line | filled chips | words with a line |
 | Song rows | length, bars on the cover | neither | both |
 | Tab bar | thin outlines | filled | thin outlines |
+| Home | song stacks, then shelves | Spotify's tiles | song stacks, then shelves |
+| Library | plain big menu | tabs and rows | plain big menu |
+| Playlist page | small cover on a blurred banner | big cover, colour wash | small cover on a blurred banner |
 
 Still different: no comments (Spotify has none; the lyric lane stands in),
 no follow button on the player, and results have no "See all" sections.
@@ -36,6 +39,10 @@ no follow button on the player, and results have no "See all" sections.
 | Bottom row | lyrics, device, queue | speed, device, share, queue | speed, lyrics, device, queue |
 | Mini player | play and next | heart, speed, play | heart, play, next; speed only when changed |
 | Song playing in a list | bars on the cover | bars by the name | bars on the cover |
+| Home | large covers | Spotify's tiles | large covers |
+| Library | menu with icons, then covers | tabs and rows | menu with icons, then covers |
+| Playlist page | centred, wide Play and Shuffle | big cover, colour wash | centred, wide Play and Shuffle |
+| Tab bar | floating capsule | edge to edge | floating capsule |
 
 Still different: lyrics and queue open as sheets instead of taking the
 cover's place, and speed stays because it is what this app is for.
@@ -50,6 +57,11 @@ cover's place, and speed stays because it is what this app is for.
 | Lists | striped | plain | striped |
 | Volume | slider | none | the phone's own slider |
 | Type | plain sans | serif | plain sans |
+| Home | all in lists | Spotify's tiles | all in lists |
+| Rows | small and tight, length in a column | large | small and tight, length in a column |
+| Playlist page | cover beside the words | big cover, colour wash | cover beside the words |
+| Section titles | small and grey | big and bold | small and grey |
+| Tab bar | none (desktop) | flat | brushed metal |
 
 Still different: no column headers or side list; a phone has no room for them.
 
@@ -62,4 +74,6 @@ the speed button, and the look of the Canvas idle screen on Spotifast.
 ## Disc, Photocopy, Red and black
 
 Disc imitates a player with a spinning record, not one app. The other two
-imitate print and a stage. There is no app to hold them against.
+imitate print and a stage. There is no app to hold them against, but each has page
+layouts of its own too: Disc and Red and black open on big covers with a menu
+Library, Photocopy is lists with ruled titles and a tab bar of words.

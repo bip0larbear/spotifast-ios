@@ -149,12 +149,18 @@ struct Chip: View {
     var action: () -> Void = {}
     var body: some View {
         Button(action: action) {
-            if theme.lineTabs {
+            if theme.tabs == .line {
                 Text(title).font(.subheadline.weight(on ? .bold : .medium)).lineLimit(1).fixedSize()
                     .foregroundStyle(on ? theme.text : theme.dim)
                     .padding(.horizontal, 8).padding(.vertical, 8)
                     .overlay(alignment: .bottom) { theme.text.frame(height: 2).opacity(on ? 1 : 0) }
                     .contentShape(Rectangle())
+            } else if theme.tabs == .buttons {
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize()
+                    .padding(.horizontal, 11).padding(.vertical, 6)
+                    .background(on ? theme.switchOn : theme.tile, in: RoundedRectangle(cornerRadius: min(7, theme.tileRadius), style: .continuous))
+                    .foregroundStyle(on ? theme.switchOn.ink(preferring: .white) : theme.text)
+                    .padding(.vertical, 3).contentShape(Rectangle())
             } else {
             Text(title)
                 .font(.subheadline.weight(.medium))
@@ -527,7 +533,7 @@ struct TrackRow: View {
     private var content: some View {
         HStack(spacing: 12) {
             if showCover {
-                Cover(url: track.cover, radius: 4).frame(width: theme.songLengths ? 56 : 48, height: theme.songLengths ? 56 : 48)
+                Cover(url: track.cover, radius: 4).frame(width: theme.rows.song, height: theme.rows.song)
                     .overlay {
                         if barsOnCover {
                             RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.black.opacity(0.5))
@@ -535,22 +541,24 @@ struct TrackRow: View {
                         }
                     }
             }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: theme.rows == .compact ? 0 : 2) {
                 HStack(spacing: 6) {
                     if model.uri == track.uri, !barsOnCover { PlayingBars() }
                     Text(track.name)
-                        .font(.body.weight(.semibold))
+                        .font(theme.rows.title.weight(.semibold))
                         .foregroundStyle(model.uri == track.uri ? theme.switchOn : theme.text)
                         .lineLimit(1)
                 }
                 HStack(spacing: 5) {
                     if track.explicit == true { ExplicitMark() }
-                    Text(track.artists).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1)
+                    Text(track.artists).font(theme.rows.detail).foregroundStyle(theme.dim).lineLimit(1)
                 }
-                if theme.songLengths { Text(track.durationMs.clock).font(.caption).monospacedDigit().foregroundStyle(theme.dim) }
+                if theme.songLengths, theme.rows != .compact { Text(track.durationMs.clock).font(.caption).monospacedDigit().foregroundStyle(theme.dim) }
             }
             Spacer(minLength: 0)
             if model.loading, model.currentUri == track.uri { ProgressView().tint(theme.switchOn) }
+            // Compact rows have it in a column of its own, as a desktop list.
+            if theme.songLengths, theme.rows == .compact { Text(track.durationMs.clock).font(.caption).monospacedDigit().foregroundStyle(theme.dim) }
             if auth.connected { SavedMark(track: track, inLiked: context?.kind == .liked) }
             // The same menu as press-and-hold, where you can see it.
             Menu { menu } label: {

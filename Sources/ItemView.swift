@@ -88,7 +88,7 @@ struct ItemView: View {
                         .padding(.bottom, 8)
                     }
                     if item.kind == .artist {
-                        Text("Popular").font(.title3.weight(.bold))
+                        Heading("Popular")
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
                     }
@@ -112,8 +112,8 @@ struct ItemView: View {
                                     }
                                     TrackRow(track: track, showCover: item.kind != .album, context: shared ? item : nil)
                                 }
-                                .padding(.horizontal, 16).padding(.vertical, 6)
-                                .modifier(Striped(row: offset))
+                                .padding(.horizontal, 16).padding(.vertical, theme.rows.gap)
+                                .modifier(Striped(row: offset, inset: item.kind == .album ? 16 : nil))
                             }
                             .buttonStyle(CleanTapStyle())
                         }
@@ -255,7 +255,125 @@ struct ItemView: View {
     }
 
     @ViewBuilder private var header: some View {
-        if item.kind == .artist { artistHeader } else { listHeader }
+        if item.kind == .artist { artistHeader } else {
+            switch theme.header {
+            case .wash: listHeader
+            case .centered: centredHeader
+            case .banner: bannerHeader
+            case .split: splitHeader
+            }
+        }
+    }
+
+    private func pageCover(_ side: CGFloat) -> some View {
+        ItemCover(item: headerItem, radius: min(theme.coverRadius, 12))
+            .frame(width: side, height: side)
+            .editorPart(.cover, "screen-cover")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Cover")
+            .accessibilityAddTraits(.isImage)
+            .accessibilityIdentifier("pageCover")
+    }
+
+    private func pageTitle(_ font: Font, lines: Int = 2) -> some View {
+        Text(newName ?? item.name).font(font).foregroundStyle(theme.text).lineLimit(lines)
+            .editorPart(.title, "screen-albumTitle")
+            .background(GeometryReader { geo in
+                Color.clear.preference(key: TitleBottom.self, value: geo.frame(in: .named("page")).maxY)
+            })
+    }
+
+    private var pageInfoLine: some View {
+        Text(kindLine).font(.footnote).foregroundStyle(theme.dim).editorPart(.buttons, "screen-albumInfo").monospacedDigit()
+    }
+
+    /// Everything in the middle, with wide Play and Shuffle buttons.
+    private var centredHeader: some View {
+        VStack(spacing: 0) {
+            ItemCover(item: headerItem, radius: min(theme.coverRadius, 12))
+                .aspectRatio(1, contentMode: .fit)
+                .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.62, 300) }
+                .editorPart(.cover, "screen-cover")
+                .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
+                .padding(.top, 8)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Cover")
+                .accessibilityAddTraits(.isImage)
+                .accessibilityIdentifier("pageCover")
+            pageTitle(.title3.weight(.bold)).multilineTextAlignment(.center).padding(.top, 16)
+            ownerRow.padding(.top, 4)
+            pageInfoLine.padding(.top, 4)
+            HStack(spacing: 12) {
+                Button(action: playOrPause) { wide(isThisPlaying && model.playing ? "Pause" : "Play", isThisPlaying && model.playing ? "pause.fill" : "play.fill") }
+                    .accessibilityIdentifier("itemPlayButton")
+                Button(action: shufflePlay) { wide("Shuffle", "shuffle", lit: isThisPlaying && model.shuffle) }
+                    .accessibilityIdentifier("itemShuffleButton")
+                    .accessibilityValue(isThisPlaying && model.shuffle ? "On" : "Off")
+            }
+            .disabled(tracks.isEmpty)
+            .padding(.top, 14)
+            HStack(spacing: 14) { listActions }.padding(.top, 4)
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 16).padding(.bottom, 8)
+        .onPreferenceChange(TitleBottom.self) { titleInBar = $0 < 10 }
+    }
+
+    private func wide(_ title: String, _ symbol: String, lit: Bool = false) -> some View {
+        Label(title, systemImage: symbol).font(.body.weight(.semibold)).lineLimit(1)
+            .foregroundStyle(lit ? theme.switchOn.ink(preferring: .white) : theme.switchOn)
+            .frame(maxWidth: 220, minHeight: 48)
+            .background(lit ? theme.switchOn : theme.tile, in: RoundedRectangle(cornerRadius: min(theme.tileRadius, 12), style: .continuous))
+            .editorPart(.seek, "screen-play")
+            .contentShape(Rectangle())
+    }
+
+    /// A small cover on its own picture, blurred, with the words beside it.
+    private var bannerHeader: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .bottom, spacing: 14) {
+                pageCover(124).shadow(color: .black.opacity(0.35), radius: 8, y: 4)
+                VStack(alignment: .leading, spacing: 5) {
+                    pageTitle(.title3.weight(.heavy), lines: 3)
+                    ownerRow
+                    pageInfoLine
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 16)
+            .background {
+                // Faded with the page's own colour, so the words read in light and dark.
+                ItemCover(item: headerItem, radius: 0).blur(radius: 28, opaque: true)
+                    .overlay(theme.background.opacity(0.62))
+                    .clipped()
+                    .padding(.top, -400)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+            actionRow.padding(.horizontal, 16).padding(.vertical, 6)
+        }
+        .onPreferenceChange(TitleBottom.self) { titleInBar = $0 < 10 }
+    }
+
+    /// Cover and words side by side on a plain panel, the actions under them.
+    private var splitHeader: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 14) {
+                pageCover(112)
+                VStack(alignment: .leading, spacing: 5) {
+                    pageTitle(.headline, lines: 3)
+                    ownerRow
+                    pageInfoLine
+                }
+                Spacer(minLength: 0)
+            }
+            actionRow.padding(.top, 8)
+        }
+        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 8)
+        .background { theme.tile.padding(.top, -400) }
+        .overlay(alignment: .bottom) { (theme.headings == .rule ? theme.text : theme.dim.opacity(0.5)).frame(height: theme.headings == .rule ? 3 : 1) }
+        .padding(.bottom, 4)
+        .onPreferenceChange(TitleBottom.self) { titleInBar = $0 < 10 }
     }
 
     /// Album, playlist, Liked Songs: a big cover over the cover's colour,
@@ -299,27 +417,35 @@ struct ItemView: View {
 
     /// An artist: their picture across the top with the name over it.
     private var artistHeader: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let photo = theme.header == .banner, tall: CGFloat = photo ? 250 : 340
+        return VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomLeading) {
                 Cover(url: info.picture ?? headerItem.cover, radius: 0)
-                    .frame(height: 340)
+                    .frame(height: tall)
                     .clipped()
                     .accessibilityHidden(true)
                 LinearGradient(colors: [.clear, .black.opacity(0.15), theme.background], startPoint: .center, endPoint: .bottom)
                 // Just enough for the clock and the back button to show on any picture.
                 LinearGradient(colors: [theme.background.opacity(0.4), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.35))
-                Text(item.name)
-                    .font(.system(size: 44, weight: .black))
-                    .foregroundStyle(.white)
-                    .lineLimit(2).minimumScaleFactor(0.5)
-                    .shadow(color: .black.opacity(0.4), radius: 8)
+                HStack(alignment: .bottom, spacing: 12) {
+                    // Banner pages: a round picture beside the name, like a profile.
+                    if photo {
+                        Cover(url: info.picture ?? headerItem.cover, radius: 1000).frame(width: 92, height: 92)
+                            .overlay { Circle().strokeBorder(theme.background, lineWidth: 3) }
+                    }
+                    Text(item.name)
+                        .font(.system(size: photo ? 28 : 44, weight: .black))
+                        .foregroundStyle(photo ? theme.text : .white)
+                        .lineLimit(2).minimumScaleFactor(0.5)
+                        .shadow(color: photo ? .clear : .black.opacity(0.4), radius: 8)
+                }
                     .padding(.horizontal, 16).padding(.bottom, 10)
                     .background(GeometryReader { geo in
                         Color.clear.preference(key: TitleBottom.self, value: geo.frame(in: .named("page")).maxY)
                     })
                     .accessibilityAddTraits(.isHeader)
             }
-            .frame(height: 340)
+            .frame(height: tall)
             VStack(alignment: .leading, spacing: 0) {
                 if let followers = info.followers {
                     Text("\(followers.formatted(.number.notation(.compactName))) followers")
@@ -381,6 +507,47 @@ struct ItemView: View {
     /// the big play button on the right.
     private var actionRow: some View {
         HStack(spacing: 14) {
+            listActions
+            Spacer()
+            Button(action: shufflePlay) {
+                ModeIcon(symbol: "shuffle", on: isThisPlaying && model.shuffle, color: theme.switchOn, off: theme.dim)
+                    .font(.title2.weight(.semibold))
+            }
+            .accessibilityIdentifier("itemShuffleButton")
+            .accessibilityLabel("Shuffle")
+            .accessibilityValue(isThisPlaying && model.shuffle ? "On" : "Off")
+            .disabled(tracks.isEmpty)
+            Button(action: playOrPause) {
+                let metal = theme.playButton == .metal
+                Image(systemName: isThisPlaying && model.playing ? "pause.fill" : "play.fill")
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(metal ? MetalFace.ink : theme.switchOn.ink(preferring: .black))
+                    .frame(width: 56, height: 56)
+                    .background { if metal { MetalFace() } else { Circle().fill(theme.switchOn) } }
+                    .editorPart(.seek, "screen-play")
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .accessibilityLabel(isThisPlaying && model.playing ? "Pause" : "Play")
+            .accessibilityIdentifier("itemPlayButton")
+            .disabled(tracks.isEmpty)
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+    }
+
+    private func playOrPause() {
+        if isThisPlaying { model.togglePause() }
+        else { model.play(tracks: ordered, start: 0, from: item.name, source: item, more: loadingMore) }
+    }
+
+    /// Playing this list already: the button is a switch, like the one on
+    /// Now Playing, so it can turn shuffle off too.
+    private func shufflePlay() {
+        if isThisPlaying { model.toggleShuffle() }
+        else { model.play(tracks: ordered, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item, more: loadingMore) }
+    }
+
+    /// Follow or save, the "…" and the order: the same on every layout.
+    @ViewBuilder private var listActions: some View {
             if item.kind == .artist {
                 Button { Task { await toggleSaved() } } label: {
                     Text(saved == true ? "Following" : "Follow")
@@ -423,37 +590,6 @@ struct ItemView: View {
                 .accessibilityIdentifier("itemSort")
                 .disabled(tracks.isEmpty)
             }
-            Spacer()
-            Button {
-                // Playing this list already: the button is a switch, like
-                // the one on Now Playing, so it can turn shuffle off too.
-                if isThisPlaying { model.toggleShuffle() }
-                else { model.play(tracks: ordered, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item, more: loadingMore) }
-            } label: {
-                ModeIcon(symbol: "shuffle", on: isThisPlaying && model.shuffle, color: theme.switchOn, off: theme.dim)
-                    .font(.title2.weight(.semibold))
-            }
-            .accessibilityIdentifier("itemShuffleButton")
-            .accessibilityLabel("Shuffle")
-            .accessibilityValue(isThisPlaying && model.shuffle ? "On" : "Off")
-            .disabled(tracks.isEmpty)
-            Button {
-                if isThisPlaying { model.togglePause() }
-                else { model.play(tracks: ordered, start: 0, from: item.name, source: item, more: loadingMore) }
-            } label: {
-                Image(systemName: isThisPlaying && model.playing ? "pause.fill" : "play.fill")
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(theme.switchOn.ink(preferring: .black))
-                    .frame(width: 56, height: 56)
-                    .background(theme.switchOn, in: Circle())
-                    .editorPart(.seek, "screen-play")
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .accessibilityLabel(isThisPlaying && model.playing ? "Pause" : "Play")
-            .accessibilityIdentifier("itemPlayButton")
-            .disabled(tracks.isEmpty)
-        }
-        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
     }
 
     @ViewBuilder private var pageMenu: some View {
@@ -571,9 +707,8 @@ struct ArtistShelves: View {
                 Notice(text: problem) { run += 1 }
             }
             ForEach(shelves) { shelf in
-                Text(shelf.name).font(.title3.weight(.bold)).foregroundStyle(theme.text)
+                Heading(shelf.name)
                     .padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 10)
-                    .accessibilityAddTraits(.isHeader)
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 14) {
                         ForEach(shelf.items) { album in

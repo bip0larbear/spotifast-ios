@@ -20,6 +20,135 @@ struct HomeView: View {
         }
     }
 
+    private var everyList: [MusicItem] { [MusicItem.liked] + library.playlists }
+    /// Nothing here yet, but on its way.
+    private var waiting: Bool { library.playlists.isEmpty && library.loading }
+
+    private func pageTitle(_ text: String) -> some View {
+        Text(text).font(theme.headings == .small ? .title3.weight(.bold) : .title.weight(.bold))
+            .editorPart(.title, "screen-heading").padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
+    }
+
+    /// Two columns on every iPhone (even the widest is under 3 x 168);
+    /// more on an unfolded phone or iPad.
+    private var tileGrid: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 8)], spacing: 8) {
+            if waiting {
+                // Grey placeholders while your playlists arrive.
+                ForEach(0..<8, id: \.self) { _ in
+                    theme.tile.frame(height: 56).clipShape(RoundedRectangle(cornerRadius: theme.tileRadius, style: .continuous))
+                        .opacity(0.6)
+                }
+            } else {
+                ForEach(tiles) { item in
+                    NavigationLink(value: item) { Tile(item: item) }.buttonStyle(CleanTapStyle()).itemMenu(item)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+    }
+
+    private func sideways<Row: View>(@ViewBuilder _ row: () -> Row) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(alignment: .top, spacing: 14) { row() }.padding(.horizontal, 16)
+        }
+    }
+
+    @ViewBuilder private var albumShelf: some View {
+        if !recentAlbums.isEmpty {
+            ShelfTitle("Jump back in")
+            sideways {
+                ForEach(recentAlbums) { item in
+                    NavigationLink(value: item) {
+                        ShelfCard(cover: item.cover, title: item.name, subtitle: item.subtitle.replacingOccurrences(of: "Album · ", with: ""))
+                    }
+                    .buttonStyle(CleanTapStyle())
+                    .itemMenu(item)
+                }
+            }
+        }
+    }
+
+    private func playRecent(_ track: Track) {
+        model.play(tracks: library.recent, start: library.recent.firstIndex(of: track) ?? 0, from: "Recently played")
+    }
+
+    @ViewBuilder private var songShelf: some View {
+        if !library.recent.isEmpty {
+            ShelfTitle("Recently played")
+            sideways {
+                ForEach(library.recent) { track in
+                    Button { playRecent(track) } label: { ShelfCard(cover: track.cover, title: track.name, subtitle: track.artists) }
+                        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+                }
+            }
+        }
+    }
+
+    /// The same songs, three to a page.
+    @ViewBuilder private var songPages: some View {
+        if !library.recent.isEmpty {
+            let songs = library.recent
+            ShelfTitle("Recently played")
+            sideways {
+                ForEach(Array(stride(from: 0, to: songs.count, by: 3)), id: \.self) { first in
+                    VStack(spacing: 0) {
+                        ForEach(songs[first..<min(first + 3, songs.count)]) { track in
+                            Button { playRecent(track) } label: { TrackRow(track: track, swipes: false).padding(.vertical, theme.rows.gap - 3) }
+                                .buttonStyle(CleanTapStyle())
+                        }
+                    }
+                    .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.86, 380) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func playlistShelf(_ items: [MusicItem], _ side: CGFloat) -> some View {
+        if waiting, theme.home != .tiles {
+            ShelfTitle("Your playlists")
+            sideways {
+                ForEach(0..<3, id: \.self) { _ in
+                    theme.tile.frame(width: side, height: side).clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous)).opacity(0.6)
+                }
+            }
+        } else if !items.isEmpty {
+            ShelfTitle("Your playlists")
+            sideways {
+                ForEach(items) { item in
+                    NavigationLink(value: item) { ShelfCard(item: item, cover: item.cover, title: item.name, subtitle: item.subtitle, side: side) }
+                        .buttonStyle(CleanTapStyle())
+                        .itemMenu(item)
+                }
+            }
+        }
+    }
+
+    /// Everything as rows.
+    @ViewBuilder private var lists: some View {
+        ShelfTitle("Your playlists")
+        if waiting { ProgressView().frame(maxWidth: .infinity).padding(20) } else { itemRows(Array(everyList.prefix(9))) }
+        if !library.recent.isEmpty {
+            ShelfTitle("Recently played")
+            ForEach(Array(library.recent.prefix(10).enumerated()), id: \.element.id) { row, track in
+                Button { playRecent(track) } label: {
+                    TrackRow(track: track).padding(.horizontal, 16).padding(.vertical, theme.rows.gap).modifier(Striped(row: row))
+                }
+                .buttonStyle(CleanTapStyle())
+            }
+        }
+        if !recentAlbums.isEmpty {
+            ShelfTitle("Jump back in")
+            itemRows(Array(recentAlbums.prefix(6)))
+        }
+    }
+
+    private func itemRows(_ items: [MusicItem]) -> some View {
+        ForEach(Array(items.enumerated()), id: \.element.id) { row, item in
+            NavigationLink(value: item) { ItemRow(item: item, row: row, small: true) }.buttonStyle(CleanTapStyle()).itemMenu(item)
+        }
+    }
+
     private var greeting: String {
         switch Calendar.current.component(.hour, from: Date()) {
         case 5..<12: return "Good morning"
@@ -38,68 +167,26 @@ struct HomeView: View {
                     } else if library.playlists.isEmpty, let error = library.error {
                         Notice(text: error) { Task { await library.load(api: api, force: true) } }
                     } else {
-                        Text(greeting).font(.title.weight(.bold)).editorPart(.title, "screen-heading").padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
-                        // Two columns on every iPhone (even the widest is under 3 x 168);
-                        // more on an unfolded phone or iPad.
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 8)], spacing: 8) {
-                            if library.playlists.isEmpty, library.loading {
-                                // Grey placeholders while your playlists arrive.
-                                ForEach(0..<8, id: \.self) { _ in
-                                    theme.tile.frame(height: 56).clipShape(RoundedRectangle(cornerRadius: theme.tileRadius, style: .continuous))
-                                        .opacity(0.6)
-                                }
-                            } else {
-                                ForEach(tiles) { item in
-                                    NavigationLink(value: item) { Tile(item: item) }.buttonStyle(CleanTapStyle()).itemMenu(item)
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 12)
-                        if !recentAlbums.isEmpty {
-                            ShelfTitle("Jump back in")
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                LazyHStack(alignment: .top, spacing: 14) {
-                                    ForEach(recentAlbums) { item in
-                                        NavigationLink(value: item) {
-                                            ShelfCard(cover: item.cover, title: item.name, subtitle: item.subtitle.replacingOccurrences(of: "Album · ", with: ""))
-                                        }
-                                        .buttonStyle(CleanTapStyle())
-                                        .itemMenu(item)
-                                    }
-                                }
-                                .padding(.horizontal, 16)
-                            }
-                        }
-                        if !library.recent.isEmpty {
-                            ShelfTitle("Recently played")
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                LazyHStack(alignment: .top, spacing: 14) {
-                                    ForEach(library.recent) { track in
-                                        Button {
-                                            model.play(tracks: library.recent, start: library.recent.firstIndex(of: track) ?? 0, from: "Recently played")
-                                        } label: {
-                                            ShelfCard(cover: track.cover, title: track.name, subtitle: track.artists)
-                                        }
-                                        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-                                    }
-                                }
-                                .padding(.horizontal, 16)
-                            }
-                        }
-                        if !shelf.isEmpty {
-                            ShelfTitle("Your playlists")
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                LazyHStack(alignment: .top, spacing: 14) {
-                                    ForEach(shelf) { item in
-                                        NavigationLink(value: item) {
-                                            ShelfCard(cover: item.cover, title: item.name, subtitle: item.subtitle)
-                                        }
-                                        .buttonStyle(CleanTapStyle())
-                                        .itemMenu(item)
-                                    }
-                                }
-                                .padding(.horizontal, 16)
-                            }
+                        switch theme.home {
+                        case .tiles:
+                            pageTitle(greeting)
+                            tileGrid
+                            albumShelf
+                            songShelf
+                            playlistShelf(shelf, 148)
+                        case .covers:
+                            pageTitle("Home")
+                            playlistShelf(everyList, 230)
+                            songShelf
+                            albumShelf
+                        case .feed:
+                            pageTitle("Home")
+                            songPages
+                            playlistShelf(everyList, 160)
+                            albumShelf
+                        case .list:
+                            pageTitle("Home")
+                            lists
                         }
                         if !library.playlists.isEmpty {
                             NavigationLink(value: TopMusicLink()) {
@@ -185,21 +272,29 @@ struct ShelfTitle: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).font(.title2.weight(.bold)).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 12)
+        Heading(text).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 12)
     }
 }
 
 struct ShelfCard: View {
     @Environment(\.theme) private var theme
+    @EnvironmentObject private var model: AppModel
+    /// Set for a playlist: Liked Songs has a cover of its own, and the one playing shows it.
+    var item: MusicItem?
     let cover: String?
     let title: String
     let subtitle: String
+    var side: CGFloat = 148
     var body: some View {
+        let isPlaying = item != nil && model.playingSource?.id == item?.id && model.hasTrack
         VStack(alignment: .leading, spacing: 6) {
-            Cover(url: cover, radius: 4).frame(width: 148, height: 148)
-            Text(title).font(.footnote.weight(.semibold)).lineLimit(1)
+            Group {
+                if let item { ItemCover(item: item, radius: min(theme.tileRadius, 10)) } else { Cover(url: cover, radius: 4) }
+            }
+            .frame(width: side, height: side).editorPart(.cover, "screen-tile")
+            Text(title).font(.footnote.weight(.semibold)).lineLimit(1).foregroundStyle(isPlaying ? theme.switchOn : theme.text)
             Text(subtitle).font(.footnote).foregroundStyle(theme.dim).lineLimit(2)
         }
-        .frame(width: 148, alignment: .leading)
+        .frame(width: side, alignment: .leading)
     }
 }

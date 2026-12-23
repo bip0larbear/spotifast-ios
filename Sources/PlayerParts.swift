@@ -29,21 +29,6 @@ extension Color {
     }
 }
 
-/// Every other row a shade darker, as in a desktop library (`stripes`).
-struct Striped: ViewModifier {
-    @Environment(\.theme) private var theme
-    let row: Int
-
-    func body(content: Content) -> some View {
-        if theme.stripes, row % 2 == 1 {
-            let ground = theme.background.under(theme.tile, 0.55)
-            content.background(ground).environment(\.rowGround, ground)
-        } else {
-            content
-        }
-    }
-}
-
 /// The phone's own volume, as its side buttons change it. Apple's slider:
 /// apps can't set the volume any other way. The Simulator shows none.
 struct SystemVolume: View {

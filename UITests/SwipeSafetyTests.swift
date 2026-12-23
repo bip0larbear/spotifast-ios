@@ -66,7 +66,8 @@ final class SwipeSafetyTests: XCTestCase {
     func testSpeedSheet() {
         openNowPlaying()
         app.buttons["speedButton"].tap()
-        sleep(1)
+        // Until then the page under the sheet is what gets read.
+        XCTAssertTrue(app.staticTexts["Playback speed"].waitForExistence(timeout: 10), "Speed didn't open")
         walk("Speed")
     }
 
@@ -222,6 +223,8 @@ final class SwipeSafetyTests: XCTestCase {
             for (dx, dy) in [(50.0, 0.0), (-50.0, 0.0), (0.0, 50.0), (0.0, -50.0)] {
                 // A swipe right from the left edge is iOS's own "go back"; that's meant to work.
                 if dx > 0, target.point.x < 40 { continue }
+                // Off the screen the finger lifts at its edge: that would be a tap, not a swipe.
+                if !app.frame.insetBy(dx: 2, dy: 2).contains(CGPoint(x: target.point.x + dx, y: target.point.y + dy)) { continue }
                 // Swiping up on the mini player opens Now Playing; that's meant to work.
                 if dy < 0, target.inMini { continue }
                 let before = state()

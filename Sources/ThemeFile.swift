@@ -65,6 +65,7 @@ enum ThemeFile {
         if let v = spec.menus { fields["menus"] = v }
         if let v = spec.chrome { fields["chrome"] = v }
         if let v = spec.discStyle { fields["discStyle"] = v }
+        for page in ThemeSpec.pages { if let v = spec[keyPath: page.spec] { fields[page.name] = v } }
         for (key, path) in flags { if let v = spec[keyPath: path] { fields[key] = v } }
         guard let data = try? JSONSerialization.data(withJSONObject: fields, options: [.prettyPrinted, .sortedKeys]),
               let text = String(data: data, encoding: .utf8) else { return "" }
@@ -108,11 +109,11 @@ enum ThemeFile {
     private static let flags: [(String, WritableKeyPath<ThemeSpec, Bool?>)] = [
         ("artBlur", \.artBlur), ("titleTags", \.titleTags), ("titleTicker", \.titleTicker), ("liveLyric", \.liveLyric),
         ("waveScroll", \.waveScroll), ("artDrift", \.artDrift), ("waveBubbles", \.waveBubbles),
-        ("tapToPlay", \.tapToPlay), ("pillMini", \.pillMini), ("lineTabs", \.lineTabs), ("songLengths", \.songLengths), ("outlineIcons", \.outlineIcons),
-        ("coverBars", \.coverBars), ("stripes", \.stripes), ("reflection", \.reflection), ("display", \.display), ("volumeBar", \.volumeBar),
+        ("tapToPlay", \.tapToPlay), ("pillMini", \.pillMini), ("songLengths", \.songLengths), ("outlineIcons", \.outlineIcons),
+        ("coverBars", \.coverBars), ("stripes", \.stripes), ("reflection", \.reflection), ("display", \.display), ("volumeBar", \.volumeBar), ("rowLines", \.rowLines),
     ]
 
-    private static let known: Set<String> = Set(["titleSpot", "menus", "chrome", "discStyle"] + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
+    private static let known: Set<String> = Set(["titleSpot", "menus", "chrome", "discStyle"] + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
                                                  "seekBar", "layout", "playButton", "glass"] + colourKeys)
 
     private static func read(fields: [String: Any], id: String, needsMarker: Bool) -> Swift.Result<Result, Problem> {
@@ -168,6 +169,7 @@ enum ThemeFile {
         spec.menus = pick("menus", from: MenuStyle.allCases.map(\.rawValue))
         spec.chrome = pick("chrome", from: PlayerChrome.allCases.map(\.rawValue))
         spec.discStyle = pick("discStyle", from: DiscStyle.allCases.map(\.rawValue))
+        for page in ThemeSpec.pages { spec[keyPath: page.spec] = pick(page.name, from: page.all) }
         for (key, path) in flags { spec[keyPath: path] = flag(key) }
         return .success(Result(spec: spec, ignored: ignored))
     }

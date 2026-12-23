@@ -127,8 +127,8 @@ struct SearchView: View {
 
     private func heading(_ title: String, more: Bool = false) -> some View {
         HStack {
-            Text(title).font(.headline).foregroundStyle(theme.text).accessibilityAddTraits(.isHeader)
-            Spacer()
+            Heading(title, big: false)
+            Spacer(minLength: 0)
             if more {
                 Button { kind = title } label: {
                     Text("See all").font(.subheadline.weight(.semibold)).foregroundStyle(theme.dim).hitTarget()
@@ -149,26 +149,15 @@ struct SearchView: View {
                 rememberTyped()
                 model.play(tracks: results.tracks, start: results.tracks.firstIndex(of: track) ?? 0, from: "Search")
             } label: {
-                TrackRow(track: track).padding(.horizontal, 16).padding(.vertical, 6).modifier(Striped(row: row))
+                TrackRow(track: track).padding(.horizontal, 16).padding(.vertical, theme.rows.gap).modifier(Striped(row: row))
             }
             .buttonStyle(CleanTapStyle())
         }
     }
 
     private func itemRows(_ items: [MusicItem]) -> some View {
-        ForEach(items) { item in
-            NavigationLink(value: item) {
-                HStack(spacing: 14) {
-                    ItemCover(item: item, radius: 4).frame(width: 56, height: 56)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.name).font(.body.weight(.semibold)).lineLimit(1)
-                        Text(item.subtitle).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 16).padding(.vertical, 6)
-                .contentShape(Rectangle())
-            }
+        ForEach(Array(items.enumerated()), id: \.element.id) { row, item in
+            NavigationLink(value: item) { ItemRow(item: item, row: row, small: true) }
             .buttonStyle(CleanTapStyle())
             .simultaneousGesture(TapGesture().onEnded { rememberTyped() })
             .itemMenu(item)

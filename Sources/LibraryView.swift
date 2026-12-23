@@ -1,45 +1,21 @@
 import SwiftUI
 
+/// Which of Library's lists a page shows.
+struct LibraryPart: Hashable {
+    let name: String
+    static let all = ["Playlists", "Albums", "Artists"]
+    var symbol: String { name == "Albums" ? "square.stack" : name == "Artists" ? "music.mic" : "music.note.list" }
+}
+
 struct LibraryView: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var api: SpotifyAPI
     @EnvironmentObject private var auth: SpotifyAuth
     @EnvironmentObject private var library: Library
-    @EnvironmentObject private var model: AppModel
     @Binding var showSettings: Bool
-
-    @AppStorage("librarySort") private var sortByName = false
-    @AppStorage("librarySortBy") private var sortBy = ""
-    /// Covers in columns instead of rows, as Spotify's button does.
-    @AppStorage("libraryGrid") private var grid = false
-    @ObservedObject private var pins = Pins.shared
     @State private var section = "Playlists"
     @State private var find = ""
-
-    private static let sorts = ["Your order", "Recents", "Name", "Creator"]
-    private var sortName: String { sortBy.isEmpty ? (sortByName ? "Name" : "Your order") : sortBy }
-
-    private var items: [MusicItem] {
-        var base: [MusicItem]
-        switch section {
-        case "Albums": base = library.albums
-        case "Artists": base = library.artists
-        default: base = library.playlists
-        }
-        switch sortName {
-        case "Name": base = base.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        case "Creator": base = base.sorted { $0.subtitle.localizedCaseInsensitiveCompare($1.subtitle) == .orderedAscending }
-        case "Recents": base = LibraryRecents.sorted(base)
-        default: break
-        }
-        base = pins.first(base)
-        let q = find.trimmingCharacters(in: .whitespaces)
-        if !q.isEmpty {
-            return ([MusicItem.liked] + base).filter { $0.name.localizedCaseInsensitiveContains(q) || $0.subtitle.localizedCaseInsensitiveContains(q) }
-                .filter { section == "Playlists" || $0.kind != .liked }
-        }
-        return section == "Playlists" ? [MusicItem.liked] + base : base
-    }
+    private var finding: Bool { !find.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         PageStack {
@@ -48,99 +24,14 @@ struct LibraryView: View {
                     ConnectCard(showSettings: $showSettings)
                 } else if library.playlists.isEmpty, let error = library.error {
                     Notice(text: error) { Task { await library.load(api: api, force: true) } }
+                } else if theme.library == .tabs {
+                    LibraryList(section: $section, find: find)
+                } else if finding {
+                    // All three lists at once: there are no tabs to choose with.
+                    LibraryList(section: .constant(""), find: find)
+                        .task { await library.loadSections(api: api) }
                 } else {
-                    LazyVStack(spacing: 0) {
-                        // Tight, so the chips and both buttons fit the narrowest iPhone.
-                        HStack(spacing: 6) {
-                            ForEach(["Playlists", "Albums", "Artists"], id: \.self) { name in
-                                Chip(title: name, on: section == name) {
-                                    section = name
-                                    if name != "Playlists" { Task { await library.loadSections(api: api) } }
-                                }
-                            }
-                            Spacer(minLength: 0)
-                            Menu {
-                                ForEach(Self.sorts, id: \.self) { name in
-                                    Button { sortBy = name } label: { Label(name, systemImage: sortName == name ? "checkmark" : "") }
-                                }
-                            } label: {
-                                // On a narrow iPhone only the icon fits beside the chips.
-                                ViewThatFits(in: .horizontal) {
-                                    Label(sortName, systemImage: "arrow.up.arrow.down").lineLimit(1).fixedSize()
-                                    Image(systemName: "arrow.up.arrow.down").frame(width: 36, height: 44).contentShape(Rectangle())
-                                }
-                                .font(.subheadline.weight(.semibold))
-                                .accessibilityLabel("Sort: \(sortName)")
-                            }
-                            .foregroundStyle(theme.text)
-                            Button { grid.toggle() } label: {
-                                Image(systemName: grid ? "list.bullet" : "square.grid.2x2")
-                                    .font(.subheadline.weight(.semibold)).foregroundStyle(theme.text)
-                                    .frame(width: 38, height: 44).contentShape(Rectangle())
-                            }
-                            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-                            .accessibilityLabel(grid ? "Show as a list" : "Show as a grid")
-                            .accessibilityIdentifier("libraryLayout")
-                        }
-                        .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 8)
-                        if section != "Playlists", items.isEmpty {
-                            if let error = library.sectionError {
-                                Notice(text: error) { Task { await library.loadSections(api: api, force: true) } }
-                            } else {
-                                Notice(text: section == "Albums" ? "Albums you save show up here." : "Artists you follow show up here.")
-                            }
-                        }
-                        if library.playlists.isEmpty, library.loading, section == "Playlists" {
-                            // Grey rows while your playlists arrive.
-                            ForEach(0..<8, id: \.self) { _ in
-                                HStack(spacing: 14) {
-                                    theme.tile.frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 4))
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        theme.tile.frame(width: 160, height: 12).clipShape(Capsule())
-                                        theme.tile.frame(width: 100, height: 10).clipShape(Capsule())
-                                    }
-                                    Spacer()
-                                }
-                                .opacity(0.6)
-                                .padding(.horizontal, 16).padding(.vertical, 7)
-                            }
-                        }
-                        if !find.isEmpty, items.isEmpty {
-                            Notice(text: "Nothing in your library matches \"\(find)\".")
-                        }
-                        if grid {
-                            // Three across on an iPhone, more on an unfolded one or an iPad.
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 170), spacing: 12, alignment: .top)], spacing: 16) {
-                                ForEach(items) { LibraryCell(item: $0) }
-                            }
-                            .padding(.horizontal, 16).padding(.top, 4)
-                        } else { ForEach(Array(items.enumerated()), id: \.element.id) { row, item in
-                            let isPlaying = model.playingSource?.id == item.id && model.hasTrack
-                            NavigationLink(value: item) {
-                                HStack(spacing: 14) {
-                                    ItemCover(item: item, radius: 4).frame(width: 64, height: 64).editorPart(.cover, "screen-tile")
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(item.name).font(.body.weight(.semibold)).lineLimit(1)
-                                            .foregroundStyle(isPlaying ? theme.switchOn : theme.text)
-                                            .editorPart(.title, "screen-text")
-                                        HStack(spacing: 5) {
-                                            if pins.has(item) { PinMark() }
-                                            Text(item.subtitle).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1).editorPart(.buttons, "screen-dim")
-                                        }
-                                    }
-                                    Spacer(minLength: 0)
-                                    if isPlaying {
-                                        PlayingBars().editorPart(.seek, "screen-accent")
-                                    }
-                                }
-                                .padding(.horizontal, 16).padding(.vertical, 7)
-                                .modifier(Striped(row: row))
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(CleanTapStyle())
-                            .itemMenu(item)
-                        } }
-                    }
+                    LibraryMenu()
                 }
                 // Room for the mini player and tab bar, so the last row can scroll clear of them.
                 BarSpacer()
@@ -159,16 +50,191 @@ struct LibraryView: View {
             }
             .hiddenWhenTabAway()
             .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
+            .navigationDestination(for: LibraryPart.self) { LibraryPage(part: $0).cleanBack() }
         }
     }
 }
 
-/// The pin beside what is kept at the top.
-private struct PinMark: View {
+/// Library as a menu: a row for each list, then your playlists.
+private struct LibraryMenu: View {
     @Environment(\.theme) private var theme
+    @EnvironmentObject private var library: Library
+    private var icons: Bool { theme.library == .menu }
+
     var body: some View {
-        Image(systemName: "pin.fill").font(.caption2).rotationEffect(.degrees(45))
-            .foregroundStyle(theme.switchOn).accessibilityLabel("Pinned")
+        let lists = Pins.shared.first(LibraryRecents.sorted(library.playlists))
+        LazyVStack(alignment: .leading, spacing: 0) {
+            NavigationLink(value: MusicItem.liked) { row("Liked Songs", "heart") }.buttonStyle(CleanTapStyle())
+            ForEach(LibraryPart.all, id: \.self) { name in
+                let part = LibraryPart(name: name)
+                NavigationLink(value: part) { row(name, part.symbol) }.buttonStyle(CleanTapStyle())
+                    .accessibilityIdentifier("libraryMenu-\(name)")
+            }
+            if !lists.isEmpty { ShelfTitle("Your playlists") }
+            if icons {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 14, alignment: .top)], spacing: 18) {
+                    ForEach(lists.prefix(12)) { LibraryCell(item: $0) }
+                }
+                .padding(.horizontal, 16)
+            } else {
+                ForEach(Array(lists.prefix(12).enumerated()), id: \.element.id) { row, item in
+                    NavigationLink(value: item) { ItemRow(item: item, row: row) }.buttonStyle(CleanTapStyle()).itemMenu(item)
+                }
+            }
+        }
+    }
+
+    private func row(_ name: String, _ symbol: String) -> some View {
+        HStack(spacing: 16) {
+            if icons { Image(systemName: symbol).font(.title3).foregroundStyle(theme.switchOn).frame(width: 30) }
+            Text(name).font(icons ? .title3 : .title3.weight(.bold)).foregroundStyle(theme.text)
+                .editorPart(.title, "screen-text")
+            Spacer()
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(theme.dim)
+        }
+        .padding(.horizontal, 16).frame(minHeight: 52)
+        .overlay(alignment: .bottom) {
+            if icons { theme.dim.opacity(0.3).frame(height: 0.5).padding(.leading, 62).accessibilityHidden(true) }
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+/// One of the lists on a page of its own, opened from the menu.
+private struct LibraryPage: View {
+    @Environment(\.theme) private var theme
+    @EnvironmentObject private var api: SpotifyAPI
+    @EnvironmentObject private var library: Library
+    let part: LibraryPart
+
+    var body: some View {
+        ScrollView {
+            LibraryList(section: .constant(part.name), find: "", tabs: false)
+            BarSpacer()
+        }
+        .background(theme.background)
+        .navigationTitle(part.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .task { if part.name != "Playlists" { await library.loadSections(api: api) } }
+    }
+}
+
+/// Your playlists, albums or artists, sorted, as rows or covers.
+private struct LibraryList: View {
+    @Environment(\.theme) private var theme
+    @EnvironmentObject private var api: SpotifyAPI
+    @EnvironmentObject private var library: Library
+    /// Empty: all of them, for finding.
+    @Binding var section: String
+    let find: String
+    var tabs = true
+
+    @AppStorage("librarySort") private var sortByName = false
+    @AppStorage("librarySortBy") private var sortBy = ""
+    /// Covers in columns instead of rows, as Spotify's button does.
+    @AppStorage("libraryGrid") private var grid = false
+    @ObservedObject private var pins = Pins.shared
+
+    private static let sorts = ["Your order", "Recents", "Name", "Creator"]
+    private var sortName: String { sortBy.isEmpty ? (sortByName ? "Name" : "Your order") : sortBy }
+
+    private var items: [MusicItem] {
+        var base: [MusicItem]
+        switch section {
+        case "Albums": base = library.albums
+        case "Artists": base = library.artists
+        case "": base = library.playlists + library.albums + library.artists
+        default: base = library.playlists
+        }
+        switch sortName {
+        case "Name": base = base.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        case "Creator": base = base.sorted { $0.subtitle.localizedCaseInsensitiveCompare($1.subtitle) == .orderedAscending }
+        case "Recents": base = LibraryRecents.sorted(base)
+        default: break
+        }
+        base = pins.first(base)
+        let q = find.trimmingCharacters(in: .whitespaces)
+        if !q.isEmpty {
+            return ([MusicItem.liked] + base).filter { $0.name.localizedCaseInsensitiveContains(q) || $0.subtitle.localizedCaseInsensitiveContains(q) }
+                .filter { section == "Playlists" || section.isEmpty || $0.kind != .liked }
+        }
+        return section == "Playlists" ? [MusicItem.liked] + base : base
+    }
+
+    var body: some View {
+        LazyVStack(spacing: 0) {
+            // Tight, so the chips and both buttons fit the narrowest iPhone.
+            HStack(spacing: 6) {
+                if tabs, !section.isEmpty {
+                    ForEach(["Playlists", "Albums", "Artists"], id: \.self) { name in
+                        Chip(title: name, on: section == name) {
+                            section = name
+                            if name != "Playlists" { Task { await library.loadSections(api: api) } }
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+                Menu {
+                    ForEach(Self.sorts, id: \.self) { name in
+                        Button { sortBy = name } label: { Label(name, systemImage: sortName == name ? "checkmark" : "") }
+                    }
+                } label: {
+                    // On a narrow iPhone only the icon fits beside the chips.
+                    ViewThatFits(in: .horizontal) {
+                        Label(sortName, systemImage: "arrow.up.arrow.down").lineLimit(1).fixedSize()
+                        Image(systemName: "arrow.up.arrow.down").frame(width: 36, height: 44).contentShape(Rectangle())
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .accessibilityLabel("Sort: \(sortName)")
+                }
+                .foregroundStyle(theme.text)
+                Button { grid.toggle() } label: {
+                    Image(systemName: grid ? "list.bullet" : "square.grid.2x2")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(theme.text)
+                        .frame(width: 38, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+                .accessibilityLabel(grid ? "Show as a list" : "Show as a grid")
+                .accessibilityIdentifier("libraryLayout")
+            }
+            .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 8)
+            if section != "Playlists", !section.isEmpty, items.isEmpty {
+                if let error = library.sectionError {
+                    Notice(text: error) { Task { await library.loadSections(api: api, force: true) } }
+                } else {
+                    Notice(text: section == "Albums" ? "Albums you save show up here." : "Artists you follow show up here.")
+                }
+            }
+            if library.playlists.isEmpty, library.loading, section == "Playlists" {
+                // Grey rows while your playlists arrive.
+                ForEach(0..<8, id: \.self) { _ in
+                    HStack(spacing: 14) {
+                        theme.tile.frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 4))
+                        VStack(alignment: .leading, spacing: 6) {
+                            theme.tile.frame(width: 160, height: 12).clipShape(Capsule())
+                            theme.tile.frame(width: 100, height: 10).clipShape(Capsule())
+                        }
+                        Spacer()
+                    }
+                    .opacity(0.6)
+                    .padding(.horizontal, 16).padding(.vertical, 7)
+                }
+            }
+            if !find.isEmpty, items.isEmpty {
+                Notice(text: "Nothing in your library matches \"\(find)\".")
+            }
+            if grid {
+                // Three across on an iPhone, more on an unfolded one or an iPad.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 170), spacing: 12, alignment: .top)], spacing: 16) {
+                    ForEach(items) { LibraryCell(item: $0) }
+                }
+                .padding(.horizontal, 16).padding(.top, 4)
+            } else { ForEach(Array(items.enumerated()), id: \.element.id) { row, item in
+                    NavigationLink(value: item) { ItemRow(item: item, row: row) }
+                .buttonStyle(CleanTapStyle())
+                .itemMenu(item)
+            } }
+        }
     }
 }
 

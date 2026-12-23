@@ -1124,8 +1124,22 @@ library". Older notes in this file name the old places.
 ## Themes closer to what they imitate (23 Dec)
 
 `docs/dev/THEMES-COMPARED.md` has the side-by-side. New theme options:
-tapToPlay, pillMini, lineTabs, songLengths, coverBars, outlineIcons (nil in an
+tapToPlay, pillMini, songLengths, coverBars, outlineIcons (nil in an
 upload-page theme made before them means yes, `ThemeSpec.filled`), stripes,
 reflection, display, volumeBar, `chrome: handset`, `playButton: metal`. Pieces are in
 `PlayerParts.swift`. Shuffle and repeat are in the queue on every theme.
 `-demoArt` gives the demo a drawn cover, `-demoPlaying` makes it look playing.
+
+## Themes lay out every page (owner, 23 Dec)
+
+He found themes were only colour swaps outside Now Playing. `ScreenStyles.swift`
+has the choices: home, library, rows, tabs, header, bar, headings, plus
+`rowLines`. `ThemeSpec.pages` is the one table the editor, sharing and `filled`
+use: add a choice there and as an enum, and it is saved, shared and tested.
+The first case of each is the standard look (Midnight, Spotifast). The editor's
+Pages tool sets them and shows the page each changes. `testPagesInEveryTheme`
+takes a picture of every page in every theme.
+
+App icons: before adding or changing one, have a helper who sees only the
+picture (no name, no notes) say what it shows and what app it is for. Redraw
+what they can't read.
