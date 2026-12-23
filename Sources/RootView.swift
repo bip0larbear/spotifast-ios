@@ -52,8 +52,8 @@ struct RootView: View {
             RootBars(tab: $tab, height: $barHeight, open: { showNow = true }) { resets[$0, default: 0] += 1 }
         }
         .overlay(alignment: .bottom) {
-            if let text = model.toast {
-                ToastLabel(text: text, icon: model.toastIcon)
+            if let text = model.toast ?? model.loadNote {
+                ToastLabel(text: text, icon: model.toast == nil ? "hourglass" : model.toastIcon)
                     .font(.footnote.weight(.semibold))
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(.regularMaterial, in: Capsule())
@@ -61,7 +61,7 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: model.toast)
+        .animation(.easeInOut(duration: 0.2), value: model.toast ?? model.loadNote)
         // The keyboard goes away when you leave what you were typing in:
         // another tab, Now Playing, a sheet, or by scrolling.
         .scrollDismissesKeyboard(.immediately)

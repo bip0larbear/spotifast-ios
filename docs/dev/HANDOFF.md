@@ -987,6 +987,11 @@ song's length. Also: the next two songs' starts are fetched ahead
 at background priority, album/artist answers are kept a day (`AnswerStore`),
 and the burst budget is 30 per 30 s (the hour's 240 is unchanged).
 
+A song never sits on a spinner (`LoadRule`): after 5 s it says why, after 12 s
+it's tried over a new connection (twice), then the next song, and if that one
+fails too it stops and says so. Settings shows the sign-in's state, not the
+song's (`signInStatus`); a sign-in with no answer for 45 s is tried again.
+
 Canvas looks like Spotify's: no wash, dark only behind the text, no live lyric
 line over it, buttons fade after 8 s without a touch. Only the switch in
 Settings turns it off: not Reduce Motion, not Low Power Mode (the owner's

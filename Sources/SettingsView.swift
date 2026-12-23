@@ -73,7 +73,7 @@ struct SettingsView: View {
                 CanvasSection()
                 StorageSection()
                 Section {
-                    Text(Redact.text(model.status))
+                    Text(Redact.text(model.signInStatus))
                     if let user = model.signedInAs { HiddenValue(title: "Account", value: user) }
                     Button("Sign in with Spotify on this phone") { showPhoneSignIn = true }
                         .accessibilityIdentifier("phoneSignIn")

@@ -316,6 +316,16 @@ impl Engine {
     }
 
     /// Whether the connection to Spotify is up. False after Spotify drops it.
+    /// Spotify refused a song's key a moment ago, and the engine is waiting a
+    /// few seconds before asking again.
+    pub fn waiting_for_key(&self) -> bool {
+        self.live
+            .lock()
+            .ok()
+            .and_then(|live| live.as_ref().map(|l| l.session.audio_key().is_backing_off()))
+            .unwrap_or(false)
+    }
+
     pub fn is_connected(&self) -> bool {
         self.live
             .lock()

@@ -202,14 +202,14 @@ struct NowPlayingView: View {
             if pull != 0, !closing { withAnimation(.spring(duration: 0.3)) { pull = 0 } }
         }
         .overlay(alignment: .top) {
-            if let text = model.toast, !previewing {
-                ToastLabel(text: text, icon: model.toastIcon).font(.footnote.weight(.semibold))
+            if let text = model.toast ?? model.loadNote, !previewing {
+                ToastLabel(text: text, icon: model.toast == nil ? "hourglass" : model.toastIcon).font(.footnote.weight(.semibold))
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(.regularMaterial, in: Capsule())
                     .padding(.top, 60).transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: model.toast)
+        .animation(.easeInOut(duration: 0.2), value: model.toast ?? model.loadNote)
         // Sheets over the dark Now Playing use dark colours (white text) even
         // on a light theme; reading the light theme's dark text there made
         // rows look disabled.

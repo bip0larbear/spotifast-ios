@@ -33,6 +33,11 @@ final class AppModel: ObservableObject {
     // Sign-in and status
     @Published var status = "Not signed in"
     @Published var signedInAs: String?
+    /// The sign-in's own state, for Settings: not the song's "Loading…".
+    var signInStatus: String {
+        if Demo.on || signedInAs == nil || reconnecting || retryTask != nil { return status }
+        return engine?.isConnected() == true ? "Signed in" : "Not connected. Reconnects when you play."
+    }
     @Published var busy = false
     /// The code to approve at Spotify's pairing page, while signing in on the phone.
     @Published var phoneSignIn: PhoneSignIn?
@@ -217,6 +222,10 @@ final class AppModel: ObservableObject {
     private var userPaused = false
     private var loadRescueUri = ""
     private var loadRescues = 0
+    /// Songs given up on since one last played.
+    private var loadsGivenUp = 0
+    /// Why the song is taking long to load, while it does.
+    @Published private(set) var loadNote: String?
     /// Times the watchdog had to pick the music up again, for Settings.
     @Published private(set) var rescues = 0
     /// Short gaps heard mid-song, newest first, each with its likely cause.
@@ -662,7 +671,8 @@ final class AppModel: ObservableObject {
 
 
     private var pendingPlay: (link: String, ms: Double)?
-    private var reconnecting = false
+    private var reconnecting = false { didSet { if reconnecting { reconnectingSince = Date() } } }
+    private var reconnectingSince = Date()
     /// Failed reconnects in a row, for the wait before the next try.
     private var reconnectFailures = 0
     private var retryTask: Task<Void, Never>?
@@ -792,6 +802,11 @@ final class AppModel: ObservableObject {
             if engine?.isConnected() == true {
                 pendingPlay = nil
                 startEngine(link: pending.link, from: pending.ms)
+            } else {
+                // Shows it's coming, and doesn't sit out the wait for the next try.
+                loading = true
+                loadingSince = Date()
+                reconnect()
             }
             return
         }
@@ -1155,6 +1170,8 @@ final class AppModel: ObservableObject {
             playing = true
             loading = false
             loadingSince = nil
+            loadsGivenUp = 0
+            loadRescues = 0
             lastProgress = Date()
             if let tapAt {
                 // How long the song took to start, for Settings.
@@ -1999,6 +2016,15 @@ extension AppModel {
             lastFrames = frames
             lastProgress = now
         }
+        if reconnecting, now.timeIntervalSince(reconnectingSince) > 45 {
+            // The engine gives up after 30 s; its answer never came.
+            reconnecting = false
+            scheduleReconnect()
+        }
+        let slowFor = loading && !userPaused ? now.timeIntervalSince(loadingSince ?? now) : 0
+        let note = LoadRule.note(slowFor: slowFor, offline: offlineSince != nil, connecting: reconnecting || retryTask != nil,
+                                 waitingForKey: slowFor > LoadRule.quiet && engine?.waitingForKey() == true)
+        if note != loadNote { loadNote = note }
         let verdict = StallWatch.verdict(now: now, userPaused: userPaused, playing: playing, loading: loading,
                                          lastProgress: lastProgress, loadingSince: loadingSince,
                                          lastRescue: lastRescue, busy: reconnecting || retryTask != nil)
@@ -2008,17 +2034,24 @@ extension AppModel {
         case .silent:
             break
         case .stuckLoading:
-            if loadRescueUri == currentUri, loadRescues >= 2 {
-                // Tried twice already: this song won't come. Go on.
+            if loadRescueUri != currentUri { loadRescueUri = currentUri; loadRescues = 0 }
+            switch LoadRule.next(slowFor: slowFor, tries: loadRescues, givenUp: loadsGivenUp, waitingForKey: engine?.waitingForKey() == true) {
+            case .wait: return
+            case .reconnect:
+                loadRescues += 1
+                rescue(afresh: true)
+            case .skip:
                 loadRescues = 0
+                loadsGivenUp += 1
                 loadingSince = nil
                 loading = false
                 say("That song wouldn't load", icon: "exclamationmark.circle")
-                if canNext { next() } else { playing = false }
-                return
+                if canNext { next() } else { stopLoading() }
+            case .stop:
+                stopLoading()
+                say("Spotify isn't sending songs right now. Tap play to try again.", icon: "exclamationmark.circle")
             }
-            if loadRescueUri != currentUri { loadRescueUri = currentUri; loadRescues = 0 }
-            loadRescues += 1
+            return
         }
         rescue()
     }
@@ -2038,7 +2071,21 @@ extension AppModel {
         if gapLog.count > 8 { gapLog.removeLast(gapLog.count - 8) }
     }
 
-    private func rescue() {
+    /// Nothing more is tried by itself; play loads the song again.
+    private func stopLoading() {
+        loadRescues = 0
+        loadsGivenUp = 0
+        loadingSince = nil
+        loading = false
+        playing = false
+        tapAt = nil
+        needsLoad = true
+        positionMs = heardNow()
+        engine?.pause()
+    }
+
+    /// `afresh`: over a new connection, for a song that won't load on this one.
+    private func rescue(afresh: Bool = false) {
         let link = currentUri
         guard !link.isEmpty else { return }
         log(gap: loading ? "Picked up: the song wouldn't load" : "Picked up: no sound for 8 s", at: Date())
@@ -2046,8 +2093,9 @@ extension AppModel {
         lastProgress = Date()
         rescues += 1
         let at = heardNow()
-        if engine?.isConnected() == false {
+        if afresh || engine?.isConnected() == false {
             pendingPlay = (link, at)
+            loadingSince = loading ? Date() : nil
             status = "Reconnecting…"
             reconnect()
         } else {
@@ -2184,16 +2232,42 @@ enum GapCause {
     }
 }
 
+/// A song that takes long to load: what to say, and what to try.
+enum LoadRule {
+    /// No word about the first seconds of loading.
+    static let quiet: TimeInterval = 5
+    /// Most songs start in a second or two; this long means it's stuck.
+    static let limit: TimeInterval = 12
+    enum Step: Equatable { case wait, reconnect, skip, stop }
+
+    /// `waitingForKey`: Spotify refused the song's key and it's being asked
+    /// for again after 3, 5 and 10 seconds; starting over wouldn't help.
+    static func next(slowFor: TimeInterval, tries: Int, givenUp: Int, waitingForKey: Bool) -> Step {
+        if waitingForKey, slowFor < 25 { return .wait }
+        if tries < 2 { return .reconnect }
+        return givenUp == 0 ? .skip : .stop
+    }
+
+    static func note(slowFor: TimeInterval, offline: Bool, connecting: Bool, waitingForKey: Bool) -> String? {
+        guard slowFor > quiet else { return nil }
+        if offline { return "No internet. It'll play when you're back online." }
+        if connecting { return "Reconnecting to Spotify…" }
+        if waitingForKey { return "Spotify is holding this song back. Trying again…" }
+        return "Still loading from Spotify…"
+    }
+}
+
 enum StallWatch {
     enum Verdict: Equatable { case fine, silent, stuckLoading }
 
     static func verdict(now: Date, userPaused: Bool, playing: Bool, loading: Bool, lastProgress: Date,
                         loadingSince: Date?, lastRescue: Date, busy: Bool) -> Verdict {
-        if userPaused || busy || now.timeIntervalSince(lastRescue) <= 20 { return .fine }
+        if userPaused || busy { return .fine }
         if playing, !loading {
+            if now.timeIntervalSince(lastRescue) <= 20 { return .fine }
             return now.timeIntervalSince(lastProgress) > 8 ? .silent : .fine
         }
-        if let since = loadingSince, now.timeIntervalSince(since) > 20 { return .stuckLoading }
+        if let since = loadingSince, now.timeIntervalSince(since) > LoadRule.limit { return .stuckLoading }
         return .fine
     }
 }

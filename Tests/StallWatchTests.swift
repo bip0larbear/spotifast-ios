@@ -35,6 +35,26 @@ final class StallWatchTests: XCTestCase {
                                           lastRescue: .distantPast, busy: false), .stuckLoading)
     }
 
+    /// The owner: a song sat on a spinner. Never forever: a word after 5 s,
+    /// a new connection after 12, then the next song, then a stop.
+    func testAStuckSongIsTriedAfreshThenLeft() {
+        XCTAssertEqual(LoadRule.next(slowFor: 13, tries: 0, givenUp: 0, waitingForKey: false), .reconnect)
+        XCTAssertEqual(LoadRule.next(slowFor: 13, tries: 1, givenUp: 0, waitingForKey: false), .reconnect)
+        XCTAssertEqual(LoadRule.next(slowFor: 13, tries: 2, givenUp: 0, waitingForKey: false), .skip)
+        XCTAssertEqual(LoadRule.next(slowFor: 13, tries: 2, givenUp: 1, waitingForKey: false), .stop, "it must not skip through the whole queue")
+        XCTAssertEqual(LoadRule.next(slowFor: 13, tries: 0, givenUp: 0, waitingForKey: true), .wait)
+        XCTAssertEqual(LoadRule.next(slowFor: 26, tries: 0, givenUp: 0, waitingForKey: true), .reconnect, "not forever")
+    }
+
+    func testASlowSongSaysWhy() {
+        XCTAssertNil(LoadRule.note(slowFor: 2, offline: true, connecting: true, waitingForKey: true))
+        let notes = [LoadRule.note(slowFor: 6, offline: true, connecting: true, waitingForKey: false),
+                     LoadRule.note(slowFor: 6, offline: false, connecting: true, waitingForKey: false),
+                     LoadRule.note(slowFor: 6, offline: false, connecting: false, waitingForKey: true),
+                     LoadRule.note(slowFor: 6, offline: false, connecting: false, waitingForKey: false)]
+        XCTAssertEqual(Set(notes.compactMap { $0 }).count, 4)
+    }
+
     func testStoppedIsNotAStall() {
         XCTAssertEqual(StallWatch.verdict(now: now, userPaused: false, playing: false, loading: false,
                                           lastProgress: ago(300), loadingSince: nil,
