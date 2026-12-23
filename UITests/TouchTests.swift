@@ -391,7 +391,7 @@ final class TouchTests: XCTestCase {
     /// A playlist sorts from the button in its header, and stays that way.
     func testAPlaylistKeepsTheOrderPicked() {
         app.buttons["tab-Library"].tap()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1,'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         let sort = app.buttons["itemSort"]
@@ -413,8 +413,8 @@ final class TouchTests: XCTestCase {
     /// Something pinned goes to the top of Library, and back when unpinned.
     func testPinningKeepsAPlaylistAtTheTop() {
         app.buttons["tab-Library"].tap()
-        let first = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1,'")).firstMatch
-        let third = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Playlist 3,'")).firstMatch
+        let first = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1'")).firstMatch
+        let third = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 3'")).firstMatch
         XCTAssertTrue(third.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(third.frame.minY, first.frame.minY)
         func pin(_ title: String) {
@@ -436,7 +436,7 @@ final class TouchTests: XCTestCase {
     /// Your own playlist can be renamed and deleted from its page; deleting asks first.
     func testYourPlaylistCanBeRenamedAndDeleted() {
         app.buttons["tab-Library"].tap()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 2,'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 2'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         let more = app.buttons["itemMore"]
@@ -460,7 +460,7 @@ final class TouchTests: XCTestCase {
     /// A playlist of yours in another order: drag, Save, and the page shows it.
     func testAPlaylistCanBePutInAnotherOrder() {
         app.buttons["tab-Library"].tap()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 2,'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 2'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(app.buttons["itemMore"].waitForExistence(timeout: 5))
@@ -490,7 +490,7 @@ final class TouchTests: XCTestCase {
         app.launchArguments += ["-playExplicit", "NO"]
         app.launch()
         app.buttons["tab-Library"].tap()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1,'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(app.buttons["itemPlayButton"].waitForExistence(timeout: 5))
@@ -503,7 +503,7 @@ final class TouchTests: XCTestCase {
 
     /// A part of the song can be repeated from the Speed sheet; a pill says so and turns it off.
     func testAPartOfASongRepeats() {
-        app.tapMini(in: app)
+        app.text(miniTitle).firstMatch.tapMini(in: app)
         XCTAssertTrue(app.buttons["speedButton"].waitForExistence(timeout: 5))
         app.buttons["speedButton"].tap()
         let action = app.buttons["repeatPart"]
@@ -515,8 +515,8 @@ final class TouchTests: XCTestCase {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "repeat-part"; shot.lifetime = .keepAlways; add(shot)
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5))
-        app.buttons["Close"].tap()
+        XCTAssertTrue(app.navigationBars["Playback speed"].buttons["Close"].waitForExistence(timeout: 5))
+        app.navigationBars["Playback speed"].buttons["Close"].tap()
         let pill = app.buttons["partPill"]
         XCTAssertTrue(pill.waitForExistence(timeout: 5), "nothing says a part repeats")
         let again = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -532,7 +532,7 @@ final class TouchTests: XCTestCase {
         app.terminate()
         app.launchArguments += ["-demoLyrics"]
         app.launch()
-        app.tapMini(in: app)
+        app.text(miniTitle).firstMatch.tapMini(in: app)
         XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))
         let card = app.buttons["lyricsPreview"]
         for _ in 0..<4 where !card.isHittable { app.swipeUp() }
@@ -578,8 +578,8 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(app.buttons["shuffleButton"].waitForExistence(timeout: 5), "\(theme): no buttons while paused"); sleep(1)
             keep("\(theme)-paused")
             app.buttons["speedButton"].tap()
-            XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5), "\(theme): speed doesn't open")
-            app.buttons["Close"].tap(); sleep(1)
+            XCTAssertTrue(app.navigationBars["Playback speed"].buttons["Close"].waitForExistence(timeout: 5), "\(theme): speed doesn't open")
+            app.navigationBars["Playback speed"].buttons["Close"].tap(); sleep(1)
             app.buttons["queueButton"].tap()
             let shuffle = app.buttons["queueShuffle"]
             XCTAssertTrue(shuffle.waitForExistence(timeout: 5), "\(theme): no shuffle in the queue")
@@ -587,7 +587,7 @@ final class TouchTests: XCTestCase {
             shuffle.tap()
             XCTAssertNotEqual(shuffle.value as? String, was, "\(theme): shuffle in the queue does nothing")
             keep("\(theme)-queue")
-            app.buttons["Close"].firstMatch.tap(); sleep(1)
+            app.navigationBars["Queue"].buttons["Close"].tap(); sleep(1)
             app.buttons["lyricsButton"].tap()
             XCTAssertTrue(app.buttons["closeLyrics"].waitForExistence(timeout: 5), "\(theme): the lyrics don't open")
         }
@@ -624,7 +624,7 @@ final class TouchTests: XCTestCase {
                 app.buttons["queueButton"].tap()
                 XCTAssertTrue(app.buttons["queueShuffle"].waitForExistence(timeout: 5) && app.buttons["queueRepeat"].exists, "glass: no shuffle and repeat")
                 keep("glass-queue")
-                app.buttons["Close"].firstMatch.tap(); sleep(1)
+                app.navigationBars["Queue"].buttons["Close"].tap(); sleep(1)
                 app.buttons["lyricsButton"].tap()
                 XCTAssertTrue(app.buttons["closeLyrics"].waitForExistence(timeout: 5), "glass: the lyrics don't open")
             } else {
@@ -698,6 +698,8 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(chip.isSelected, "\(id) isn't lit")
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = "pages-\(id)"; shot.lifetime = .keepAlways; add(shot)
+            // The page shown small keeps its own title, search box and buttons.
+            XCTAssertFalse(app.navigationBars["Your Library"].exists || app.searchFields.firstMatch.exists, "\(id): the small page's bar is on the editor")
         }
     }
 
@@ -726,9 +728,9 @@ final class TouchTests: XCTestCase {
         for _ in 0..<6 where !row.isHittable { app.swipeUp() }
         XCTAssertTrue(row.isHittable, "no way to it on Home")
         row.tap()
-        XCTAssertTrue(app.text("Top song 1 with").waitForExistence(timeout: 5), "no songs")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Top song 1 with'")).firstMatch.waitForExistence(timeout: 5), "no songs")
         app.buttons["1 year"].tap()
-        XCTAssertTrue(app.text("Top song 1 with").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Top song 1 with'")).firstMatch.waitForExistence(timeout: 5))
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "top-music"; shot.lifetime = .keepAlways; add(shot)
         app.buttons["topArtists"].tap()
@@ -762,7 +764,7 @@ final class TouchTests: XCTestCase {
 
     /// The queue becomes a playlist of yours, named as you like.
     func testTheQueueSavesAsAPlaylist() {
-        app.tapMini(in: app)
+        app.text(miniTitle).firstMatch.tapMini(in: app)
         XCTAssertTrue(app.buttons["queueButton"].waitForExistence(timeout: 5))
         app.buttons["queueButton"].tap()
         let save = app.buttons["saveQueue"]

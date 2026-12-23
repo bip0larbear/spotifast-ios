@@ -3,6 +3,16 @@ import XCTest
 
 /// SoundCloud's sliding waveform and drifting art.
 final class WaveScrollTests: XCTestCase {
+    @MainActor func testBarTitlesFollowTheThemesType() {
+        XCTAssertNil(BarTitles.font(.largeTitle, .bold, .default))
+        let bar = UINavigationBar()
+        BarTitles.set(.monospaced, on: bar)
+        let font = bar.largeTitleTextAttributes?[.font] as? UIFont
+        XCTAssertEqual(font?.fontDescriptor.symbolicTraits.contains(.traitMonoSpace), true)
+        BarTitles.set(.default, on: bar)
+        XCTAssertNil(bar.largeTitleTextAttributes?[.font])
+    }
+
     func testDraggingTheWaveformLeftMovesOnAndRightGoesBack() {
         // 300 pt wide: the waveform is 900 pt for a 180 s song, so 5 pt a second.
         XCTAssertEqual(ScrubBar.scrolledTo(from: 60_000, drag: -50, width: 300, total: 180_000), 70_000, accuracy: 1)

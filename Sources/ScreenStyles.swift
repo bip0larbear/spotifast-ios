@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // How the pages outside Now Playing are laid out. Each choice is one of the
 // app's own drawings, picked by name, so a theme file can still only choose
@@ -228,5 +229,40 @@ struct PinMark: View {
     var body: some View {
         Image(systemName: "pin.fill").font(.caption2).rotationEffect(.degrees(45))
             .foregroundStyle(theme.switchOn).accessibilityLabel("Pinned")
+    }
+}
+
+/// Titles in the top bar are UIKit's and don't follow the theme's type by
+/// themselves ("Your Library" in plain letters over a typewriter page).
+@MainActor enum BarTitles {
+    /// Bars already on screen, and every one made from now on.
+    static func use(_ design: Font.Design) {
+        set(design, on: UINavigationBar.appearance())
+        func visit(_ view: UIView) {
+            if let bar = view as? UINavigationBar { set(design, on: bar) } else { view.subviews.forEach(visit) }
+        }
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).forEach(visit)
+    }
+
+    static func set(_ design: Font.Design, on bar: UINavigationBar) {
+        let large = font(.largeTitle, .bold, design), small = font(.headline, .semibold, design)
+        if bar.largeTitleTextAttributes?[.font] as? UIFont != large { bar.largeTitleTextAttributes = large.map { [.font: $0] } }
+        if bar.titleTextAttributes?[.font] as? UIFont != small { bar.titleTextAttributes = small.map { [.font: $0] } }
+    }
+
+    /// Nil for the phone's own type, which the bar uses anyway.
+    static func font(_ style: UIFont.TextStyle, _ weight: UIFont.Weight, _ design: Font.Design) -> UIFont? {
+        let shape: UIFontDescriptor.SystemDesign
+        switch design {
+        case .rounded: shape = .rounded
+        case .serif: shape = .serif
+        case .monospaced: shape = .monospaced
+        default: return nil
+        }
+        // Not past the size where the bar itself stops growing.
+        let chosen = UIApplication.shared.preferredContentSizeCategory
+        let limit = UITraitCollection(preferredContentSizeCategory: chosen.isAccessibilityCategory ? .extraExtraExtraLarge : chosen)
+        let size = UIFontDescriptor.preferredFontDescriptor(withTextStyle: style, compatibleWith: limit).pointSize
+        return UIFont.systemFont(ofSize: size, weight: weight).fontDescriptor.withDesign(shape).map { UIFont(descriptor: $0, size: size) }
     }
 }

@@ -161,16 +161,26 @@ private struct LibraryList: View {
         return section == "Playlists" ? [MusicItem.liked] + base : base
     }
 
+    private var chips: some View {
+        HStack(spacing: 6) {
+            ForEach(["Playlists", "Albums", "Artists"], id: \.self) { name in
+                Chip(title: name, on: section == name) {
+                    section = name
+                    if name != "Playlists" { Task { await library.loadSections(api: api) } }
+                }
+            }
+        }
+    }
+
     var body: some View {
         LazyVStack(spacing: 0) {
             // Tight, so the chips and both buttons fit the narrowest iPhone.
             HStack(spacing: 6) {
                 if tabs, !section.isEmpty {
-                    ForEach(["Playlists", "Albums", "Artists"], id: \.self) { name in
-                        Chip(title: name, on: section == name) {
-                            section = name
-                            if name != "Playlists" { Task { await library.loadSections(api: api) } }
-                        }
+                    // A wide font or large text: the chips scroll rather than push the row off the edge.
+                    ViewThatFits(in: .horizontal) {
+                        chips
+                        ScrollView(.horizontal, showsIndicators: false) { chips }
                     }
                 }
                 Spacer(minLength: 0)

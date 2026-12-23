@@ -268,6 +268,12 @@ struct ItemView: View {
     private func pageCover(_ side: CGFloat) -> some View {
         ItemCover(item: headerItem, radius: min(theme.coverRadius, 12))
             .frame(width: side, height: side)
+            .overlay {
+                // With no cover, its grey square is the header's own grey: an outline shows it.
+                if headerItem.cover == nil, headerItem.kind != .liked {
+                    RoundedRectangle(cornerRadius: min(theme.coverRadius, 12), style: .continuous).strokeBorder(theme.dim.opacity(0.35), lineWidth: 1)
+                }
+            }
             .editorPart(.cover, "screen-cover")
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Cover")

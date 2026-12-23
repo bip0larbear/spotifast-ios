@@ -122,7 +122,7 @@ struct PhonePreview: View {
                     // Nothing playing: a sample song.
                     .environmentObject(model.hasTrack ? model : AppModel.sample)
                     .environmentObject(api).environmentObject(auth).environmentObject(library),
-                  dark: screen == .nowPlaying || look.scheme == .dark, found: found)
+                  dark: screen == .nowPlaying || look.scheme == .dark, titles: look.fontDesign, found: found)
             .accessibilityHidden(true)
     }
 }
@@ -174,12 +174,14 @@ private struct PreviewScreen: View {
 private struct PhoneHost<Content: View>: UIViewControllerRepresentable {
     let content: Content
     let dark: Bool
+    let titles: Font.Design
     let found: (([PreviewPart]) -> Void)?
 
     func makeUIViewController(context: Context) -> PhoneHostController<Content> { PhoneHostController(content) }
 
     func updateUIViewController(_ controller: PhoneHostController<Content>, context: Context) {
         controller.found = found
+        controller.titles = titles
         controller.host.overrideUserInterfaceStyle = dark ? .dark : .light
         withTransaction(context.transaction) { controller.host.rootView = content }
         controller.place()
@@ -189,6 +191,7 @@ private struct PhoneHost<Content: View>: UIViewControllerRepresentable {
 private final class PhoneHostController<Content: View>: UIViewController {
     let host: UIHostingController<Content>
     var found: (([PreviewPart]) -> Void)?
+    var titles = Font.Design.default
     private var last: [PreviewPart] = []
     private var timer: Timer?
     private var width: UIUserInterfaceSizeClass?
@@ -209,9 +212,10 @@ private final class PhoneHostController<Content: View>: UIViewController {
         // Typing the theme's name must not squeeze the picture.
         host.safeAreaRegions = .container
         host.view.backgroundColor = .clear
-        addChild(host)
+        // Not a child of this controller: found inside the editor's own pages,
+        // the screen's title, search box and buttons would go up into the
+        // editor's bar instead of its own.
         view.addSubview(host.view)
-        host.didMove(toParent: self)
     }
 
     override func viewDidLayoutSubviews() {
@@ -226,6 +230,8 @@ private final class PhoneHostController<Content: View>: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        host.beginAppearanceTransition(true, animated: false)
+        host.endAppearanceTransition()
         timer?.invalidate()
         guard found != nil else { return }
         // A few times a second is plenty: parts move only when the theme changes.
@@ -237,6 +243,8 @@ private final class PhoneHostController<Content: View>: UIViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        host.beginAppearanceTransition(false, animated: false)
+        host.endAppearanceTransition()
         timer?.invalidate()
         timer = nil
     }
@@ -259,10 +267,12 @@ private final class PhoneHostController<Content: View>: UIViewController {
         host.view.transform = CGAffineTransform(scaleX: scale, y: scale)
     }
 
-    /// Inside the editor's own pages, iOS hides the top bar of the page shown
-    /// here; the real screen has one.
+    /// The real screen has a top bar, with its titles in the theme's type.
     private func showBars(_ controller: UIViewController) {
-        if let pages = controller as? UINavigationController, pages.isNavigationBarHidden { pages.setNavigationBarHidden(false, animated: false) }
+        if let pages = controller as? UINavigationController {
+            if pages.isNavigationBarHidden { pages.setNavigationBarHidden(false, animated: false) }
+            BarTitles.set(titles, on: pages.navigationBar)
+        }
         controller.children.forEach(showBars)
     }
 
