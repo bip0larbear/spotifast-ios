@@ -208,6 +208,11 @@ final class SwipeSafetyTests: XCTestCase {
             if !names.contains(name) { names.append(name); firstSeen[name] = e.frame }
             if names.count >= limit { break }
         }
+        if names.isEmpty {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "swipe-nothing-\(screen)"; shot.lifetime = .keepAlways; add(shot)
+            print("SWIPE NOTHING " + lastAll.filter { [.button, .switch, .toggle, .navigationBar].contains($0.elementType) }.map { "\($0.elementType.rawValue) \($0.identifier)/\($0.label) \($0.frame)" }.joined(separator: "; "))
+        }
         XCTAssertFalse(names.isEmpty, "\(screen): no buttons found to try")
         let origin = app.coordinate(withNormalizedOffset: .zero)
         var tried = 0

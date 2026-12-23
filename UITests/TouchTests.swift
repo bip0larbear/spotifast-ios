@@ -421,7 +421,13 @@ final class TouchTests: XCTestCase {
             third.press(forDuration: 1.0)
             XCTAssertTrue(app.buttons[title].waitForExistence(timeout: 5), "no \(title)")
             app.buttons[title].tap()
-            XCTAssertTrue(app.buttons[title].waitForNonExistence(timeout: 5))
+            let gone = app.buttons[title].waitForNonExistence(timeout: 5)
+            if !gone {
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "menu-stayed"; shot.lifetime = .keepAlways; add(shot)
+                print("MENU STAYED \(app.buttons.matching(identifier: title).allElementsBoundByIndex.map { "\($0.frame) hittable \($0.isHittable)" })")
+            }
+            XCTAssertTrue(gone, "the menu is still open after \(title)")
         }
         pin("Pin in Library")
         let up = expectation(for: NSPredicate { _, _ in third.frame.minY < first.frame.minY }, evaluatedWith: nil)
@@ -470,7 +476,7 @@ final class TouchTests: XCTestCase {
         let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
         XCTAssertTrue(handles.element(boundBy: 3).waitForExistence(timeout: 5), "nothing to drag")
         XCTAssertFalse(app.navigationBars["Change order"].buttons["Save"].isEnabled, "Save with nothing changed")
-        handles.element(boundBy: 0).press(forDuration: 0.6, thenDragTo: handles.element(boundBy: 3))
+        handles.element(boundBy: 0).press(forDuration: 0.8, thenDragTo: handles.element(boundBy: 3), withVelocity: .slow, thenHoldForDuration: 0.6)
         let save = app.navigationBars["Change order"].buttons["Save"]
         let on = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: save)
         wait(for: [on], timeout: 5)
