@@ -107,6 +107,25 @@ import XCTest
         XCTAssertEqual(asked, 0)
     }
 
+    /// A list kept by a build from before the explicit marks is read whole
+    /// once, however recent; a very long one isn't.
+    func testAnOlderListGetsItsExplicitMarksOnce() async {
+        for (count, whole) in [(200, true), (TrackLoads.remark + 50, false)] {
+            let loads = TrackLoads(store: store)
+            loads.load(liked, again: true, pages: pages(songs(0..<count)))
+            await wait(loads)
+            store.mark(key, false)
+            var asked = 0
+            loads.load(liked, maxAge: 120, pages: pages(songs(0..<count), count: { asked += 1 }))
+            await wait(loads)
+            XCTAssertEqual(asked, whole ? 4 : 0, "\(count) songs")
+            asked = 0
+            loads.load(liked, maxAge: 120, pages: pages(songs(0..<count), count: { asked += 1 }))
+            await wait(loads)
+            XCTAssertEqual(asked, 0, "read again though nothing changed")
+        }
+    }
+
     /// Spotify's version of a playlist says whether its songs changed.
     func testAPlaylistsVersionSaysWhetherToLoadIt() async {
         let loads = TrackLoads(store: store)

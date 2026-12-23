@@ -60,6 +60,11 @@ struct MusicItem: Identifiable, Hashable, Codable {
     /// Albums: the year it came out, when Spotify says.
     var year: String? = nil
 
+    func renamed(_ name: String) -> MusicItem {
+        MusicItem(id: id, kind: kind, name: name, subtitle: subtitle, cover: cover, ownerId: ownerId,
+                  collaborative: collaborative, count: count, artists: artists, year: year)
+    }
+
     static let liked = MusicItem(id: "liked", kind: .liked, name: "Liked Songs", subtitle: "Playlist", cover: nil)
 }
 

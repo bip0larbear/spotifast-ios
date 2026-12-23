@@ -69,9 +69,12 @@ final class TrackLoads: ObservableObject {
                 lists[key] = store.read(key + Self.part)
             }
         }
-        if !again, whole.contains(key), let at = store.loadedAt(key), Date().timeIntervalSince(at) < maxAge { return }
+        // Kept by a build from before the explicit marks: read whole once,
+        // unless it is so long that this would take many requests.
+        let unmarked = whole.contains(key) && !store.marked(key) && (lists[key]?.count ?? 0) <= Self.remark
+        if !again, !unmarked, whole.contains(key), let at = store.loadedAt(key), Date().timeIntervalSince(at) < maxAge { return }
         let kept = store.version(key)
-        if !again, whole.contains(key), store.loadedAt(key) != nil, let version, version.id == kept,
+        if !again, !unmarked, whole.contains(key), store.loadedAt(key) != nil, let version, version.id == kept,
            Date().timeIntervalSince(version.at) < maxAge { return }
         // Changed somewhere the first page may not show: every page is needed.
         let moved = version != nil && kept != nil && version?.id != kept
@@ -96,7 +99,7 @@ final class TrackLoads: ObservableObject {
                     // The same songs on top and the same number of them:
                     // the other pages (dozens, in a big library) needn't
                     // load again. Pulling the page down loads them all.
-                    guard !again, !moved, self.whole.contains(key), let saved = self.lists[key],
+                    guard !again, !moved, !unmarked, self.whole.contains(key), let saved = self.lists[key],
                           let now = Self.merged(page, total: count, saved: saved, savedTotal: self.store.total(key),
                                                 newestFirst: item.kind == .liked) else { return true }
                     unchanged = true
@@ -136,6 +139,7 @@ final class TrackLoads: ObservableObject {
                     self.lists[key] = fresh
                     // Only a whole list is saved as one; a cut-short one would come back cut short.
                     self.store.write(key, fresh, total: total)
+                    self.store.mark(key)
                     self.store.remove(key + Self.part)
                 }
                 self.whole.insert(key)
@@ -150,6 +154,9 @@ final class TrackLoads: ObservableObject {
             AppModel.current?.finishLoading(source: item)
         }
     }
+
+    /// Ten requests' worth of songs.
+    nonisolated static let remark = 500
 
     /// What came of a list before it was cut short.
     nonisolated static let part = ".part"
@@ -275,6 +282,11 @@ final class TrackStore: @unchecked Sendable {
     /// The version Spotify gave the list when its songs were read.
     func version(_ key: String) -> String? { UserDefaults.standard.string(forKey: versionKey(key)) }
     func setVersion(_ key: String, _ version: String?) { UserDefaults.standard.set(version, forKey: versionKey(key)) }
+
+    private func markKey(_ key: String) -> String { "songsMarked-\(folder.lastPathComponent)-\(key)" }
+    /// The songs kept say which are explicit.
+    func marked(_ key: String) -> Bool { UserDefaults.standard.bool(forKey: markKey(key)) }
+    func mark(_ key: String, _ on: Bool = true) { UserDefaults.standard.set(on, forKey: markKey(key)) }
 
     func write(_ key: String, _ tracks: [Track], total: Int? = nil) {
         UserDefaults.standard.set(total, forKey: totalKey(key))

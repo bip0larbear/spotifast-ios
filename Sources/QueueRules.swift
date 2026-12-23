@@ -1,5 +1,20 @@
 import Foundation
 
+/// Leaving out the songs Spotify marks as explicit (Settings).
+enum ExplicitRule {
+    static let key = "playExplicit"
+    static var saved: Bool { UserDefaults.standard.object(forKey: key) == nil || UserDefaults.standard.bool(forKey: key) }
+
+    /// The clean songs, starting at the one picked or the next clean one
+    /// after it. Nil when there is none.
+    static func clean(_ tracks: [Track], start: Int) -> ([Track], Int)? {
+        let clean = tracks.filter { $0.explicit != true }
+        guard !clean.isEmpty, tracks.indices.contains(start) else { return nil }
+        let before = tracks[..<start].reduce(0) { $0 + ($1.explicit == true ? 0 : 1) }
+        return (clean, before < clean.count ? before : 0)
+    }
+}
+
 /// The sleep timer's end: the music goes quiet over the last 20 seconds
 /// instead of stopping mid-word.
 enum SleepFade {

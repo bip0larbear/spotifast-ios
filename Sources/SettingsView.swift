@@ -51,6 +51,12 @@ struct SettingsView: View {
                 } footer: {
                     Text(perSongSpeed ? "A song you slow down or speed up plays at that speed next time. Other songs use the speed you last picked." : "One speed for everything, like the PC app. Turn on to let a song remember its own.")
                 }
+                Section {
+                    Toggle("Play explicit songs", isOn: $model.playsExplicit)
+                        .accessibilityIdentifier("playExplicit")
+                } footer: {
+                    Text(model.playsExplicit ? "Turn off to skip songs Spotify marks as explicit." : "Songs Spotify marks as explicit are greyed out and skipped. Music you bring over from another device plays as it is.")
+                }
                 SoundQualitySection()
                 CanvasSection()
                 Section {

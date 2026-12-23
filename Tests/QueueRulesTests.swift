@@ -3,6 +3,25 @@ import XCTest
 
 /// Queued songs play once, like Spotify: never history, so going back skips them.
 final class QueueRulesTests: XCTestCase {
+    func testExplicitSongsAreLeftOut() throws {
+        func song(_ n: Int, _ explicit: Bool) -> Track {
+            Track(uri: "spotify:track:\(n)", name: "\(n)", artists: "", album: "", durationMs: 1, cover: nil, explicit: explicit ? true : nil)
+        }
+        let songs = [song(0, true), song(1, false), song(2, true), song(3, false), song(4, true)]
+        func from(_ start: Int) throws -> String {
+            let (list, at) = try XCTUnwrap(ExplicitRule.clean(songs, start: start))
+            XCTAssertEqual(list.map(\.name), ["1", "3"])
+            return list[at].name
+        }
+        XCTAssertEqual(try from(0), "1")
+        XCTAssertEqual(try from(1), "1")
+        XCTAssertEqual(try from(2), "3", "the next clean one")
+        XCTAssertEqual(try from(3), "3")
+        XCTAssertEqual(try from(4), "1", "none after it: from the top")
+        XCTAssertNil(ExplicitRule.clean([song(0, true)], start: 0))
+        XCTAssertNil(ExplicitRule.clean([], start: 0))
+    }
+
     func testTheSleepTimerFadesOutAtItsEndOnly() {
         let now = Date()
         XCTAssertEqual(SleepFade.level(until: nil, now: now), 1)

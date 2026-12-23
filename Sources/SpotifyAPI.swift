@@ -327,6 +327,12 @@ extension SpotifyAPI {
         return item
     }
 
+    /// A new name for a playlist of yours.
+    func renamePlaylist(_ playlistId: String, to name: String) async throws {
+        if Demo.on { return }
+        try await send("PUT", "/playlists/\(playlistId)", body: ["name": name])
+    }
+
     /// Many songs at the end of a playlist, 100 to a request.
     func addToPlaylist(_ playlistId: String, uris: [String]) async throws {
         if Demo.on { uris.forEach { Demo.store($0, in: playlistId, true) }; return }

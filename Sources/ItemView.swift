@@ -14,6 +14,12 @@ struct ItemView: View {
     /// Counts loads, so an old one ending late changes nothing.
     @State private var ownRun = 0
     @State private var filter = ""
+    /// A new name given here; the page was opened with the old one.
+    @State private var newName: String?
+    @State private var typedName = ""
+    @State private var renaming = false
+    @State private var confirmDelete = false
+    @Environment(\.dismiss) private var dismiss
     /// Picked here; nil until then (`ListSort.saved`).
     @State private var pickedSort: ListSort?
     @State private var memo = SortMemo()
@@ -144,7 +150,7 @@ struct ItemView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(item.name).font(.headline).lineLimit(1).opacity(titleInBar ? 1 : 0)
+                Text(newName ?? item.name).font(.headline).lineLimit(1).opacity(titleInBar ? 1 : 0)
                     .accessibilityHidden(!titleInBar)
                     .animation(.easeInOut(duration: 0.2), value: titleInBar)
             }
@@ -158,6 +164,44 @@ struct ItemView: View {
             if item.kind != .liked, !isMine { saved = await api.isSaved(item) }
         }
         .modifier(FindInList(on: shared, text: $filter))
+        .alert("Rename playlist", isPresented: $renaming) {
+            TextField("Name", text: $typedName)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") { Task { await rename() } }
+        }
+        .confirmationDialog("Delete “\(newName ?? item.name)”?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete playlist", role: .destructive) { Task { await deleteList() } }
+        } message: {
+            Text("It goes from your Spotify account, on every device. The songs stay in your other playlists.")
+        }
+    }
+
+    private func rename() async {
+        let name = String(typedName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
+        guard !name.isEmpty, name != newName ?? item.name else { return }
+        do {
+            try await api.renamePlaylist(item.id, to: name)
+            newName = name
+            if let at = library.playlists.firstIndex(where: { $0.id == item.id }) { library.playlists[at] = library.playlists[at].renamed(name) }
+            Haptics.success()
+        } catch {
+            Haptics.warning()
+            model.say(AppModel.plain(error), icon: "exclamationmark.circle")
+        }
+    }
+
+    private func deleteList() async {
+        do {
+            try await api.setSaved(item, false)
+            library.playlists.removeAll { $0.id == item.id }
+            if Pins.shared.has(item) { Pins.shared.toggle(item) }
+            Haptics.success()
+            model.say("Deleted \(newName ?? item.name)", icon: "trash")
+            dismiss()
+        } catch {
+            Haptics.warning()
+            model.say(AppModel.plain(error), icon: "exclamationmark.circle")
+        }
     }
 
     /// The disc that starts at this row, on albums of more than one.
@@ -224,7 +268,7 @@ struct ItemView: View {
                 .accessibilityLabel("Cover")
                 .accessibilityAddTraits(.isImage)
                 .accessibilityIdentifier("pageCover")
-            Text(item.name)
+            Text(newName ?? item.name)
                 .font(.title2.weight(.heavy))
                 .foregroundStyle(theme.text)
                 .lineLimit(2)
@@ -417,6 +461,13 @@ struct ItemView: View {
         PinButton(item: item)
         if let url = ItemPlayer.shareURL(item) {
             ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
+        }
+        if isMine {
+            Divider()
+            Button { typedName = newName ?? item.name; renaming = true } label: { Label("Rename", systemImage: "pencil") }
+                .accessibilityIdentifier("renamePlaylist")
+            Button(role: .destructive) { confirmDelete = true } label: { Label("Delete playlist", systemImage: "trash") }
+                .accessibilityIdentifier("deletePlaylist")
         }
     }
 

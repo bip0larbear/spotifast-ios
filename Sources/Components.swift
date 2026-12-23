@@ -542,6 +542,7 @@ struct TrackRow: View {
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         }
+        .opacity(track.explicit == true && !model.playsExplicit ? 0.4 : 1)
         .contentShape(Rectangle())
     }
 

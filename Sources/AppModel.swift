@@ -114,6 +114,8 @@ final class AppModel: ObservableObject {
     /// A song with several artists: which one to open.
     @Published var artistChoice: [ArtistRef]?
     @Published var sleepAt: Date?
+    /// Off: songs Spotify marks as explicit are greyed out and skipped.
+    @Published var playsExplicit = ExplicitRule.saved { didSet { UserDefaults.standard.set(playsExplicit, forKey: ExplicitRule.key) } }
     @Published var sleepAtEnd = false
     /// A song waiting for "Add to playlist".
     @Published var addTarget: Track?
@@ -399,12 +401,19 @@ final class AppModel: ObservableObject {
 
     /// Plays `tracks` from `start`. With `shuffled`, the rest are mixed so
     /// songs by one artist don't come together.
-    func play(tracks: [Track], start: Int = 0, shuffled: Bool = false, from name: String = "", source: MusicItem? = nil, more: Bool = false) {
+    /// `asIs`: carried over from another device, explicit songs and all.
+    func play(tracks every: [Track], start from: Int = 0, shuffled: Bool = false, from name: String = "", source: MusicItem? = nil, more: Bool = false, asIs: Bool = false) {
         // The tap that ends a swipe must change nothing at all.
-        guard tracks.indices.contains(start), Date() >= swipeUntil else { return }
+        guard every.indices.contains(from), Date() >= swipeUntil else { return }
+        let playable: ([Track], Int)? = playsExplicit || asIs ? (every, from) : ExplicitRule.clean(every, start: from)
+        guard let (tracks, start) = playable else {
+            say(every.count == 1 ? "Explicit songs are off in Settings" : "Every song here is explicit, and those are off in Settings", icon: "e.square")
+            return
+        }
+        if !shuffled, tracks[start].uri != every[from].uri { say("Skipped explicit songs", icon: "e.square") }
         let kept = queuedByYou
         expectsMore = more
-        sourceCount = tracks.count
+        sourceCount = every.count
         playingSource = source
         if let source { LibraryRecents.opened(source.id) }
         originalOrder = tracks
@@ -460,14 +469,14 @@ final class AppModel: ObservableObject {
         swipeUntil = .distantPast
         let split = Self.splitQueue(upcoming: upcoming, context: Array(list.dropFirst(start + 1)))
         if split.queued.isEmpty, split.aligned {
-            play(tracks: list, start: start, from: source?.name ?? "", source: source)
+            play(tracks: list, start: start, from: source?.name ?? "", source: source, asIs: true)
             return
         }
         // Your queued songs next; then the playlist or album. When Spotify's
         // order couldn't be matched to it (shuffle on there), its own next
         // songs play first so nothing is lost.
         let rest = split.aligned ? Array(list.dropFirst(start + 1)) : Array(list.dropFirst(start + 1)).filter { t in !split.queued.contains { $0.uri == t.uri } }
-        play(tracks: Array(list.prefix(start + 1)) + split.queued + rest, start: start, from: source?.name ?? "", source: source)
+        play(tracks: Array(list.prefix(start + 1)) + split.queued + rest, start: start, from: source?.name ?? "", source: source, asIs: true)
         userQueued = split.queued.count
         saveSession()
         say(split.queued.count == 1 ? "1 queued song came along" : "\(split.queued.count) queued songs came along", icon: "text.badge.plus")
@@ -533,6 +542,7 @@ final class AppModel: ObservableObject {
             say("Added to the queue on \(e.device)", icon: "text.badge.plus")
             return
         }
+        guard playsExplicit || track.explicit != true else { say("Explicit songs are off in Settings", icon: "e.square"); return }
         guard queue.indices.contains(index) else {
             startFresh(with: track)
             say("Playing", icon: "play.fill")
@@ -2050,7 +2060,7 @@ extension AppModel {
     /// More songs of the page being played arrived: add the new ones to the queue.
     func appendLoaded(_ all: [Track], source: MusicItem) {
         guard expectsMore, playingSource?.id == source.id, all.count > sourceCount else { return }
-        let fresh = Array(all[sourceCount...])
+        let fresh = all[sourceCount...].filter { playsExplicit || $0.explicit != true }
         sourceCount = all.count
         originalOrder += fresh
         if shuffle {

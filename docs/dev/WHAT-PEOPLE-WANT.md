@@ -24,10 +24,10 @@ app: **built** means the code and its tests are written; the release notes say w
 | 10 | Share a line of the lyrics as a picture | Spotify, Apple Music | many | medium | next |
 | 11 | Listening stats: top songs, artists, albums | Spotify (yearly), spotifast-mobile, Last.fm apps | many | medium | needs a yes, see below |
 | 12 | Home and Lock Screen widgets | all the big ones | many | medium | needs a yes, see below |
-| 13 | Rename, reorder and delete your playlists | all | many | medium | next; Spotify still allows it |
+| 13 | Rename and delete your playlists; put songs in another order | all | many | medium | renaming and deleting built; reordering next |
 | 14 | Save the queue as a playlist | spotifast-mobile | some | small | built |
 | 15 | Sleep timer that fades out | spotifast-mobile | some | small | built |
-| 16 | Hide or skip explicit songs | Spotify, Apple Music | some (families) | small | next |
+| 16 | Hide or skip explicit songs | Spotify, Apple Music | some (families) | small | built |
 | 17 | Repeat one part of a song (A to B) | browser add-ons; asked for on Spotify's forum for years | some (musicians) | small | next |
 | 18 | Start or end a song at a time you pick | asked for on Spotify's forum for over ten years | some | small | with 17 |
 | 19 | Who wrote and made the song | Spotify, Apple Music | some | medium | later |
@@ -72,6 +72,8 @@ app: **built** means the code and its tests are written; the release notes say w
 ## 4. Defaults picked along the way
 
 - Same volume is **off**, so nobody's music sounds quieter after an update. It only turns loud songs down, so it can't distort.
+- Explicit songs play unless switched off in Settings. Off, they are greyed out and skipped, except in music brought over from another device.
+- Deleting a playlist asks first, as it changes the account.
 - Sort is kept per list and only on this phone; the playlist on Spotify doesn't change.
 - The last thing pinned goes first. Liked Songs stays above the pins. Pins are only on this phone.
 - Saving the queue takes the song playing and what is next, up to 500 songs, in a private playlist.

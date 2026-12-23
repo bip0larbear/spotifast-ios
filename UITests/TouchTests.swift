@@ -433,6 +433,47 @@ final class TouchTests: XCTestCase {
         wait(for: [down], timeout: 5)
     }
 
+    /// Your own playlist can be renamed and deleted from its page; deleting asks first.
+    func testYourPlaylistCanBeRenamedAndDeleted() {
+        app.buttons["tab-Library"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 2,'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let more = app.buttons["itemMore"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        XCTAssertTrue(app.buttons["Rename"].waitForExistence(timeout: 5), "no Rename")
+        app.buttons["Rename"].tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText(" renamed")
+        app.alerts.buttons["Save"].tap()
+        XCTAssertTrue(app.text("Playlist 2 renamed").waitForExistence(timeout: 5), "the page kept the old name")
+        more.tap()
+        app.buttons["Delete playlist"].tap()
+        XCTAssertTrue(app.text("Delete “Playlist 2 renamed”?").waitForExistence(timeout: 5), "deleted without asking")
+        app.buttons["Delete playlist"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["libraryLayout"].waitForExistence(timeout: 5), "the page of a deleted playlist stayed")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 2 renamed'")).firstMatch.exists)
+    }
+
+    /// Explicit songs can be switched off: they grey out and are skipped.
+    func testExplicitSongsCanBeSkipped() {
+        app.terminate()
+        app.launchArguments += ["-playExplicit", "NO"]
+        app.launch()
+        app.buttons["tab-Library"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1,'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.buttons["itemPlayButton"].waitForExistence(timeout: 5))
+        // Demo songs 1, 5, 9… are explicit.
+        app.buttons["itemPlayButton"].tap()
+        XCTAssertTrue(app.text("Skipped explicit songs").waitForExistence(timeout: 5), "played an explicit song")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "explicit-off"; shot.lifetime = .keepAlways; add(shot)
+    }
+
     /// The queue becomes a playlist of yours, named as you like.
     func testTheQueueSavesAsAPlaylist() {
         app.tapMini()
