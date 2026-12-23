@@ -933,6 +933,49 @@ final class ThemeEdgeTests: XCTestCase {
         }
     }
 
+    /// The owner: a dark band behind the back button cut the artist's picture
+    /// off. It runs to the very top on every theme (light and dark ones), and
+    /// the bar only fills once the name has scrolled up into it.
+    func testArtistPictureRunsUnderTheBar() {
+        continueAfterFailure = true
+        for theme in themes {
+            let app = XCUIApplication()
+            app.launchArguments = ["-demo", "-demoPhoto", "-theme", theme]
+            app.launch()
+            let mini = app.text("Queue song 1 with a fairly long title").firstMatch
+            guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
+            mini.tap()
+            app.buttons["moreButton"].tap()
+            app.buttons["action-goToAlbum"].tap()
+            let artist = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'albumArtist-'")).firstMatch
+            guard artist.waitForExistence(timeout: 8) else { XCTFail("\(theme): no artist link"); continue }
+            artist.tap()
+            guard app.buttons["artistFollow"].waitForExistence(timeout: 8) else { XCTFail("\(theme): no artist page"); continue }
+            sleep(1)
+            let shot = XCUIScreen.main.screenshot()
+            let picture = XCTAttachment(screenshot: shot)
+            picture.name = "artist-\(theme)"
+            picture.lifetime = .keepAlways
+            add(picture)
+            let width = app.windows.firstMatch.frame.width
+            var last: (Int, Int, Int)?
+            for y in stride(from: CGFloat(2), through: 150, by: 2) {
+                guard let c = pixel(shot.image, CGPoint(x: width * 0.72, y: y), width) else { XCTFail("\(theme): no pixels"); break }
+                XCTAssertGreaterThan(c.0 - c.2, 30, "\(theme): the picture doesn't show at \(y) (\(c))")
+                if let l = last {
+                    XCTAssertLessThan(abs(c.0 - l.0) + abs(c.1 - l.1) + abs(c.2 - l.2), 40, "\(theme): a hard edge at \(y) (\(l) to \(c))")
+                }
+                last = c
+            }
+            app.swipeUp()
+            sleep(1)
+            let scrolled = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            scrolled.name = "artist-\(theme)-scrolled"
+            scrolled.lifetime = .keepAlways
+            add(scrolled)
+        }
+    }
+
     func testNowPlayingBackgroundReachesTheTop() {
         continueAfterFailure = true
         for theme in themes {

@@ -20,6 +20,10 @@ import SwiftUI
     nonisolated static let room: Int64 = 200_000_000
     nonisolated static let biggest: Int64 = 30_000_000
 
+    /// How fast the video runs: a touch quicker or slower with the song's
+    /// speed, always by the same little. At the song's own 1.5× it raced.
+    nonisolated static func rate(speed: Double) -> Float { speed > 1.001 ? 1.15 : speed < 0.999 ? 0.85 : 1 }
+
     /// The song's id, when its link is a song's.
     nonisolated static func id(_ uri: String) -> String? {
         let parts = uri.split(separator: ":")
@@ -102,7 +106,7 @@ extension AppModel {
     }
 }
 
-/// A silent, looping video that runs with the song: its speed, its pauses.
+/// A silent, looping video that pauses with the song.
 struct LoopingVideo: UIViewRepresentable {
     let file: URL
     /// 0 stands still.
@@ -146,8 +150,7 @@ final class LoopingVideoView: UIView {
 }
 
 /// The video filling Now Playing as Spotify shows it: clear, and dark only
-/// where the text and buttons are. On
-/// a wide screen it stands where the cover does instead (it's a tall video).
+/// where the text and buttons are. On a wide screen it stands where the cover does instead (it's a tall video).
 struct CanvasBackdrop: View {
     let file: URL
     let rate: Float

@@ -34,7 +34,6 @@ struct NowPlayingView: View {
     @GestureState private var pullTouch = false
     @ObservedObject private var control = ControlDrag.state
     @Environment(\.previewing) private var previewing
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var canvas = CanvasStore.shared
     @AppStorage(CanvasStore.onKey) private var canvasOn = true
@@ -44,11 +43,11 @@ struct NowPlayingView: View {
     @State private var bare = false
 
     /// This song's Canvas, when there is one to show.
-    private var canvasFile: URL? { canvasOn && !reduceMotion ? canvas.file(for: model.uri) : nil }
+    private var canvasFile: URL? { canvasOn ? canvas.file(for: model.uri) : nil }
     private var video: URL? { canvasShown ? canvasFile : nil }
     private var videoRate: Float {
-        guard model.audible, !model.loading, scenePhase == .active, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return 0 }
-        return model.mirroring ? 1 : Float(model.speed)
+        guard model.audible, !model.loading, scenePhase == .active else { return 0 }
+        return model.mirroring ? 1 : CanvasStore.rate(speed: model.speed)
     }
     @ObservedObject private var likes = LikedCache.shared
     private var liked: Bool? { auth.connected ? model.nowLiked : nil }
@@ -125,7 +124,7 @@ struct NowPlayingView: View {
             }
             .animation(.easeInOut(duration: 0.4), value: canvasFile)
             .task(id: "\(model.uri) \(canvasOn) \(model.signedInAs != nil)") {
-                if canvasOn, !reduceMotion { await canvas.load(model: model) }
+                if canvasOn { await canvas.load(model: model) }
             }
             .onChange(of: model.uri) { bare = false }
             // Left alone, the video plays with only the title and the bar, as in Spotify.

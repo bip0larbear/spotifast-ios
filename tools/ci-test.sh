@@ -94,6 +94,7 @@ case "$SHARD" in
   scroll-new-ios)
     xcrun simctl list runtimes | grep -i ios
     group new-ios-scroll small 10 ScrollFromButtonTests
+    group new-ios-edge small 15 ThemeEdgeTests
     group new-ios-touch small 25 TouchTests ;;
   swipe-c)
     group small-resources small 20 ResourceTests

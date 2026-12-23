@@ -370,8 +370,7 @@ impl Engine {
             })
             .unwrap_or(false);
         if changed {
-            if let Some(p) = self.presence.lock().ok().and_then(|mut p| p.take()) {
-                p.stop();
+            if self.stop_presence() {
                 self.start_presence();
             }
         }
@@ -382,8 +381,8 @@ impl Engine {
         self.connect_on.store(on, Ordering::SeqCst);
         if on {
             self.start_presence();
-        } else if let Some(p) = self.presence.lock().ok().and_then(|mut p| p.take()) {
-            p.stop();
+        } else {
+            self.stop_presence();
         }
     }
 
@@ -520,6 +519,15 @@ impl Engine {
         });
     }
 
+    /// Whether there was one to stop. Let go of on a thread of its own: it has
+    /// a player too, and letting go of one waits for its loads.
+    fn stop_presence(&self) -> bool {
+        let Some(old) = self.presence.lock().ok().and_then(|mut p| p.take()) else { return false };
+        old.stop();
+        std::thread::spawn(move || drop(old));
+        true
+    }
+
     /// The saved sign-in alone, without going through the songs.
     fn sign_in_cache(&self) -> Result<Cache, EngineError> {
         Cache::new(Some(self.data_dir.join("sign-in")), None, None, None).map_err(failed)
@@ -567,9 +575,7 @@ impl Engine {
                 return;
             }
         };
-        if let Some(p) = self.presence.lock().ok().and_then(|mut p| p.take()) {
-            p.stop();
-        }
+        self.stop_presence();
         if let Ok(mut live) = self.live.lock() {
             if let Some(old) = live.take() {
                 audio::stop_waiting();

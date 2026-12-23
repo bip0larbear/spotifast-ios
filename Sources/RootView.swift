@@ -152,6 +152,8 @@ struct MiniPlayer: View {
     @EnvironmentObject private var api: SpotifyAPI
     @EnvironmentObject private var auth: SpotifyAuth
     let open: () -> Void
+    /// White on the theme's own colors; light glass takes the theme's text color.
+    private var ink: Color { theme.glass && theme.scheme == .light ? theme.text : .white }
     @State private var showSpeed = false
     /// Whether the song is in Liked Songs; nil until known.
     @ObservedObject private var likes = LikedCache.shared
@@ -170,7 +172,7 @@ struct MiniPlayer: View {
             VStack(alignment: .leading, spacing: 1) {
                 Marquee(text: peeked?.name ?? model.title, font: .footnote.weight(.semibold))
                 if let peeked {
-                    Text(peeked.artists).font(.caption).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+                    Text(peeked.artists).font(.caption).foregroundStyle(ink.opacity(0.72)).lineLimit(1)
                 } else if model.mirroring, let e = model.elsewhere {
                     Label(e.device, systemImage: "desktopcomputer")
                         .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn).lineLimit(1)
@@ -184,7 +186,7 @@ struct MiniPlayer: View {
                         .labelStyle(.titleAndIcon)
                         .accessibilityLabel("Playing on \(device.name)")
                 } else {
-                    Text(model.artist).font(.caption).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+                    Text(model.artist).font(.caption).foregroundStyle(ink.opacity(0.72)).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -195,7 +197,7 @@ struct MiniPlayer: View {
                     Image(systemName: liked == true ? (theme.menus == .sheet ? "checkmark.circle.fill" : "heart.fill")
                                                     : (theme.menus == .sheet ? "plus.circle" : "heart"))
                         .font(.title3)
-                        .foregroundStyle(liked == true ? theme.switchOn : .white)
+                        .foregroundStyle(liked == true ? theme.switchOn : ink)
                         .hitTarget()
                 }
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
@@ -207,25 +209,25 @@ struct MiniPlayer: View {
                     .font(.caption.weight(.bold)).monospacedDigit()
                     .lineLimit(1).fixedSize()
                     .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(offSpeed ? theme.switchOn : Color.white.opacity(0.18), in: Capsule())
-                    .foregroundStyle(offSpeed ? theme.switchOn.ink(preferring: .black) : Color.white)
+                    .background(offSpeed ? theme.switchOn : ink.opacity(0.18), in: Capsule())
+                    .foregroundStyle(offSpeed ? theme.switchOn.ink(preferring: .black) : ink)
                     .hitTarget()
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1)) }
             Button { model.togglePause() } label: {
                 Group {
-                    if model.loading { ProgressView().tint(.white) } else { Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title3) }
+                    if model.loading { ProgressView().tint(ink) } else { Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title3) }
                 }
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(ink)
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 8)
         .surface(theme.glass, (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase,
                  in: RoundedRectangle(cornerRadius: theme.glass ? 16 : 8, style: .continuous))
-        .overlay(alignment: .bottom) { MiniProgress(clock: model.clock) }
+        .overlay(alignment: .bottom) { MiniProgress(clock: model.clock, ink: ink) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("miniPlayer")
         .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
@@ -254,16 +256,17 @@ struct MiniPlayer: View {
 struct MiniProgress: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var clock: PlaybackClock
+    let ink: Color
     var body: some View {
         GeometryReader { geo in
             let fraction = model.durationMs > 0 ? min(1, max(0, clock.ms / model.durationMs)) : 0
             ZStack(alignment: .leading) {
                 // While a song loads, the whole line shows and a glow sweeps along it.
                 if model.loading {
-                    Capsule().fill(.white.opacity(0.2)).frame(height: 2)
+                    Capsule().fill(ink.opacity(0.2)).frame(height: 2)
                         .overlay { LoadingSweep(active: true).clipShape(Capsule()) }
                 }
-                Capsule().fill(.white).frame(width: geo.size.width * fraction, height: 2)
+                Capsule().fill(ink).frame(width: geo.size.width * fraction, height: 2)
             }
         }
         .frame(height: 2).padding(.horizontal, 8)

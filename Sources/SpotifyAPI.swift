@@ -435,7 +435,8 @@ struct PageInfo {
 
 extension SpotifyAPI {
     func pageInfo(_ item: MusicItem) async -> PageInfo {
-        if Demo.on { return PageInfo(year: "2024", followers: item.kind == .artist ? 1_234_567 : nil) }
+        if Demo.on { return PageInfo(year: "2024", followers: item.kind == .artist ? 1_234_567 : nil,
+                                       picture: item.kind == .artist ? Demo.photo : nil) }
         var info = PageInfo()
         switch item.kind {
         case .album:

@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 /// Made-up library, songs and a playing song, for screenshots in the iPhone
 /// Simulator (CI's "Screens" workflow). On only when the app is started with
@@ -14,6 +14,19 @@ enum Demo {
     }
 
     static let on = ProcessInfo.processInfo.arguments.contains("-demo")
+
+    /// A bright picture for an artist's page, with `-demoPhoto`.
+    static let photo: String? = {
+        guard ProcessInfo.processInfo.arguments.contains("-demoPhoto") else { return nil }
+        let size = CGSize(width: 600, height: 600)
+        let data = UIGraphicsImageRenderer(size: size).pngData { context in
+            UIColor(red: 0.95, green: 0.55, blue: 0.2, alpha: 1).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-photo.png")
+        try? data.write(to: url)
+        return url.absoluteString
+    }()
 
     static func tracks(_ prefix: String, count: Int) -> [Track] {
         (1...count).map { n in

@@ -9,6 +9,13 @@ final class MusicMotionTests: XCTestCase {
         (0...Int(seconds * 60)).map { spin.turn(to: start.addingTimeInterval(Double($0) / 60), moving: moving, speed: speed) }
     }
 
+    /// The owner: a video at the song's own 1.5× was jarring.
+    func testCanvasOnlyLeansTowardsTheSpeed() {
+        for speed in [1.05, 1.25, 1.5, 2] { XCTAssertEqual(CanvasStore.rate(speed: speed), 1.15, "\(speed)×") }
+        for speed in [0.5, 0.75, 0.95] { XCTAssertEqual(CanvasStore.rate(speed: speed), 0.85, "\(speed)×") }
+        XCTAssertEqual(CanvasStore.rate(speed: 1), 1)
+    }
+
     func testTheDiscTurnsAtTheSongsSpeed() {
         for speed in [0.5, 1, 1.5, 2] {
             let spin = DiscSpin(), t = Date()

@@ -961,6 +961,12 @@ the picture. Never draw a stand-in for a screen there again.
 
 ## Crashes and slow songs (owner, 22 Dec evening)
 
+The owner's 7:29 PM crash is known: his report's addresses, matched to that
+build, show the main thread in `Engine.sign_in` letting go of the old player,
+which waited for its thread, which waited for a song still loading. iOS closes
+an app that hangs 10 s. Third point below. `stop_presence` does the same for
+the Connect copy. Never let go of a `Player` on the caller's thread.
+
 Found by reading the code; the first two are reproduced in tests. None is
 proven to be the owner's crash: the new note in Settings > Developer:
 reliability says how the app was doing when it closed.
@@ -982,4 +988,10 @@ at background priority, album/artist answers are kept a day (`AnswerStore`),
 and the burst budget is 30 per 30 s (the hour's 240 is unchanged).
 
 Canvas looks like Spotify's: no wash, dark only behind the text, no live lyric
-line over it, buttons fade after 8 s without a touch.
+line over it, buttons fade after 8 s without a touch. Only the switch in
+Settings turns it off: not Reduce Motion, not Low Power Mode (the owner's
+choice). Speed: 1.15x for anything faster, 0.85x for anything slower.
+
+Page headers draw their own bar (`ItemView`, `clearTopEdge`): iOS 26's effect
+behind the bar cut the artist's picture. The test phones run iOS 18, so only
+the `scroll-new-ios` shard sees such things; it now runs `ThemeEdgeTests` too.

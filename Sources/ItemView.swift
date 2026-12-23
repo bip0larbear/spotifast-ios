@@ -114,7 +114,17 @@ struct ItemView: View {
         .coordinateSpace(name: "page")
         // The artist's picture runs up under the bar, as in Spotify.
         .ignoresSafeArea(edges: item.kind == .artist ? .top : [])
-        .toolbarBackground(item.kind == .artist && !titleInBar ? .hidden : .automatic, for: .navigationBar)
+        // The bar is clear over the header and fades in with the title. Drawn
+        // here: iOS 26 and later put a dark band of their own behind the bar,
+        // which cut the artist's picture off.
+        .clearTopEdge()
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .overlay(alignment: .top) {
+            theme.background.ignoresSafeArea(edges: .top).frame(height: 0)
+                .opacity(titleInBar ? 1 : 0)
+                .animation(.easeInOut(duration: 0.2), value: titleInBar)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -198,7 +208,7 @@ struct ItemView: View {
                 .offset(y: -220)
                 .animation(.easeInOut(duration: 0.5), value: headerTint)
         }
-        .onPreferenceChange(TitleBottom.self) { titleInBar = $0 < 60 }
+        .onPreferenceChange(TitleBottom.self) { titleInBar = $0 < 10 }
     }
 
     /// An artist: their picture across the top with the name over it.
@@ -210,6 +220,8 @@ struct ItemView: View {
                     .clipped()
                     .accessibilityHidden(true)
                 LinearGradient(colors: [.clear, .black.opacity(0.15), theme.background], startPoint: .center, endPoint: .bottom)
+                // Just enough for the clock and the back button to show on any picture.
+                LinearGradient(colors: [theme.background.opacity(0.4), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.35))
                 Text(item.name)
                     .font(.system(size: 44, weight: .black))
                     .foregroundStyle(.white)
