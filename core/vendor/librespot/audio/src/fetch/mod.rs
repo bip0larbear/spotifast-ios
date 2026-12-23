@@ -134,6 +134,14 @@ impl AudioFetchParams {
     }
 }
 
+/// Spotifast: how many parts of a file may download at once. Streaming still
+/// asks for one part at a time (it starts the next only when all are free);
+/// the rest are for the parts a start or a seek is known to need.
+pub(crate) const DOWNLOAD_SLOTS: usize = 4;
+
+/// The size of the parts [`StreamLoaderController::fetch_for_start`] asks for.
+const PART: usize = 64 * 1024;
+
 pub enum AudioFile {
     Cached(fs::File),
     Streaming(AudioFileStreaming),
@@ -399,6 +407,22 @@ impl StreamLoaderController {
         }
     }
 
+    /// Spotifast: asks at once for the parts that opening the file and going
+    /// to `position` (0 to 1 through it) will read: the end, which holds the
+    /// length, and the places a search for the position looks at. Read one
+    /// after another, each cost a round trip of its own.
+    pub fn fetch_for_start(&self, position: f64, opening: bool) {
+        if self.stream_shared.is_none() {
+            return;
+        }
+        if opening && self.file_size > PART {
+            self.fetch(Range::new(self.file_size - PART, PART));
+        }
+        for start in search_points(self.file_size, position) {
+            self.fetch(Range::new(start, PART.min(self.file_size - start)));
+        }
+    }
+
     pub fn set_random_access_mode(&self) {
         // optimise download strategy for random access
         if let Some(ref shared) = self.stream_shared {
@@ -464,7 +488,7 @@ impl AudioFileShared {
                 downloaded: RangeSet::new(),
             }),
             download_streaming: AtomicBool::new(false),
-            download_slots: Semaphore::new(1),
+            download_slots: Semaphore::new(DOWNLOAD_SLOTS),
             ping_time_ms: AtomicUsize::new(0),
             read_position: AtomicUsize::new(0),
             throughput: AtomicUsize::new(0),
@@ -888,9 +912,41 @@ impl Seek for AudioFile {
     }
 }
 
+/// Where a search by halves for `position` looks, down to the last 128 KB.
+/// None for the very start, which needs no search.
+fn search_points(file_size: usize, position: f64) -> Vec<usize> {
+    let mut points = Vec::new();
+    if !(position > 0.0) {
+        return points;
+    }
+    let target = (file_size as f64 * position.min(1.0)) as usize;
+    let (mut start, mut end) = (0, file_size);
+    while end - start > 2 * PART {
+        let middle = start + (end - start) / 2;
+        points.push(middle);
+        if target < middle {
+            end = middle;
+        } else {
+            start = middle;
+        }
+    }
+    points.push(start);
+    points
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_search_is_known_ahead() {
+        assert!(search_points(8_000_000, 0.0).is_empty(), "the start needs no search");
+        let points = search_points(8_000_000, 0.4);
+        assert_eq!(points[0], 4_000_000);
+        assert!(points.len() <= 8, "{points:?}");
+        assert!(points.last().unwrap().abs_diff(3_200_000) <= 2 * PART, "{points:?}");
+        assert_eq!(search_points(1000, 0.5), vec![0]);
+    }
     use librespot_core::SessionConfig;
 
     #[tokio::test]

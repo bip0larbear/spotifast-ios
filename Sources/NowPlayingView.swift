@@ -74,7 +74,7 @@ struct NowPlayingView: View {
             let layout = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 8)) : AnyLayout(VStackLayout(spacing: 0))
             if wide {
                 VStack(spacing: 0) {
-                    topBar.modifier(Faded(on: $bare))
+                    topBar
                     layout {
                         coverArea(wide: true).frame(maxHeight: geo.size.height - 120)
                         VStack(spacing: 0) {
@@ -93,7 +93,7 @@ struct NowPlayingView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 0) {
                         VStack(spacing: 0) {
-                            topBar.modifier(Faded(on: $bare))
+                            topBar
                             // Upload-page themes put the title at the top, over the art.
                             if theme.titleSpot == .top { titleRow }
                             coverArea(wide: false)
@@ -106,6 +106,7 @@ struct NowPlayingView: View {
                         LyricsPreview(clock: model.clock) { showLyrics = true }
                             .padding(.horizontal, 12).padding(.bottom, 24)
                             .accessibilityIdentifier("lyricsCard")
+                            .modifier(Faded(on: $bare))
                     }
                     .background(GeometryReader { g in
                         Color.clear.preference(key: PlayerScrollKey.self, value: g.frame(in: .named("playerScroll")).minY)
@@ -127,20 +128,6 @@ struct NowPlayingView: View {
                 if canvasOn { await canvas.load(model: model) }
             }
             .onChange(of: model.uri) { bare = false }
-            // Left alone, the video plays with only the title and the bar, as in Spotify.
-            .task(id: video) {
-                guard video != nil, !previewing else { return }
-                let since = Date()
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(1))
-                    guard !Task.isCancelled else { return }
-                    let quiet = Date().timeIntervalSince(max(since, TouchWatch.shared.lastTouch)) > 8
-                    if quiet, !bare, model.playing, !scrolledDown, !showSpeed, !showQueue, !showActions, !showLyrics, !showArt, savingTrack == nil,
-                       !UIAccessibility.isVoiceOverRunning {
-                        withAnimation(.easeInOut(duration: 0.5)) { bare = true }
-                    }
-                }
-            }
         }
         .background {
             if theme.artBlur && theme.layout != .fullArt {
@@ -302,7 +289,10 @@ struct NowPlayingView: View {
                 .accessibilityLabel("Close").accessibilityIdentifier("closeNowPlaying")
             Spacer()
             VStack(spacing: 1) {
-                Text(model.playingFrom.isEmpty ? "NOW PLAYING" : "PLAYING FROM").font(.caption2).foregroundStyle(.white.opacity(0.7))
+                // Over a Canvas only the name, as in Spotify.
+                if video == nil || model.playingFrom.isEmpty {
+                    Text(model.playingFrom.isEmpty ? "NOW PLAYING" : "PLAYING FROM").font(.caption2).foregroundStyle(.white.opacity(0.7))
+                }
                 if !model.playingFrom.isEmpty { Text(model.playingFrom).font(.footnote.weight(.bold)).lineLimit(1) }
             }
             .contentShape(Rectangle())
@@ -593,8 +583,10 @@ struct NowPlayingView: View {
     /// The play button in the theme's style.
     @ViewBuilder private var playButton: some View {
         let big = theme.playButton == .bigRound
-        let bare = theme.playButton == .bare
-        let symbol = big ? theme.switchOn.ink(preferring: .white) : bare || theme.glass ? Color.white : Color.black
+        // Over a Canvas a plain icon gets lost: Spotify's white circle.
+        let bare = theme.playButton == .bare && (video == nil || theme.layout == .disc)
+        let glass = theme.glass && (video == nil || theme.layout == .disc)
+        let symbol = big ? theme.switchOn.ink(preferring: .white) : bare || glass ? Color.white : Color.black
         Group {
             if model.loading { ProgressView().tint(symbol).scaleEffect(1.3) }
             else { Image(systemName: model.audible ? "pause.fill" : "play.fill") }
@@ -605,7 +597,7 @@ struct NowPlayingView: View {
         .contentShape(Circle())
         // The round style's own colour is the fill; a white layer on top of it
         // hid the icon on every round-button theme.
-        .surface(theme.glass && !big && !bare, big ? theme.switchOn : bare ? .clear : .white, in: Circle())
+        .surface(glass && !big && !bare, big ? theme.switchOn : bare ? .clear : .white, in: Circle())
         .background { if big { Circle().fill(theme.switchOn).shadow(color: theme.switchOn.opacity(0.45), radius: 14, y: 4) } }
         .accessibilityLabel(model.audible ? "Pause" : "Play")
     }
@@ -767,7 +759,8 @@ struct ScrubBar: View {
                 HStack {
                     Text(Int(shown).clock)
                     Spacer()
-                    Text("-" + Int(max(0, model.durationMs - shown)).clock)
+                    // The song's length, as in Spotify.
+                    Text(Int(model.durationMs).clock)
                 }
                 .font(.caption).foregroundStyle(.white.opacity(0.72)).monospacedDigit()
                 .offset(y: style == .arc ? 0 : -8)

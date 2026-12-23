@@ -70,6 +70,29 @@ const SPOTIFY_OGG_HEADER_END: u64 = 0xa7;
 
 const LOAD_HANDLES_POISON_MSG: &str = "load handles mutex should not be poisoned";
 
+/// Spotifast: how long each step of the last loads took, in seconds, by song
+/// link. For Settings; nothing is written down.
+static LOADS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+
+fn note_load(uri: &str, steps: String) {
+    if let Ok(mut loads) = LOADS.lock() {
+        loads.retain(|(known, _)| known != uri);
+        if loads.len() >= 10 {
+            loads.remove(0);
+        }
+        loads.push((uri.to_owned(), steps));
+    }
+}
+
+/// The steps of a song's last load, when it was one of the last ten.
+pub fn load_steps(uri: &str) -> Option<String> {
+    let loads = LOADS.lock().ok()?;
+    loads
+        .iter()
+        .find(|(known, _)| known == uri)
+        .map(|(_, steps)| steps.clone())
+}
+
 pub type PlayerResult = Result<(), Error>;
 
 pub struct Player {
@@ -1325,6 +1348,9 @@ impl PlayerTrackLoader {
             }
         };
 
+        let started = Instant::now();
+        let track_uri_text = track_uri.to_uri();
+
         // A prefetch still on its way got there first, so waiting for it is never
         // slower than starting again.
         let (prefetched, mut prefetched_key) = match prefetched {
@@ -1366,13 +1392,63 @@ impl PlayerTrackLoader {
             });
         }
 
+        let resolved = started.elapsed();
+        let prefetched = head.is_some();
+
+        // Spotifast: the key and the file are asked for at the same time; one
+        // after the other made every start wait for both.
+        let get_key = async {
+            let asked = Instant::now();
+            let prefetched_key = match prefetched_key.take() {
+                Some(key) => key.await,
+                None => None,
+            };
+            let key = match prefetched_key {
+                Some(key) => (Some(key), false),
+                None => match self.session.audio_key().request(track_id, file_id).await {
+                    Ok(key) => (Some(key), false),
+                    Err(e) => {
+                        let unavailable = Self::is_audio_key_unavailable(&e);
+                        warn!("Unable to load key, continuing without decryption: {e}");
+                        (None, unavailable)
+                    }
+                },
+            };
+            (key, asked.elapsed())
+        };
+        let part_way = if audio_item.duration_ms > 0 {
+            f64::from(position_ms) / f64::from(audio_item.duration_ms)
+        } else {
+            0.0
+        };
+        let open = |head| async move {
+            let asked = Instant::now();
+            let file =
+                AudioFile::open_with_head(&self.session, file_id, bytes_per_second, head).await;
+            if let Ok(controller) = file.as_ref().map(AudioFile::get_stream_loader_controller) {
+                if let Ok(controller) = controller {
+                    controller.fetch_for_start(part_way, true);
+                }
+            }
+            (file, asked.elapsed())
+        };
+        // Not all audio files are encrypted. If we can't get a key, try loading the track
+        // without decryption. If the file was encrypted after all, the decoder will fail
+        // parsing and bail out, so we should be safe from outputting ear-piercing noise.
+        let ((first_file, file_took), ((key, audio_key_unavailable), key_took)) =
+            future::join(open(head.take()), get_key).await;
+        let mut first_file = Some(first_file);
+
         // This is only a loop to be able to reload the file if an error occurred
         // while opening a cached file.
         loop {
-            let encrypted_file =
-                AudioFile::open_with_head(&self.session, file_id, bytes_per_second, head.take());
+            let encrypted_file = match first_file.take() {
+                Some(file) => file,
+                None => open(None).await.0,
+            };
+            let decoding = Instant::now();
 
-            let encrypted_file = match encrypted_file.await {
+            let encrypted_file = match encrypted_file {
                 Ok(encrypted_file) => encrypted_file,
                 Err(e) => {
                     error!("Unable to load encrypted file: {e:?}");
@@ -1385,25 +1461,6 @@ impl PlayerTrackLoader {
             let stream_loader_controller = encrypted_file
                 .get_stream_loader_controller()
                 .map_err(|_| LoadError::Unavailable)?;
-
-            // Not all audio files are encrypted. If we can't get a key, try loading the track
-            // without decryption. If the file was encrypted after all, the decoder will fail
-            // parsing and bail out, so we should be safe from outputting ear-piercing noise.
-            let prefetched_key = match prefetched_key.take() {
-                Some(key) => key.await,
-                None => None,
-            };
-            let (key, audio_key_unavailable) = match prefetched_key {
-                Some(key) => (Some(key), false),
-                None => match self.session.audio_key().request(track_id, file_id).await {
-                    Ok(key) => (Some(key), false),
-                    Err(e) => {
-                        let unavailable = Self::is_audio_key_unavailable(&e);
-                        warn!("Unable to load key, continuing without decryption: {e}");
-                        (None, unavailable)
-                    }
-                },
-            };
 
             // Spotifast: measure the real waveform once the whole file is in the cache.
             crate::waveform::measure_when_cached(&self.session, track_id, file_id, format, key);
@@ -1505,11 +1562,14 @@ impl PlayerTrackLoader {
                 position_ms
             };
 
-            // Ensure the starting position. Even when we want to play from the beginning,
-            // the cursor may have been moved by parsing normalisation data. This may not
-            // matter for playback (but won't hurt either), but may be useful for the
-            // passthrough decoder.
-            let stream_position_ms = match decoder.seek(position_ms) {
+            // Spotifast: a decoder just opened is at the start. Seeking there
+            // searched the whole file by halves, about seven downloads one
+            // after another, before every song.
+            let stream_position_ms = match if position_ms == 0 {
+                Ok(0)
+            } else {
+                decoder.seek(position_ms)
+            } {
                 Ok(new_position_ms) => new_position_ms,
                 Err(e) => {
                     error!(
@@ -1525,6 +1585,17 @@ impl PlayerTrackLoader {
             let is_explicit = audio_item.is_explicit;
 
             info!("<{}> ({} ms) loaded", audio_item.name, duration_ms);
+            note_load(
+                &track_uri_text,
+                format!(
+                    "info {:.1}, file {:.1}{}, key {:.1}, open {:.1}",
+                    resolved.as_secs_f32(),
+                    file_took.as_secs_f32(),
+                    if is_cached { " (kept)" } else if prefetched { " (ahead)" } else { "" },
+                    key_took.as_secs_f32(),
+                    decoding.elapsed().as_secs_f32(),
+                ),
+            );
 
             return Ok(PlayerLoadedTrackData {
                 decoder,
@@ -2639,6 +2710,24 @@ impl PlayerInternal {
                 start_playback,
                 position_ms,
             );
+        }
+
+        // Spotifast: what the search will read, asked for at once.
+        if let PlayerState::Playing {
+            ref stream_loader_controller,
+            duration_ms,
+            ..
+        }
+        | PlayerState::Paused {
+            ref stream_loader_controller,
+            duration_ms,
+            ..
+        } = self.state
+        {
+            if duration_ms > 0 {
+                stream_loader_controller
+                    .fetch_for_start(f64::from(position_ms) / f64::from(duration_ms), false);
+            }
         }
 
         if let Some(decoder) = self.state.decoder() {

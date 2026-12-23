@@ -172,7 +172,7 @@ enum ControlFlow {
 
 impl AudioFileFetch {
     fn has_download_slots_available(&self) -> bool {
-        self.shared.download_slots.available_permits() > 0
+        self.shared.download_slots.available_permits() == super::DOWNLOAD_SLOTS
     }
 
     fn download_range(&mut self, offset: usize, mut length: usize) -> AudioFileResult {

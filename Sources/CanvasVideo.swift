@@ -149,8 +149,8 @@ final class LoopingVideoView: UIView {
     }
 }
 
-/// The video filling Now Playing as Spotify shows it: clear, and dark only
-/// where the text and buttons are. On a wide screen it stands where the cover does instead (it's a tall video).
+/// The video filling Now Playing as Spotify shows it: clear on top, nearly
+/// black behind the title, bar and buttons. On a wide screen it stands where the cover does instead (it's a tall video).
 struct CanvasBackdrop: View {
     let file: URL
     let rate: Float
@@ -168,12 +168,24 @@ struct CanvasBackdrop: View {
                     .modifier(ArtDrift(progress: drifts ? clock.ms / max(1, durationMs) : nil))
                     .frame(width: geo.size.width, height: geo.size.height)
                     .overlay(LinearGradient(stops: [.init(color: .black.opacity(0.3), location: 0), .init(color: .clear, location: 0.13),
-                                                    .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.55), location: 0.72),
-                                                    .init(color: .black.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom))
+                                                    .init(color: .clear, location: 0.38), .init(color: .black.opacity(0.6), location: 0.56),
+                                                    .init(color: .black.opacity(0.88), location: 0.72), .init(color: .black.opacity(0.96), location: 1)], startPoint: .top, endPoint: .bottom))
                     .clipped()
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+extension CanvasStore {
+    /// The picture size of a song's kept video, like "720 × 1280".
+    static func size(of uri: String) async -> String? {
+        guard let id = id(uri) else { return nil }
+        let file = folder.appendingPathComponent(id + ".mp4")
+        guard FileManager.default.fileExists(atPath: file.path),
+              let track = try? await AVURLAsset(url: file).loadTracks(withMediaType: .video).first,
+              let size = try? await track.load(.naturalSize) else { return nil }
+        return "\(Int(size.width)) × \(Int(size.height))"
     }
 }
 
@@ -186,7 +198,7 @@ struct CanvasSection: View {
             Toggle("Canvas videos", isOn: $on).accessibilityIdentifier("canvasOn")
             if on { Toggle("Download only on Wi-Fi", isOn: $wifiOnly).accessibilityIdentifier("canvasWifiOnly") }
         } header: { Text("Canvas") } footer: {
-            Text("Some songs have a short looping video behind Now Playing. Tap the small cover by the title for the album cover instead. The buttons fade away after a few seconds; tap to bring them back. Each video is a few MB the first time, then it's kept on this device.")
+            Text("Some songs have a short looping video behind Now Playing. Tap the small cover by the title for the album cover instead. Tap the video to hide the buttons; tap again to bring them back. Each video is a few MB the first time, then it's kept on this device.")
         }
     }
 }

@@ -709,3 +709,79 @@ mod tests {
         }
     }
 }
+
+/// Spotifast: what a start costs over the network.
+#[cfg(test)]
+mod start_tests {
+    use std::io::{Cursor, Read, Seek, SeekFrom};
+    use std::sync::{Arc, Mutex};
+
+    use super::*;
+
+    const PART: u64 = 64 * 1024;
+
+    /// A file that counts the 64 KB parts it had to be asked for.
+    struct Remote {
+        file: Cursor<Vec<u8>>,
+        asked: Arc<Mutex<Vec<(u64, u64)>>>,
+    }
+
+    impl Read for Remote {
+        fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+            let at = self.file.position();
+            let mut asked = self.asked.lock().unwrap();
+            let left = match asked.iter().find(|(s, e)| *s <= at && at < *e) {
+                Some((_, end)) => end - at,
+                None => {
+                    asked.push((at, at + PART));
+                    PART
+                }
+            };
+            let n = out.len().min(left as usize);
+            self.file.read(&mut out[..n])
+        }
+    }
+
+    impl Seek for Remote {
+        fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+            self.file.seek(to)
+        }
+    }
+
+    impl MediaSource for Remote {
+        fn is_seekable(&self) -> bool {
+            true
+        }
+        fn byte_len(&self) -> Option<u64> {
+            Some(self.file.get_ref().len() as u64)
+        }
+    }
+
+    /// `SPOTIFAST_OGG`: any song of a few minutes. A start from the beginning
+    /// needs no seek: the sound is the same, for far fewer downloads.
+    #[test]
+    #[ignore]
+    fn a_start_needs_no_search() {
+        let data = std::fs::read(std::env::var("SPOTIFAST_OGG").unwrap()).unwrap();
+        let mut runs = Vec::new();
+        for seek in [true, false] {
+            let asked = Arc::new(Mutex::new(Vec::new()));
+            let remote = Remote { file: Cursor::new(data.clone()), asked: Arc::clone(&asked) };
+            let mut hint = Hint::new();
+            hint.mime_type("audio/ogg");
+            let mut decoder = SymphoniaDecoder::new(remote, hint).unwrap();
+            if seek {
+                assert_eq!(decoder.seek(0).unwrap(), 0);
+            }
+            let mut sound = Vec::new();
+            for _ in 0..40 {
+                let (at, packet) = decoder.next_packet().unwrap().unwrap();
+                sound.push((at.position_ms, packet.samples().unwrap().to_vec()));
+            }
+            runs.push((asked.lock().unwrap().len(), sound));
+        }
+        println!("downloads before the first second: {} with the seek, {} without", runs[0].0, runs[1].0);
+        assert_eq!(runs[0].1, runs[1].1, "the sound must be the same");
+        assert!(runs[1].0 + 3 <= runs[0].0);
+    }
+}

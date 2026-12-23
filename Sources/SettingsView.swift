@@ -127,6 +127,9 @@ struct SettingsView: View {
                 Section("Developer: reliability") {
                     LabeledContent("Last songs took to start", value: model.startTimes.isEmpty ? "None yet" :
                         model.startTimes.suffix(5).map { String(format: "%.1f s", $0) }.joined(separator: ", "))
+                    if !model.startSteps.isEmpty {
+                        Text(model.startSteps.joined(separator: "\n")).font(.footnote.monospaced()).textSelection(.enabled)
+                    }
                     LabeledContent("Last playlist's first page", value: loads.lastFirstPage.map { String(format: "%.1f s", $0) } ?? "None yet")
                     ForEach(closes, id: \.self) { Text($0).font(.footnote).textSelection(.enabled) }
                     if !lastClose.isEmpty {

@@ -980,6 +980,13 @@ reliability says how the app was doing when it closed.
   download. It is dropped on a thread of its own; `RingSink` hands over.
 - `LastRun` notes memory, front/back and Canvas every 10 s of music.
 
+Slowest of all: every start went to 0:00 with `decoder.seek(0)`, which for Ogg
+searches the whole file by halves: 8 downloads one after another before the
+first second, now 2 (`a_start_needs_no_search`, run by hand with
+`SPOTIFAST_OGG`). Real seeks ask for all those parts at once
+(`fetch_for_start`), and the key and the file are asked for together. Settings
+> Developer: reliability lists each start's steps (`load_steps`).
+
 Slower: the silent Spotify Connect copy downloaded and decoded every song a
 second time and asked for a second key. `PlayerConfig::silent` needs only the
 song's length. Also: the next two songs' starts are fetched ahead
@@ -993,7 +1000,10 @@ fails too it stops and says so. Settings shows the sign-in's state, not the
 song's (`signInStatus`); a sign-in with no answer for 45 s is tried again.
 
 Canvas looks like Spotify's: no wash, dark only behind the text, no live lyric
-line over it, buttons fade after 8 s without a touch. Only the switch in
+line over it. Compared side by side by the owner (22 Dec, 8:06 PM): the top bar
+stays, only the name in it; near-black from the middle down; a white play
+circle; the song's length at the right; buttons hide only on a tap (fading by
+themselves was wrong). Only the switch in
 Settings turns it off: not Reduce Motion, not Low Power Mode (the owner's
 choice). Speed: 1.15x for anything faster, 0.85x for anything slower.
 

@@ -172,7 +172,9 @@ final class AppModel: ObservableObject {
             do { return .success(try engine.canvas(link: link)) } catch { return .failure(error) }
         }.value
         switch result {
-        case .success(let url?): return url.hasPrefix("https://") ? "Yes: this song has a Canvas video" : "Got an answer, but not a video link"
+        case .success(let url?): 
+            let size = await CanvasStore.size(of: link).map { ", \($0)" } ?? ""
+            return url.hasPrefix("https://") ? "Yes: this song has a Canvas video\(size)" : "Got an answer, but not a video link"
         case .success(nil): return "No Canvas for this song (try another)"
         case .failure(let error): return "Couldn't check: " + Self.plain(error)
         }
@@ -235,6 +237,8 @@ final class AppModel: ObservableObject {
     /// When a song was asked for, and how long the last ones took to start.
     private var tapAt: Date?
     @Published private(set) var startTimes: [TimeInterval] = []
+    /// What the last songs' starts were spent on, newest first.
+    @Published private(set) var startSteps: [String] = []
     var holdTimer: Timer?
     var holdStarted = Date.distantPast
 
@@ -1175,7 +1179,11 @@ final class AppModel: ObservableObject {
             lastProgress = Date()
             if let tapAt {
                 // How long the song took to start, for Settings.
-                startTimes = Array((startTimes + [Date().timeIntervalSince(tapAt)]).suffix(10))
+                let took = Date().timeIntervalSince(tapAt)
+                startTimes = Array((startTimes + [took]).suffix(10))
+                if let steps = engine?.loadSteps(link: uri) {
+                    startSteps = Array(([String(format: "%.1f s: ", took) + steps] + startSteps).prefix(5))
+                }
                 self.tapAt = nil
             }
             status = "Playing"

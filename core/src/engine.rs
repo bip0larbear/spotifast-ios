@@ -316,6 +316,11 @@ impl Engine {
     }
 
     /// Whether the connection to Spotify is up. False after Spotify drops it.
+    /// How long each step of a song's last load took, for Settings.
+    pub fn load_steps(&self, link: String) -> Option<String> {
+        librespot_playback::player::load_steps(&to_uri(&link))
+    }
+
     /// Spotify refused a song's key a moment ago, and the engine is waiting a
     /// few seconds before asking again.
     pub fn waiting_for_key(&self) -> bool {

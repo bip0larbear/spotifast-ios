@@ -873,6 +873,14 @@ final class ThemeEdgeTests: XCTestCase {
             shot.name = "canvas-\(theme)"; shot.lifetime = .keepAlways
             add(shot)
             XCTAssertTrue(toggle.isHittable, "\(theme): the switch can't be tapped")
+            // As Spotify: the video is clear on top and nearly black behind
+            // the controls.
+            let window = app.windows.firstMatch.frame, image = XCUIScreen.main.screenshot().image
+            for y in [0.72, 0.85] {
+                if let c = pixel(image, CGPoint(x: 14, y: window.height * y), window.width) {
+                    XCTAssertLessThan(max(c.0, c.1, c.2), 90, "\(theme): too bright behind the controls at \(y) (\(c))")
+                }
+            }
             let area = app.descendants(matching: .any)["canvasArea"].firstMatch
             if theme == "disc" {
                 XCTAssertFalse(area.exists, "the disc keeps its place over the video")
@@ -880,6 +888,7 @@ final class ThemeEdgeTests: XCTestCase {
                 XCTAssertTrue(area.exists, "\(theme): the video isn't shown")
                 area.tapHere(in: app); sleep(1)
                 XCTAssertFalse(app.buttons["queueButton"].isHittable, "\(theme): the controls stayed")
+                XCTAssertTrue(app.buttons["closeNowPlaying"].isHittable, "\(theme): the top bar went too")
                 area.tapHere(in: app); sleep(1)
                 XCTAssertTrue(app.buttons["queueButton"].isHittable, "\(theme): the controls didn't come back")
             }
