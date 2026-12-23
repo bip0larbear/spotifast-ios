@@ -1086,7 +1086,8 @@ The owner said yes to the whole list, if every default suits a typical listener 
   again on that page only.
 - **Change order** (`PlaylistOrder.swift`): nothing is sent until Save. Places are counted in the playlist's version
   (`snapshot_id`), and it refuses when Spotify hides some songs from apps, as their places are unknown.
-- **App icons**: made by `tools/make-icons.py` from the main icon.
+- **App icons**: `tools/make-icons.py` makes them; the drawings are in `tools/icon_art.py`. All original: never copy a
+  company's logo there. A new built-in theme needs an icon (`AppIcon.matching`, checked by a test).
 
 ## What people want: the first batch (owner asked for it, 23 Dec)
 

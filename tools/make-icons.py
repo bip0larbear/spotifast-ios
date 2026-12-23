@@ -1,9 +1,13 @@
-"""Makes the other app icons from the main one, by turning its green into
-another colour. Only Python's own library. Run from the repo's folder:
+"""Makes the other app icons: the main one in other colors, and the drawings
+in icon_art.py, which Edge or Chrome turns into pictures. Otherwise only
+Python's own library. Run from the repo's folder:
 
-    python tools/make-icons.py
+    python tools/make-icons.py            all of them
+    python tools/make-icons.py Halloween  just some
 """
-import colorsys, json, os, struct, zlib
+import colorsys, json, os, pathlib, shutil, struct, subprocess, sys, tempfile, zlib
+
+from icon_art import ART, page
 
 ASSETS = "Sources/Assets.xcassets"
 # name: (hue to turn green into, how much colour is left, brightness)
@@ -26,17 +30,18 @@ def read(path):
         chunk = data[at + 8:at + 8 + size]
         if kind == b"IHDR":
             w, h, depth, colour, _, _, laced = struct.unpack(">IIBBBBB", chunk)
-            assert (depth, colour, laced) == (8, 2, 0), "expects a plain RGB picture"
+            assert depth == 8 and colour in (2, 6) and laced == 0, "expects a plain RGB or RGBA picture"
+            n = 3 if colour == 2 else 4
         elif kind == b"IDAT":
             body += chunk
         at += 12 + size
-    raw, row, rows = zlib.decompress(body), bytearray(w * 3), []
+    raw, row, rows = zlib.decompress(body), bytearray(w * n), []
     for y in range(h):
-        start = y * (w * 3 + 1)
-        how, line = raw[start], bytearray(raw[start + 1:start + 1 + w * 3])
-        for x in range(w * 3):
-            a = line[x - 3] if x >= 3 else 0
-            b, c = row[x], row[x - 3] if x >= 3 else 0
+        start = y * (w * n + 1)
+        how, line = raw[start], bytearray(raw[start + 1:start + 1 + w * n])
+        for x in range(w * n):
+            a = line[x - n] if x >= n else 0
+            b, c = row[x], row[x - n] if x >= n else 0
             if how == 1: add = a
             elif how == 2: add = b
             elif how == 3: add = (a + b) // 2
@@ -46,7 +51,8 @@ def read(path):
                 add = a if pa <= pb and pa <= pc else b if pb <= pc else c
             else: add = 0
             line[x] = (line[x] + add) & 255
-        rows.append(line)
+        # Icons can't be see-through: the picture covers it all, so drop that part.
+        rows.append(line if n == 3 else bytearray(v for i, v in enumerate(line) if i % 4 != 3))
         row = line
     return w, h, rows
 
@@ -85,11 +91,38 @@ def folder(name, kind, image, info):
     return f"{path}/{image}"
 
 
+def browser():
+    found = [shutil.which(n) for n in ("msedge", "google-chrome", "chromium", "chrome")]
+    found += [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+              "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
+    return next(f for f in found if f and os.path.exists(f))
+
+
+def drawn(name):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        source, out = pathlib.Path(folder, "icon.html"), pathlib.Path(folder, "icon.png")
+        source.write_text(page(name), encoding="utf-8")
+        # Taller than needed: some versions count their own bars in.
+        subprocess.run([browser(), "--headless", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1", f"--user-data-dir={folder}/profile",
+                        "--window-size=1024,1200", f"--screenshot={out}", source.as_uri()], check=True, capture_output=True, timeout=60)
+        w, h, rows = read(out)
+    assert w == 1024 and h >= 1024, (w, h)
+    return w, rows[:1024]
+
+
+def save(name, w, rows):
+    write(folder(f"AppIcon-{name}", "appiconset", "icon-1024.png", {"idiom": "universal", "platform": "ios", "size": "1024x1024"}), w, rows)
+    write(folder(f"IconPreview-{name}", "imageset", "preview.png", {"idiom": "universal"}), *smaller(w, rows, 4))
+
+
 def main():
+    wanted = sys.argv[1:]
+    for name in ART:
+        if not wanted or name in wanted: save(name, *drawn(name))
     w, h, rows = read(f"{ASSETS}/AppIcon.appiconset/icon-1024.png")
-    preview = {"idiom": "universal"}
-    write(folder("IconPreview-Green", "imageset", "preview.png", preview), *smaller(w, rows, 4))
+    write(folder("IconPreview-Green", "imageset", "preview.png", {"idiom": "universal"}), *smaller(w, rows, 4))
     for name, (hue, colour, light) in ICONS.items():
+        if wanted and name not in wanted: continue
         seen = {}
 
         def turn(r, g, b):
@@ -106,8 +139,8 @@ def main():
                 if key not in seen: seen[key] = turn(*key)
                 fresh += seen[key]
             out.append(fresh)
-        write(folder(f"AppIcon-{name}", "appiconset", "icon-1024.png", {"idiom": "universal", "platform": "ios", "size": "1024x1024"}), w, out)
-        write(folder(f"IconPreview-{name}", "imageset", "preview.png", preview), *smaller(w, out, 4))
+        save(name, w, out)
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -33,6 +33,7 @@ struct ThemesView: View {
         }
         .background(theme.background.ignoresSafeArea())
         .navigationTitle("Themes")
+        .onChange(of: themeId) { _, id in AppIcon.follow(Theme.named(id)) }
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $editing) { ThemeEditor(edit: $0).cleanBack() }
         .toolbar {

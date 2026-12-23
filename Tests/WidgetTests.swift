@@ -50,6 +50,14 @@ final class WidgetTests: XCTestCase {
 
 /// Every icon color offered is in the app, or iOS refuses it.
 final class AppIconTests: XCTestCase {
+    func testEveryIconIsOfferedOnce() {
+        XCTAssertEqual(AppIcon.groups.flatMap(\.icons).map(\.rawValue).sorted(), AppIcon.allCases.map(\.rawValue).sorted())
+    }
+
+    func testEveryBuiltInThemeHasItsIcon() {
+        for theme in Theme.builtIn { XCTAssertNotNil(AppIcon.matching(theme), theme.name) }
+    }
+
     func testEveryIconIsInTheApp() {
         let icons = (Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any])?["CFBundleAlternateIcons"] as? [String: Any] ?? [:]
         for icon in AppIcon.allCases {
