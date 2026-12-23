@@ -249,6 +249,10 @@ final class TouchTests: XCTestCase {
     /// tap) and pauses here.
     func testOutputButtonListsPhoneAndSpotifyDevices() {
         openNowPlaying()
+        // The device's name is there whole, not as "…".
+        let name = app.descendants(matching: .any)["outputDevice"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "no device name")
+        XCTAssertGreaterThan(name.frame.width, 105, "the device's name is cut off")
         let button = app.buttons["outputPicker"]
         XCTAssertTrue(button.waitForExistence(timeout: 5), "no output button")
         button.tap()

@@ -57,6 +57,7 @@ final class AudioOut {
     }
 
     private var wantRunning = false
+    var isRunning: Bool { engine.isRunning }
 
     /// iOS stops the engine when the output changes (Bluetooth, sample rate, a call). Start it again.
     private func watchEngine() {
@@ -71,6 +72,7 @@ final class AudioOut {
 
     private func restart() {
         lastOutputChange = Date()
+        reverb.reset()
         guard wantRunning else { return }
         try? AVAudioSession.sharedInstance().setActive(true)
         if !engine.isRunning { try? engine.start() }
@@ -87,6 +89,69 @@ final class AudioOut {
     func pause() {
         wantRunning = false
         engine.pause()
+        // Nothing of the echo is left for when it plays again.
+        reverb.reset()
+        gate(1)
+    }
+
+    // MARK: The echo after the sound
+
+    /// 1 lets the sound through, 0 is silence.
+    private var gateLevel: Float = 1
+    private var loudness: Float = 1
+    private var gateTimer: Timer?
+    private var held = false
+    private var unlessSound = false
+
+    private func gate(_ level: Float) {
+        gateTimer?.invalidate()
+        gateTimer = nil
+        gateLevel = level
+        engine.mainMixerNode.outputVolume = loudness * level
+    }
+
+    private func fade(over seconds: Double, then: @escaping () -> Void) {
+        gateTimer?.invalidate()
+        let from = gateLevel, steps = max(1, Int(seconds / 0.02))
+        var step = 0
+        let timer = Timer(timeInterval: 0.02, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            step += 1
+            self.gateLevel = from * (1 - Float(step) / Float(steps))
+            self.engine.mainMixerNode.outputVolume = self.loudness * self.gateLevel
+            if step >= steps { timer.invalidate(); self.gateTimer = nil; then() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        gateTimer = timer
+    }
+
+    /// Fades the reverb's echo out and clears it: the music stopped feeding
+    /// it (a stall, another song, a seek), and alone it rings on eerily.
+    /// `unlessSound`: a stall, which ends when the sound is back.
+    func dropEcho(over seconds: Double, unlessSound: Bool = false) {
+        guard !reverb.bypass, engine.isRunning, !held else { return }
+        self.unlessSound = unlessSound
+        fade(over: seconds) { [weak self] in
+            self?.reverb.reset()
+            self?.gate(1)
+        }
+    }
+
+    /// The sound is back before the echo was gone.
+    func keepSound() { if gateTimer != nil, unlessSound, !held { gate(1) } }
+
+    /// Silence now, whatever still waits to be heard, until `letThrough`.
+    /// The output stays on, so iOS lets the app go on in the background.
+    func hold() {
+        guard !held else { return }
+        held = true
+        fade(over: 0.12) { [weak self] in self?.reverb.reset() }
+    }
+
+    func letThrough() {
+        guard held else { return }
+        held = false
+        gate(1)
     }
 
     /// Speed and pitch move together (slowed, nightcore): 0.25 to 2.
@@ -102,12 +167,13 @@ final class AudioOut {
 
     private func ramp(to target: Float) {
         rampTimer?.invalidate()
-        let mixer = engine.mainMixerNode
-        let start = mixer.outputVolume
+        let start = loudness
         var step = 0
-        rampTimer = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { timer in
+        rampTimer = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
             step += 1
-            mixer.outputVolume = start + (target - start) * Float(step) / 10
+            self.loudness = start + (target - start) * Float(step) / 10
+            self.engine.mainMixerNode.outputVolume = self.loudness * self.gateLevel
             if step >= 10 { timer.invalidate() }
         }
     }

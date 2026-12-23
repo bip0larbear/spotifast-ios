@@ -626,6 +626,11 @@ impl Engine {
             // new song, so they are dropped.
             let mut latest = 0u64;
             while let Some(event) = events.recv().await {
+                // A player being replaced (signing in again) says "stopped"
+                // last. Passed on, the app took it for the music stopping.
+                if player_watch.load(Ordering::SeqCst) != generation {
+                    break;
+                }
                 if let PlayerEvent::PlayRequestIdChanged { play_request_id } = &event {
                     latest = *play_request_id;
                     continue;

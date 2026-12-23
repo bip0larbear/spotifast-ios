@@ -7,6 +7,7 @@ struct NowPlayingView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showSpeed = false
     @State private var showQueue = false
+    @State private var showDevices = false
     @State private var showActions = false
     /// The song whose "Save in" sheet is open over Now Playing.
     @State private var savingTrack: Track?
@@ -150,7 +151,7 @@ struct NowPlayingView: View {
                     try? await Task.sleep(for: .seconds(0.5))
                     guard !Task.isCancelled else { return }
                     let quiet = Date().timeIntervalSince(max(since, TouchWatch.shared.lastTouch)) > 5
-                    if quiet, !bare, !wideNow, model.playing, !scrolledDown, !showSpeed, !showQueue, !showActions, !showLyrics, !showArt,
+                    if quiet, !bare, !wideNow, model.playing, !scrolledDown, !showSpeed, !showQueue, !showDevices, !showActions, !showLyrics, !showArt,
                        savingTrack == nil, !UIAccessibility.isVoiceOverRunning {
                         withAnimation(.easeInOut(duration: 0.5)) { bare = true }
                     }
@@ -229,6 +230,8 @@ struct NowPlayingView: View {
         // on a light theme; reading the light theme's dark text there made
         // rows look disabled.
         .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, darkTheme) }
+        // This phone's outputs and your Spotify devices, in one list.
+        .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().presentationDetents([.medium, .large]) }
         .sheet(isPresented: $showQueue) { QueueView().cleanTaps().environment(\.theme, darkTheme) }
         .fullScreenCover(isPresented: $showArt) {
             ArtViewer(url: model.coverUrl, goToAlbum: currentTrack?.albumId == nil ? nil : { goToAlbum() })
@@ -314,7 +317,7 @@ struct NowPlayingView: View {
             }
             .overlay(alignment: .topTrailing) {
                 // Where the sound goes, under the close button.
-                RoutePicker().frame(width: 36, height: 36)
+                RoutePicker(showDevices: $showDevices).frame(width: 36, height: 36)
                     .background(Color.black.opacity(0.55), in: Circle())
                     .offset(y: 46)
             }
@@ -643,7 +646,32 @@ struct NowPlayingView: View {
         .accessibilityLabel(model.audible ? "Pause" : "Play")
     }
 
+    /// Like Spotify: the device the sound is going to, in green.
+    @ViewBuilder private var deviceName: some View {
+        let away = model.mirroring ? model.elsewhere : nil
+        if theme.chrome == .standard, let name = away?.device ?? model.outputDevice?.name {
+            Label(name, systemImage: away == nil ? model.outputDevice?.icon ?? "headphones" : "desktopcomputer")
+                .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn)
+                .lineLimit(1).truncationMode(.tail)
+                .accessibilityIdentifier("outputDevice")
+        }
+    }
+
+    /// The device's name sits beside the speed when it fits whole, else on a
+    /// line of its own: "…" says nothing.
     private var footer: some View {
+        ViewThatFits(in: .horizontal) {
+            footerRow(named: true)
+            VStack(alignment: .leading, spacing: 4) {
+                footerRow(named: false)
+                deviceName
+            }
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+        .padding(.horizontal, 24).padding(.top, 18)
+    }
+
+    private func footerRow(named: Bool) -> some View {
         HStack {
             if !model.mirroring { Button { showSpeed = true } label: {
                 HStack(spacing: 6) {
@@ -657,24 +685,10 @@ struct NowPlayingView: View {
                 .hitTarget()
             }
             .accessibilityIdentifier("speedButton") }
-            // Like Spotify: the device the sound is going to, in green.
-            if theme.chrome == .standard, model.mirroring, let e = model.elsewhere {
-                Label(e.device, systemImage: "desktopcomputer")
-                    .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn)
-                    .lineLimit(1).truncationMode(.tail)
-                    .layoutPriority(-1)
-                    .accessibilityIdentifier("outputDevice")
-            } else if theme.chrome == .standard, let device = model.outputDevice {
-                Label(device.name, systemImage: device.icon)
-                    .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn)
-                    .lineLimit(1).truncationMode(.tail)
-                    .padding(.leading, 10)
-                    .layoutPriority(-1)
-                    .accessibilityIdentifier("outputDevice")
-            }
+            if named { deviceName.fixedSize().padding(.leading, 10) }
             Spacer(minLength: 8)
             // Where the sound goes: AirPlay, Bluetooth, the phone.
-            if theme.chrome == .standard { RoutePicker().frame(width: 44, height: 44).padding(.trailing, 6) }
+            if theme.chrome == .standard { RoutePicker(showDevices: $showDevices).frame(width: 44, height: 44).padding(.trailing, 6) }
             if let track = currentTrack, let id = track.uri.split(separator: ":").last, let url = URL(string: "https://open.spotify.com/track/" + id) {
                 ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.title3).hitTarget() }
                     .padding(.trailing, 6)
@@ -687,8 +701,6 @@ struct NowPlayingView: View {
                 moreMenu
             }
         }
-        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        .padding(.horizontal, 24).padding(.top, 18)
     }
 
     /// The live lyric line, title, seek bar, controls and footer.
@@ -856,7 +868,8 @@ struct LyricsPreview: View {
 struct RoutePicker: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
-    @State private var showDevices = false
+    /// Kept by the page: a button that moves would take an open sheet with it.
+    @Binding var showDevices: Bool
 
     var body: some View {
         let device = model.outputDevice
@@ -869,8 +882,6 @@ struct RoutePicker: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        // This phone's outputs and your Spotify devices, in one list.
-        .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().presentationDetents([.medium, .large]) }
         .accessibilityLabel(device.map { "Playing on \($0.name). Choose where to play" } ?? "Playing on this iPhone. Choose where to play")
         .accessibilityIdentifier("outputPicker")
         .animation(.easeInOut(duration: 0.2), value: device)

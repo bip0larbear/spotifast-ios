@@ -216,6 +216,10 @@ final class AppModel: ObservableObject {
     private var resumeWhenCallEnds = false
     /// For the stall watchdog: when the sound last moved, and when a song began loading.
     private var lastFrames: UInt64 = 0
+    /// When iOS last got sound, and since when nothing is playing.
+    private var lastSound = Date()
+    private var stoppedSince: Date?
+    private var echoDropped = false
     private var lastProgress = Date()
     private var loadingSince: Date?
     private var lastRescue = Date.distantPast
@@ -768,9 +772,13 @@ final class AppModel: ObservableObject {
             // signing in after opening: sign in, then play.
             pendingPlay = (link, ms)
             status = "Reconnecting…"
+            // Not the song before, still waiting to be heard, under the new one's name.
+            audio.hold()
             reconnect()
             return
         }
+        audio.letThrough()
+        audio.dropEcho(over: 0.12)
         heardBaseMs = ms
         endWait?.cancel()
         do {
@@ -843,7 +851,8 @@ final class AppModel: ObservableObject {
         if needsLoad {
             // Reopened: load the song where it was left.
             // This phone's own song, also while another device's is shown.
-            startEngine(link: currentUri, from: localShown?.positionMs ?? positionMs)
+            let at = localShown?.positionMs ?? positionMs
+            startEngine(link: currentUri, from: SoundRest.start(atMs: at, durationMs: localShown?.durationMs ?? durationMs))
             return
         }
         try? audio.start()
@@ -855,6 +864,7 @@ final class AppModel: ObservableObject {
         let clamped = max(0, min(ms, durationMs > 0 ? durationMs : ms))
         positionMs = clamped
         heardBaseMs = clamped
+        audio.dropEcho(over: 0.12)
         engine?.seek(positionMs: UInt32(clamped))
         engine?.connectSeek(uri: currentUri, positionMs: UInt32(clamped))
         updateLockScreen()
@@ -1176,7 +1186,8 @@ final class AppModel: ObservableObject {
             retryTask = nil
             if let pending = pendingPlay, !userPaused {
                 pendingPlay = nil
-                startEngine(link: pending.link, from: pending.ms)
+                // What was already here played on meanwhile: from there.
+                startEngine(link: pending.link, from: playing && !loading && pending.link == currentUri ? heardNow() : pending.ms)
             }
             if let saved = engine?.savedSignIn() { Keychain.save(saved) }
             Self.connectNameCache = Self.connectName
@@ -1211,6 +1222,7 @@ final class AppModel: ObservableObject {
                 engine?.pause()
                 return
             }
+            if !audio.isRunning { try? audio.start() }
             positionMs = heardNow()
             playing = true
             loading = false
@@ -1262,14 +1274,17 @@ final class AppModel: ObservableObject {
             status = "That song isn't available"
             loading = false
             say(status, icon: "exclamationmark.circle")
-            if canNext { next() } else { playing = false }
+            if canNext { next() } else { playing = false; needsLoad = true }
         case .disconnected:
+            if playing { log(gap: "Spotify's connection dropped: signing in again", at: Date()) }
             // Resume this song where it was once the connection is back.
             if playing || loading, !currentUri.isEmpty { pendingPlay = (currentUri, heardNow()) }
             status = "Reconnecting…"
             reconnect()
         case .stopped:
+            positionMs = heardNow()
             playing = false
+            needsLoad = true
         case .waveform(let uri):
             guard uri == self.uri, let bars = engine?.waveform(uri: uri) else { return }
             withAnimation(.easeOut(duration: 0.6)) { waveform = Array(bars) }
@@ -1318,13 +1333,16 @@ final class AppModel: ObservableObject {
             if self.sleepAtEnd {
                 self.sleepAtEnd = false
                 self.playing = false
+                self.needsLoad = true
+                self.positionMs = self.durationMs
+                self.updateLockScreen()
                 self.say("Sleep timer: stopped")
             } else if self.repeatMode == 2, !self.queue.isEmpty {
                 self.playCurrent()
             } else if self.canNext {
                 self.next()
             } else {
-                self.playing = false; self.status = "Song ended"; self.positionMs = self.durationMs; self.updateLockScreen()
+                self.playing = false; self.needsLoad = true; self.status = "Song ended"; self.positionMs = self.durationMs; self.updateLockScreen()
             }
         }
     }
@@ -1355,7 +1373,8 @@ final class AppModel: ObservableObject {
                 let now = self.heardNow()
                 ticks += 1
                 if ticks % 40 == 0 { self.savePosition() }
-                self.positionMs = now
+                // Another song is waiting for the connection: not its time.
+                if self.pendingPlay == nil || !self.loading { self.positionMs = now }
             }
         }
     }
@@ -2111,7 +2130,10 @@ extension AppModel {
         if frames != lastFrames {
             lastFrames = frames
             lastProgress = now
+            lastSound = now
+            audio.keepSound()
         }
+        restSound(now)
         if reconnecting, now.timeIntervalSince(reconnectingSince) > 45 {
             // The engine gives up after 30 s; its answer never came.
             reconnecting = false
@@ -2150,6 +2172,28 @@ extension AppModel {
             return
         }
         rescue()
+    }
+
+    /// The sound output follows the music: no echo left ringing by itself,
+    /// and off when nothing plays. While it's on, iOS shows the song as
+    /// playing on the lock screen, whatever the app says.
+    private func restSound(_ now: Date) {
+        let quiet = now.timeIntervalSince(lastSound)
+        if playing, !loading, pendingPlay != nil, quiet > 0.5 {
+            // Signing in again took longer than the sound already here.
+            pendingPlay = (currentUri, heardNow())
+            loading = true
+            loadingSince = now
+            updateLockScreen()
+        }
+        let wanted = playing || loading || pendingPlay != nil
+        if wanted { stoppedSince = nil } else if stoppedSince == nil { stoppedSince = now }
+        switch SoundRest.step(running: audio.isRunning, echoDropped: echoDropped, quietFor: quiet,
+                              stoppedFor: stoppedSince.map { now.timeIntervalSince($0) }) {
+        case .leave: if quiet < 0.25 { echoDropped = false }
+        case .dropEcho: echoDropped = true; audio.dropEcho(over: 0.4, unlessSound: true)
+        case .turnOff: audio.pause(); updateLockScreen()
+        }
     }
 
     /// Counts gaps the engine heard and names the likely cause, for Settings.
@@ -2315,6 +2359,22 @@ struct SystemClock: Equatable {
     func isOff(uri: String, ms: Double, rate: Double, now: Date) -> Bool {
         uri != self.uri || abs(rate - self.rate) > 0.001 || abs(shown(now) - ms) > 1000
     }
+}
+
+/// When the sound output has nothing left to do.
+enum SoundRest {
+    enum Step: Equatable { case leave, dropEcho, turnOff }
+
+    /// `quietFor`: since iOS last got sound. `stoppedFor`: since nothing was
+    /// playing or on its way (nil while something is).
+    static func step(running: Bool, echoDropped: Bool, quietFor: TimeInterval, stoppedFor: TimeInterval?) -> Step {
+        guard running else { return .leave }
+        if let stoppedFor, stoppedFor > 1.2 { return .turnOff }
+        return quietFor > 0.25 && !echoDropped ? .dropEcho : .leave
+    }
+
+    /// Play on a song that ended starts it over.
+    static func start(atMs: Double, durationMs: Double) -> Double { durationMs > 0 && atMs > durationMs - 1000 ? 0 : atMs }
 }
 
 /// Lets each song's end move to the next song once. Reset when a song plays.

@@ -62,6 +62,29 @@ final class StallWatchTests: XCTestCase {
     }
 }
 
+/// The owner: a freeze left the reverb ringing by itself at night, the app
+/// showing Play and the lock screen Pause.
+final class SoundRestTests: XCTestCase {
+    func testAStallDropsTheEchoOnceAndKeepsTheOutput() {
+        XCTAssertEqual(SoundRest.step(running: true, echoDropped: false, quietFor: 0.1, stoppedFor: nil), .leave)
+        XCTAssertEqual(SoundRest.step(running: true, echoDropped: false, quietFor: 0.4, stoppedFor: nil), .dropEcho)
+        XCTAssertEqual(SoundRest.step(running: true, echoDropped: true, quietFor: 30, stoppedFor: nil), .leave,
+                       "turned off while signing in again, iOS would suspend the app")
+    }
+
+    func testNothingPlayingTurnsTheOutputOff() {
+        XCTAssertEqual(SoundRest.step(running: true, echoDropped: true, quietFor: 5, stoppedFor: 2), .turnOff, "the lock screen would go on showing Pause")
+        XCTAssertEqual(SoundRest.step(running: true, echoDropped: false, quietFor: 0, stoppedFor: 2), .turnOff, "sound still waiting played on under a Play button")
+        XCTAssertEqual(SoundRest.step(running: false, echoDropped: false, quietFor: 99, stoppedFor: 99), .leave)
+    }
+
+    func testPlayOnAnEndedSongStartsItOver() {
+        XCTAssertEqual(SoundRest.start(atMs: 200_000, durationMs: 200_000), 0)
+        XCTAssertEqual(SoundRest.start(atMs: 70_000, durationMs: 200_000), 70_000)
+        XCTAssertEqual(SoundRest.start(atMs: 70_000, durationMs: 0), 70_000)
+    }
+}
+
 /// Calls, Siri and alarms: paused while they last, back on only when iOS says so.
 final class InterruptionRuleTests: XCTestCase {
     func testNeverResumesDuringACall() {

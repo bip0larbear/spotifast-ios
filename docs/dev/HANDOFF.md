@@ -1017,6 +1017,12 @@ Live Activity (the owner's rule, 22 Dec: it would push a gym timer out of the
 Island). `keepSystemPlayerRight` checks once a second that Apple shows the song,
 speed and spot really heard. A like button there replaces Previous: left out.
 
+Freeze of 22 Dec, 10:13 PM (Play in the app, Pause on the lock screen, the
+reverb ringing out): signing in again after a dropped connection, the old player
+said "stopped" and the app believed it. Its events are dropped now. iOS shows
+"playing" for as long as the sound output runs, so `SoundRest` turns it off when
+nothing plays, and drops the echo in a stall, a seek or a song change.
+
 Open: the editor's Home, Library and Album previews lack the page's top bar
 (gear, search), so `testThePreviewIsTheRealScreen` fails at 14 to 16 against a
 limit of 14. Forcing the bar on (`showBars`) and hosting the screen without a
