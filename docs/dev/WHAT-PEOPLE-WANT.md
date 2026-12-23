@@ -23,7 +23,7 @@ app: **built** means the code and its tests are written; the release notes say w
 | 9 | Music goes on when the queue ends (similar songs) | all the big ones | many | medium | needs a source of similar songs; Spotify closed that to apps like this |
 | 10 | Share a line of the lyrics as a picture | Spotify, Apple Music | many | medium | built |
 | 11 | Listening stats: top songs, artists, albums | Spotify (yearly), spotifast-mobile, Last.fm apps | many | medium | needs a yes, see below |
-| 12 | Home and Lock Screen widgets | all the big ones | many | medium | needs a yes, see below |
+| 12 | Home and Lock Screen widgets; the line being sung on the Lock Screen | all the big ones | many | medium | built, in a second app file; the lyrics are off until switched on |
 | 13 | Rename and delete your playlists; put songs in another order | all | many | medium | renaming and deleting built; reordering next |
 | 14 | Save the queue as a playlist | spotifast-mobile | some | small | built |
 | 15 | Sleep timer that fades out | spotifast-mobile | some | small | built |
@@ -65,6 +65,7 @@ app: **built** means the code and its tests are written; the release notes say w
   you would sign in to the library again once. Counting only on the phone needs no permission but starts from zero.
 - **Widgets** (1.12). A widget is a second small app inside the app. With a free Apple ID it uses one more of
   the ten weekly app IDs, and some sideloading tools remove it. The app could be harder to install for some people.
+  So there are two files: the plain one, for everybody, and `Spotifast-widgets.ipa`.
 - **Last.fm** (1.21). Sends the names of the songs you play to another company, for those who turn it on.
 - **A theme gallery** (2.11). A public folder of themes other people send in, which somebody has to look through.
 - **App icons** (2.13). New artwork that shows on the Home Screen.

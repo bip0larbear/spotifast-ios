@@ -57,6 +57,7 @@ struct SettingsView: View {
                 } footer: {
                     Text(model.playsExplicit ? "Turn off to skip songs Spotify marks as explicit." : "Songs Spotify marks as explicit are greyed out and skipped. Music you bring over from another device plays as it is.")
                 }
+                if LyricsActivity.built { LyricsActivitySection() }
                 SoundQualitySection()
                 CanvasSection()
                 Section {
@@ -87,6 +88,20 @@ struct SettingsView: View {
             .sheet(isPresented: $showPhoneSignIn) { PhoneSignInSheet() }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { dismiss() } } }
+        }
+    }
+}
+
+/// Only in the app file with widgets.
+struct LyricsActivitySection: View {
+    @AppStorage(LyricsActivity.key) private var on = false
+
+    var body: some View {
+        Section {
+            Toggle("Lyrics on the Lock Screen", isOn: Binding(get: { on }, set: { LyricsActivity.shared.set($0) }))
+                .accessibilityIdentifier("lyricsActivity")
+        } footer: {
+            Text("Shows the line being sung on the Lock Screen and in the Dynamic Island, beside Apple’s player. It takes room there from timers of other apps, so it is off until you want it.")
         }
     }
 }

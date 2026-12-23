@@ -1,0 +1,49 @@
+import XCTest
+@testable import Spotifast
+
+/// The widgets' links into the app, and what the lyrics activity sends.
+final class WidgetTests: XCTestCase {
+    func testAWidgetCanOnlyOpenItsOwnPlaces() {
+        for link in WidgetLink.allCases { XCTAssertEqual(WidgetLink(link.url), link) }
+        for bad in ["spotifast://auth?code=x", "spotifast://widget/", "spotifast://widget/other", "spotifast://widget/liked/more",
+                    "https://widget/liked", "spotifast://liked"] {
+            XCTAssertNil(WidgetLink(URL(string: bad)!), bad)
+        }
+    }
+
+    private let lines = ["one", "two", "three"].enumerated().map { LyricLine(id: $0.offset, ms: Double($0.offset) * 1000, text: $0.element) }
+
+    func testTheLineBeingSungAndTheNext() {
+        func state(_ at: Int?, _ lines: [LyricLine]) -> [String] {
+            let s = LyricsActivity.state(title: "T", artist: "A", lines: lines, at: at, playing: true)
+            return [s.line, s.next]
+        }
+        XCTAssertEqual(state(nil, lines), ["", "one"], "before the first line")
+        XCTAssertEqual(state(0, lines), ["one", "two"])
+        XCTAssertEqual(state(2, lines), ["three", ""])
+        XCTAssertEqual(state(nil, []), ["", ""], "no lyrics")
+        let long = LyricsActivity.state(title: String(repeating: "x", count: 9000), artist: "", lines: [], at: nil, playing: true)
+        XCTAssertLessThan(try! JSONEncoder().encode(long).count, 4096)
+    }
+
+    func testOnlyChangesAreSentAndNotTooOften() {
+        let now = Date()
+        let a = LyricsActivity.state(title: "T", artist: "A", lines: lines, at: 0, playing: true)
+        let b = LyricsActivity.state(title: "T", artist: "A", lines: lines, at: 1, playing: true)
+        var paused = a; paused.playing = false
+        func sends(_ s: LyricsAttributes.ContentState, _ shown: LyricsAttributes.ContentState?, _ ago: TimeInterval) -> Bool {
+            LyricsActivity.sends(s, after: shown, sentAt: now.addingTimeInterval(-ago), now: now)
+        }
+        XCTAssertTrue(sends(a, nil, 1000))
+        XCTAssertFalse(sends(a, a, 10), "nothing changed")
+        XCTAssertTrue(sends(b, a, 2))
+        XCTAssertFalse(sends(b, a, 0.3), "too soon")
+        XCTAssertTrue(sends(a, a, 70), "a long gap in the words: still alive")
+        XCTAssertFalse(sends(paused, paused, 70))
+    }
+
+    /// The Island stays free until someone asks for this.
+    func testItIsOffUntilSwitchedOn() {
+        XCTAssertNil(UserDefaults.standard.object(forKey: LyricsActivity.key))
+    }
+}

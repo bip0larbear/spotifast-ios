@@ -1,5 +1,9 @@
 # Downloads the newest green build of Spotifast iPhone and opens Sideloadly.
+# With -Widgets: the file with Home Screen widgets and lyrics on the Lock Screen,
+# which takes one more App ID of a free Apple ID.
+param([switch]$Widgets)
 $ErrorActionPreference = 'Stop'
+$artifact = if ($Widgets) { 'Spotifast-with-widgets-ipa' } else { 'Spotifast-ipa' }
 $repo = 'bip0larbear/spotifast-ios'
 $root = Split-Path -Parent $PSScriptRoot
 $out = Join-Path $root 'latest'
@@ -10,17 +14,17 @@ $run = gh run list --repo $repo --workflow build.yml --status success --limit 1 
 if (-not $run) { Write-Host 'No green build found.'; Read-Host 'Press Enter'; exit 1 }
 $id = $run[0].databaseId
 $stamp = Join-Path $out 'run.txt'
-if ((Test-Path $stamp) -and (Get-Content $stamp) -eq "$id" -and (Test-Path (Join-Path $out 'Spotifast.ipa'))) {
+if ((Test-Path $stamp) -and (Get-Content $stamp) -eq "$id $artifact" -and (Test-Path (Join-Path $out 'Spotifast.ipa'))) {
     Write-Host "Already have the newest build: $($run[0].displayTitle)"
 } else {
     $tmp = Join-Path $out 'download'
     if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
-    gh run download $id --repo $repo --name Spotifast-ipa --dir $tmp
+    gh run download $id --repo $repo --name $artifact --dir $tmp
     $ipa = Get-ChildItem $tmp -Filter *.ipa -Recurse | Select-Object -First 1
     if (-not $ipa) { Write-Host 'The build had no .ipa.'; Read-Host 'Press Enter'; exit 1 }
     Copy-Item $ipa.FullName (Join-Path $out 'Spotifast.ipa') -Force
     Remove-Item -Recurse -Force $tmp
-    Set-Content $stamp "$id"
+    Set-Content $stamp "$id $artifact"
     Write-Host "Downloaded: $($run[0].displayTitle)"
 }
 

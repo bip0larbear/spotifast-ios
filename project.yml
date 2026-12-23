@@ -12,8 +12,11 @@ targets:
   Spotifast:
     type: application
     platform: iOS
-    sources: [Sources]
+    sources: [Sources, Shared]
     dependencies:
+      # Home Screen widgets and the lyrics Live Activity. The plain app file
+      # leaves them out (see build.yml): they need a second App ID.
+      - target: SpotifastWidgets
       # Built by the workflow from core/ (Spotifast's engine).
       - framework: SpotifastCore.xcframework
         embed: false
@@ -44,6 +47,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIBackgroundModes: [audio]
+        NSSupportsLiveActivities: true
         # The set-up link comes from Spotifast on the PC over Tailscale (http).
         NSAppTransportSecurity:
           NSExceptionDomains:
@@ -52,6 +56,22 @@ targets:
               NSExceptionAllowsInsecureHTTPLoads: true
     scheme:
       testTargets: [SpotifastTests, SpotifastUITests]
+  SpotifastWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.spotifast.remote.widgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Spotifast
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   # Plain logic tests (no screens), e.g. that a pause is never restarted on its own.
   SpotifastTests:
     type: bundle.unit-test

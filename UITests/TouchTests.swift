@@ -521,6 +521,28 @@ final class TouchTests: XCTestCase {
         shot.name = "lyrics-share"; shot.lifetime = .keepAlways; add(shot)
     }
 
+    /// Taps on a widget lead to the right place.
+    func testWidgetLinksOpenTheirPlace() {
+        for (link, tab) in [("search", "tab-Search"), ("library", "tab-Library")] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoLink", link]
+            app.launch()
+            let button = app.buttons[tab]
+            XCTAssertTrue(button.waitForExistence(timeout: 10))
+            let there = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: button)
+            wait(for: [there], timeout: 5)
+        }
+    }
+
+    /// Lyrics on the Lock Screen is there to switch on, and off by itself.
+    func testLyricsOnTheLockScreenAreOffByDefault() {
+        app.buttons["settingsButton"].tap()
+        let toggle = app.switches["lyricsActivity"]
+        for _ in 0..<5 where !toggle.isHittable { app.swipeUp() }
+        XCTAssertTrue(toggle.isHittable, "no switch for it")
+        XCTAssertEqual(toggle.value as? String, "0")
+    }
+
     /// The queue becomes a playlist of yours, named as you like.
     func testTheQueueSavesAsAPlaylist() {
         app.tapMini()

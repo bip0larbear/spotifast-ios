@@ -1463,6 +1463,7 @@ final class AppModel: ObservableObject {
                 self?.keepSystemPlayerRight()
                 if let self { LastRun.mark(playing: self.playing, canvas: CanvasStore.shared.file(for: self.uri) != nil) }
                 if let self, self.mirroring, let e = self.elsewhere { self.positionMs = e.nowMs }
+                if let self { LyricsActivity.shared.tick(self) }
                 guard let self, self.playing else { continue }
                 self.audio.sleepLevel = SleepFade.level(until: self.sleepAt)
                 if let at = self.sleepAt, Date() >= at {

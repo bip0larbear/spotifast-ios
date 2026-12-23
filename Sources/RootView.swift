@@ -85,8 +85,27 @@ struct RootView: View {
                 Button(artist.name) { model.artistChoice = nil; model.openItem = artist.item }
             }
         }
-        .onAppear { Waits.shared.appShown() }
+        .onAppear {
+            Waits.shared.appShown()
+            if Demo.on, let name = UserDefaults.standard.string(forKey: "demoLink"), let link = WidgetLink(rawValue: name) { follow(link) }
+        }
+        .onOpenURL { if !testing, let link = WidgetLink($0) { follow(link) } }
         .task(id: auth.connected) { await library.load(api: api) }
+    }
+}
+
+extension RootView {
+    /// A widget was tapped.
+    private func follow(_ link: WidgetLink) {
+        showNow = false
+        showSettings = false
+        switch link {
+        case .resume:
+            if !model.hasTrack { tab = .home } else if !model.playing, !model.loading { model.togglePause() }
+        case .liked: Task { await ItemPlayer.play(.liked, shuffled: model.shuffle, api: api, model: model) }
+        case .search: tab = .search
+        case .library: tab = .library
+        }
     }
 }
 
@@ -158,6 +177,7 @@ struct TabBar: View {
                 }
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
                 .accessibilityIdentifier("tab-\(item.rawValue)")
+                .accessibilityAddTraits(tab == item ? .isSelected : [])
             }
         }
         .padding(.top, 8).padding(.bottom, 4)

@@ -42,7 +42,9 @@ instead of the Spotify app.
 
 1. Open **Actions → Build** on this repo, pick the newest green run and
    download **Spotifast-ipa** (you need to be signed in to GitHub). Unzip it to
-   get `Spotifast.ipa`.
+   get `Spotifast.ipa`. (Want Home Screen widgets? Take
+   **Spotifast-with-widgets-ipa** instead. It is the same app, but uses two of
+   the ten App IDs a free Apple ID gets each week.)
 2. Plug in the iPhone, open **Sideloadly**, drag `Spotifast.ipa` in, enter
    your Apple ID and press **Start**.
 3. First time only, on the iPhone: **Settings → General → VPN & Device

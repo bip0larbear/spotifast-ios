@@ -4,7 +4,7 @@ name: Build
 on:
   push:
     branches: [main]
-    paths: [core/**, Sources/**, project.yml, .github/workflows/**]
+    paths: [core/**, Sources/**, Shared/**, Widgets/**, project.yml, .github/workflows/**]
   workflow_dispatch:
 
 jobs:
@@ -72,15 +72,27 @@ jobs:
             -archivePath build/Spotifast.xcarchive \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
 
-      - name: Package Spotifast.ipa
+      # Two files. The plain one is for everybody: with a free Apple ID each
+      # extension takes one more of the ten App IDs a week.
+      - name: Package Spotifast.ipa, and the one with widgets
         run: |
+          set -e
           mkdir Payload
           cp -R build/Spotifast.xcarchive/Products/Applications/Spotifast.app Payload/
+          test -d Payload/Spotifast.app/PlugIns/SpotifastWidgets.appex
+          zip -qry Spotifast-widgets.ipa Payload
+          rm -rf Payload/Spotifast.app/PlugIns
           zip -qry Spotifast.ipa Payload
-          ls -la Spotifast.ipa
+          ls -la *.ipa
 
       - uses: actions/upload-artifact@v4
         with:
           name: Spotifast-ipa
           path: Spotifast.ipa
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Spotifast-with-widgets-ipa
+          path: Spotifast-widgets.ipa
           retention-days: 30
