@@ -808,6 +808,9 @@ final class TouchTests: XCTestCase {
 /// (no white strip around the Dynamic Island). Compares the colour in the
 /// status bar with the colour just below it, beside the close button.
 final class ThemeEdgeTests: XCTestCase {
+    /// Ten themes one after another: over the usual 4 minutes on a slow Mac.
+    override func setUp() { executionTimeAllowance = 540 }
+
     private let themes = ["midnight", "spotifast", "ember-night", "ember-day",
                           "studio-night", "studio-day", "photocopy", "redblack", "glass", "disc"]
 
