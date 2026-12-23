@@ -34,6 +34,22 @@ struct NowPlayingView: View {
     @GestureState private var pullTouch = false
     @ObservedObject private var control = ControlDrag.state
     @Environment(\.previewing) private var previewing
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @ObservedObject private var canvas = CanvasStore.shared
+    @AppStorage(CanvasStore.onKey) private var canvasOn = true
+    /// The video or the cover, for songs that have both; remembered.
+    @AppStorage("canvasShown") private var canvasShown = true
+    /// Tapping the video hides the controls; tapping again brings them back.
+    @State private var bare = false
+
+    /// This song's Canvas, when there is one to show.
+    private var canvasFile: URL? { canvasOn && !reduceMotion ? canvas.file(for: model.uri) : nil }
+    private var video: URL? { canvasShown ? canvasFile : nil }
+    private var videoRate: Float {
+        guard model.audible, !model.loading, scenePhase == .active, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return 0 }
+        return model.mirroring ? 1 : Float(model.speed)
+    }
     @ObservedObject private var likes = LikedCache.shared
     private var liked: Bool? { auth.connected ? model.nowLiked : nil }
     @EnvironmentObject private var api: SpotifyAPI
@@ -59,9 +75,9 @@ struct NowPlayingView: View {
             let layout = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 8)) : AnyLayout(VStackLayout(spacing: 0))
             if wide {
                 VStack(spacing: 0) {
-                    topBar
+                    topBar.modifier(Faded(on: bare))
                     layout {
-                        coverArea.frame(maxHeight: geo.size.height - 120)
+                        coverArea(wide: true).frame(maxHeight: geo.size.height - 120)
                         VStack(spacing: 0) {
                             lowerStack(wide: true)
                             Spacer(minLength: 8)
@@ -78,10 +94,10 @@ struct NowPlayingView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 0) {
                         VStack(spacing: 0) {
-                            topBar
+                            topBar.modifier(Faded(on: bare))
                             // Upload-page themes put the title at the top, over the art.
                             if theme.titleSpot == .top { titleRow }
-                            coverArea
+                            coverArea(wide: false)
                                 // Sized first, from what the title and controls leave.
                                 .layoutPriority(1)
                             lowerStack(wide: false)
@@ -102,6 +118,17 @@ struct NowPlayingView: View {
             }
         }
         .foregroundStyle(.white)
+        .background {
+            ZStack {
+                Color.clear
+                videoBackdrop
+            }
+            .animation(.easeInOut(duration: 0.4), value: canvasFile)
+            .task(id: "\(model.uri) \(canvasOn) \(model.signedInAs != nil)") {
+                if canvasOn, !reduceMotion { await canvas.load(model: model) }
+            }
+            .onChange(of: model.uri) { bare = false }
+        }
         .background {
             if theme.artBlur && theme.layout != .fullArt {
                 BlurredArtBackground(url: model.coverUrl, floor: floor).ignoresSafeArea()
@@ -192,6 +219,44 @@ struct NowPlayingView: View {
         .fullScreenCover(isPresented: $showLyrics) { LyricsView().cleanTaps() }
     }
 
+    /// The Canvas over the theme's own background, in the same frame as its art.
+    @ViewBuilder private var videoBackdrop: some View {
+        if let video {
+            let card = theme.layout == .fullArt && theme.chrome == .uploadPage
+            let backdrop = CanvasBackdrop(file: video, rate: videoRate, clock: model.clock, drifts: theme.artDrift, durationMs: model.durationMs)
+                .transition(.opacity)
+            if card {
+                backdrop.clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .neighborCover(drag: drag, gap: 12, radius: 18, fill: true)
+                    .padding(6).offset(x: drag)
+            } else if theme.layout == .disc {
+                // The disc itself goes along with the swipe.
+                backdrop.ignoresSafeArea()
+            } else {
+                backdrop.neighborCover(drag: drag, gap: 0, radius: 0, fill: true).offset(x: drag).ignoresSafeArea()
+            }
+        }
+    }
+
+    /// Switches between a song's Canvas and its cover.
+    @ViewBuilder private var canvasSwitch: some View {
+        if canvasFile != nil {
+            Button {
+                Haptics.tick()
+                withAnimation(.easeInOut(duration: 0.3)) { canvasShown.toggle(); bare = false }
+            } label: {
+                if canvasShown, theme.layout != .disc {
+                    Cover(url: model.coverUrl, radius: 4).frame(width: 46, height: 46)
+                } else {
+                    Image(systemName: canvasShown ? "play.rectangle.fill" : "play.rectangle").font(.title3).hitTarget()
+                }
+            }
+            .buttonStyle(CleanTapStyle(pressedOpacity: 0.7))
+            .accessibilityLabel(canvasShown ? "Show the album cover" : "Show the Canvas video")
+            .accessibilityIdentifier("canvasSwitch")
+        }
+    }
+
     @ViewBuilder private var topBar: some View {
         if theme.chrome == .uploadPage {
             // Just a round close button at the top right; the title sits
@@ -240,6 +305,7 @@ struct NowPlayingView: View {
 
     private var titleRow: some View {
         HStack(alignment: .center) {
+            if video != nil, theme.layout != .disc { canvasSwitch.padding(.trailing, 4) }
             VStack(alignment: .leading, spacing: theme.titleTags ? 4 : 2) {
                 Marquee(text: model.title, font: .title2.weight(.bold), ticker: theme.titleTicker, hug: theme.titleTags)
                     .tagged(theme.titleTags)
@@ -254,6 +320,7 @@ struct NowPlayingView: View {
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
             }
             Spacer(minLength: 8)
+            if video == nil || theme.layout == .disc { canvasSwitch }
             if theme.chrome == .standard { likeButton }
         }
         .editorPart(.title, "canvas-title")
@@ -406,7 +473,39 @@ struct NowPlayingView: View {
 
     /// The cover, in the theme's layout. Full-art draws its cover behind
     /// everything instead, and leaves this space for swiping.
-    @ViewBuilder private var coverArea: some View {
+    @ViewBuilder private func coverArea(wide: Bool) -> some View {
+        if let video, theme.layout != .disc { videoArea(video, wide: wide) } else { coverPicture }
+    }
+
+    /// Where the cover was, over the Canvas: a tap hides the controls to
+    /// watch it, a swipe still skips.
+    private func videoArea(_ file: URL, wide: Bool) -> some View {
+        Group {
+            if wide {
+                LoopingVideo(file: file, rate: videoRate)
+                    .aspectRatio(9 / 16, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: theme.coverRadius, style: .continuous))
+                    .offset(x: drag)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .editorPart(.cover, "canvas-cover")
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard !TouchWatch.shared.moved, !UIAccessibility.isVoiceOverRunning else { return }
+            withAnimation(.easeInOut(duration: 0.25)) { bare.toggle() }
+        }
+        .gesture(swipe)
+        .accessibilityElement()
+        .accessibilityLabel("Canvas video")
+        .accessibilityHint("Hides or shows the controls")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("canvasArea")
+    }
+
+    @ViewBuilder private var coverPicture: some View {
         switch theme.layout {
         case .classic:
             Cover(url: model.coverUrl, radius: theme.coverRadius)
@@ -558,8 +657,8 @@ struct NowPlayingView: View {
             ScrubBar(clock: model.clock)
                 .editorPart(.seek, "canvas-seek")
                 .padding(.horizontal, 24).padding(.top, 16)
-            controls.editorPart(.buttons, "canvas-buttons")
-            footer.editorPart(.buttons, "canvas-footer")
+            controls.editorPart(.buttons, "canvas-buttons").modifier(Faded(on: bare))
+            footer.editorPart(.buttons, "canvas-footer").modifier(Faded(on: bare))
             // Using the phone as a remote: the device's volume, and a way
             // to bring the song back here.
             if model.mirroring { RemoteStrip().padding(.horizontal, 24).padding(.top, 6) }
@@ -788,6 +887,14 @@ struct DriftingArt: View {
     }
 }
 
+
+/// Controls out of the way while a Canvas is watched.
+private struct Faded: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        content.opacity(on ? 0 : 1).allowsHitTesting(!on).accessibilityHidden(on)
+    }
+}
 
 /// While Now Playing is pulled down, the app shows behind it.
 private struct ClearBehind: ViewModifier {

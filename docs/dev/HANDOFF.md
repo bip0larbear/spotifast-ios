@@ -492,7 +492,17 @@ songs without synced lyrics). Still to do: a theme editor choice for where
 the waveform sits (under the cover / at the bottom), and these options in
 ThemeSpec so shared themes keep them.
 
-## Canvas (looping song videos), asked 22 Dec: likely doable, not built
+## Canvas (looping song videos): built 22 Dec, not yet seen on a phone
+
+`CanvasStore` asks for the link over the playback connection (no Web API
+budget), only while Now Playing is open and after 1.2 s on a song; videos
+and "has none" answers are kept in Caches/canvas (200 MB, a week for "none").
+`CanvasBackdrop` fills Now Playing on every theme (Ember: inside its card;
+Disc: behind the disc; wide screens: where the cover is). The small cover by
+the title switches to the cover and back; tapping the video hides the
+controls. It follows the song's speed and pauses; off with Reduce Motion,
+still in Low Power Mode, never downloaded in Low Data Mode. Settings:
+Canvas on/off, only on Wi-Fi. The notes below are the plan it came from.
 
 Not in the public Web API, but the playback core already speaks the same
 channel the official apps use: librespot's `get_extended_metadata` with

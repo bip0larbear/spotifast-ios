@@ -851,6 +851,38 @@ final class ThemeEdgeTests: XCTestCase {
         }
     }
 
+    /// A song with a Canvas shows it on every theme; the switch by the title
+    /// goes to the cover and back, and a tap on the video hides the controls.
+    func testCanvasShowsOnEveryTheme() {
+        continueAfterFailure = true
+        for theme in themes {
+            let app = XCUIApplication()
+            app.launchArguments = ["-demo", "-demoCanvas", "-canvasShown", "YES", "-theme", theme]
+            app.launch()
+            let mini = app.text("Queue song 1 with a fairly long title").firstMatch
+            guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
+            mini.tap()
+            let toggle = app.buttons["canvasSwitch"]
+            guard toggle.waitForExistence(timeout: 10) else { XCTFail("\(theme): no Canvas"); continue }
+            sleep(1)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "canvas-\(theme)"; shot.lifetime = .keepAlways
+            add(shot)
+            XCTAssertTrue(toggle.isHittable, "\(theme): the switch can't be tapped")
+            let area = app.descendants(matching: .any)["canvasArea"].firstMatch
+            if theme == "disc" {
+                XCTAssertFalse(area.exists, "the disc keeps its place over the video")
+            } else {
+                XCTAssertTrue(area.exists, "\(theme): the video isn't shown")
+                area.tapHere(in: app); sleep(1)
+                XCTAssertFalse(app.buttons["queueButton"].isHittable, "\(theme): the controls stayed")
+                area.tapHere(in: app); sleep(1)
+                XCTAssertTrue(app.buttons["queueButton"].isHittable, "\(theme): the controls didn't come back")
+            }
+            app.terminate()
+        }
+    }
+
     /// On every theme the like/saved button on Now Playing and in the mini
     /// player opens "Save in", with Liked Songs ticked.
     func testSaveButtonOpensSaveInOnEveryTheme() {

@@ -82,6 +82,7 @@ enum Storage {
     /// song lists of pages not opened for two months go too.
     static func tidy() {
         removeOld(in: caches.appendingPathComponent("lyrics"), days: 30)
+        CanvasStore.trim()
         TrackStore.shared.tidy()
     }
 
@@ -89,6 +90,7 @@ enum Storage {
         engine?.clearCache()
         CoverCache.urlCache.removeAllCachedResponses()
         removeOld(in: caches.appendingPathComponent("lyrics"), days: -1)
+        removeOld(in: CanvasStore.folder, days: -1)
     }
 }
 
@@ -130,7 +132,7 @@ struct StorageSection: View {
         } header: {
             Text("Storage")
         } footer: {
-            Text("Songs you've played, covers and lyrics stay on this \(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone") so they start at once and use less data. When it's full, the songs you haven't played for longest go first. Clearing keeps your sign-in, themes and settings.")
+            Text("Songs you've played, covers, lyrics and Canvas videos stay on this \(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone") so they start at once and use less data. When it's full, the songs you haven't played for longest go first. Clearing keeps your sign-in, themes and settings.")
         }
     }
 

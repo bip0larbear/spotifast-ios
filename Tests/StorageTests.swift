@@ -45,6 +45,20 @@ final class StorageTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
     }
 
+    func testCanvasVideosStayWithinTheirRoom() throws {
+        let old = try file("a.mp4", daysOld: 5), new = try file("b.mp4", daysOld: 1), mid = try file("c.mp4", daysOld: 2)
+        let stale = try file("d.none", daysOld: 9), fresh = try file("e.none", daysOld: 1)
+        CanvasStore.trim(folder, room: 20_000)
+        let there = { (url: URL) in FileManager.default.fileExists(atPath: url.path) }
+        XCTAssertTrue(there(new)); XCTAssertTrue(there(mid)); XCTAssertFalse(there(old), "the longest unseen goes first")
+        XCTAssertFalse(there(stale), "a song may get a Canvas later"); XCTAssertTrue(there(fresh))
+    }
+
+    func testOnlySongsHaveACanvas() {
+        XCTAssertEqual(CanvasStore.id("spotify:track:4uLU6hMCjMI75M1A2tKUQC"), "4uLU6hMCjMI75M1A2tKUQC")
+        for uri in ["", "spotify:episode:abc", "spotify:track:../x", "spotify:local:a:b:c:1"] { XCTAssertNil(CanvasStore.id(uri), uri) }
+    }
+
     func testOldFilesGoAndRecentOnesStay() throws {
         let old = try file("old", daysOld: 40), recent = try file("recent", daysOld: 3)
         XCTAssertGreaterThanOrEqual(Storage.size(of: folder), 20_000)
