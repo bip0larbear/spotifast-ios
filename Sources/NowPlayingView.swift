@@ -41,6 +41,8 @@ struct NowPlayingView: View {
     @AppStorage("canvasShown") private var canvasShown = true
     /// Tapping the video hides the controls; tapping again brings them back.
     @State private var bare = false
+    /// On a wide screen the video stands beside the controls: they stay.
+    @State private var wideNow = false
 
     /// This song's Canvas, when there is one to show.
     private var canvasFile: URL? { canvasOn ? canvas.file(for: model.uri) : nil }
@@ -70,7 +72,7 @@ struct NowPlayingView: View {
             // Sideways or on a wide screen (iPad, an unfolded phone), the cover
             // sits beside the controls instead of above them. AnyLayout keeps
             // the same views, so turning mid-song doesn't reload anything.
-            let wide = geo.size.width > geo.size.height && geo.size.width >= 600
+            let wide = CanvasBackdrop.isWide(geo.size)
             let layout = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 8)) : AnyLayout(VStackLayout(spacing: 0))
             if wide {
                 VStack(spacing: 0) {
@@ -95,11 +97,11 @@ struct NowPlayingView: View {
                         VStack(spacing: 0) {
                             topBar
                             // Upload-page themes put the title at the top, over the art.
-                            if theme.titleSpot == .top { titleRow }
+                            if theme.titleSpot == .top { titleRow.modifier(Faded(on: $bare)) }
                             coverArea(wide: false)
                                 // Sized first, from what the title and controls leave.
                                 .layoutPriority(1)
-                            lowerStack(wide: false)
+                            lowerStack(wide: false).modifier(Faded(on: $bare))
                             Spacer(minLength: 4)
                         }
                         .frame(height: max(420, geo.size.height - Self.lyricsPeek))
@@ -112,10 +114,13 @@ struct NowPlayingView: View {
                         Color.clear.preference(key: PlayerScrollKey.self, value: g.frame(in: .named("playerScroll")).minY)
                     })
                 }
-                .scrollDisabled(control.on)
+                .scrollDisabled(control.on || bare)
+                .overlay(alignment: .bottom) { if bare { idleRow.transition(.opacity) } }
                 .coordinateSpace(name: "playerScroll")
                 .onPreferenceChange(PlayerScrollKey.self) { scrolledDown = $0 < -2 }
             }
+            Color.clear.allowsHitTesting(false)
+                .onChange(of: wide, initial: true) { wideNow = wide; if wide { bare = false } }
         }
         .foregroundStyle(.white)
         .background {
@@ -127,7 +132,22 @@ struct NowPlayingView: View {
             .task(id: "\(model.uri) \(canvasOn) \(model.signedInAs != nil)") {
                 if canvasOn { await canvas.load(model: model) }
             }
-            .onChange(of: model.uri) { bare = false }
+            // Left alone, only the top bar and one row at the bottom stay, as in
+            // Spotify; the next song keeps it that way when it has a video too.
+            .onChange(of: video) { _, now in if now == nil { bare = false } }
+            .task(id: video) {
+                guard video != nil, !previewing, theme.layout != .disc else { return }
+                let since = Date()
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(0.5))
+                    guard !Task.isCancelled else { return }
+                    let quiet = Date().timeIntervalSince(max(since, TouchWatch.shared.lastTouch)) > 5
+                    if quiet, !bare, !wideNow, model.playing, !scrolledDown, !showSpeed, !showQueue, !showActions, !showLyrics, !showArt,
+                       savingTrack == nil, !UIAccessibility.isVoiceOverRunning {
+                        withAnimation(.easeInOut(duration: 0.5)) { bare = true }
+                    }
+                }
+            }
         }
         .background {
             if theme.artBlur && theme.layout != .fullArt {
@@ -223,7 +243,7 @@ struct NowPlayingView: View {
     @ViewBuilder private var videoBackdrop: some View {
         if let video {
             let card = theme.layout == .fullArt && theme.chrome == .uploadPage
-            let backdrop = CanvasBackdrop(file: video, rate: videoRate, clock: model.clock, drifts: theme.artDrift, durationMs: model.durationMs)
+            let backdrop = CanvasBackdrop(file: video, rate: videoRate, clock: model.clock, drifts: theme.artDrift, durationMs: model.durationMs, idle: bare)
                 .transition(.opacity)
             if card {
                 backdrop.clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -236,6 +256,31 @@ struct NowPlayingView: View {
                 backdrop.neighborCover(drag: drag, gap: 0, radius: 0, fill: true).offset(x: drag).ignoresSafeArea()
             }
         }
+    }
+
+    /// All that stays over a Canvas left alone: the cover, the title, the
+    /// saved mark and a thin line for the position.
+    private var idleRow: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                Cover(url: model.coverUrl, radius: 4).frame(width: 46, height: 46)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.title).font(.headline).lineLimit(1)
+                    Text(model.artist).font(.subheadline).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                likeButton.buttonStyle(CleanTapStyle(pressedOpacity: 1))
+            }
+            MiniProgress(clock: model.clock, ink: .white).padding(.horizontal, -8)
+        }
+        .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 16)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard !TouchWatch.shared.moved else { return }
+            withAnimation(.easeInOut(duration: 0.25)) { bare = false }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("canvasIdle")
     }
 
     /// Switches between a song's Canvas and its cover.
@@ -497,7 +542,7 @@ struct NowPlayingView: View {
         .editorPart(.cover, "canvas-cover")
         .contentShape(Rectangle())
         .onTapGesture {
-            guard !TouchWatch.shared.moved, !UIAccessibility.isVoiceOverRunning else { return }
+            guard !TouchWatch.shared.moved, !UIAccessibility.isVoiceOverRunning, !wideNow else { return }
             withAnimation(.easeInOut(duration: 0.25)) { bare.toggle() }
         }
         .gesture(swipe)
@@ -663,8 +708,8 @@ struct NowPlayingView: View {
             ScrubBar(clock: model.clock)
                 .editorPart(.seek, "canvas-seek")
                 .padding(.horizontal, 24).padding(.top, 16)
-            controls.editorPart(.buttons, "canvas-buttons").modifier(Faded(on: $bare))
-            footer.editorPart(.buttons, "canvas-footer").modifier(Faded(on: $bare))
+            controls.editorPart(.buttons, "canvas-buttons")
+            footer.editorPart(.buttons, "canvas-footer")
             // Using the phone as a remote: the device's volume, and a way
             // to bring the song back here.
             if model.mirroring { RemoteStrip().padding(.horizontal, 24).padding(.top, 6) }

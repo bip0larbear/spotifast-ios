@@ -889,6 +889,10 @@ final class ThemeEdgeTests: XCTestCase {
                 area.tapHere(in: app); sleep(1)
                 XCTAssertFalse(app.buttons["queueButton"].isHittable, "\(theme): the controls stayed")
                 XCTAssertTrue(app.buttons["closeNowPlaying"].isHittable, "\(theme): the top bar went too")
+                XCTAssertTrue(app.descendants(matching: .any)["canvasIdle"].firstMatch.exists, "\(theme): no title row at the bottom")
+                let idle = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                idle.name = "canvas-idle-\(theme)"; idle.lifetime = .keepAlways
+                add(idle)
                 area.tapHere(in: app); sleep(1)
                 XCTAssertTrue(app.buttons["queueButton"].isHittable, "\(theme): the controls didn't come back")
             }

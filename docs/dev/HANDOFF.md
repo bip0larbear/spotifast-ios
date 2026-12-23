@@ -1002,8 +1002,8 @@ song's (`signInStatus`); a sign-in with no answer for 45 s is tried again.
 Canvas looks like Spotify's: no wash, dark only behind the text, no live lyric
 line over it. Compared side by side by the owner (22 Dec, 8:06 PM): the top bar
 stays, only the name in it; near-black from the middle down; a white play
-circle; the song's length at the right; buttons hide only on a tap (fading by
-themselves was wrong). Only the switch in
+circle; the song's length at the right; left alone 5 s, or tapped, only the
+top bar and one row at the very bottom stay (`idleRow`). Only the switch in
 Settings turns it off: not Reduce Motion, not Low Power Mode (the owner's
 choice). Speed: 1.15x for anything faster, 0.85x for anything slower.
 

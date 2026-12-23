@@ -158,6 +158,8 @@ struct CanvasBackdrop: View {
     /// Pan and zoom over the song, on themes whose art drifts.
     let drifts: Bool
     let durationMs: Double
+    /// Left alone: dark only behind the one row at the very bottom.
+    var idle = false
 
     static func isWide(_ size: CGSize) -> Bool { size.width > size.height && size.width >= 600 }
 
@@ -168,8 +170,11 @@ struct CanvasBackdrop: View {
                     .modifier(ArtDrift(progress: drifts ? clock.ms / max(1, durationMs) : nil))
                     .frame(width: geo.size.width, height: geo.size.height)
                     .overlay(LinearGradient(stops: [.init(color: .black.opacity(0.3), location: 0), .init(color: .clear, location: 0.13),
+                                                    .init(color: .clear, location: 0.72), .init(color: .black.opacity(0.75), location: 1)],
+                                            startPoint: .top, endPoint: .bottom).opacity(idle ? 1 : 0))
+                    .overlay(LinearGradient(stops: [.init(color: .black.opacity(0.3), location: 0), .init(color: .clear, location: 0.13),
                                                     .init(color: .clear, location: 0.38), .init(color: .black.opacity(0.6), location: 0.56),
-                                                    .init(color: .black.opacity(0.88), location: 0.72), .init(color: .black.opacity(0.96), location: 1)], startPoint: .top, endPoint: .bottom))
+                                                    .init(color: .black.opacity(0.88), location: 0.72), .init(color: .black.opacity(0.96), location: 1)], startPoint: .top, endPoint: .bottom).opacity(idle ? 0 : 1))
                     .clipped()
             }
         }
@@ -198,7 +203,7 @@ struct CanvasSection: View {
             Toggle("Canvas videos", isOn: $on).accessibilityIdentifier("canvasOn")
             if on { Toggle("Download only on Wi-Fi", isOn: $wifiOnly).accessibilityIdentifier("canvasWifiOnly") }
         } header: { Text("Canvas") } footer: {
-            Text("Some songs have a short looping video behind Now Playing. Tap the small cover by the title for the album cover instead. Tap the video to hide the buttons; tap again to bring them back. Each video is a few MB the first time, then it's kept on this device.")
+            Text("Some songs have a short looping video behind Now Playing. Tap the small cover by the title for the album cover instead. The buttons fade away when you leave the screen alone; tap to bring them back. Each video is a few MB the first time, then it's kept on this device.")
         }
     }
 }
