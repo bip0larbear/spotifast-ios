@@ -318,6 +318,7 @@ final class AppModel: ObservableObject {
             Storage.removeLeftoverDownloads()
             engine = try Engine(dataDir: dir.path, cacheDir: Storage.songs.path,
                                 cacheLimit: Storage.songLimit(old: dir.appendingPathComponent("songs")), listener: events)
+            applyQuality()
             Task.detached(priority: .background) { Storage.tidy() }
         } catch {
             status = "Engine didn't start: \(error)"
@@ -805,6 +806,14 @@ final class AppModel: ObservableObject {
 
     /// Low Data Mode is on for the connection in use.
     private var savesData = false
+    private var signal = SignalNote()
+
+    /// Tells the player which quality to ask for: as picked for the
+    /// connection in use, and what it can carry.
+    func applyQuality() {
+        let picked = SoundQuality.saved(paysForData ? SoundQuality.cellularKey : SoundQuality.wifiKey)
+        engine?.setQuality(kbps: picked.kbps(weak: signal.isWeak(), savesData: savesData))
+    }
 
     /// Enough sound is waiting that other downloads can't hold it up.
     var soundIsAhead: Bool {
@@ -1253,6 +1262,8 @@ final class AppModel: ObservableObject {
                 let took = Date().timeIntervalSince(tapAt)
                 startTimes = Array((startTimes + [took]).suffix(10))
                 Waits.shared.note(startKind, took)
+                signal.started(after: took)
+                applyQuality()
                 startKind = .pick
                 if let steps = engine?.loadSteps(link: uri) {
                     startSteps = Array(([String(format: "%.1f s: ", took) + steps] + startSteps).prefix(5))
@@ -2127,7 +2138,12 @@ extension AppModel {
                 if !up { self?.offlineSince = self?.offlineSince ?? Date() } else { self?.offlineSince = nil }
             }
             let saves = path.isConstrained, pays = path.isExpensive
-            Task { @MainActor in self?.savesData = saves; self?.paysForData = pays }
+            Task { @MainActor in
+                guard let self else { return }
+                if self.savesData != saves || self.paysForData != pays { self.signal.connectionChanged() }
+                self.savesData = saves; self.paysForData = pays
+                self.applyQuality()
+            }
             guard up else { return }
             Task { @MainActor in self?.reconnectIfDown(); TrackLoads.shared.retryFailed() }
         }
@@ -2224,6 +2240,7 @@ extension AppModel {
         gapsSeen = gaps
         let cause = GapCause.name(now: now, outputChanged: audio.lastOutputChange, offlineSince: offlineSince,
                                   reconnecting: reconnecting)
+        if cause == GapCause.tooSlow { signal.ranDry(now: now); applyQuality() }
         log(gap: "\(new == 1 ? "Gap" : "\(new) gaps"): \(cause)", at: now)
     }
 
@@ -2418,10 +2435,11 @@ struct EndGuard {
 
 /// Why the sound ran dry for a moment, in plain words.
 enum GapCause {
+    static let tooSlow = "the song downloaded too slowly"
     static func name(now: Date, outputChanged: Date?, offlineSince: Date?, reconnecting: Bool) -> String {
         if let changed = outputChanged, now.timeIntervalSince(changed) < 5 { return "headphones or audio output changed" }
         if offlineSince != nil || reconnecting { return "lost the connection" }
-        return "the song downloaded too slowly"
+        return tooSlow
     }
 }
 

@@ -5,7 +5,7 @@
 //! pause, resume and seek. Events go back to Swift through [`Listener`].
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use librespot_core::authentication::Credentials;
@@ -92,6 +92,15 @@ pub enum EngineError {
     Failed(String),
 }
 
+/// The nearest size Spotify keeps songs in.
+fn bitrate(kbps: u32) -> Bitrate {
+    match kbps {
+        0..=96 => Bitrate::Bitrate96,
+        97..=160 => Bitrate::Bitrate160,
+        _ => Bitrate::Bitrate320,
+    }
+}
+
 fn failed(e: impl std::fmt::Display) -> EngineError {
     EngineError::Failed(e.to_string())
 }
@@ -110,6 +119,8 @@ pub struct Engine {
     cache_dir: PathBuf,
     /// Room for songs, in bytes; the least recently played go first.
     cache_limit: AtomicU64,
+    /// What to ask Spotify for, in kbps.
+    quality: AtomicU32,
     listener: Arc<dyn Listener>,
     live: Mutex<Option<Live>>,
     /// Counts sign-ins, so a watcher of an old session stays quiet.
@@ -148,6 +159,7 @@ impl Engine {
             data_dir,
             cache_dir,
             cache_limit: AtomicU64::new(cache_limit),
+            quality: AtomicU32::new(320),
             listener,
             live: Mutex::new(None),
             generation: Arc::new(AtomicU64::new(0)),
@@ -168,6 +180,13 @@ impl Engine {
     pub fn set_cache_limit(&self, bytes: u64) {
         self.cache_limit.store(bytes, Ordering::SeqCst);
         self.trim(bytes);
+    }
+
+    /// The quality of the songs loaded from now on: 96, 160 or 320 kbps.
+    pub fn set_quality(&self, kbps: u32) {
+        if self.quality.swap(kbps, Ordering::SeqCst) != kbps {
+            self.with_player(|p| p.set_bitrate(bitrate(kbps)));
+        }
     }
 
     /// Removes every cached song and waveform. The sign-in stays, and the
@@ -610,7 +629,7 @@ impl Engine {
         let listener = Arc::clone(&self.listener);
         let watch = Arc::clone(&self.generation);
         let player_config = PlayerConfig {
-            bitrate: Bitrate::Bitrate320,
+            bitrate: bitrate(self.quality.load(Ordering::SeqCst)),
             gapless: true,
             ..PlayerConfig::default()
         };

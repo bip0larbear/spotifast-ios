@@ -215,6 +215,7 @@ enum PlayerCommand {
     SetSinkEventCallback(Option<SinkEventCallback>),
     EmitVolumeChangedEvent(u16),
     SetAutoNormaliseAsAlbum(bool),
+    SetBitrate(Bitrate),
     EmitSessionDisconnectedEvent {
         connection_id: String,
         user_name: String,
@@ -739,6 +740,12 @@ impl Player {
         self.command(PlayerCommand::EmitVolumeChangedEvent(volume));
     }
 
+    /// The bitrate of the songs loaded from now on; those loaded, preloaded or
+    /// prefetched already keep theirs.
+    pub fn set_bitrate(&self, bitrate: Bitrate) {
+        self.command(PlayerCommand::SetBitrate(bitrate));
+    }
+
     pub fn set_auto_normalise_as_album(&self, setting: bool) {
         self.command(PlayerCommand::SetAutoNormaliseAsAlbum(setting));
     }
@@ -1118,6 +1125,62 @@ struct PlayerTrackLoader {
     local_file_lookup: Arc<LocalFileLookup>,
 }
 
+/// The formats to look for, best match for `bitrate` first. A copy already on
+/// the disk goes before all when it is at least as good: it costs no data.
+fn formats_in_order(
+    bitrate: Bitrate,
+    kept: impl Fn(AudioFileFormat) -> bool,
+) -> Vec<AudioFileFormat> {
+    // (Most) podcasts seem to support only 96 kbps Ogg Vorbis, so fall back to it
+    let formats = match bitrate {
+        Bitrate::Bitrate96 => [
+            AudioFileFormat::OGG_VORBIS_96,
+            AudioFileFormat::MP3_96,
+            AudioFileFormat::OGG_VORBIS_160,
+            AudioFileFormat::MP3_160,
+            AudioFileFormat::MP3_256,
+            AudioFileFormat::OGG_VORBIS_320,
+            AudioFileFormat::MP3_320,
+        ],
+        Bitrate::Bitrate160 => [
+            AudioFileFormat::OGG_VORBIS_160,
+            AudioFileFormat::MP3_160,
+            AudioFileFormat::OGG_VORBIS_96,
+            AudioFileFormat::MP3_96,
+            AudioFileFormat::MP3_256,
+            AudioFileFormat::OGG_VORBIS_320,
+            AudioFileFormat::MP3_320,
+        ],
+        Bitrate::Bitrate320 => [
+            AudioFileFormat::OGG_VORBIS_320,
+            AudioFileFormat::MP3_320,
+            AudioFileFormat::MP3_256,
+            AudioFileFormat::OGG_VORBIS_160,
+            AudioFileFormat::MP3_160,
+            AudioFileFormat::OGG_VORBIS_96,
+            AudioFileFormat::MP3_96,
+        ],
+    };
+    let at_least: &[AudioFileFormat] = match bitrate {
+        Bitrate::Bitrate96 => &[
+            AudioFileFormat::OGG_VORBIS_320,
+            AudioFileFormat::MP3_320,
+            AudioFileFormat::MP3_256,
+            AudioFileFormat::OGG_VORBIS_160,
+            AudioFileFormat::MP3_160,
+        ],
+        Bitrate::Bitrate160 => &[
+            AudioFileFormat::OGG_VORBIS_320,
+            AudioFileFormat::MP3_320,
+            AudioFileFormat::MP3_256,
+        ],
+        Bitrate::Bitrate320 => &[],
+    };
+    let mut order: Vec<_> = at_least.iter().copied().filter(|f| kept(*f)).collect();
+    order.extend(formats);
+    order
+}
+
 impl PlayerTrackLoader {
     fn is_audio_key_unavailable(error: &Error) -> bool {
         matches!(
@@ -1232,36 +1295,14 @@ impl PlayerTrackLoader {
             audio_item.name, audio_item.uri
         );
 
-        // (Most) podcasts seem to support only 96 kbps Ogg Vorbis, so fall back to it
-        let formats = match self.config.bitrate {
-            Bitrate::Bitrate96 => [
-                AudioFileFormat::OGG_VORBIS_96,
-                AudioFileFormat::MP3_96,
-                AudioFileFormat::OGG_VORBIS_160,
-                AudioFileFormat::MP3_160,
-                AudioFileFormat::MP3_256,
-                AudioFileFormat::OGG_VORBIS_320,
-                AudioFileFormat::MP3_320,
-            ],
-            Bitrate::Bitrate160 => [
-                AudioFileFormat::OGG_VORBIS_160,
-                AudioFileFormat::MP3_160,
-                AudioFileFormat::OGG_VORBIS_96,
-                AudioFileFormat::MP3_96,
-                AudioFileFormat::MP3_256,
-                AudioFileFormat::OGG_VORBIS_320,
-                AudioFileFormat::MP3_320,
-            ],
-            Bitrate::Bitrate320 => [
-                AudioFileFormat::OGG_VORBIS_320,
-                AudioFileFormat::MP3_320,
-                AudioFileFormat::MP3_256,
-                AudioFileFormat::OGG_VORBIS_160,
-                AudioFileFormat::MP3_160,
-                AudioFileFormat::OGG_VORBIS_96,
-                AudioFileFormat::MP3_96,
-            ],
-        };
+        let formats = formats_in_order(self.config.bitrate, |format| {
+            audio_item.files.get(&format).is_some_and(|&file_id| {
+                self.session
+                    .cache()
+                    .and_then(|cache| cache.file_path(file_id))
+                    .is_some_and(|path| path.exists())
+            })
+        });
 
         let (format, file_id) =
             match formats
@@ -2847,6 +2888,8 @@ impl PlayerInternal {
                 user_name,
             }),
 
+            PlayerCommand::SetBitrate(bitrate) => self.config.bitrate = bitrate,
+
             PlayerCommand::SetAutoNormaliseAsAlbum(setting) => {
                 self.auto_normalise_as_album = setting
             }
@@ -3030,6 +3073,9 @@ impl fmt::Debug for PlayerCommand {
                 .debug_tuple("EmitVolumeChangedEvent")
                 .field(&volume)
                 .finish(),
+            PlayerCommand::SetBitrate(bitrate) => {
+                f.debug_tuple("SetBitrate").field(&bitrate).finish()
+            }
             PlayerCommand::SetAutoNormaliseAsAlbum(setting) => f
                 .debug_tuple("SetAutoNormaliseAsAlbum")
                 .field(&setting)
@@ -3229,6 +3275,34 @@ mod tests {
         };
 
         assert_eq!(event.get_play_request_id(), Some(42));
+    }
+}
+
+#[cfg(test)]
+mod format_tests {
+    use super::{AudioFileFormat, Bitrate, formats_in_order};
+
+    #[test]
+    fn a_kept_copy_as_good_or_better_plays_first() {
+        let kept = |have: AudioFileFormat| move |f| f == have;
+        let first = |b, have| formats_in_order(b, kept(have))[0];
+        let (low, mid, best) = (
+            AudioFileFormat::OGG_VORBIS_96,
+            AudioFileFormat::OGG_VORBIS_160,
+            AudioFileFormat::OGG_VORBIS_320,
+        );
+        assert_eq!(first(Bitrate::Bitrate160, best), best);
+        assert_eq!(first(Bitrate::Bitrate96, mid), mid);
+        // A worse copy doesn't stand in for the quality picked.
+        assert_eq!(first(Bitrate::Bitrate320, mid), best);
+        assert_eq!(first(Bitrate::Bitrate160, low), mid);
+    }
+
+    #[test]
+    fn every_format_is_still_tried() {
+        for bitrate in [Bitrate::Bitrate96, Bitrate::Bitrate160, Bitrate::Bitrate320] {
+            assert_eq!(formats_in_order(bitrate, |_| false).len(), 7);
+        }
     }
 }
 

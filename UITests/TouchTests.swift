@@ -304,6 +304,21 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.text("Liked Songs song 1 with a fairly long title").firstMatch.waitForExistence(timeout: 8), "Try again didn't load it")
     }
 
+    /// Sound quality is picked in Settings, for cellular on its own.
+    func testSoundQualityCanBePicked() {
+        app.buttons["settingsButton"].tap()
+        let cellular = app.descendants(matching: .any)["qualityCellular"].firstMatch
+        for _ in 0..<6 where !(cellular.exists && cellular.isHittable) { app.swipeUp() }
+        XCTAssertTrue(cellular.waitForExistence(timeout: 3), "no quality to pick for cellular")
+        cellular.tapHere(in: app)
+        let high = app.buttons["High (160 kbps)"].firstMatch
+        XCTAssertTrue(high.waitForExistence(timeout: 5), "the menu didn't open")
+        high.tap()
+        sleep(1)
+        XCTAssertTrue(app.text("High (160 kbps)").firstMatch.exists || high.exists, "the pick isn't shown")
+        XCTAssertTrue(app.text("Very high (320 kbps)").firstMatch.exists || app.buttons["Very high (320 kbps)"].exists, "Wi-Fi changed with it")
+    }
+
     /// Settings shows what the app stores, lets you pick how much, and clears
     /// it with one tap, still signed in.
     func testStorageShowsItsSizeAndClears() {

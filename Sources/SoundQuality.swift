@@ -1,0 +1,73 @@
+import SwiftUI
+
+/// How much sound Spotify sends: the sizes it keeps every song in.
+enum SoundQuality: String, CaseIterable, Identifiable {
+    case automatic, veryHigh = "320", high = "160", normal = "96"
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .automatic: "Automatic"
+        case .veryHigh: "Very high (320 kbps)"
+        case .high: "High (160 kbps)"
+        case .normal: "Normal (96 kbps)"
+        }
+    }
+
+    static let wifiKey = "qualityWifi", cellularKey = "qualityCellular"
+    /// The best on both, until someone picks otherwise.
+    static let usual = SoundQuality.veryHigh
+
+    static func saved(_ key: String, in store: UserDefaults = .standard) -> SoundQuality {
+        store.string(forKey: key).flatMap(SoundQuality.init) ?? usual
+    }
+
+    /// What to ask Spotify for. Automatic is the best too, but half the data
+    /// where the signal is weak or Low Data Mode is on, so music starts and
+    /// keeps going.
+    func kbps(weak: Bool, savesData: Bool) -> UInt32 {
+        switch self {
+        case .automatic: weak || savesData ? 160 : 320
+        case .veryHigh: 320
+        case .high: 160
+        case .normal: 96
+        }
+    }
+}
+
+/// Whether this connection keeps up with the music: a song slow to start or a
+/// gap says no, for a quarter of an hour or until the connection changes.
+struct SignalNote {
+    private(set) var weakSince: Date?
+    static let slowStart = 5.0, lasts = 900.0
+
+    mutating func started(after seconds: TimeInterval, now: Date = Date()) { if seconds > Self.slowStart { weakSince = now } }
+    mutating func ranDry(now: Date = Date()) { weakSince = now }
+    mutating func connectionChanged() { weakSince = nil }
+    func isWeak(now: Date = Date()) -> Bool { weakSince.map { now.timeIntervalSince($0) < Self.lasts } ?? false }
+}
+
+struct SoundQualitySection: View {
+    @EnvironmentObject private var model: AppModel
+    @AppStorage(SoundQuality.wifiKey) private var wifi = SoundQuality.usual
+    @AppStorage(SoundQuality.cellularKey) private var cellular = SoundQuality.usual
+
+    var body: some View {
+        Section {
+            picker("On Wi-Fi", $wifi, id: "qualityWifi")
+            picker("On cellular", $cellular, id: "qualityCellular")
+        } header: {
+            Text("Sound quality")
+        } footer: {
+            Text("Very high uses about 2.4 MB a minute, High half of that. Automatic is Very high, and High while the signal is weak or Low Data Mode is on. A change is heard within a song or two; songs already kept on this device play at the quality they have, or better.")
+        }
+        .onChange(of: wifi) { _, _ in model.applyQuality() }
+        .onChange(of: cellular) { _, _ in model.applyQuality() }
+    }
+
+    private func picker(_ title: String, _ choice: Binding<SoundQuality>, id: String) -> some View {
+        Picker(title, selection: choice) { ForEach(SoundQuality.allCases) { Text($0.name).tag($0) } }
+            .pickerStyle(.menu)
+            .accessibilityIdentifier(id)
+    }
+}

@@ -137,7 +137,7 @@ What was wrong, and what changed:
 | CarPlay | The Now Playing screen |
 | After a call or Siri | Resume at the exact spot |
 | Preloading | As much as it can (song cache up to 2 GB by itself, by free space; see Storage) |
-| Quality | Highest (320 kbps) on cellular and Wi-Fi |
+| Quality | Highest (320 kbps) on cellular and Wi-Fi unless picked otherwise in Settings (`SoundQuality`) |
 | Library | Sorted by recently played. Liked Songs at the top |
 | Search | Tabs for songs, albums, artists and playlists |
 | Queue | A simple list he drags to reorder |
@@ -437,7 +437,7 @@ before calling a UI change done.
 8. Apple Watch (owner has a Watch SE 40 mm): a small remote first (song,
    play/pause, skip, like, speed presets on the Crown), after a tiny test app
    proves a sideloaded watch app installs with a free Apple ID.
-9. Sound quality choice (owner, 22 Dec, "later", after the current fixes): Settings
+9. (Built 22 Dec: `SoundQuality.swift`, `set_quality`.) Sound quality choice: Settings
    picker, one for Wi-Fi and one for cellular, plus Automatic. The core can ask
    for 96, 160 or 320 kbps (`Bitrate`; there is no 280) and falls back to
    another when a song lacks it. Today `engine.rs` always asks for 320. To
@@ -1054,5 +1054,5 @@ From its code, not timed on a phone. No code copied.
 
 - Taken as ideas: a playlist's `snapshot_id` says whether its songs changed (`TrackLoads.Version`); recent answers are kept (`SearchAnswers`); search waits 0.35 s.
 - Ours does already: loads the picked song straight away (theirs first asks Spotify for the whole playlist's context), keeps played audio and covers on the phone (theirs streams them again after closing), shows state by events (theirs looks twice a second).
-- Theirs plays 160 kbps, half the data of our 320: on a weak signal its first sound can come sooner. The sound quality choice is the answer.
+- Theirs plays 160 kbps, half the data of our 320: on a weak signal its first sound can come sooner. Ours can now be set to that, or to Automatic.
 - Not taken: reading artist pages, libraries and playlists over the playback session to spare the Web API limit.

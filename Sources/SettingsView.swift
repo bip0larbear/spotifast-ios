@@ -75,6 +75,7 @@ struct SettingsView: View {
                 } footer: {
                     Text(perSongSpeed ? "A song you slow down or speed up plays at that speed next time. Other songs use the speed you last picked." : "One speed for everything, like the PC app. Turn on to let a song remember its own.")
                 }
+                SoundQualitySection()
                 CanvasSection()
                 StorageSection()
                 Section {
