@@ -420,6 +420,7 @@ final class TouchTests: XCTestCase {
         func pin(_ title: String) {
             third.press(forDuration: 1.0)
             XCTAssertTrue(app.buttons[title].waitForExistence(timeout: 5), "no \(title)")
+            XCTAssertTrue(app.buttons[title].isEnabled, "\(title) is greyed out")
             app.buttons[title].tap()
             let gone = app.buttons[title].waitForNonExistence(timeout: 5)
             if !gone {
@@ -1264,6 +1265,7 @@ final class TouchTests: XCTestCase {
         XCTAssertFalse(app.buttons["deleteThemeAction"].waitForExistence(timeout: 2), "a built-in theme offers Delete")
         let copy = app.buttons["Make a copy to edit"]
         XCTAssertTrue(copy.waitForExistence(timeout: 3), "no copy action on a built-in theme")
+        XCTAssertTrue(copy.isEnabled, "the copy action is greyed out")
         copy.tap()
         // "Make a copy to edit" opens the copy in the editor; back to the list.
         sleep(2)

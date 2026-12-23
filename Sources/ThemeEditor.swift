@@ -386,7 +386,7 @@ struct ThemeEditor: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .foregroundStyle(tool == item ? look.switchOn : theme.dim)
                 }
-                .accessibilityLabel(item.title)
+                .accessibilityLabel(item.title == "Back" ? "Background" : item.title)
                 .accessibilityAddTraits(tool == item ? .isSelected : [])
                 .accessibilityIdentifier("tool-\(item.rawValue)")
             }

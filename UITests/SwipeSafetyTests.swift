@@ -105,6 +105,7 @@ final class SwipeSafetyTests: XCTestCase {
     func testThemes() {
         launch()
         app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 8), "Settings didn't open")
         app.buttons["themesRow"].tap()
         sleep(1)
         walk("Themes")
@@ -114,7 +115,9 @@ final class SwipeSafetyTests: XCTestCase {
         executionTimeAllowance = 600
         launch()
         app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 8), "Settings didn't open")
         app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8), "Themes didn't open")
         app.buttons["newTheme"].tap()
         sleep(1)
         walk("Theme editor")
@@ -125,7 +128,9 @@ final class SwipeSafetyTests: XCTestCase {
         executionTimeAllowance = 600
         launch()
         app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 8), "Settings didn't open")
         app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8), "Themes didn't open")
         app.buttons["newTheme"].tap()
         XCTAssertTrue(app.buttons["tool-background"].waitForExistence(timeout: 8))
         app.buttons["tool-background"].tap()

@@ -212,6 +212,8 @@ private final class PhoneHostController<Content: View>: UIViewController {
         // Typing the theme's name must not squeeze the picture.
         host.safeAreaRegions = .container
         host.view.backgroundColor = .clear
+        // A picture to VoiceOver: its top bar is UIKit's, which SwiftUI doesn't hide.
+        host.view.accessibilityElementsHidden = true
         // Never show this inside a NavigationStack: the screen's title, search
         // box and buttons would go up into that one's bar.
         addChild(host)

@@ -195,7 +195,7 @@ struct ThemesView: View {
         .accessibilityLabel("\(looks[0].familyName), light and dark. \(shown.detail)")
         .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("theme-\(family)")
-        .contextMenu { actions(shown, own: false) }
+        .pressMenu { actions(shown, own: false) }
     }
 
     private func tile(_ item: Theme, own: Bool) -> some View {
@@ -221,7 +221,7 @@ struct ThemesView: View {
             .accessibilityLabel("\(item.name). \(item.detail)")
             .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
             .accessibilityIdentifier("theme-\(item.id)")
-            .contextMenu { actions(item, own: own) }
+            .pressMenu { actions(item, own: own) }
             if own, let spec = custom.spec(item.id) {
                 HStack(spacing: 8) {
                     Button { editing = ThemeEdit(spec: spec, isNew: false) } label: {

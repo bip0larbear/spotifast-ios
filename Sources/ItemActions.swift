@@ -53,6 +53,6 @@ struct ItemMenu: View {
 extension View {
     /// Adds the playlist / album / artist long-press menu.
     func itemMenu(_ item: MusicItem) -> some View {
-        contextMenu { ItemMenu(item: item) }
+        pressMenu { ItemMenu(item: item) }
     }
 }

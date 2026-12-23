@@ -506,7 +506,7 @@ struct TrackRow: View {
                         if result >= reach { queueIt() } else if result <= -reach { likeIt() }
                     }
             )
-            .contextMenu { menu }
+            .pressMenu { menu }
     }
 
     /// Green fill and a queue icon on the right swipe, pink and a heart on the left.
@@ -650,28 +650,24 @@ struct TrackRow: View {
     }
 }
 
-/// Runs once a press-and-hold menu has gone. A list that changes under a
-/// closing menu leaves the menu standing.
+/// Runs once a press-and-hold menu has closed: a page opened while it closes
+/// is dropped, and a list that moves then jumps.
 @MainActor func afterMenu(_ action: @escaping @MainActor () -> Void) {
     Task { @MainActor in
-        let since = Date()
-        repeat { try? await Task.sleep(for: .seconds(0.15)) }
-        while Date().timeIntervalSince(since) < 0.45 || (menuShows() && Date().timeIntervalSince(since) < 3)
-        if Demo.on { NSLog("MENU gone after %.2f s, shows %@", Date().timeIntervalSince(since), String(menuShows())) }
+        try? await Task.sleep(for: .seconds(0.45))
         action()
     }
 }
 
-/// iOS doesn't say when such a menu has gone; its view is in the window until then.
-@MainActor private func menuShows() -> Bool {
-    func has(_ view: UIView, _ depth: Int) -> Bool {
-        if String(describing: type(of: view)).contains("ContextMenu") { return true }
-        return depth > 0 && view.subviews.contains { has($0, depth - 1) }
-    }
-    return UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).contains { has($0, 2) }
-}
-
 extension View {
+    /// The press-and-hold menu, everywhere. Its items must be iOS's own
+    /// buttons: with the app's clean tap on them (which a menu inherits), iOS
+    /// shows every item grey and none of them does anything.
+    func pressMenu<Items: View>(@ViewBuilder _ items: () -> Items) -> some View {
+        let items = items()
+        return contextMenu { Group { items }.buttonStyle(.automatic).toggleStyle(.automatic) }
+    }
+
     /// At least `size` points to tap, however small the icon looks (Apple's 44 pt minimum).
     func hitTarget(_ size: CGFloat = 44) -> some View {
         frame(minWidth: size, minHeight: size).contentShape(Rectangle())

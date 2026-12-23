@@ -8,6 +8,9 @@ struct SpeedSheet: View {
     @State private var naming = false
     @State private var newName = ""
     @State private var editing = false
+    @State private var showEqualizer = false
+    @State private var showPart = false
+    @State private var showTrim = false
 
     /// A big round − or + that changes the speed by 0.05.
     private func step(_ by: Double, _ symbol: String) -> some View {
@@ -85,21 +88,15 @@ struct SpeedSheet: View {
                     Toggle("Save speed for this song", isOn: Binding(get: { model.songKeepsSpeed }, set: { model.setSongKeepsSpeed($0) }))
                         .disabled(model.title.isEmpty)
                         .tint(theme.switchOn)
-                    NavigationLink { EqualizerView().cleanBack() } label: { Label("Equalizer", systemImage: "slider.vertical.3").foregroundStyle(theme.text) }
+                    // Buttons, not links: in a list, iOS's links open on a swipe too.
+                    SettingsRow(title: "Equalizer", icon: "slider.vertical.3") { showEqualizer = true }
                     // Another device's song can't be looped from here.
                     if !model.mirroring, SongPart.fits(model.durationMs) {
-                        NavigationLink { PartPage(clock: model.clock).cleanBack() } label: { Label("Repeat a part", systemImage: "repeat").foregroundStyle(theme.text) }
+                        SettingsRow(title: "Repeat a part", icon: "repeat") { showPart = true }
                             .accessibilityIdentifier("repeatPart")
-                        NavigationLink { TrimPage(clock: model.clock).cleanBack() } label: {
-                            HStack {
-                                Label("Start and end", systemImage: "timer").foregroundStyle(theme.text)
-                                Spacer()
-                                // Says why a song starts late or stops early.
-                                if let trim = model.trim {
-                                    Text("\(Int(trim.from).clock) – \(Int(trim.to ?? model.durationMs).clock)").monospacedDigit().foregroundStyle(theme.dim)
-                                }
-                            }
-                        }
+                        // Says why a song starts late or stops early.
+                        SettingsRow(title: "Start and end", icon: "timer",
+                                    detail: model.trim.map { "\(Int($0.from).clock) – \(Int($0.to ?? model.durationMs).clock)" } ?? "") { showTrim = true }
                         .accessibilityIdentifier("songTrim")
                     }
                 } footer: {
@@ -109,6 +106,9 @@ struct SpeedSheet: View {
                 }
             }
             .environment(\.editMode, .constant(editing ? .active : .inactive))
+            .navigationDestination(isPresented: $showEqualizer) { EqualizerView().cleanBack() }
+            .navigationDestination(isPresented: $showPart) { PartPage(clock: model.clock).cleanBack() }
+            .navigationDestination(isPresented: $showTrim) { TrimPage(clock: model.clock).cleanBack() }
             .scrollContentBackground(.hidden)
             .background(Color.sheetDark)
             .navigationTitle("Playback speed")
