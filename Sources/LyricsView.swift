@@ -175,6 +175,7 @@ struct LyricsView: View {
     @ObservedObject private var lyrics = LyricsStore.shared
     /// How far the page is pulled down by a drag that started on the header.
     @State private var pull: CGFloat = 0
+    @State private var sharing = false
 
     var body: some View {
         let base = (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase
@@ -191,7 +192,14 @@ struct LyricsView: View {
                     Text(model.artist).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
                 }
                 Spacer()
-                Color.clear.frame(width: 56, height: 56)
+                Button { sharing = true } label: {
+                    Image(systemName: "square.and.arrow.up").font(.title3.weight(.semibold))
+                        .frame(width: 56, height: 56).contentShape(Rectangle())
+                }
+                .opacity(lyrics.lines.isEmpty ? 0 : 1)
+                .disabled(lyrics.lines.isEmpty)
+                .accessibilityLabel("Share lyrics")
+                .accessibilityIdentifier("shareLyrics")
             }
             .padding(.horizontal, 8)
             // A tall band (well past the chevron) that belongs to closing, not
@@ -212,6 +220,11 @@ struct LyricsView: View {
             LyricsBody(lyrics: lyrics, clock: model.clock)
                 .clipped()
                 .contentShape(Rectangle())
+            // Whose words these are, as Spotify says under its own.
+            if !lyrics.source.isEmpty, !lyrics.lines.isEmpty {
+                Text("Lyrics from \(lyrics.source)").font(.caption2).foregroundStyle(.white.opacity(0.6))
+                    .padding(.top, 6).accessibilityIdentifier("lyricsSource")
+            }
             ScrubBar(clock: model.clock).padding(.horizontal, 24)
             HStack {
                 Button { model.previous() } label: { Image(systemName: "backward.fill") }
@@ -233,6 +246,7 @@ struct LyricsView: View {
         .offset(y: pull)
         // While pulled down, Now Playing shows behind, not a white page.
         .presentationBackground(.clear)
+        .sheet(isPresented: $sharing) { LyricsShareView(lines: lyrics.lines, current: lyrics.current(at: model.clock.ms), base: base).cleanTaps().environment(\.theme, theme.onDark) }
         .task(id: model.uri) { await lyrics.load(model: model) }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }

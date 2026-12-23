@@ -21,15 +21,15 @@ app: **built** means the code and its tests are written; the release notes say w
 | 7 | Same volume for every song | Spotify, Apple Music, Plexamp | many | small | built, off until switched on |
 | 8 | Crossfade between songs | Spotify, Apple Music, Plexamp | many | large | next: the player holds one song at a time |
 | 9 | Music goes on when the queue ends (similar songs) | all the big ones | many | medium | needs a source of similar songs; Spotify closed that to apps like this |
-| 10 | Share a line of the lyrics as a picture | Spotify, Apple Music | many | medium | next |
+| 10 | Share a line of the lyrics as a picture | Spotify, Apple Music | many | medium | built |
 | 11 | Listening stats: top songs, artists, albums | Spotify (yearly), spotifast-mobile, Last.fm apps | many | medium | needs a yes, see below |
 | 12 | Home and Lock Screen widgets | all the big ones | many | medium | needs a yes, see below |
 | 13 | Rename and delete your playlists; put songs in another order | all | many | medium | renaming and deleting built; reordering next |
 | 14 | Save the queue as a playlist | spotifast-mobile | some | small | built |
 | 15 | Sleep timer that fades out | spotifast-mobile | some | small | built |
 | 16 | Hide or skip explicit songs | Spotify, Apple Music | some (families) | small | built |
-| 17 | Repeat one part of a song (A to B) | browser add-ons; asked for on Spotify's forum for years | some (musicians) | small | next |
-| 18 | Start or end a song at a time you pick | asked for on Spotify's forum for over ten years | some | small | with 17 |
+| 17 | Repeat one part of a song (A to B) | browser add-ons; asked for on Spotify's forum for years | some (musicians) | small | built |
+| 18 | Start or end a song at a time you pick | asked for on Spotify's forum for over ten years | some | small | next |
 | 19 | Who wrote and made the song | Spotify, Apple Music | some | medium | later |
 | 20 | About the artist: picture and words | Spotify, Apple Music | some | medium | Spotify's app access has no text for it |
 | 21 | Send plays to Last.fm | Marvis Pro and most enthusiast players | some, strongly | medium | needs a yes: a second account |

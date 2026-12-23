@@ -474,6 +474,50 @@ final class TouchTests: XCTestCase {
         shot.name = "explicit-off"; shot.lifetime = .keepAlways; add(shot)
     }
 
+    /// A part of the song can be repeated from "…"; a pill says so and turns it off.
+    func testAPartOfASongRepeats() {
+        app.tapMini()
+        XCTAssertTrue(app.buttons["moreButton"].waitForExistence(timeout: 5))
+        app.buttons["moreButton"].tap()
+        let action = app.buttons["action-repeatPart"]
+        XCTAssertTrue(action.waitForExistence(timeout: 5), "no Repeat a part")
+        action.tap()
+        XCTAssertTrue(app.staticTexts["partFrom"].waitForExistence(timeout: 5), "nothing to set")
+        app.buttons["Ends at, one second later"].tap()
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "repeat-part"; shot.lifetime = .keepAlways; add(shot)
+        app.buttons["Done"].tap()
+        let pill = app.buttons["partPill"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 5), "nothing says a part repeats")
+        let again = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        again.name = "repeat-part-pill"; again.lifetime = .keepAlways; add(again)
+        pill.tap()
+        XCTAssertTrue(app.buttons["partStop"].waitForExistence(timeout: 5))
+        app.buttons["partStop"].tap()
+        XCTAssertTrue(pill.waitForNonExistence(timeout: 5), "still repeating")
+    }
+
+    /// Lyrics share as a picture of the lines picked.
+    func testLyricsShareAsAPicture() {
+        app.terminate()
+        app.launchArguments += ["-demoLyrics"]
+        app.launch()
+        app.tapMini()
+        XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))
+        let card = app.buttons["lyricsPreview"]
+        for _ in 0..<4 where !card.isHittable { app.swipeUp() }
+        card.tap()
+        let share = app.buttons["shareLyrics"]
+        XCTAssertTrue(share.waitForExistence(timeout: 5), "no share button on the lyrics")
+        share.tap()
+        XCTAssertTrue(app.buttons["shareLyricsPicture"].waitForExistence(timeout: 5), "no picture to share")
+        let next = app.buttons["lyric-1"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        next.tap()
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "lyrics-share"; shot.lifetime = .keepAlways; add(shot)
+    }
+
     /// The queue becomes a playlist of yours, named as you like.
     func testTheQueueSavesAsAPlaylist() {
         app.tapMini()

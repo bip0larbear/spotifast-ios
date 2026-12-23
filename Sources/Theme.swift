@@ -75,6 +75,10 @@ struct Theme: Identifiable, Equatable {
         return copy
     }
 
+    /// For sheets over Now Playing, which is dark in every theme: a light
+    /// theme's dark text can't be read there.
+    var onDark: Theme { scheme == .dark ? self : .midnight }
+
     /// The default: dark, big art, tiles.
     static let midnight = Theme(
         id: "midnight",

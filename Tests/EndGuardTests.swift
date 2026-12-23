@@ -11,6 +11,19 @@ final class EndGuardTests: XCTestCase {
         XCTAssertFalse(EndGuard.cutShort(heardMs: 60_000, durationMs: 0), "length unknown")
     }
 
+    /// The player is done with a song some seconds before it is heard to the
+    /// end: a jump back in that time has to open it again.
+    func testASongReadToItsEndIsOverUntilItPlaysAgain() {
+        var guardian = EndGuard()
+        XCTAssertFalse(guardian.over("spotify:track:a"))
+        XCTAssertFalse(guardian.over(""))
+        _ = guardian.shouldMoveOn(after: "spotify:track:a")
+        XCTAssertTrue(guardian.over("spotify:track:a"))
+        XCTAssertFalse(guardian.over("spotify:track:b"))
+        guardian.started()
+        XCTAssertFalse(guardian.over("spotify:track:a"))
+    }
+
     func testASongsEndMovesOnOnce() {
         var guardian = EndGuard()
         XCTAssertTrue(guardian.shouldMoveOn(after: "spotify:track:a"))

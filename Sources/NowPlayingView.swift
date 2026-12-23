@@ -13,6 +13,7 @@ struct NowPlayingView: View {
     @State private var savingTrack: Track?
     @State private var showArt = false
     @State private var showLyrics = false
+    @State private var showPart = false
     @State private var drag: CGFloat = 0
     /// How far the screen has been pulled down to close.
     @State private var pull: CGFloat = 0
@@ -164,7 +165,7 @@ struct NowPlayingView: View {
                     try? await Task.sleep(for: .seconds(0.5))
                     guard !Task.isCancelled else { return }
                     let quiet = CanvasRest.isDue(alone: Date().timeIntervalSince(max(since, TouchWatch.shared.lastTouch)), after: restAfter)
-                    if quiet, !bare, !wideNow, model.playing, !scrolledDown, !showSpeed, !showQueue, !showDevices, !showActions, !showLyrics, !showArt,
+                    if quiet, !bare, !wideNow, model.playing, !scrolledDown, !showSpeed, !showQueue, !showDevices, !showActions, !showLyrics, !showPart, !showArt,
                        savingTrack == nil, !UIAccessibility.isVoiceOverRunning {
                         withAnimation(.easeInOut(duration: 0.5)) { bare = true }
                     }
@@ -246,6 +247,7 @@ struct NowPlayingView: View {
         // This phone's outputs and your Spotify devices, in one list.
         .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().presentationDetents([.medium, .large]) }
         .sheet(isPresented: $showQueue) { QueueView().cleanTaps().environment(\.theme, darkTheme) }
+        .sheet(isPresented: $showPart) { PartSheet(clock: model.clock).cleanTaps().environment(\.theme, darkTheme) }
         .fullScreenCover(isPresented: $showArt) {
             ArtViewer(url: model.coverUrl, goToAlbum: currentTrack?.albumId == nil ? nil : { goToAlbum() })
         }
@@ -431,8 +433,12 @@ struct NowPlayingView: View {
             addToQueue: { showActions = false; model.addToQueue(track) },
             goToQueue: { showActions = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showQueue = true } },
             goToAlbum: track.albumId == nil ? nil : { showActions = false; showGo { model.goToAlbum(track) } },
-            goToArtist: track.artistId == nil ? nil : { showActions = false; showGo { model.goToArtist(track) } })
+            goToArtist: track.artistId == nil ? nil : { showActions = false; showGo { model.goToArtist(track) } },
+            repeatPart: !canRepeatPart ? nil : { showActions = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showPart = true } })
     }
+
+    /// Another device's song can't be looped from here.
+    private var canRepeatPart: Bool { !model.mirroring && SongPart.fits(model.durationMs) }
 
     private var nativeMenu: some View {
         Menu {
@@ -451,6 +457,7 @@ struct NowPlayingView: View {
                 if track.albumId != nil { Button { showGo { model.goToAlbum(track) } } label: { Label("Go to album", systemImage: "square.stack") } }
                 if track.artistId != nil { Button { showGo { model.goToArtist(track) } } label: { Label("Go to artist", systemImage: "music.mic") } }
             }
+            if canRepeatPart { Button { showPart = true } label: { Label("Repeat a part", systemImage: "repeat") } }
             Menu {
                 ForEach([5, 15, 30, 45, 60], id: \.self) { minutes in
                     Button("\(minutes) minutes") { model.setSleep(minutes: minutes) }
@@ -747,7 +754,7 @@ struct NowPlayingView: View {
 
     /// The bottom of the gradient: the theme's own background on dark themes,
     /// near-black on light ones so the white text and buttons stay readable.
-    private var darkTheme: Theme { theme.scheme == .dark ? theme : .midnight }
+    private var darkTheme: Theme { theme.onDark }
 
     private var floor: Color { theme.scheme == .dark ? theme.background : Color(white: 0.07) }
 }
@@ -828,11 +835,16 @@ struct ScrubBar: View {
                 HStack {
                     Text(Int(shown).clock)
                     Spacer()
+                    if !dragging { PartPill().frame(height: 14) }
+                    Spacer()
                     // The song's length, as in Spotify.
                     Text(Int(model.durationMs).clock)
                 }
                 .font(.caption).foregroundStyle(.white.opacity(0.72)).monospacedDigit()
                 .offset(y: style == .arc ? 0 : -8)
+            } else {
+                // The times are drawn on this waveform.
+                PartPill().frame(height: model.part?.uri == model.uri ? 30 : 0)
             }
         }
     }
@@ -873,6 +885,7 @@ struct LyricsPreview: View {
             .background(.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+        .accessibilityIdentifier("lyricsPreview")
         .task(id: model.uri) { await lyrics.load(model: model) }
     }
 }

@@ -114,6 +114,9 @@ final class AppModel: ObservableObject {
     /// A song with several artists: which one to open.
     @Published var artistChoice: [ArtistRef]?
     @Published var sleepAt: Date?
+    /// The part of this song played over and over ("Repeat a part").
+    @Published var part: SongPart?
+    private var partAt = Date.distantPast
     /// Off: songs Spotify marks as explicit are greyed out and skipped.
     @Published var playsExplicit = ExplicitRule.saved { didSet { UserDefaults.standard.set(playsExplicit, forKey: ExplicitRule.key) } }
     @Published var sleepAtEnd = false
@@ -926,15 +929,25 @@ final class AppModel: ObservableObject {
         engine?.resume()
     }
 
-    func seek(toMs ms: Double) {
+    /// `tell`: your other devices show the new spot too.
+    func seek(toMs ms: Double, tell: Bool = true) {
         if controlsElsewhere { seekElsewhere(ms: ms); return }
         let clamped = max(0, min(ms, durationMs > 0 ? durationMs : ms))
         positionMs = clamped
         heardBaseMs = clamped
         audio.dropEcho(over: 0.12)
-        soughtAt = playing && !loading ? Date() : nil
-        engine?.seek(positionMs: UInt32(clamped))
-        engine?.connectSeek(uri: currentUri, positionMs: UInt32(clamped))
+        // To the very end: what is left plays out and the next song follows.
+        if endGuard.over(currentUri), clamped < durationMs - 1000 {
+            // The player reads some 10 seconds ahead, so near its end the song
+            // is over for it and a jump back must open it again. Without this
+            // the next song could start instead.
+            endWait?.cancel()
+            if playing { startKind = .reopen; startEngine(link: currentUri, from: clamped) } else { needsLoad = true }
+        } else {
+            soughtAt = playing && !loading ? Date() : nil
+            engine?.seek(positionMs: UInt32(clamped))
+        }
+        if tell { engine?.connectSeek(uri: currentUri, positionMs: UInt32(clamped)) }
         updateLockScreen()
     }
 
@@ -1462,8 +1475,20 @@ final class AppModel: ObservableObject {
                 if ticks % 40 == 0 { self.savePosition() }
                 // Another song is waiting for the connection: not its time.
                 if self.pendingPlay == nil || !self.loading { self.positionMs = now }
+                self.repeatPart(at: now)
             }
         }
+    }
+
+    /// Back to the start of the part being repeated.
+    private func repeatPart(at now: Double) {
+        guard let part else { return }
+        guard part.uri == uri else { self.part = nil; return }
+        // Not again until the jump back has been heard.
+        guard now >= part.to, !loading, Date().timeIntervalSince(partAt) > 0.8 else { return }
+        partAt = Date()
+        // Every few seconds: not worth telling the other devices.
+        seek(toMs: part.from, tell: false)
     }
 
     // MARK: Speed
@@ -2514,6 +2539,9 @@ struct EndGuard {
 
     /// "Ended" well before the song's end: its sound ran out, not the song.
     static func cutShort(heardMs: Double, durationMs: Double) -> Bool { durationMs > 0 && durationMs - heardMs > 5000 }
+
+    /// The player has read `uri` to its end, though the last of it may still be heard.
+    func over(_ uri: String) -> Bool { !uri.isEmpty && movedOnFrom == uri }
 
     /// A song started playing (the next one, or the same one on repeat).
     mutating func started() { movedOnFrom = nil }
