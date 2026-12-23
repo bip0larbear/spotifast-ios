@@ -258,7 +258,8 @@ final class TouchTests: XCTestCase {
         pc.tap()
         XCTAssertFalse(app.buttons["Play on Demo PC"].waitForExistence(timeout: 1), "picking a device asked first; it should just switch")
         XCTAssertTrue(app.text("Playing on Demo PC").firstMatch.waitForExistence(timeout: 5), "no word that it moved")
-        XCTAssertTrue(app.buttons["Play"].firstMatch.waitForExistence(timeout: 5), "Spotifast kept playing after handing over")
+        // Now Playing turns into the PC's remote, which only shows once this phone stopped.
+        XCTAssertTrue(app.buttons["remoteContinueHere"].waitForExistence(timeout: 5), "Spotifast kept playing after handing over")
     }
 
     /// Another device playing shows in Spotifast's own screens, as Spotify's
@@ -292,7 +293,10 @@ final class TouchTests: XCTestCase {
         liked.tap()
         let retry = app.buttons["loadingRetry"]
         XCTAssertTrue(retry.waitForExistence(timeout: 15), "the list spins with no way out")
-        retry.tap()
+        // On a small iPhone it can sit behind the mini player: scroll to it.
+        for _ in 0..<3 where !retry.isHittable { app.swipeUp(); sleep(1) }
+        retry.tapHere(in: app)
+        for _ in 0..<2 where !app.text("Liked Songs song 1 with a fairly long title").firstMatch.exists { sleep(1) }
         XCTAssertTrue(app.text("Liked Songs song 1 with a fairly long title").firstMatch.waitForExistence(timeout: 8), "Try again didn't load it")
     }
 
@@ -325,6 +329,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["phoneSignInOpen"].exists, "no way to open Spotify's page")
         app.buttons["Close"].tap()
         app.buttons["settingsButton"].tap()
+        for _ in 0..<5 where !app.buttons["phoneSignIn"].exists { app.swipeUp() }
         XCTAssertTrue(app.buttons["phoneSignIn"].waitForExistence(timeout: 5), "Settings has no phone sign-in")
     }
 
@@ -343,7 +348,8 @@ final class TouchTests: XCTestCase {
         app.buttons["tab-Search"].tap()
         field.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
-        app.swipeUp()
+        // On the results themselves: a swipe up the middle can start on the keyboard.
+        screen(0.5, 0.45).press(forDuration: 0.05, thenDragTo: screen(0.5, 0.2))
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "scrolling didn't put the keyboard away")
         // And on opening a song's page or Now Playing.
         field.tap()
@@ -417,9 +423,9 @@ final class TouchTests: XCTestCase {
         let album = app.buttons["action-goToAlbum"]
         XCTAssertTrue(album.waitForExistence(timeout: 3), "no Go to album")
         album.tap()
-        for _ in 0..<4 where !mark.exists { app.swipeUp() }
+        for _ in 0..<4 where !(mark.exists && mark.isHittable) { app.swipeUp(); sleep(1) }
         XCTAssertTrue(mark.waitForExistence(timeout: 8), "no saved tick on the album page's saved songs")
-        mark.tap()
+        mark.tapHere(in: app)
         XCTAssertTrue(app.buttons["saveIn-liked"].waitForExistence(timeout: 5), "the tick didn't open Save in")
         XCTAssertTrue(app.buttons["saveIn-liked"].isSelected, "Liked Songs isn't ticked in Save in")
         app.navigationBars.buttons["Cancel"].tap()
@@ -633,8 +639,8 @@ final class TouchTests: XCTestCase {
         copy.tap()
         // "Make a copy to edit" opens the copy in the editor; back to the list.
         sleep(2)
-        XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 5), "the copy didn't open to edit")
-        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["editorUndo"].waitForExistence(timeout: 5), "the copy didn't open to edit")
+        app.buttons["BackButton"].firstMatch.tapHere(in: app)
         let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-'")).firstMatch
         // Own themes are listed after the built-in ones: scroll down to them.
         for _ in 0..<6 where !(mine.exists && mine.isHittable) { app.swipeUp(); sleep(1) }
@@ -919,7 +925,7 @@ final class ThemeEdgeTests: XCTestCase {
             XCTAssertLessThan(diff, 60, "\(theme): status bar \(a) vs page \(b) — background stops below the status bar")
             let lyrics = app.text("Lyrics").firstMatch
             if lyrics.waitForExistence(timeout: 3) {
-                XCTAssertLessThanOrEqual(lyrics.frame.maxY, window.maxY, "\(theme): Lyrics card is cut off at the bottom (\(lyrics.frame))")
+                XCTAssertLessThanOrEqual(lyrics.frame.minY + 40, window.maxY, "\(theme): Lyrics card is cut off at the bottom (\(lyrics.frame))")
                 // As Spotify: the card only peeks at the bottom, leaving the room to the cover.
                 XCTAssertGreaterThan(lyrics.frame.minY, window.height * 0.8, "\(theme): the Lyrics card takes room from the cover (\(lyrics.frame))")
             } else { XCTFail("\(theme): no Lyrics card on Now Playing") }

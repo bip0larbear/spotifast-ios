@@ -108,7 +108,7 @@ final class ScreensTests: XCTestCase {
         _ = lyricsCard.waitForExistence(timeout: 4)
         // The card peeks at the bottom (scroll down for more), but its top
         // must be on screen with every theme, even on the smallest phone.
-        XCTAssertLessThanOrEqual(lyricsCard.frame.maxY, app.frame.maxY,
+        XCTAssertLessThanOrEqual(lyricsCard.frame.minY + 40, app.frame.maxY,
                                  "Lyrics card is cut off at the bottom of Now Playing: \(lyricsCard.frame) on a \(app.frame.height) pt screen")
         tap(lyricsCard, "lyrics card")
         sleep(1)

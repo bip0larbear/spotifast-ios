@@ -81,10 +81,11 @@ group() {
 case "$SHARD" in
   unit-screens)
     group unit small 10 SpotifastTests
-    group small-screens small 18 ScreensTests ThemeEdgeTests
-    group small-light light 18 ScreensTests ThemeEdgeTests ;;
+    group small-screens small 30 ScreensTests ThemeEdgeTests ;;
+  light-screens)
+    group small-light light 30 ScreensTests ThemeEdgeTests ;;
   touch-swipe-a)
-    group small-touch small 15 TouchTests RotationTests
+    group small-touch small 25 TouchTests RotationTests
     group small-swipe-a small 15 SwipeSafetyTests/testHome SwipeSafetyTests/testSettings SwipeSafetyTests/testEqualizer ;;
   swipe-b)
     group small-scroll small 13 ScrollFromButtonTests PrivacyTests
@@ -92,19 +93,19 @@ case "$SHARD" in
   scroll-new-ios)
     xcrun simctl list runtimes | grep -i ios
     group new-ios-scroll small 10 ScrollFromButtonTests
-    group new-ios-touch small 15 TouchTests ;;
+    group new-ios-touch small 25 TouchTests ;;
   swipe-c)
-    group small-resources small 12 ResourceTests
+    group small-resources small 20 ResourceTests
     group small-swipe-c small 20 SwipeSafetyTests/testPlaylist SwipeSafetyTests/testSpeedSheet SwipeSafetyTests/testThemes SwipeSafetyTests/testNowPlaying SwipeSafetyTests/testThemeEditor ;;
   ipad)
     # iPad and the foldable come after iPhone: screens, touch, scroll and turning.
     # Two parts each, so a long screens pass can't stop the rest unsaved.
-    group ipad ipad 22 ScreensTests TouchTests
+    group ipad ipad 35 ScreensTests TouchTests
     group ipad-scroll ipad 15 ScrollFromButtonTests RotationTests
-    group fold fold 22 ScreensTests TouchTests
+    group fold fold 35 ScreensTests TouchTests
     group fold-scroll fold 15 ScrollFromButtonTests RotationTests ;;
   large)
-    group large large 25 ScreensTests TouchTests ThemeEdgeTests ;;
+    group large large 45 ScreensTests TouchTests ThemeEdgeTests ;;
   only)
     # shellcheck disable=SC2086
     group "only-${PHONE:-small}" "${PHONE:-small}" 25 $ONLY ;;

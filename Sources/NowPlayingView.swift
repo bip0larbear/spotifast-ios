@@ -32,6 +32,7 @@ struct NowPlayingView: View {
     /// Reset by SwiftUI when a touch ends or is cancelled, so nothing stays half-moved.
     @GestureState private var coverTouch = false
     @GestureState private var pullTouch = false
+    @ObservedObject private var control = ControlDrag.state
     @ObservedObject private var likes = LikedCache.shared
     private var liked: Bool? { auth.connected ? model.nowLiked : nil }
     @EnvironmentObject private var api: SpotifyAPI
@@ -94,6 +95,7 @@ struct NowPlayingView: View {
                         Color.clear.preference(key: PlayerScrollKey.self, value: g.frame(in: .named("playerScroll")).minY)
                     })
                 }
+                .scrollDisabled(control.on)
                 .coordinateSpace(name: "playerScroll")
                 .onPreferenceChange(PlayerScrollKey.self) { scrolledDown = $0 < -2 }
             }

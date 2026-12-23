@@ -169,7 +169,7 @@ struct Notice: View {
     var body: some View {
         VStack(spacing: 8) {
             Text(text).font(.subheadline).foregroundStyle(theme.dim).multilineTextAlignment(.center)
-            if let retry { Button("Try again", action: retry).font(.subheadline.weight(.semibold)) }
+            if let retry { Button(action: retry) { Text("Try again").font(.subheadline.weight(.semibold)).hitTarget() } }
         }
         .padding(24)
         .frame(maxWidth: .infinity)
@@ -190,8 +190,7 @@ struct LoadingNotice: View {
             ProgressView()
             if slow {
                 Text("This is taking longer than usual.").font(.subheadline).foregroundStyle(theme.dim)
-                Button("Try again") { slow = false; tries += 1; retry() }
-                    .font(.subheadline.weight(.semibold))
+                Button { slow = false; tries += 1; retry() } label: { Text("Try again").font(.subheadline.weight(.semibold)).hitTarget() }
                     .accessibilityIdentifier("loadingRetry")
             }
         }
@@ -819,7 +818,12 @@ struct GestureHint: View {
 /// slider), so the screen's own swipes (pull down to close, swipe to skip)
 /// leave that touch alone. Cleared when the next touch starts.
 @MainActor enum ControlDrag {
-    static var active = false
+    static var active = false { didSet { if state.on != active { state.on = active } } }
+
+    /// The same for views: Now Playing holds its page still meanwhile, or a
+    /// slanted drag on the seek bar scrolls the page and drops the seek.
+    final class State: ObservableObject { @Published fileprivate(set) var on = false }
+    static let state = State()
 }
 
 extension View {

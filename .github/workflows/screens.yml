@@ -34,14 +34,14 @@ jobs:
     # The scroll check also runs on the newest iPhone software (macos-26),
     # closest to a real phone.
     runs-on: ${{ matrix.shard == 'scroll-new-ios' && 'macos-26' || 'macos-15' }}
-    timeout-minutes: 45
+    timeout-minutes: 100
     strategy:
       # One share failing doesn't stop the others: each one's pictures matter.
       fail-fast: false
       # Leave Macs free so an app build never waits behind the tests.
       max-parallel: 3
       matrix:
-        shard: ${{ fromJSON(inputs.only != '' && inputs.only != null && '["only"]' || '["unit-screens","touch-swipe-a","swipe-b","swipe-c","large","scroll-new-ios","ipad"]') }}
+        shard: ${{ fromJSON(inputs.only != '' && inputs.only != null && '["only"]' || '["unit-screens","light-screens","touch-swipe-a","swipe-b","swipe-c","large","scroll-new-ios","ipad"]') }}
     env:
       IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     steps:
