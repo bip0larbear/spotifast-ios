@@ -458,10 +458,18 @@ impl Cache {
     pub fn save_file<F: Read>(&self, file: FileId, contents: &mut F) -> Result<PathBuf, Error> {
         if let Some(path) = self.file_path(file) {
             if let Some(parent) = path.parent() {
-                if let Ok(size) = fs::create_dir_all(parent)
-                    .and_then(|_| File::create(&path))
+                // Spotifast: under another name until it is whole. A full
+                // phone, or the app being closed midway, otherwise left a cut
+                // song that passed for the whole one ever after.
+                let part = path.with_extension("part");
+                let saved = fs::create_dir_all(parent)
+                    .and_then(|_| File::create(&part))
                     .and_then(|mut file| io::copy(contents, &mut file))
-                {
+                    .and_then(|size| fs::rename(&part, &path).map(|_| size));
+                if saved.is_err() {
+                    let _ = fs::remove_file(&part);
+                }
+                if let Ok(size) = saved {
                     if let Some(limiter) = self.size_limiter.as_deref() {
                         limiter.add(&path, size);
                         limiter.prune()?;
@@ -536,6 +544,31 @@ mod test {
         fs::remove_file(root.join("credentials.json")).unwrap();
         memory.save_credentials(&Credentials::with_access_token("dummy-token"));
         assert!(!root.join("credentials.json").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_song_cut_off_while_saving_is_not_kept() {
+        struct Breaks(bool);
+        impl Read for Breaks {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                if self.0 {
+                    return Err(io::Error::other("no room left"));
+                }
+                self.0 = true;
+                buf[0] = 1;
+                Ok(1)
+            }
+        }
+        let root = std::env::temp_dir().join(format!("spotifast-cut-song-{}", std::process::id()));
+        let cache = Cache::new(None::<&Path>, None, Some(root.as_path()), Some(1000)).unwrap();
+        let id = FileId([7; 20]);
+        assert!(cache.save_file(id, &mut Breaks(false)).is_err());
+        assert!(cache.file(id).is_none());
+        let folder = cache.file_path(id).unwrap().parent().unwrap().to_path_buf();
+        assert_eq!(fs::read_dir(folder).unwrap().count(), 0, "a piece stayed behind");
+        cache.save_file(id, &mut &[1u8, 2, 3][..]).unwrap();
+        assert_eq!(fs::read(cache.file_path(id).unwrap()).unwrap(), [1, 2, 3]);
         fs::remove_dir_all(root).unwrap();
     }
 

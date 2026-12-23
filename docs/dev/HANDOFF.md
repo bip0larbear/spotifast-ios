@@ -1055,6 +1055,11 @@ network and quality, stalls, drops, pauses, held-back and refused requests,
 freezes, memory, battery and heat. Never names of songs, lists, searches,
 accounts or devices. Add a line for any new thing that can go wrong.
 
+Room on the phone (`Storage.upkeep`, at launch and every ten minutes): songs as
+picked, covers 150 MB, Canvas 200 MB, lyrics, answers and waveforms 20 MB each,
+log 2 MB and a week, one crash report up to 5 MB. Under 500 MB free, songs give
+room back and no Canvas is kept. New files need a limit there too.
+
 ## Speed against spotifast-mobile (read 22 Dec 2026, its 0.4.0, MIT)
 
 From its code, not timed on a phone. No code copied.

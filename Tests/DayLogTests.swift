@@ -37,6 +37,15 @@ final class DayLogTests: XCTestCase {
         XCTAssertFalse(text.contains("Line: 0\n"))
     }
 
+    func testLinesOlderThanAWeekGo() {
+        let log = DayLog(file: file), now = Date()
+        log.note("Old", at: now.addingTimeInterval(-10 * 86_400))
+        log.note("New", at: now)
+        log.forget(now: now)
+        XCTAssertFalse(log.text().contains("Old"))
+        XCTAssertTrue(log.text().hasSuffix("New\n"))
+    }
+
     func testOffMeansNothingIsWritten() {
         let log = DayLog(file: file, on: false)
         log.note("Skip")

@@ -807,6 +807,20 @@ final class AppModel: ObservableObject {
     /// Low Data Mode is on for the connection in use.
     private var savesData = false
     private var signal = SignalNote()
+    private var storageKept = Date()
+    private var storageNoted = Date.distantPast
+
+    private func keepStorage(now: Date = Date()) {
+        guard !Demo.on, now.timeIntervalSince(storageKept) > 600 else { return }
+        storageKept = now
+        let notes = now.timeIntervalSince(storageNoted) > 3600
+        if notes { storageNoted = now }
+        let engine = engine
+        Task.detached(priority: .background) {
+            Storage.upkeep(engine: engine)
+            if notes { DayLog.note("Storage", Storage.summary) }
+        }
+    }
     private var asksKbps: UInt32 = 0
     /// For the day log.
     private var connectionName: String {
@@ -1413,6 +1427,7 @@ final class AppModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 120_000_000)
                 self?.watchForStalls()
                 if let self {
+                    self.keepStorage()
                     DayLog.state { "\(self.playing ? "playing" : "not playing"), \(self.connectionName), \(SpotifyAPI.current?.requestsThisHour ?? 0) requests this hour" }
                 }
                 self?.keepSystemPlayerRight()
@@ -2242,7 +2257,11 @@ extension AppModel {
             case .stop:
                 stopLoading()
                 DayLog.note("Gave up loading songs")
-                say("Spotify isn't sending songs right now. Tap play to try again.", icon: "exclamationmark.circle")
+                Task {
+                    let full = await Task.detached { Storage.free.map { $0 < 50_000_000 } ?? false }.value
+                    say(full ? "This phone is full. Free up some space, then tap play." : "Spotify isn't sending songs right now. Tap play to try again.",
+                        icon: "exclamationmark.circle")
+                }
             }
             return
         }

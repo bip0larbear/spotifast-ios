@@ -20,7 +20,7 @@ final class DayLog: @unchecked Sendable {
     private let clock: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "MM-dd HH:mm:ss"
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss"
         return f
     }()
 
@@ -66,6 +66,18 @@ final class DayLog: @unchecked Sendable {
         try? Data(half[half.index(after: line)...]).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
+    /// Lines older than `days` go.
+    func forget(olderThan days: Double = 7, now: Date = Date()) {
+        queue.async { [self] in
+            guard let all = try? String(contentsOf: file, encoding: .utf8) else { return }
+            let first = clock.string(from: now.addingTimeInterval(-days * 24 * 3600))
+            let lines = all.split(separator: "\n")
+            let kept = lines.drop { $0.prefix(first.count) < first }
+            guard kept.count < lines.count else { return }
+            try? Data(kept.map { $0 + "\n" }.joined().utf8).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
+    }
+
     func text() -> String { queue.sync { (try? String(contentsOf: file, encoding: .utf8)) ?? "" } }
     func clear() { queue.async { [file] in try? FileManager.default.removeItem(at: file) } }
 
@@ -75,6 +87,7 @@ final class DayLog: @unchecked Sendable {
 
     /// At launch: which build on which system, and what iOS says from now on.
     @MainActor static func start() {
+        shared.forget()
         let info = Bundle.main.infoDictionary ?? [:]
         note("=== App started", "build \(info["CFBundleVersion"] as? String ?? "?"), \(hardware()), iOS \(UIDevice.current.systemVersion)")
         if let last = UserDefaults.standard.stringArray(forKey: LastRun.key)?.first { note("Last close by itself", last) }
@@ -175,12 +188,13 @@ struct FreezeRule {
 
 /// The log as a file to share: a summary, the log, and iOS's crash report if any.
 struct DayReport: Transferable {
+    static let name = "Spotifast log"
     let summary: String
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .plainText) { report in
             let day = Date().formatted(.iso8601.year().month().day())
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("Spotifast log \(day).txt")
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(name) \(day).txt")
             try Data(report.whole(log: DayLog.shared.text()).utf8).write(to: url, options: .atomic)
             return SentTransferredFile(url)
         }

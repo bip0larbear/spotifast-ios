@@ -53,6 +53,8 @@ import SwiftUI
             try? await Task.sleep(for: .seconds(1.2))
             guard !Task.isCancelled, uri == model.uri else { return }
         } while !model.soundIsAhead
+        // A nearly full phone keeps no videos; the cover stays.
+        if await Task.detached(operation: { Storage.isTight }).value { return }
         do {
             let link = try await model.canvasLink(uri)
             try? files.createDirectory(at: Self.folder, withIntermediateDirectories: true)

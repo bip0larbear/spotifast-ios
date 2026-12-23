@@ -21,6 +21,13 @@ enum SongCacheSize: Int, CaseIterable, Identifiable {
         self == .automatic ? Self.automatic(free: free, used: used) : Int64(rawValue) * 1_000_000
     }
 
+    /// The picked room, less when the phone is nearly full: other apps and
+    /// iOS need what's left more than old songs do.
+    static func fitting(_ limit: Int64, free: Int64?, used: Int64) -> Int64 {
+        guard let free else { return limit }
+        return min(limit, max(0, used + free - Storage.reserve))
+    }
+
     /// A twentieth of the room there would be without the cache, from 100 MB
     /// (about 10 songs) to 2 GB: 500 MB on a phone with 10 GB free. Counting
     /// what the cache uses keeps the size steady as it fills.
@@ -37,6 +44,11 @@ enum SongCacheSize: Int, CaseIterable, Identifiable {
 enum Storage {
     static var caches: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0] }
     static var songs: URL { caches.appendingPathComponent("Spotifast", isDirectory: true) }
+
+    /// Free room the app leaves alone.
+    static let reserve: Int64 = 500_000_000
+    /// So little room that nothing more is kept, only played.
+    static var isTight: Bool { free.map { $0 < reserve } ?? false }
 
     static func text(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
 
@@ -58,14 +70,15 @@ enum Storage {
     /// Room for songs right now. `old`: where earlier builds kept them.
     static func songLimit(old: URL? = nil) -> UInt64 {
         let used = size(of: songs) + (old.map(size(of:)) ?? 0)
-        return UInt64(SongCacheSize.chosen.bytes(free: free, used: used))
+        let free = free
+        return UInt64(SongCacheSize.fitting(SongCacheSize.chosen.bytes(free: free, used: used), free: free, used: used))
     }
 
     /// Half-downloaded songs left when iOS closed the app mid-download. Only
     /// before the engine starts, whose own downloads look the same.
     static func removeLeftoverDownloads(in folder: URL = FileManager.default.temporaryDirectory) {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        for file in files where file.lastPathComponent.hasPrefix(".tmp") { try? FileManager.default.removeItem(at: file) }
+        for file in files where file.lastPathComponent.hasPrefix(".tmp") || file.lastPathComponent.hasPrefix(DayReport.name) { try? FileManager.default.removeItem(at: file) }
     }
 
     /// Files in a folder not written for `days` days.
@@ -78,6 +91,35 @@ enum Storage {
         }
     }
 
+    /// Keeps a folder's files within `room`; the longest untouched go first.
+    static func keep(_ folder: URL, within room: Int64) {
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey, .totalFileAllocatedSizeKey]
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys))) ?? []
+        let known = files.map { url in (url: url, values: try? url.resourceValues(forKeys: keys)) }
+            .sorted { ($0.values?.contentModificationDate ?? .distantPast) > ($1.values?.contentModificationDate ?? .distantPast) }
+        var total: Int64 = 0
+        for file in known {
+            total += Int64(file.values?.totalFileAllocatedSize ?? 0)
+            if total > room { try? FileManager.default.removeItem(at: file.url) }
+        }
+    }
+
+    /// Every ten minutes the app is awake, off the main thread: the folders
+    /// stay within their room, and songs make way when the phone fills up.
+    static func upkeep(engine: Engine?) {
+        tidy()
+        engine?.setCacheLimit(bytes: songLimit())
+        if isTight { CoverCache.urlCache.removeAllCachedResponses(); keep(CanvasStore.folder, within: 0) }
+    }
+
+    /// For the day log: what takes how much.
+    static var summary: String {
+        let all = size(of: caches), songs = size(of: songs), canvas = size(of: CanvasStore.folder)
+        return "songs \(text(songs)), Canvas \(text(canvas)), covers and the rest \(text(max(0, all - songs - canvas))), log \(text(size(ofFile: DayLog.shared.file))), free \(free.map(text) ?? "?")"
+    }
+
+    private static func size(ofFile url: URL) -> Int64 { Int64((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+
     /// Lyrics are looked up again after a month, so older files are no use;
     /// song lists of pages not opened for two months go too.
     static func tidy() {
@@ -85,6 +127,10 @@ enum Storage {
         CanvasStore.trim()
         removeOld(in: AnswerStore.shared.folder, days: 1)
         TrackStore.shared.tidy()
+        // Text and tiny files: these only stop them piling up for years.
+        for folder in [caches.appendingPathComponent("lyrics"), AnswerStore.shared.folder, songs.appendingPathComponent("waveforms")] {
+            keep(folder, within: 20_000_000)
+        }
     }
 
     static func clear(engine: Engine?) {

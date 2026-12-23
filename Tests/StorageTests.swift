@@ -29,6 +29,22 @@ final class StorageTests: XCTestCase {
         XCTAssertEqual(SongCacheSize.gb1.bytes(free: gb, used: 0), gb, "a chosen size is kept")
     }
 
+    func testANearlyFullPhoneGetsItsRoomBack() {
+        let gb: Int64 = 1_000_000_000, mb: Int64 = 1_000_000
+        XCTAssertEqual(SongCacheSize.fitting(500 * mb, free: 4 * gb, used: 500 * mb), 500 * mb, "room enough: the size picked")
+        XCTAssertEqual(SongCacheSize.fitting(500 * mb, free: 300 * mb, used: 500 * mb), 300 * mb, "gives back what the phone lacks")
+        XCTAssertEqual(SongCacheSize.fitting(500 * mb, free: 0, used: 100 * mb), 0, "never below nothing")
+        XCTAssertEqual(SongCacheSize.fitting(500 * mb, free: nil, used: 0), 500 * mb)
+    }
+
+    func testAFolderKeepsWithinItsRoom() throws {
+        let old = try file("old", daysOld: 5), new = try file("new")
+        let one = Storage.size(of: folder) / 2
+        Storage.keep(folder, within: one + one / 2)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path), "the oldest goes first")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: new.path))
+    }
+
     func testOnlyLeftoverDownloadsAreRemoved() throws {
         let left = try file(".tmpAb12"), other = try file("shared.txt")
         Storage.removeLeftoverDownloads(in: folder)

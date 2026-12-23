@@ -20,7 +20,9 @@ final class CrashNotes: NSObject, MXMetricManagerSubscriber {
             guard crash != nil || hang != nil else { continue }
             let why = crash.map { "Crash" + ($0.terminationReason.map { ": \($0)" } ?? $0.signal.map { ": signal \($0)" } ?? "") } ?? "Freeze"
             note(why, at: payload.timeStampEnd)
-            try? payload.jsonRepresentation().write(to: Self.report, options: .atomic)
+            // One report is kept, the last; a huge one isn't worth the room.
+            let report = payload.jsonRepresentation()
+            if report.count < 5_000_000 { try? report.write(to: Self.report, options: .atomic) }
         }
     }
 
