@@ -51,10 +51,12 @@ def button(rim, face, line="#fff", seen=.4, cast=.3):
 
 
 def midnight():
-    # The button is a full moon.
-    defs, body = button([(0, "#e3cd8f"), (1, "#c7a964")], [(0, "#fffdf6"), (1, "#efe3bd")], seen=.7)
+    # The button is a full moon, its craters clear of the triangle.
+    defs, body = button([(0, "#c9cbd6"), (1, "#a9acbd")], [(0, "#fffef8"), (1, "#e6e3d6")], seen=.8, cast=0)
+    craters = "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#c9c7c0" opacity=".75"/>' for x, y, r in
+                      [(620, 262, 60), (735, 372, 34), (300, 330, 40), (268, 560, 54), (690, 700, 66), (505, 790, 40), (375, 752, 26), (480, 215, 24)])
     return (defs + grad("bg", (0, "#1f2a6e"), (1, "#070b26")) + GLOW,
-            full("url(#bg)") + circle(OUTER, "#fff6da", extra='filter="url(#glow)" opacity=".3"') + body + mark("#141b4a"))
+            full("url(#bg)") + circle(OUTER, "#dfe6ff", extra='filter="url(#glow)" opacity=".5"') + body + craters + mark("#141b4a"))
 
 
 def ember():
@@ -88,7 +90,7 @@ def glass():
     # A clear button: the colors behind it show through.
     blobs = '<g filter="url(#haze)"><circle cx="190" cy="200" r="400" fill="#e5307f"/><circle cx="880" cy="230" r="360" fill="#f0703a"/><circle cx="180" cy="880" r="380" fill="#4b3be0"/><circle cx="860" cy="860" r="400" fill="#1590e8"/></g>'
     return ('<filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="110"/></filter>' + SOFT
-            + grad("pane", (0, "#fff", .5), (.48, "#fff", .2), (.52, "#fff", .1), (1, "#fff", .3)),
+            + grad("pane", (0, "#fff", .5), (1, "#fff", .12)),
             full("#8a45d8") + blobs + circle(OUTER, "#fff", extra='opacity=".16"') + circle(INNER, "url(#pane)") + circle(OUTER - 12, line="#fff", width=24, extra='opacity=".9"') + mark("#fff", 'filter="url(#soft)"'))
 
 
@@ -112,9 +114,9 @@ def neon():
 def christmas():
     # An ornament on a string. The one that is a little smaller, to leave room for its cap.
     defs, body = button([(0, "#b30d26"), (1, "#8f0a1e")], [(0, "#f23a46"), (1, "#c50f2b")], line="#ffd9a0", seen=.45)
-    cap = '<path d="M512 -120 V10" stroke="#ffe08a" stroke-width="14"/><circle cx="512" cy="26" r="34" fill="none" stroke="#f2c14e" stroke-width="18"/><rect x="424" y="54" width="176" height="84" rx="20" fill="url(#gold)"/>'
+    cap = '<path d="M512 -140 V10" stroke="#ffe08a" stroke-width="24"/><circle cx="512" cy="26" r="34" fill="none" stroke="#f2c14e" stroke-width="18"/><rect x="424" y="54" width="176" height="84" rx="20" fill="url(#gold)"/>'
     return (defs + grad("bg", (0, "#1f7a4a"), (1, "#0b4029")) + grad("gold", (0, "#c98a1c"), (.4, "#ffe89a"), (1, "#c98a1c"), way="0 0 1 0"),
-            full("url(#bg)") + f'<g transform="translate(512 556) scale(.88) translate(-512 -512)">{cap}{body}{mark("#fff")}</g>')
+            full("url(#bg)") + f'<g transform="translate(512 540) scale(.86) translate(-512 -512)">{cap}{body}{mark("#fff")}</g>')
 
 
 ART = {"Midnight": midnight, "Ember": ember, "Studio": studio, "Photocopy": photocopy, "Velvet": velvet, "Glass": glass, "Disc": disc,
