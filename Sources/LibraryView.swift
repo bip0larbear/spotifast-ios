@@ -212,7 +212,8 @@ private struct LibraryList: View {
                 if let error = library.sectionError {
                     Notice(text: error) { Task { await library.loadSections(api: api, force: true) } }
                 } else {
-                    Notice(text: section == "Albums" ? "Albums you save show up here." : "Artists you follow show up here.")
+                    Notice(text: section == "Albums" ? "Albums you save show up here."
+                           : api.auth.canFollow ? "Artists you follow show up here." : "To see the artists you follow, connect your library again in Settings.")
                 }
             }
             if library.playlists.isEmpty, library.loading, section == "Playlists" {

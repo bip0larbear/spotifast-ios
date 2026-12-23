@@ -139,7 +139,7 @@ final class SpotifyAPI: ObservableObject {
             if status == 401 { throw WebError.failed("Spotify signed the library out. Connect it again in Settings.") }
             let why = (json["error"] as? Json.Dict)?["message"] as? String ?? ""
             switch status {
-            case 403: throw WebError.failed("Spotify won't allow that here. \(why)")
+            case 403: throw WebError.failed("\(WebError.notAllowed) \(why)")
             case 404: throw WebError.failed("Spotify couldn't find that. It may have been removed.")
             case 500...599: throw WebError.failed("Spotify is having trouble right now. Try again in a moment.")
             default: throw WebError.failed("Spotify answered \(status). \(why)")
@@ -399,6 +399,8 @@ extension SpotifyAPI {
 
     /// Artists you follow.
     func followedArtists() async throws -> [MusicItem] {
+        // Signed in before the app asked for this: Spotify always says no.
+        guard auth.canFollow else { return [] }
         // This list pages by an `after` cursor, not by offset.
         var all: [MusicItem] = []
         var path: String? = "/me/following?type=artist&limit=50"
@@ -553,7 +555,9 @@ extension SpotifyAPI {
                 info.picture = Json.cover(artist)
             }
         case .playlist:
-            if let owner = item.ownerId, !owner.isEmpty, let user = try? await get("/users/\(owner)") { info.ownerPhoto = Json.cover(user) }
+            if let owner = item.ownerId, !owner.isEmpty, Refused.mayAsk(Refused.people) {
+                do { info.ownerPhoto = Json.cover(try await get("/users/\(owner)")) } catch { Refused.note(Refused.people, error) }
+            }
         case .liked: break
         }
         return info
@@ -564,6 +568,7 @@ extension SpotifyAPI {
     /// Whether an album or playlist is in your library, or an artist followed.
     func isSaved(_ item: MusicItem) async -> Bool? {
         if Demo.on { return Demo.saved["items", default: []].contains(item.id) }
+        if item.kind == .artist, !auth.canFollow { return nil }
         do {
             let data = try await send("GET", "/me/library/contains?uris=\(encoded(libraryUri(item)))")
             if let list = try? JSONSerialization.jsonObject(with: data) as? [Bool], let first = list.first { return first }
@@ -581,6 +586,7 @@ extension SpotifyAPI {
 
     func setSaved(_ item: MusicItem, _ on: Bool) async throws {
         if Demo.on { Demo.store(item.id, in: "items", on); return }
+        if item.kind == .artist, !auth.canFollow { throw WebError.failed("To follow artists here, connect your library again in Settings.") }
         let method = on ? "PUT" : "DELETE"
         do {
             try await send(method, "/me/library?uris=\(encoded(libraryUri(item)))")
@@ -592,6 +598,20 @@ extension SpotifyAPI {
             case .liked: throw error
             }
         }
+    }
+}
+
+/// Things Spotify doesn't let this app see at all: asked again a week later,
+/// not every time a page opens.
+enum Refused {
+    static let people = "people"
+    static func mayAsk(_ what: String, now: Date = Date(), in store: UserDefaults = .standard) -> Bool {
+        guard let at = store.object(forKey: "refused-" + what) as? Date else { return true }
+        return now.timeIntervalSince(at) > 7 * 86400
+    }
+    static func note(_ what: String, _ error: Error, now: Date = Date(), in store: UserDefaults = .standard) {
+        guard case WebError.failed(let text) = error, text.hasPrefix(WebError.notAllowed) else { return }
+        store.set(now, forKey: "refused-" + what)
     }
 }
 

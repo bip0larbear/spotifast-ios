@@ -8,6 +8,8 @@ enum WebError: LocalizedError {
     case notConnected
     case failed(String)
 
+    static let notAllowed = "Spotify won't allow that here."
+
     var errorDescription: String? {
         switch self {
         case .notConnected: return "The library isn't connected yet. Open Settings and connect it."
@@ -44,6 +46,8 @@ final class SpotifyAuth: ObservableObject {
         "user-read-playback-state", "user-modify-playback-state",
         // The songs and artists you play most.
         "user-top-read",
+        // The artists you follow, and following one.
+        "user-follow-read", "user-follow-modify",
     ].joined(separator: " ")
 
     private struct Stored: Codable {
@@ -63,6 +67,9 @@ final class SpotifyAuth: ObservableObject {
 
     /// Whether this sign-in may see what you play most; else connect again.
     var canSeeTop: Bool { Demo.on || (stored?.scope?.contains("user-top-read") ?? false) }
+
+    /// Whether this sign-in may see and change the artists you follow.
+    var canFollow: Bool { Demo.on || (stored?.scope?.contains("user-follow-read") ?? false) }
 
     /// The app ID of the current sign-in, to connect again with it.
     var clientId: String? { stored?.clientId }

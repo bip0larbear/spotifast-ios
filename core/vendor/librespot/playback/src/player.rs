@@ -72,6 +72,30 @@ const LOAD_HANDLES_POISON_MSG: &str = "load handles mutex should not be poisoned
 
 /// Spotifast: how long each step of the last loads took, in seconds, by song
 /// link. For Settings; nothing is written down.
+/// Spotifast: song changes and seeks asked for, and the last one the sounding
+/// player took up. In between, what it still decodes belongs to the old spot.
+static MOVES_ASKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static MOVES_TAKEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Call right before a load or a seek.
+pub fn move_asked() {
+    MOVES_ASKED.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+}
+
+/// Whether sound written now is from before the last load or seek.
+pub fn move_waiting() -> bool {
+    MOVES_TAKEN.load(std::sync::atomic::Ordering::Acquire)
+        < MOVES_ASKED.load(std::sync::atomic::Ordering::Acquire)
+}
+
+/// The sounding player has taken up the last load or seek.
+pub fn move_taken() {
+    MOVES_TAKEN.store(
+        MOVES_ASKED.load(std::sync::atomic::Ordering::Acquire),
+        std::sync::atomic::Ordering::Release,
+    );
+}
+
 static LOADS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
 
 fn note_load(uri: &str, steps: String) {
@@ -2825,6 +2849,9 @@ impl PlayerInternal {
 
     fn handle_command(&mut self, cmd: PlayerCommand) -> PlayerResult {
         debug!("command={cmd:?}");
+        if !self.config.silent && matches!(cmd, PlayerCommand::Load { .. } | PlayerCommand::Seek(_)) {
+            move_taken();
+        }
         match cmd {
             PlayerCommand::Load {
                 track_id,

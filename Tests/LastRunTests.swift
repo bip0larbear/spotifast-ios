@@ -26,4 +26,13 @@ final class LastRunTests: XCTestCase {
         XCTAssertNil(store.read("/search?q=x", now: Date().addingTimeInterval(2 * 3600)))
         XCTAssertNotNil(store.read("/search?q=x"))
     }
+
+    /// Every start says how the run before ended, also a paused one.
+    func testEveryEndingIsNamed() {
+        let paused = LastRun.endingText(note(playing: false), build: "5", panic: nil, now: Date())
+        XCTAssertTrue(paused.hasPrefix("paused, in the background, 212 MB"), paused)
+        XCTAssertTrue(paused.contains("iOS or a swipe closed it"), paused)
+        XCTAssertEqual(LastRun.endingText(note(playing: true), build: "6", panic: nil, now: Date()), "a new build was installed")
+        XCTAssertTrue(LastRun.endingText(note(playing: true), build: "5", panic: "player.rs:12", now: Date()).contains("player.rs:12"))
+    }
 }

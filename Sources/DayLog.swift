@@ -91,6 +91,7 @@ final class DayLog: @unchecked Sendable {
         shared.forget()
         let info = Bundle.main.infoDictionary ?? [:]
         note("=== App started", "build \(info["CFBundleVersion"] as? String ?? "?"), \(hardware()), iOS \(UIDevice.current.systemVersion)")
+        note("The run before ended", LastRun.ending)
         if let last = UserDefaults.standard.stringArray(forKey: LastRun.key)?.first { note("Last close by itself", last) }
         UIDevice.current.isBatteryMonitoringEnabled = true
         let center = NotificationCenter.default

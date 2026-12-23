@@ -51,6 +51,31 @@ struct SignalNote {
     func isWeak(now: Date = Date()) -> Bool { weakSince.map { now.timeIntervalSince($0) < Self.lasts } ?? false }
 }
 
+/// The connection the quality goes by. A phone at the edge of its Wi-Fi goes
+/// back and forth every few seconds; only one that lasts changes the sound.
+struct SettledConnection {
+    private(set) var pays = false, saves = false
+    private var known = false
+    private var next: (pays: Bool, saves: Bool, since: Date)?
+    static let lasts: TimeInterval = 10
+
+    /// Whether it counts at once: the first one, at launch.
+    mutating func heard(pays: Bool, saves: Bool, now: Date) -> Bool {
+        if !known { known = true; self.pays = pays; self.saves = saves; return true }
+        if pays == self.pays, saves == self.saves { next = nil; return false }
+        if let next, next.pays == pays, next.saves == saves { return false }
+        next = (pays, saves, now)
+        return false
+    }
+
+    /// Whether a new connection has now lasted.
+    mutating func settle(now: Date) -> Bool {
+        guard let next, now.timeIntervalSince(next.since) >= Self.lasts else { return false }
+        pays = next.pays; saves = next.saves; self.next = nil
+        return true
+    }
+}
+
 struct SoundQualitySection: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage(SoundQuality.wifiKey) private var wifi = SoundQuality.usual

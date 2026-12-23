@@ -1034,6 +1034,17 @@ limit of 14. Forcing the bar on (`showBars`) and hosting the screen without a
 parent controller both changed nothing. Next: print the controllers inside the
 preview on a Simulator instead of guessing.
 
+From the 24-hour log (23 Dec): a "gap" after every hand-picked song was the old
+song's last packet, decoded after the ring was emptied; the sink drops sound
+until the player has taken up the load or seek (`move_asked`/`move_waiting`).
+Those false gaps also marked the signal weak, which is what turned Automatic
+down to 160. A dropped connection is replaced under the player
+(`Player::set_session`, `kept_playing`), so the song plays on; the log says why
+it dropped (`lost_reason`). Quality follows a connection only after 10 s
+(`SettledConnection`). Followed artists need `user-follow-read`: older sign-ins
+don't ask. Every build has its own number (the Build run's), and the log's first
+lines say how the run before ended.
+
 A playlist never gets lost by itself (22 Dec, 9:17 PM): the silent Connect copy
 moved on in its own order when a song ended, the app took that for the PC
 sending a song, and with Spotify refusing the playlist it played that song

@@ -93,6 +93,8 @@ struct SessionData {
     auth_data: Vec<u8>,
     time_delta: i64,
     invalid: bool,
+    /// Spotifast: why the connection went, for the app's log.
+    lost: String,
     user_data: UserData,
 }
 
@@ -274,6 +276,7 @@ impl Session {
             if let Err(e) = sender_task.await {
                 error!("{e}");
                 if let Some(session) = session_weak.try_upgrade() {
+                    session.note_lost(format!("sending failed, {:?}", e.kind()));
                     if !session.is_invalid() {
                         session.shutdown();
                     }
@@ -640,6 +643,18 @@ impl Session {
         self.channel().shutdown();
     }
 
+    fn note_lost(&self, why: String) {
+        let mut data = self.0.data.write().expect(SESSION_DATA_POISON_MSG);
+        if !data.invalid && data.lost.is_empty() {
+            data.lost = why;
+        }
+    }
+
+    /// Why the connection went; empty while it's up.
+    pub fn lost_reason(&self) -> String {
+        self.0.data.read().expect(SESSION_DATA_POISON_MSG).lost.clone()
+    }
+
     pub fn is_invalid(&self) -> bool {
         self.0.data.read().expect(SESSION_DATA_POISON_MSG).invalid
     }
@@ -891,11 +906,13 @@ where
                 }
                 Poll::Ready(None) => {
                     warn!("Connection to server closed.");
+                    session.note_lost("Spotify closed it".into());
                     session.shutdown();
                     return Poll::Ready(Ok(()));
                 }
                 Poll::Ready(Some(Err(e))) => {
                     error!("Connection to server closed.");
+                    session.note_lost(format!("reading failed, {:?}", e.kind()));
                     session.shutdown();
                     return Poll::Ready(Err(e));
                 }
@@ -924,6 +941,7 @@ where
         if let Poll::Ready(()) = this.timeout.as_mut().poll(cx) {
             match this.keep_alive_state {
                 ExpectingPing | ExpectingPongAck => {
+                    session.note_lost(format!("no answer, {:?}", this.keep_alive_state));
                     if !session.is_invalid() {
                         session.shutdown();
                     }

@@ -45,7 +45,10 @@ import WatchConnectivity
             (UIApplication.willResignActiveNotification, "Leaving the screen"),
         ]
         for (name, word) in told {
-            center.addObserver(forName: name, object: nil, queue: .main) { _ in Self.note(word) }
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                // iOS tells some of these once for each of the app's scenes.
+                MainActor.assumeIsolated { self?.noteOnce(word) }
+            }
         }
         let remote = MPRemoteCommandCenter.shared()
         let buttons: [(MPRemoteCommand, String)] = [
@@ -55,6 +58,13 @@ import WatchConnectivity
         for (command, name) in buttons {
             command.addTarget { _ in Self.note("Button outside the app", name); return .success }
         }
+    }
+
+    private var said: [String: Date] = [:]
+    private func noteOnce(_ word: String, now: Date = Date()) {
+        defer { said[word] = now }
+        if let at = said[word], now.timeIntervalSince(at) < 1 { return }
+        Self.note(word)
     }
 
     /// Called several times a second while the app runs: a hole means iOS

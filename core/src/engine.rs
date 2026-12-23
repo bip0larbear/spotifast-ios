@@ -126,6 +126,12 @@ pub struct Engine {
     live: Mutex<Option<Live>>,
     /// Counts sign-ins, so a watcher of an old session stays quiet.
     generation: Arc<AtomicU64>,
+    /// Counts players: one outlives a dropped connection.
+    player_generation: Arc<AtomicU64>,
+    /// The last sign-in kept the player, so its song plays on.
+    kept_player: AtomicBool,
+    /// Why the last connection went, for the log.
+    last_drop: Arc<Mutex<String>>,
     /// "Spotifast" in Spotify's device list, when on.
     presence: Arc<Mutex<Option<Arc<Presence>>>>,
     /// Whether to show up in Spotify's device list (a setting).
@@ -165,6 +171,9 @@ impl Engine {
             listener,
             live: Mutex::new(None),
             generation: Arc::new(AtomicU64::new(0)),
+            player_generation: Arc::new(AtomicU64::new(0)),
+            kept_player: AtomicBool::new(false),
+            last_drop: Arc::new(Mutex::new(String::new())),
             presence: Arc::new(Mutex::new(None)),
             connect_on: Arc::new(AtomicBool::new(true)),
             phone_sign_in: Mutex::new(None),
@@ -275,6 +284,7 @@ impl Engine {
         let uri = SpotifyUri::from_uri(&to_uri(&link)).map_err(|_| EngineError::Failed("That isn't a Spotify song link".into()))?;
         let live = self.live.lock().map_err(failed)?;
         let live = live.as_ref().ok_or_else(|| EngineError::Failed("Not signed in yet".into()))?;
+        librespot_playback::player::move_asked();
         audio::flush();
         live.player.load(uri, true, position_ms);
         Ok(())
@@ -360,6 +370,17 @@ impl Engine {
             .unwrap_or(false)
     }
 
+    /// Whether the last sign-in only replaced the connection, under a player
+    /// that went on playing.
+    pub fn kept_playing(&self) -> bool {
+        self.kept_player.load(Ordering::SeqCst)
+    }
+
+    /// Why the last connection went, in a few words, never anything private.
+    pub fn last_drop(&self) -> String {
+        self.last_drop.lock().map(|d| d.clone()).unwrap_or_default()
+    }
+
     pub fn is_connected(&self) -> bool {
         self.live
             .lock()
@@ -377,8 +398,11 @@ impl Engine {
     }
 
     pub fn seek(&self, position_ms: u32) {
-        audio::flush();
-        self.with_player(|p| p.seek(position_ms));
+        self.with_player(|p| {
+            librespot_playback::player::move_asked();
+            audio::flush();
+            p.seek(position_ms);
+        });
     }
 
     /// Starts fetching a song ahead, so the next one starts without a gap.
@@ -620,8 +644,15 @@ impl Engine {
             }
         };
         self.stop_presence();
+        let mut kept = None;
         if let Ok(mut live) = self.live.lock() {
             if let Some(old) = live.take() {
+                // Only the connection went: the song playing comes from
+                // Spotify's file servers and doesn't need it. It plays on,
+                // and the player gets the new connection once it's up.
+                if old.session.is_invalid() && !old.player.is_invalid() {
+                    kept = Some(old.player);
+                } else {
                 audio::stop_waiting();
                 old.player.stop();
                 old.session.shutdown();
@@ -629,8 +660,10 @@ impl Engine {
                 // its download has died. This runs on the app's main thread,
                 // so that would freeze the screen.
                 std::thread::spawn(move || drop(old));
+                }
             }
         }
+        self.kept_player.store(kept.is_some(), Ordering::SeqCst);
         let config = SessionConfig {
             client_id: DESKTOP_CLIENT_ID.to_owned(),
             ..SessionConfig::default()
@@ -638,6 +671,61 @@ impl Engine {
         let session = Session::new(config, Some(cache));
         let listener = Arc::clone(&self.listener);
         let watch = Arc::clone(&self.generation);
+        let player = kept.clone().unwrap_or_else(|| self.new_player(&session));
+        if let Ok(mut live) = self.live.lock() {
+            *live = Some(Live { session: session.clone(), player: Arc::clone(&player) });
+        }
+        let last_drop = Arc::clone(&self.last_drop);
+        let player = Arc::downgrade(&player);
+        self.runtime.spawn(async move {
+            // The connect runs in a task of its own so that a panic inside
+            // librespot comes back here as an error instead of leaving the
+            // app on "Signing in…" for good; the timeout covers a stall.
+            let connecting = session.clone();
+            let task = tokio::spawn(async move { connecting.connect(credentials, true).await });
+            let event = match tokio::time::timeout(SIGN_IN_TIMEOUT, task).await {
+                Ok(Ok(Ok(()))) => EngineEvent::SignedIn { username: session.username() },
+                Ok(Ok(Err(e))) => EngineEvent::SignInFailed { message: e.to_string() },
+                Ok(Err(e)) => EngineEvent::SignInFailed { message: format!("the engine broke while signing in ({})", panic_text(e)) },
+                Err(_) => EngineEvent::SignInFailed {
+                    message: format!("Spotify didn't answer in {} seconds. Check the phone's internet and try again.", SIGN_IN_TIMEOUT.as_secs()),
+                },
+            };
+            let connected = matches!(event, EngineEvent::SignedIn { .. });
+            if watch.load(Ordering::SeqCst) == generation {
+                if connected {
+                    if let Some(player) = player.upgrade() {
+                        player.set_session(session.clone());
+                        // Never let go of it here: that waits for its thread.
+                        std::thread::spawn(move || drop(player));
+                    }
+                } else {
+                    // Not up: the next try must see it as down and keep the
+                    // player again.
+                    session.shutdown();
+                }
+            }
+            listener.on_event(event);
+            // Watch for Spotify dropping the connection, so the app can sign
+            // in again instead of sitting dead.
+            while connected && watch.load(Ordering::SeqCst) == generation {
+                tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                if session.is_invalid() {
+                    if watch.load(Ordering::SeqCst) == generation {
+                        if let Ok(mut why) = last_drop.lock() {
+                            *why = session.lost_reason();
+                        }
+                        listener.on_event(EngineEvent::Disconnected);
+                    }
+                    break;
+                }
+            }
+        });
+    }
+
+    /// A player on `session`, passing its events to the app until the next one.
+    fn new_player(&self, session: &Session) -> Arc<Player> {
+        let generation = self.player_generation.fetch_add(1, Ordering::SeqCst) + 1;
         let player_config = PlayerConfig {
             bitrate: bitrate(self.quality.load(Ordering::SeqCst)),
             gapless: true,
@@ -650,8 +738,8 @@ impl Engine {
             Box::new(RingSink::new())
         });
         let mut events = player.get_player_event_channel();
-        let forward = Arc::clone(&listener);
-        let player_watch = Arc::clone(&self.generation);
+        let forward = Arc::clone(&self.listener);
+        let player_watch = Arc::clone(&self.player_generation);
         self.runtime.spawn(async move {
             // Each load starts a new play request. Events of an older one (a
             // song that ended just as another was tapped) must not act on the
@@ -680,37 +768,7 @@ impl Engine {
                 forward.on_event(EngineEvent::Disconnected);
             }
         });
-        if let Ok(mut live) = self.live.lock() {
-            *live = Some(Live { session: session.clone(), player });
-        }
-        self.runtime.spawn(async move {
-            // The connect runs in a task of its own so that a panic inside
-            // librespot comes back here as an error instead of leaving the
-            // app on "Signing in…" for good; the timeout covers a stall.
-            let connecting = session.clone();
-            let task = tokio::spawn(async move { connecting.connect(credentials, true).await });
-            let event = match tokio::time::timeout(SIGN_IN_TIMEOUT, task).await {
-                Ok(Ok(Ok(()))) => EngineEvent::SignedIn { username: session.username() },
-                Ok(Ok(Err(e))) => EngineEvent::SignInFailed { message: e.to_string() },
-                Ok(Err(e)) => EngineEvent::SignInFailed { message: format!("the engine broke while signing in ({})", panic_text(e)) },
-                Err(_) => EngineEvent::SignInFailed {
-                    message: format!("Spotify didn't answer in {} seconds. Check the phone's internet and try again.", SIGN_IN_TIMEOUT.as_secs()),
-                },
-            };
-            let connected = matches!(event, EngineEvent::SignedIn { .. });
-            listener.on_event(event);
-            // Watch for Spotify dropping the connection, so the app can sign
-            // in again instead of sitting dead.
-            while connected && watch.load(Ordering::SeqCst) == generation {
-                tokio::time::sleep(std::time::Duration::from_secs(3)).await;
-                if session.is_invalid() {
-                    if watch.load(Ordering::SeqCst) == generation {
-                        listener.on_event(EngineEvent::Disconnected);
-                    }
-                    break;
-                }
-            }
-        });
+        player
     }
 }
 
@@ -867,6 +925,25 @@ mod tests {
         let pairing = r#"{"credentials":{"username":"someone","auth_type":1,"auth_data":"AAAA"}}"#;
         engine.sign_in_with_pairing(pairing.into()).unwrap();
         assert!(engine.username().is_some() || engine.live.lock().unwrap().is_some());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A dropped connection is replaced under the player, which plays on; a
+    /// working one (a new sign-in) brings a new player.
+    #[test]
+    fn a_dropped_connection_keeps_the_player() {
+        let _turn = audio::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("spotifast-keep-{}", std::process::id()));
+        let engine = Engine::new(dir.to_string_lossy().into_owned(), dir.join("cache").to_string_lossy().into_owned(), 1 << 30, Arc::new(Quiet)).unwrap();
+        let pairing = r#"{"credentials":{"username":"someone","auth_type":1,"auth_data":"AAAA"}}"#;
+        let player = || Arc::as_ptr(&engine.live.lock().unwrap().as_ref().unwrap().player);
+        engine.sign_in_with_pairing(pairing.into()).unwrap();
+        let first = player();
+        assert!(!engine.kept_playing());
+        engine.live.lock().unwrap().as_ref().unwrap().session.shutdown();
+        engine.sign_in_with_pairing(pairing.into()).unwrap();
+        assert!(engine.kept_playing());
+        assert_eq!(player(), first, "the song stopped for a dropped connection");
         let _ = std::fs::remove_dir_all(dir);
     }
 

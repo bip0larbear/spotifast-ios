@@ -27,6 +27,9 @@ import UIKit
     private static var warnings = 0
     private static var lastNote = Date.distantPast
     private static var lastPlaying = false
+    private static var lastBackground = false
+    /// How the run before this one ended, for the day log. Always says something.
+    private(set) static var ending = "nothing kept: closed by you, or the first run"
 
     /// At launch: says what the last run left, then starts a new one.
     static func start() {
@@ -34,6 +37,7 @@ import UIKit
         let build = Self.build
         if let data = try? Data(contentsOf: file), let note = try? JSONDecoder().decode(Note.self, from: data) {
             let panic = try? String(contentsOf: panicFile, encoding: .utf8)
+            ending = Self.endingText(note, build: build, panic: panic, now: Date())
             if let text = text(note, build: build, panic: panic) {
                 let old = UserDefaults.standard.stringArray(forKey: key) ?? []
                 UserDefaults.standard.set(Array(([text] + old).prefix(5)), forKey: key)
@@ -52,13 +56,27 @@ import UIKit
         }
     }
 
-    /// Called often; writes every 10 seconds of music, and when it starts or stops.
+    nonisolated static func endingText(_ note: Note, build: String, panic: String?, now: Date) -> String {
+        if note.build != build { return "a new build was installed" }
+        var parts = [note.playing ? "while playing" : "paused", note.background ? "in the background" : "on screen", "\(note.memoryMB) MB",
+                     "last seen \(Int(max(0, now.timeIntervalSince(note.at)))) s before this start"]
+        if note.warnings > 0 { parts.append("low memory \(note.warnings)×") }
+        if let why = note.why { parts.append(why) }
+        if let panic, !panic.isEmpty { parts.append("player stopped at \(panic.prefix(60))") }
+        if note.why == nil, panic?.isEmpty ?? true { parts.append("iOS or a swipe closed it") }
+        return parts.joined(separator: ", ")
+    }
+
+    /// Called often; writes every 10 seconds of music (every minute without),
+    /// and when it starts, stops, or leaves or comes back to the screen.
     static func mark(playing: Bool, canvas: Bool) {
         let now = Date()
-        guard playing != lastPlaying || (playing && now.timeIntervalSince(lastNote) > 10) else { return }
+        let background = UIApplication.shared.applicationState == .background
+        guard playing != lastPlaying || background != lastBackground || now.timeIntervalSince(lastNote) > (playing ? 10 : 60) else { return }
+        lastBackground = background
         lastNote = now
         lastPlaying = playing
-        let note = Note(at: now, playing: playing, background: UIApplication.shared.applicationState == .background,
+        let note = Note(at: now, playing: playing, background: background,
                         memoryMB: Int(ResourceUse.memoryMB()), canvas: canvas, warnings: warnings, build: build)
         let file = file
         Task.detached(priority: .utility) { if let data = try? JSONEncoder().encode(note) { try? data.write(to: file, options: .atomic) } }

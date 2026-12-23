@@ -814,7 +814,9 @@ final class AppModel: ObservableObject {
         loading = true
         loadingSince = Date()
         if tapAt == nil { tapAt = Date() }
-        let stillSigningIn = signedInAs == nil && (reconnecting || retryTask != nil)
+        // Also a new connection on its way: a song asked for over one that
+        // isn't up yet fails.
+        let stillSigningIn = reconnecting || retryTask != nil
         if stillSigningIn || (signedInAs != nil && engine?.isConnected() == false) {
             // The connection died while the app sat idle, or the app is still
             // signing in after opening: sign in, then play.
@@ -845,6 +847,8 @@ final class AppModel: ObservableObject {
 
     /// Low Data Mode is on for the connection in use.
     private var savesData = false
+    /// The connection the sound quality goes by.
+    private var settled = SettledConnection()
     private var signal = SignalNote()
     private var storageKept = Date()
     private var storageNoted = Date.distantPast
@@ -872,8 +876,8 @@ final class AppModel: ObservableObject {
     /// connection in use, and what it can carry.
     func applyQuality() {
         engine?.setLeveling(on: SoundQuality.levels)
-        let picked = SoundQuality.saved(paysForData ? SoundQuality.cellularKey : SoundQuality.wifiKey)
-        let kbps = picked.kbps(weak: signal.isWeak(), savesData: savesData)
+        let picked = SoundQuality.saved(settled.pays ? SoundQuality.cellularKey : SoundQuality.wifiKey)
+        let kbps = picked.kbps(weak: signal.isWeak(), savesData: settled.saves)
         guard let engine, kbps != asksKbps else { return }
         asksKbps = kbps
         engine.setQuality(kbps: kbps)
@@ -925,9 +929,10 @@ final class AppModel: ObservableObject {
         resumeAfterInterruption = false
         userPaused = false
         lastProgress = Date()
+        playAskedAt = Date()
         if let pending = pendingPlay {
             // Paused while reconnecting: start it once signed in again.
-            if engine?.isConnected() == true {
+            if engine?.isConnected() == true, !reconnecting {
                 pendingPlay = nil
                 startEngine(link: pending.link, from: pending.ms)
             } else {
@@ -949,7 +954,12 @@ final class AppModel: ObservableObject {
         }
         try? audio.start()
         engine?.resume()
+        playing = true
+        updateLockScreen()
     }
+
+    /// When play was last pressed, or iOS gave the sound back.
+    private var playAskedAt = Date.distantPast
 
     /// `tell`: your other devices show the new spot too.
     func seek(toMs ms: Double, tell: Bool = true) {
@@ -1291,8 +1301,14 @@ final class AppModel: ObservableObject {
             retryTask = nil
             if let pending = pendingPlay, !userPaused {
                 pendingPlay = nil
-                // What was already here played on meanwhile: from there.
-                startEngine(link: pending.link, from: playing && !loading && pending.link == currentUri ? heardNow() : pending.ms)
+                // The song never stopped: only the connection was replaced.
+                if engine?.keptPlaying() == true, playing, !loading, pending.link == currentUri, (engine?.queuedFrames() ?? 0) > 0 {
+                    DayLog.note("The song played on", "over the new connection")
+                    preloadNext()
+                } else {
+                    // What was already here played on meanwhile: from there.
+                    startEngine(link: pending.link, from: playing && !loading && pending.link == currentUri ? heardNow() : pending.ms)
+                }
             }
             if let saved = engine?.savedSignIn() { Keychain.save(saved) }
             warmUp()
@@ -1355,6 +1371,12 @@ final class AppModel: ObservableObject {
             elsewhere = nil
             engine?.connectFollow(uri: uri, contextUri: contextUri, positionMs: UInt32(positionMs), playing: true)
         case .paused(let uri, _):
+            // A pause just before play was pressed (or iOS gave the sound
+            // back), told late: it plays. If not, the stall watch sees it.
+            if LatePause.ignore(userPaused: userPaused, playAskedAt: playAskedAt, now: Date()) {
+                DayLog.note("Paused", "earlier, told late: plays on")
+                return
+            }
             self.uri = uri
             engine?.connectPause(uri: uri)
             DayLog.note("Paused", userPaused ? "by hand or iOS" : "by itself")
@@ -1390,7 +1412,7 @@ final class AppModel: ObservableObject {
             say(status, icon: "exclamationmark.circle")
             if canNext { next() } else { playing = false; needsLoad = true }
         case .disconnected:
-            DayLog.note("Spotify's connection dropped", playing ? "while playing" : "")
+            DayLog.note("Spotify's connection dropped", [playing ? "while playing" : "", engine?.lastDrop() ?? "", connectionName].filter { !$0.isEmpty }.joined(separator: ", "))
             if playing { log(gap: "Spotify's connection dropped: signing in again", at: Date()) }
             // Resume this song where it was once the connection is back.
             if playing || loading, !currentUri.isEmpty { pendingPlay = (currentUri, heardNow()) }
@@ -2286,11 +2308,10 @@ extension AppModel {
             let saves = path.isConstrained, pays = path.isExpensive
             Task { @MainActor in
                 guard let self else { return }
-                if self.savesData != saves || self.paysForData != pays { self.signal.connectionChanged() }
                 let before = self.connectionName
                 self.savesData = saves; self.paysForData = pays
                 if self.connectionName != before { DayLog.note("Connection", self.connectionName) }
-                self.applyQuality()
+                if self.settled.heard(pays: pays, saves: saves, now: Date()) { self.applyQuality() }
             }
             guard up else { return }
             Task { @MainActor in self?.reconnectIfDown(); TrackLoads.shared.retryFailed() }
@@ -2309,6 +2330,7 @@ extension AppModel {
     /// iOS), or a song has been loading for 20. Pick it up where it was.
     func watchForStalls() {
         let now = Date()
+        if settled.settle(now: now) { signal.connectionChanged(); applyQuality() }
         noteGaps(now)
         syncConnect(now)
         let frames = engine?.playedFrames() ?? 0
@@ -2593,6 +2615,13 @@ struct EndGuard {
 
     /// A song started playing (the next one, or the same one on repeat).
     mutating func started() { movedOnFrom = nil }
+}
+
+/// A pause told after play was pressed again.
+enum LatePause {
+    static func ignore(userPaused: Bool, playAskedAt: Date, now: Date) -> Bool {
+        !userPaused && now.timeIntervalSince(playAskedAt) < 2
+    }
 }
 
 /// Why the sound ran dry for a moment, in plain words.

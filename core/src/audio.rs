@@ -156,6 +156,12 @@ impl Sink for RingSink {
         };
         let samples = converter.f64_to_f32(&samples);
         let flushes = FLUSHES.load(Ordering::Acquire);
+        // The old song's (or the old spot's) last sound, decoded after the
+        // ring was emptied for the new one: heard as a blip, then counted as
+        // a gap while the new song came in.
+        if librespot_playback::player::move_waiting() {
+            return Ok(());
+        }
         let mut rest: &[f32] = &samples;
         while !rest.is_empty() {
             let pushed = producer.push_slice(rest);
@@ -271,6 +277,29 @@ mod tests {
     #[test]
     fn the_ring_holds_ten_seconds() {
         assert_eq!(RING_SAMPLES, RATE as usize * CHANNELS * 10);
+    }
+
+    /// What the old song still decodes after a pick is dropped: heard, it was a
+    /// blip, and its end was counted as a gap.
+    #[test]
+    fn the_old_songs_last_sound_is_dropped_after_a_pick() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let mut sink = RingSink::new();
+        let mut converter = Converter::new(None);
+        let gaps_before = gaps();
+        flush();
+        librespot_playback::player::move_asked();
+        flush();
+        sink.write(AudioPacket::Samples(vec![0.5; 2000]), &mut converter).unwrap();
+        assert_eq!(queued_frames(), 0, "the old song's sound came after the pick");
+        render(500);
+        render(500);
+        assert_eq!(gaps(), gaps_before);
+        assert_eq!(played_frames(), 0);
+        librespot_playback::player::move_taken();
+        sink.write(AudioPacket::Samples(vec![0.5; 2000]), &mut converter).unwrap();
+        assert_eq!(queued_frames(), 1000, "the new song's sound was dropped too");
+        flush();
     }
 
     /// Signing in again makes a new player before the old one is gone: the new
