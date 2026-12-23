@@ -437,7 +437,14 @@ before calling a UI change done.
 8. Apple Watch (owner has a Watch SE 40 mm): a small remote first (song,
    play/pause, skip, like, speed presets on the Crown), after a tiny test app
    proves a sideloaded watch app installs with a free Apple ID.
-9. Later: themes with special layouts (Media Player, click-wheel), artist top songs, stats, device control, Spotify Connect,
+9. Sound quality choice (owner, 22 Dec, "later", after the current fixes): Settings
+   picker, one for Wi-Fi and one for cellular, plus Automatic. The core can ask
+   for 96, 160 or 320 kbps (`Bitrate`; there is no 280) and falls back to
+   another when a song lacks it. Today `engine.rs` always asks for 320. To
+   settle: switch from the next song, not mid-song; whether a kept 320 copy
+   plays when a lower one is chosen (it should, it costs no data); old copies
+   leave by the cache's usual oldest-first rule.
+10. Later: themes with special layouts (Media Player, click-wheel), artist top songs, stats, device control, Spotify Connect,
    playlist song removal, offline favourites, PC speed sync (only if the owner says).
 
 ## Order of runs: app build first, tests after (22 Dec)
