@@ -48,6 +48,16 @@ struct Theme: Identifiable, Equatable {
     /// background colour lies over it.
     var picture: String?
     var pictureFade: Double = OwnPicture.usualFade
+    var pictureSpot = PictureSpot()
+    /// The letters of titles, their size on Now Playing and pages, and
+    /// whether they're all capitals (TitleType.swift).
+    var titleFace: TitleFace = .same
+    var titleSize: TitleSize = .regular
+    var titleCaps: Bool = false
+    /// Fine specks over everything, as on old paper.
+    var grain: Bool = false
+    /// Big cover, but small, above the title: for a picture behind it.
+    var smallCover: Bool = false
     /// How "…" and the sleep timer open: iOS's own menus, or the app's own
     /// sheets with big rows, as Spotify does.
     var menus: MenuStyle = .native
@@ -311,9 +321,18 @@ struct ThemeSpec: Codable, Equatable {
     /// "belowCover" or "top".
     var titleSpot: String?
     var artBlur: Bool?
-    /// Only on this phone: ThemeFile neither writes nor reads these two.
+    /// Only on this phone: ThemeFile neither writes nor reads the picture and its place.
     var picture: String? = nil
     var pictureFade: Double? = nil
+    var pictureX: Double? = nil
+    var pictureY: Double? = nil
+    var pictureZoom: Double? = nil
+    /// "same", "poster", "soul"… (TitleFace) and "regular", "large" or "huge".
+    var titleFace: String? = nil
+    var titleSize: String? = nil
+    var titleCaps: Bool? = nil
+    var grain: Bool? = nil
+    var smallCover: Bool? = nil
     /// Small tags (Explicit, the year) beside the title.
     var titleTags: Bool? = nil
     /// A long title scrolls sideways instead of being cut off.
@@ -418,6 +437,12 @@ struct ThemeSpec: Codable, Equatable {
                 t.coverRoles = roles
                 t.picture = picture
                 t.pictureFade = min(max(pictureFade ?? OwnPicture.usualFade, OwnPicture.fades.lowerBound), OwnPicture.fades.upperBound)
+                t.pictureSpot = PictureSpot(x: pictureX, y: pictureY, zoom: pictureZoom)
+                t.titleFace = TitleFace(rawValue: titleFace ?? "") ?? .same
+                t.titleSize = TitleSize(rawValue: titleSize ?? "") ?? .regular
+                t.titleCaps = titleCaps ?? false
+                t.grain = grain ?? false
+                t.smallCover = smallCover ?? false
                 t.titleTags = titleTags ?? false
                 t.titleTicker = titleTicker ?? false
                 t.menus = MenuStyle(rawValue: menus ?? "") ?? .native
@@ -476,8 +501,8 @@ enum SeekBarStyle: String, CaseIterable, Identifiable {
         switch self {
         case .line: "Line"
         case .wave: "Waveform"
-        case .mirror: "Mirrored waveform"
-        case .arc: "Arc"
+        case .mirror: "Mirrored wave"
+        case .arc: "Round the disc"
         case .blocks: "Blocks"
         case .dots: "Beads"
         }
@@ -524,6 +549,20 @@ enum PlayerChrome: String, CaseIterable, Identifiable {
     case handset
 
     var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .standard: "Usual"
+        case .uploadPage: "Rounded card"
+        case .handset: "Fewer, bigger"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .standard: "iphone"
+        case .uploadPage: "rectangle.portrait.inset.filled"
+        case .handset: "playpause.fill"
+        }
+    }
 }
 
 enum MenuStyle: String, CaseIterable, Identifiable {

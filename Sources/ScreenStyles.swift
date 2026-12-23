@@ -151,12 +151,12 @@ struct Heading: View {
         Group {
             switch theme.headings {
             case .bold:
-                Text(text).font(big ? .title2.weight(.bold) : .headline).foregroundStyle(theme.text)
+                Text(text).font(big ? theme.title(.title2, .title2) : theme.title(.headline, .headline, .semibold)).textCase(theme.titleCase).foregroundStyle(theme.text)
             case .small:
                 Text(text).font(.footnote.weight(.bold)).foregroundStyle(theme.dim)
             case .rule:
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(text).font(.headline.weight(.heavy)).foregroundStyle(theme.text)
+                    Text(text).font(theme.title(.headline, .headline, .heavy)).textCase(theme.titleCase).foregroundStyle(theme.text)
                     theme.text.frame(height: 3).accessibilityHidden(true)
                 }
             }
@@ -210,11 +210,11 @@ struct ItemRow: View {
                     .editorPart(.title, "screen-text")
                 HStack(spacing: 5) {
                     if pins.has(item) { PinMark() }
-                    Text(item.subtitle).font(theme.rows.detail).foregroundStyle(theme.dim).lineLimit(1).editorPart(.buttons, "screen-dim")
+                    Text(item.subtitle).font(theme.rows.detail).foregroundStyle(theme.dim).lineLimit(1).editorPart(.colours, "screen-dim")
                 }
             }
             Spacer(minLength: 0)
-            if isPlaying { PlayingBars().editorPart(.seek, "screen-accent") }
+            if isPlaying { PlayingBars().editorPart(.colours, "screen-accent") }
         }
         .padding(.horizontal, 16).padding(.vertical, theme.rows.gap + 1)
         .frame(minHeight: 44)
@@ -236,33 +236,35 @@ struct PinMark: View {
 /// themselves ("Your Library" in plain letters over a typewriter page).
 @MainActor enum BarTitles {
     /// Bars already on screen, and every one made from now on.
-    static func use(_ design: Font.Design) {
-        set(design, on: UINavigationBar.appearance())
+    static func use(_ type: BarType) {
+        set(type, on: UINavigationBar.appearance())
         func visit(_ view: UIView) {
-            if let bar = view as? UINavigationBar { set(design, on: bar) } else { view.subviews.forEach(visit) }
+            if let bar = view as? UINavigationBar { set(type, on: bar) } else { view.subviews.forEach(visit) }
         }
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).forEach(visit)
     }
 
-    static func set(_ design: Font.Design, on bar: UINavigationBar) {
-        let large = font(.largeTitle, .bold, design), small = font(.headline, .semibold, design)
+    static func set(_ type: BarType, on bar: UINavigationBar) {
+        let large = font(.largeTitle, .bold, type), small = font(.headline, .semibold, type)
         if bar.largeTitleTextAttributes?[.font] as? UIFont != large { bar.largeTitleTextAttributes = large.map { [.font: $0] } }
         if bar.titleTextAttributes?[.font] as? UIFont != small { bar.titleTextAttributes = small.map { [.font: $0] } }
     }
 
     /// Nil for the phone's own type, which the bar uses anyway.
-    static func font(_ style: UIFont.TextStyle, _ weight: UIFont.Weight, _ design: Font.Design) -> UIFont? {
-        let shape: UIFontDescriptor.SystemDesign
-        switch design {
+    static func font(_ style: UIFont.TextStyle, _ weight: UIFont.Weight, _ type: BarType) -> UIFont? {
+        var shape: UIFontDescriptor.SystemDesign?
+        switch type.design {
         case .rounded: shape = .rounded
         case .serif: shape = .serif
         case .monospaced: shape = .monospaced
-        default: return nil
+        default: break
         }
+        guard shape != nil || type.face != .same else { return nil }
         // Not past the size where the bar itself stops growing.
         let chosen = UIApplication.shared.preferredContentSizeCategory
         let limit = UITraitCollection(preferredContentSizeCategory: chosen.isAccessibilityCategory ? .extraExtraExtraLarge : chosen)
         let size = UIFontDescriptor.preferredFontDescriptor(withTextStyle: style, compatibleWith: limit).pointSize
-        return UIFont.systemFont(ofSize: size, weight: weight).fontDescriptor.withDesign(shape).map { UIFont(descriptor: $0, size: size) }
+        if let own = type.face.uiFont(size) { return own }
+        return shape.flatMap { UIFont.systemFont(ofSize: size, weight: weight).fontDescriptor.withDesign($0) }.map { UIFont(descriptor: $0, size: size) }
     }
 }

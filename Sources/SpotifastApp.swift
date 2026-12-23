@@ -42,7 +42,7 @@ struct SpotifastApp: App {
                 .tint(theme.text)
                 .preferredColorScheme(theme.scheme)
                 .fontDesign(theme.fontDesign)
-                .onChange(of: theme.fontDesign, initial: true) { _, design in BarTitles.use(design) }
+                .onChange(of: theme.barType, initial: true) { _, type in BarTitles.use(type) }
                 .onChange(of: scenePhase) { _, phase in if phase == .active { systemCheck += 1 } }
         }
     }

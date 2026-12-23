@@ -4,12 +4,14 @@ import XCTest
 /// SoundCloud's sliding waveform and drifting art.
 final class WaveScrollTests: XCTestCase {
     @MainActor func testBarTitlesFollowTheThemesType() {
-        XCTAssertNil(BarTitles.font(.largeTitle, .bold, .default))
+        XCTAssertNil(BarTitles.font(.largeTitle, .bold, BarType()))
         let bar = UINavigationBar()
-        BarTitles.set(.monospaced, on: bar)
+        BarTitles.set(BarType(design: .monospaced), on: bar)
         let font = bar.largeTitleTextAttributes?[.font] as? UIFont
         XCTAssertEqual(font?.fontDescriptor.symbolicTraits.contains(.traitMonoSpace), true)
-        BarTitles.set(.default, on: bar)
+        BarTitles.set(BarType(face: .soul), on: bar)
+        XCTAssertEqual((bar.largeTitleTextAttributes?[.font] as? UIFont)?.fontName, TitleFace.soul.file)
+        BarTitles.set(BarType(), on: bar)
         XCTAssertNil(bar.largeTitleTextAttributes?[.font])
     }
 

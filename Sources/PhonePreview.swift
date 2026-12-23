@@ -122,7 +122,7 @@ struct PhonePreview: View {
                     // Nothing playing: a sample song.
                     .environmentObject(model.hasTrack ? model : AppModel.sample)
                     .environmentObject(api).environmentObject(auth).environmentObject(library),
-                  dark: screen == .nowPlaying || look.scheme == .dark, titles: look.fontDesign, found: found)
+                  dark: screen == .nowPlaying || look.scheme == .dark, titles: look.barType, found: found)
             .accessibilityHidden(true)
     }
 }
@@ -158,6 +158,7 @@ private struct PreviewScreen: View {
             page().environment(\.barHeight, barHeight)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { RootBars(tab: .constant(tab), height: $barHeight) }
+        .overlay { if look.grain { Grain() } }
     }
 
     /// The album of the song playing.
@@ -174,7 +175,7 @@ private struct PreviewScreen: View {
 private struct PhoneHost<Content: View>: UIViewControllerRepresentable {
     let content: Content
     let dark: Bool
-    let titles: Font.Design
+    let titles: BarType
     let found: (([PreviewPart]) -> Void)?
 
     func makeUIViewController(context: Context) -> PhoneHostController<Content> { PhoneHostController(content) }
@@ -191,7 +192,7 @@ private struct PhoneHost<Content: View>: UIViewControllerRepresentable {
 private final class PhoneHostController<Content: View>: UIViewController {
     let host: UIHostingController<Content>
     var found: (([PreviewPart]) -> Void)?
-    var titles = Font.Design.default
+    var titles = BarType()
     private var last: [PreviewPart] = []
     private var timer: Timer?
     private var width: UIUserInterfaceSizeClass?

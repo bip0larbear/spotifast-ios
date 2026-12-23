@@ -7,7 +7,7 @@ editor. It asks one thing: is it worth someone's evening?
    download them.
 2. `python tools/judge-editor.py OUT PICTURES` makes the judges' kit: the
    pictures, and `options.txt`, every option in plain words. Judges see only
-   the kit. Never the code, these notes' "Passing" part, or each other.
+   the kit. Never the code, the earlier grades, these notes' "Passing" part, or each other.
 3. One judge for each person below. Each builds their theme on paper, step by
    step, with only the options in the kit.
 4. Put the grades in `docs/dev/THEME-EDITOR-GRADES.md`, newest first, and turn

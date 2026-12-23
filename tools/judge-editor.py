@@ -15,7 +15,7 @@ def names(enum):
     start = SOURCE.index(f"enum {enum}:")
     body = SOURCE[start:start + 2500]
     body = body[:body.find("\n}") if "\n}" in body else None]
-    body = body.split("var icon")[0]
+    body = re.split(r"var (?:icon|symbol|file|scale)", body)[0]
     found = re.findall(r'case (?:\.\w+(?:, )?)+: (?:return )?"([^"]+)"', body)
     # A one-line switch also names the symbols: those aren't shown as words.
     return [n for n in found or re.findall(r'"([^"]+)"', body) if n[0].isupper()]
@@ -24,7 +24,7 @@ def names(enum):
 def options(block):
     out = []
     pattern = (r'choices\("([^"]+)", (\w+)\.self|extras\("([^"]+)"\)|(?:toggle|pageToggle)\("([^"]+)"|SwatchRow\(label: "([^"]+)"'
-               r'|label: "([^"]+)", id:|ForEach\((\w+)\.allCases\)|Label\("([^"]+)"|accessibilityLabel\("([^"]+)"\)|Button\("([^"]+)", role')
+               r'|(?:label: |layoutChip\()"([^"]+)", (?:id:|")|ForEach\((\w+)\.allCases\)|Label\("([^"]+)"|accessibilityLabel\("([^"]+)"\)|Button\("([^"]+)", role')
     for m in re.finditer(pattern, block):
         title, enum, group, toggle, swatch, chip, every, label, spoken, button = m.groups()
         if title: out.append(f"{title}, one of: {', '.join(names(enum))}")
@@ -42,15 +42,19 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     text = pathlib.Path("Sources/ThemeEditor.swift").read_text(encoding="utf-8")
     titles = dict(re.findall(r'case \.(\w+): "([^"]+)"', text[text.index("enum EditorTool"):].split("var icon")[0]))
-    tray = text[text.index("private var tray:"):text.index("private var moreSheet")]
-    more = text[text.index("private var moreSheet"):text.index("private func paletteChip")]
+    tray = text[text.index("private var tray:"):text.index("    /// Two options kept as names")]
     lines = ["Every option in the theme editor, by tray (the row of icons under the picture).", ""]
     for part in re.split(r"\n        case \.", tray)[1:]:
         tool = part.split(":")[0]
-        body = more if tool == "more" else part
-        found = options(body)
-        if tool == "start": found = ["Themes: start from any ready theme", "Colours: ready sets of five colours"]
-        if tool == "title": found.insert(0, "Font, one of: Default, Rounded, Serif, Monospaced")
+        found = options(part)
+        if tool == "start": found = ["Your photo: a theme made from a photo of yours", "Any ready theme"]
+        if tool == "colours":
+            start = SOURCE.index("enum ColourPart")
+            named = [re.findall(r'case \.\w+: "([^"]+)"', half) for half in SOURCE[start:].split("var key:")[0].split("var paints")]
+            found = [f"{n} ({p}): from the cover, any colour, or a row of ready ones" for n, p in zip(*named)]
+            found.append("Ready sets: " + ", ".join(re.findall(r'Palette\(name: "([^"]+)", background: "', SOURCE)))
+        if tool == "background": found.insert(1, "With a picture: Fade, Move and zoom, Remove")
+        if tool == "title": found.insert(-6, "Letters everywhere else, one of: Plain, Rounded, Book, Code")
         lines += [titles[tool].upper()] + [f"  - {o}" for o in found] + [""]
     (out / "options.txt").write_text("\n".join(lines), encoding="utf-8")
     copied = 0

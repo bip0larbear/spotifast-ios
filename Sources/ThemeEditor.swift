@@ -103,6 +103,12 @@ extension ThemeSpec {
         artDrift = look.artDrift
         picture = look.picture
         pictureFade = look.picture == nil ? nil : look.pictureFade
+        if look.picture != nil { pictureX = look.pictureSpot.x; pictureY = look.pictureSpot.y; pictureZoom = look.pictureSpot.zoom }
+        titleFace = look.titleFace.rawValue
+        titleSize = look.titleSize.rawValue
+        titleCaps = look.titleCaps
+        grain = look.grain
+        smallCover = look.smallCover
         waveBubbles = look.waveBubbles
         tapToPlay = look.tapToPlay
         pillMini = look.pillMini
@@ -131,12 +137,14 @@ extension ThemeSpec {
         if display == true, old.display != true { seekBar = SeekBarStyle.line.rawValue; titleSpot = TitleSpot.belowCover.rawValue }
         if reflection == true, old.reflection != true { layout = PlayerLayout.classic.rawValue }
         if artBlur == true, old.artBlur != true, layout == PlayerLayout.fullArt.rawValue { layout = PlayerLayout.classic.rawValue }
+        if smallCover == true, old.smallCover != true { layout = PlayerLayout.classic.rawValue }
         // Now Playing shows one of them.
         if picture != nil, old.picture != picture { artBlur = false }
         dropHidden()
     }
 
     mutating func dropHidden() {
+        if smallCover == true, layout != PlayerLayout.classic.rawValue { smallCover = false }
         if waveScroll == true, seekBar != SeekBarStyle.mirror.rawValue { waveScroll = false }
         if waveBubbles == true, waveScroll != true { waveBubbles = false }
         if artDrift == true, layout != PlayerLayout.fullArt.rawValue { artDrift = false }
@@ -145,6 +153,16 @@ extension ThemeSpec {
         if reflection == true, layout != PlayerLayout.classic.rawValue { reflection = false }
         if tapToPlay == true, layout != PlayerLayout.fullArt.rawValue || chrome != PlayerChrome.uploadPage.rawValue { tapToPlay = false }
         if seekBar == SeekBarStyle.arc.rawValue, layout != PlayerLayout.disc.rawValue { seekBar = SeekBarStyle.line.rawValue }
+    }
+
+    /// Two choices of a name, as an on and an off.
+    var titleOnTop: Bool? {
+        get { titleSpot == TitleSpot.top.rawValue }
+        set { titleSpot = (newValue == true ? TitleSpot.top : .belowCover).rawValue }
+    }
+    var bigMenus: Bool? {
+        get { menus == MenuStyle.sheet.rawValue }
+        set { menus = (newValue == true ? MenuStyle.sheet : .native).rawValue }
     }
 
     /// A short line under the name, from the parts chosen.
@@ -184,9 +202,9 @@ struct ThemeEdit: Identifiable, Hashable {
 /// Settings > Themes > New theme (or Edit). Made to be looked at, like a
 /// paint program: a big live Now Playing is the canvas; touch a part of it
 /// (background, cover, title, seek bar, buttons) and its tools open below:
-/// swatches and a colour wheel, pictures of each style, a slider. Drag the
-/// title up or down to move it. Undo and redo, light or dark, and the rarely
-/// used options are under More.
+/// named colours, pictures of each style, a slider. Drag the title up or
+/// down to move it. Start puts your own photo first, with colours to match.
+/// tools/judge-editor.md is how it's judged.
 struct ThemeEditor: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -197,9 +215,13 @@ struct ThemeEditor: View {
     @State private var tool: EditorTool
     @State private var history: [ThemeSpec] = []
     @State private var redo: [ThemeSpec] = []
-    @State private var showMore = false
-    /// The Start tray shows whole themes, or colours only.
-    @State private var startColours = false
+    /// The Colours tray: ready sets, or one colour at a time.
+    @State private var readyColours = false
+    @State private var colour = ColourPart.accent
+    /// The picture being picked also sets the colours and makes room for itself.
+    @State private var photoLeads = false
+    @State private var photoPalette: Palette?
+    @State private var movePicture = false
     @State private var showFull = false
     @State private var pickPicture = false
     @State private var picked: PhotosPickerItem?
@@ -241,20 +263,37 @@ struct ThemeEditor: View {
             }
             .padding(.horizontal, 16).padding(.top, 8)
             EditorCanvas(look: look, screen: screen, selected: tool,
-                         pick: { part in withAnimation(.easeOut(duration: 0.15)) { tool = part } },
+                         pick: { part, id in
+                             if part == .colours { colour = ColourPart(part: id); readyColours = false }
+                             withAnimation(.easeOut(duration: 0.15)) { tool = part }
+                         },
                          moveTitle: { spot in change { $0.titleSpot = spot.rawValue } })
             .padding(.horizontal, 24).padding(.vertical, 8)
             .layoutPriority(1)
             toolBar
             ScrollView(.vertical, showsIndicators: false) { tray }
-                .frame(height: 170)
+                // Each tray opens at its top.
+                .id(tool)
+                .frame(height: max(180, PhoneShape.size.height * 0.27))
+                // Fades out at the foot: there's more below.
+                .mask(LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .black.opacity(0.25), location: 1)], startPoint: .top, endPoint: .bottom))
                 .frame(maxWidth: .infinity)
                 .background(theme.tile.opacity(0.5))
         }
         .background(theme.background.ignoresSafeArea())
         .tint(theme.text)
         .preferredColorScheme(theme.scheme)
-        .sheet(isPresented: $showMore) { moreSheet }
+        .task(id: spec.picture) {
+            guard let id = spec.picture else { photoPalette = nil; return }
+            photoPalette = await Task.detached(priority: .userInitiated) { OwnPicture.image(id)?.cgImage.flatMap(PhotoColours.palette) }.value
+        }
+        .fullScreenCover(isPresented: $movePicture) {
+            if let id = spec.picture, let image = OwnPicture.image(id) {
+                PictureMover(look: look, image: image) { spot in
+                    change { $0.pictureX = spot.x; $0.pictureY = spot.y; $0.pictureZoom = spot.zoom }
+                }
+            }
+        }
         .photosPicker(isPresented: $pickPicture, selection: $picked, matching: .images)
         .onChange(of: picked) { _, item in
             guard let item else { return }
@@ -269,14 +308,25 @@ struct ThemeEditor: View {
     }
 
     private func use(_ data: Data) {
+        let leads = photoLeads
         Task {
             // Off the main thread: a photo can be 50 megapixels.
             guard let id = await Task.detached(priority: .userInitiated, operation: { OwnPicture.keep(data) }).value else {
                 model.say("That picture couldn't be opened", icon: "exclamationmark.circle"); return
             }
-            change { $0.picture = id }
+            let palette = leads ? await Task.detached(priority: .userInitiated) { OwnPicture.image(id)?.cgImage.flatMap(PhotoColours.palette) }.value : nil
+            change {
+                $0.picture = id
+                $0.pictureX = nil; $0.pictureY = nil; $0.pictureZoom = nil
+                guard leads else { return }
+                palette?.paint(&$0)
+                // Out of the photo's way, and the photo clear to see.
+                $0.layout = PlayerLayout.classic.rawValue
+                $0.smallCover = true
+                $0.pictureFade = OwnPicture.fades.lowerBound
+            }
             // Full-screen art hides it on Now Playing: show a page that has it.
-            if screen == .nowPlaying, look.layout == .fullArt { screen = .home }
+            if leads { screen = .nowPlaying } else if screen == .nowPlaying, look.layout == .fullArt { screen = .home }
         }
     }
 
@@ -299,6 +349,7 @@ struct ThemeEditor: View {
                 BarIcon(systemName: "chevron.left", label: "Back") { dismiss() }
                     .fontWeight(.semibold).accessibilityIdentifier("BackButton")
                 Spacer()
+                if !isNew { moreMenu }
                 BarButton("Save", bold: true) { save() }
                     .disabled(!hasName)
                     .accessibilityIdentifier("saveTheme")
@@ -306,6 +357,31 @@ struct ThemeEditor: View {
             .padding(.horizontal, 8)
         }
         .frame(height: 44)
+        .confirmationDialog("Delete \(spec.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete theme", role: .destructive) { delete() }
+        } message: {
+            Text("You can undo this on the Themes page.")
+        }
+    }
+
+    /// Share or delete a theme already saved.
+    private var moreMenu: some View {
+        Menu {
+            Section("Shares colours and parts only, never your picture or account") {
+                ShareLink(item: ThemeFile.text(for: spec), subject: Text(spec.name),
+                          preview: SharePreview("\(spec.name) – a Spotifast theme")) {
+                    Label("Share theme", systemImage: "square.and.arrow.up")
+                }
+                .accessibilityIdentifier("shareTheme")
+            }
+            Button(role: .destructive) { afterMenu { confirmDelete = true } } label: { Label("Delete theme", systemImage: "trash") }
+                .accessibilityIdentifier("deleteTheme")
+        } label: {
+            Image(systemName: "ellipsis").foregroundStyle(theme.text).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.automatic)
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("editorMore")
     }
 
     private var topRow: some View {
@@ -342,21 +418,48 @@ struct ThemeEditor: View {
     private func extras<Row: View>(_ title: String, @ViewBuilder _ row: () -> Row) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(theme.dim).padding(.horizontal, 16)
-            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { row() }.padding(.horizontal, 16) }
+            ScrollView(.horizontal, showsIndicators: false) { HStack(alignment: .top, spacing: 8) { row() }.padding(.horizontal, 16).padding(.top, 5) }
         }
     }
 
-    private func pageToggle(_ label: String, _ symbol: String, id: String, _ key: WritableKeyPath<ThemeSpec, Bool?>, on page: CanvasScreen) -> some View {
-        PictureChip(on: spec[keyPath: key] == true, label: label, id: id) {
+    /// An on/off option: a chip with a tick to fill. `on`: the page it shows on.
+    private func toggle(_ label: String, _ symbol: String, id: String, _ key: WritableKeyPath<ThemeSpec, Bool?>, on page: CanvasScreen? = nil) -> some View {
+        PictureChip(on: spec[keyPath: key] == true, label: label, id: id, flips: true) {
             Image(systemName: symbol).font(.title3)
-        } action: { screen = page; change { $0[keyPath: key] = !($0[keyPath: key] ?? false) } }
+        } action: {
+            if let page { screen = page }
+            change { $0[keyPath: key] = !($0[keyPath: key] ?? false) }
+        }
     }
 
-    /// An on/off option shown as a picture chip.
-    private func toggle(_ label: String, _ symbol: String, id: String, _ key: WritableKeyPath<ThemeSpec, Bool?>) -> some View {
-        PictureChip(on: spec[keyPath: key] == true, label: label, id: id) {
-            Image(systemName: symbol).font(.title3)
-        } action: { change { $0[keyPath: key] = !($0[keyPath: key] ?? false) } }
+    /// Opens the Colours tray at the colour this tray's parts are painted in.
+    private func colourLink(_ part: ColourPart) -> some View {
+        PictureChip(on: false, label: "\(part.name) colour", id: "to-colour-\(part.rawValue)") {
+            Circle().fill(shown(part)).overlay(Circle().strokeBorder(theme.dim.opacity(0.5), lineWidth: 1)).frame(width: 26, height: 26)
+        } action: {
+            colour = part; readyColours = false
+            withAnimation(.easeOut(duration: 0.15)) { tool = .colours }
+        }
+    }
+
+    private func shown(_ part: ColourPart) -> Color {
+        switch part {
+        case .background: look.background
+        case .accent: look.switchOn
+        case .text: look.text
+        case .dim: look.dim
+        case .tile: look.tile
+        }
+    }
+
+    /// Opens a tray, and the screen its choices show on.
+    private func open(_ item: EditorTool) {
+        withAnimation(.easeOut(duration: 0.15)) { tool = item }
+        switch item {
+        case .pages: if screen == .nowPlaying { screen = .home }
+        case .cover, .seek, .buttons: screen = .nowPlaying
+        default: break
+        }
     }
 
     private func icon(_ name: String, _ label: String, id: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
@@ -377,7 +480,7 @@ struct ThemeEditor: View {
         HStack(spacing: 0) {
             ForEach(EditorTool.allCases) { item in
                 Button {
-                    if item == .more { showMore = true } else { withAnimation(.easeOut(duration: 0.15)) { tool = item } }
+                    open(item)
                 } label: {
                     VStack(spacing: 3) {
                         Image(systemName: item.icon).accessibilityHidden(true).font(.system(size: 18, weight: .semibold))
@@ -386,7 +489,7 @@ struct ThemeEditor: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .foregroundStyle(tool == item ? look.switchOn : theme.dim)
                 }
-                .accessibilityLabel(item.title == "Back" ? "Background" : item.title)
+                .accessibilityLabel(item.title)
                 .accessibilityAddTraits(tool == item ? .isSelected : [])
                 .accessibilityIdentifier("tool-\(item.rawValue)")
             }
@@ -398,212 +501,264 @@ struct ThemeEditor: View {
     @ViewBuilder private var tray: some View {
         switch tool {
         case .start:
-            VStack(alignment: .leading, spacing: 6) {
+            extras("Start from your photo, or from any theme") {
+                photoCard
+                ForEach(Theme.everything.filter { $0.id != spec.id }) { templateChip($0) }
+            }
+            .padding(.vertical, 10)
+        case .colours:
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Chip(title: "Themes", on: !startColours) { startColours = false }.accessibilityIdentifier("start-themes")
-                    Chip(title: "Colours", on: startColours) { startColours = true }.accessibilityIdentifier("start-colours")
+                    Chip(title: "One by one", on: !readyColours) { readyColours = false }.accessibilityIdentifier("colours-each")
+                    Chip(title: "Ready sets", on: readyColours) { readyColours = true }.accessibilityIdentifier("colours-ready")
                 }
                 .padding(.horizontal, 16)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        if startColours { ForEach(Palette.all) { paletteChip($0) } }
-                        else { ForEach(Theme.everything.filter { $0.id != spec.id }) { templateChip($0) } }
+                if readyColours {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            if let photoPalette { paletteChip(photoPalette) }
+                            ForEach(Palette.all) { paletteChip($0) }
+                        }
+                        .padding(.horizontal, 16)
                     }
-                    .padding(.horizontal, 16).padding(.bottom, 8)
+                } else {
+                    HStack(spacing: 0) { ForEach(ColourPart.allCases) { colourChip($0) } }.padding(.horizontal, 10)
+                    Text(colour.paints).font(.caption).foregroundStyle(theme.dim).padding(.horizontal, 16)
+                        .accessibilityIdentifier("colourPaints")
+                    SwatchRow(label: colour.name, hex: binding(colour.key)).padding(.leading, 16)
+                        .id(colour)
                 }
-                .id(startColours)
             }
-            .padding(.top, 6)
+            .padding(.vertical, 8)
         case .pages:
             VStack(alignment: .leading, spacing: 12) {
                 choices("Home", HomeStyle.self, \.home, "home", on: .home)
                 choices("Library", LibraryStyle.self, \.library, "library", on: .library)
                 choices("Playlist and album pages", HeaderStyle.self, \.header, "header", on: .album)
                 choices("Rows", RowStyle.self, \.rows, "rows", on: .library)
-                extras("Row details") {
-                    pageToggle("Lines", "rectangle.split.1x2", id: "rows-lines", \.rowLines, on: .album)
-                    pageToggle("Stripes", "line.3.horizontal", id: "rows-stripes", \.stripes, on: .album)
-                    pageToggle("Song lengths", "clock", id: "rows-lengths", \.songLengths, on: .album)
-                    pageToggle("Bars on cover", "waveform", id: "rows-bars", \.coverBars, on: .home)
+                extras("On rows") {
+                    toggle("Lines", "rectangle.split.1x2", id: "rows-lines", \.rowLines, on: .album)
+                    toggle("Stripes", "line.3.horizontal", id: "rows-stripes", \.stripes, on: .album)
+                    toggle("Song lengths", "clock", id: "rows-lengths", \.songLengths, on: .album)
+                    toggle("Playing mark on cover", "waveform", id: "rows-bars", \.coverBars, on: .home)
                 }
                 choices("Section titles", HeadingStyle.self, \.headings, "headings", on: .home)
                 choices("Tabs over lists", TabsStyle.self, \.tabs, "tabs", on: .library)
                 choices("Bottom bar", BarStyle.self, \.bar, "bar", on: .library)
                 extras("Foot of the app") {
-                    pageToggle("Round mini player", "capsule", id: "bar-pill", \.pillMini, on: .library)
-                    pageToggle("Thin icons", "house", id: "bar-outline", \.outlineIcons, on: .library)
+                    toggle("Round mini player", "capsule", id: "bar-pill", \.pillMini, on: .library)
+                    toggle("Thin icons", "house", id: "bar-outline", \.outlineIcons, on: .library)
+                    colourLink(.tile)
                 }
             }
             .padding(.vertical, 12)
         case .background:
-            VStack(alignment: .leading, spacing: 10) {
-                SwatchRow(label: "Background", hex: binding(\.background))
-                HStack(spacing: 10) {
-                    PictureChip(on: spec.coverTint == true, label: "Colour from cover", id: "bg-cover") {
-                        Image(systemName: "photo.fill").font(.title3)
-                    } action: { change { $0.coverTint = !($0.coverTint ?? false) } }
-                    PictureChip(on: spec.artBlur == true, label: "Blurred art", id: "bg-blur") {
-                        Image(systemName: "drop.halffull").font(.title3)
-                    } action: { change { $0.artBlur = !($0.artBlur ?? false) } }
-                    PictureChip(on: spec.glass == true, label: "Glass", id: "bg-glass") {
-                        Image(systemName: "square.on.square.dashed").font(.title3)
-                    } action: { change { $0.glass = !($0.glass ?? false) } }
+            VStack(alignment: .leading, spacing: 12) {
+                extras("Behind everything") {
                     PictureChip(on: spec.picture != nil, label: "Your picture", id: "bg-picture") {
                         Image(systemName: "photo.on.rectangle.angled").font(.title3)
-                    } action: {
-                        if let sample = Demo.picture { use(sample) } else { pickPicture = true }
-                    }
+                    } action: { pick(leading: false) }
+                    colourLink(.background)
+                    toggle("Paper grain", "circle.dotted", id: "bg-grain", \.grain)
+                    toggle("Frosted glass", "square.on.square.dashed", id: "bg-glass", \.glass)
                 }
-                if spec.picture != nil {
-                    HStack(spacing: 10) {
-                        Text("Fade").font(.subheadline).foregroundStyle(theme.dim)
-                        Slider(value: Binding(get: { spec.pictureFade ?? OwnPicture.usualFade }, set: { new in change(merging: true) { $0.pictureFade = new } }), in: OwnPicture.fades)
-                            .tint(look.switchOn)
-                            .accessibilityLabel("Fade the picture").accessibilityIdentifier("pictureFade")
-                        Button("Remove") { change { $0.picture = nil; $0.pictureFade = nil } }
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).fixedSize()
-                            .frame(minHeight: 44)
-                            .accessibilityLabel("Remove the picture").accessibilityIdentifier("pictureRemove")
-                    }
-                    Text("The picture stays on this phone. Sharing the theme leaves it out.").font(.caption).foregroundStyle(theme.dim)
+                if spec.picture != nil { pictureTools }
+                extras("Behind the song playing") {
+                    toggle("Cover's colour", "photo.fill", id: "bg-cover", \.coverTint, on: .nowPlaying)
+                    toggle("Blurred cover", "drop.halffull", id: "bg-blur", \.artBlur, on: .nowPlaying)
                 }
             }
-            .padding(16)
+            .padding(.vertical, 12)
         case .cover:
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
-                    ForEach(PlayerLayout.allCases) { layout in
-                        PictureChip(on: (spec.layout ?? "classic") == layout.rawValue, label: layout.name, id: "layout-\(layout.rawValue)") {
-                            LayoutPicture(layout: layout, accent: look.switchOn)
-                        } action: { change { $0.layout = layout.rawValue } }
-                    }
-                }
-                HStack(spacing: 10) {
-                    Image(systemName: "square").foregroundStyle(theme.dim)
-                    Slider(value: Binding(get: { spec.radius ?? 6 }, set: { new in change(merging: true) { $0.radius = new.rounded() } }), in: 0...24)
-                        .tint(look.switchOn)
-                        .accessibilityLabel("Corners")
-                        .accessibilityIdentifier("cornerSlider")
-                    Image(systemName: "app").foregroundStyle(theme.dim)
-                }
-                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) {
-                    toggle("Tap to play", "hand.tap", id: "cover-tap", \.tapToPlay)
-                    toggle("Art drifts", "arrow.up.left.and.arrow.down.right", id: "cover-drift", \.artDrift)
-                    PictureChip(on: spec.chrome == PlayerChrome.uploadPage.rawValue, label: "Card layout", id: "cover-card") {
-                        Image(systemName: "rectangle.portrait.inset.filled").font(.title3)
-                    } action: { change { $0.chrome = $0.chrome == PlayerChrome.uploadPage.rawValue ? PlayerChrome.standard.rawValue : PlayerChrome.uploadPage.rawValue } }
-                    PictureChip(on: spec.chrome == PlayerChrome.handset.rawValue, label: "Phone player", id: "cover-handset") {
-                        Image(systemName: "iphone").font(.title3)
-                    } action: { change { $0.chrome = $0.chrome == PlayerChrome.handset.rawValue ? PlayerChrome.standard.rawValue : PlayerChrome.handset.rawValue } }
-                    toggle("Reflection", "square.bottomhalf.filled", id: "cover-reflection", \.reflection)
+                extras("Layout") {
+                    layoutChip("Big cover", "layout-classic", on: look.layout == .classic && !look.smallCover) {
+                        LayoutPicture(layout: .classic, accent: look.switchOn)
+                    } _: { $0.layout = PlayerLayout.classic.rawValue; $0.smallCover = false }
+                    layoutChip("Small cover", "layout-small", on: look.layout == .classic && look.smallCover) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Spacer(minLength: 0)
+                            RoundedRectangle(cornerRadius: 2).fill(look.switchOn).frame(width: 12, height: 12)
+                            Capsule().frame(width: 24, height: 3)
+                        }
+                        .padding(.bottom, 8)
+                    } _: { $0.smallCover = true }
+                    layoutChip("Full screen", "layout-fullArt", on: look.layout == .fullArt) {
+                        LayoutPicture(layout: .fullArt, accent: look.switchOn)
+                    } _: { $0.layout = PlayerLayout.fullArt.rawValue }
                     // Which disc spins; picking one shows the disc.
                     ForEach(DiscStyle.allCases) { style in
-                        PictureChip(on: look.layout == .disc && look.discStyle == style, label: style.name, id: "disc-\(style.rawValue)") {
+                        layoutChip(style.name, "disc-\(style.rawValue)", on: look.layout == .disc && look.discStyle == style) {
                             DiscFace(style: style) { discArt }.frame(width: 36, height: 36)
-                        } action: { change { $0.discStyle = style.rawValue; $0.layout = PlayerLayout.disc.rawValue } }
+                        } _: { $0.discStyle = style.rawValue; $0.layout = PlayerLayout.disc.rawValue }
                     }
-                } }
+                }
+                extras("Corners") {
+                    HStack(spacing: 10) {
+                        Text("Square").font(.caption).foregroundStyle(theme.dim)
+                        Slider(value: Binding(get: { spec.radius ?? 6 }, set: { new in change(merging: true) { $0.radius = new.rounded() } }), in: 0...24)
+                            .tint(look.switchOn).frame(width: 210)
+                            .accessibilityLabel("Corners")
+                            .accessibilityIdentifier("cornerSlider")
+                        Text("Round").font(.caption).foregroundStyle(theme.dim)
+                    }
+                }
+                extras("Extras") {
+                    toggle("Reflection", "square.bottomhalf.filled", id: "cover-reflection", \.reflection, on: .nowPlaying)
+                    toggle("Slow zoom", "arrow.up.left.and.arrow.down.right", id: "cover-drift", \.artDrift, on: .nowPlaying)
+                    toggle("Tap cover to play", "hand.tap", id: "cover-tap", \.tapToPlay, on: .nowPlaying)
+                }
             }
-            .padding(16)
+            .padding(.vertical, 12)
         case .title:
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    ForEach([("default", Font.Design.default), ("rounded", .rounded), ("serif", .serif), ("monospaced", .monospaced)], id: \.0) { key, design in
-                        PictureChip(on: (spec.font ?? "default") == key, label: key.capitalized, id: "font-\(key)") {
+            VStack(alignment: .leading, spacing: 12) {
+                extras("Letters of titles") {
+                    ForEach(TitleFace.allCases) { face in
+                        PictureChip(on: look.titleFace == face, label: face.name, id: "face-\(face.rawValue)") {
+                            Text("Aa").font(face.uiFont(22).map { Font($0) } ?? .system(size: 22, weight: .bold, design: look.fontDesign)).lineLimit(1)
+                        } action: { change { $0.titleFace = face.rawValue } }
+                    }
+                }
+                extras("Size of titles") {
+                    ForEach(TitleSize.allCases) { size in
+                        PictureChip(on: look.titleSize == size, label: size.name, id: "size-\(size.rawValue)") {
+                            Text("A").font(.system(size: 14 * size.scale, weight: .bold))
+                        } action: { change { $0.titleSize = size.rawValue } }
+                    }
+                    toggle("Capitals", "textformat", id: "title-caps", \.titleCaps)
+                    colourLink(.text)
+                }
+                extras("Letters everywhere else") {
+                    ForEach([("default", "Plain", Font.Design.default), ("rounded", "Rounded", .rounded), ("serif", "Book", .serif), ("monospaced", "Code", .monospaced)], id: \.0) { key, name, design in
+                        PictureChip(on: (spec.font ?? "default") == key, label: name, id: "font-\(key)") {
                             Text("Aa").font(.system(size: 22, weight: .bold, design: design))
                         } action: { change { $0.font = key } }
                     }
-                    PictureChip(on: spec.titleSpot == TitleSpot.top.rawValue, label: "Title at the top", id: "title-top") {
-                        Image(systemName: "arrow.up.to.line").font(.title3)
-                    } action: { change { $0.titleSpot = $0.titleSpot == TitleSpot.top.rawValue ? TitleSpot.belowCover.rawValue : TitleSpot.top.rawValue } }
                 }
-                HStack(spacing: 8) {
-                    toggle("Live lyric", "quote.bubble", id: "title-lyric", \.liveLyric)
-                    toggle("Tags", "tag", id: "title-tags", \.titleTags)
-                    toggle("Display", "text.rectangle", id: "title-display", \.display)
-                    toggle("Scrolls", "arrow.left.and.right.text.vertical", id: "title-ticker", \.titleTicker)
+                extras("The song's title") {
+                    toggle("At the top", "arrow.up.to.line", id: "title-top", Self.titleOnTop, on: .nowPlaying)
+                    toggle("On black strips", "tag", id: "title-tags", \.titleTags, on: .nowPlaying)
+                    toggle("Long ones roll past", "arrow.left.and.right", id: "title-ticker", \.titleTicker, on: .nowPlaying)
+                    toggle("In a pale screen", "rectangle.inset.filled", id: "title-display", \.display, on: .nowPlaying)
+                    toggle("Line being sung", "quote.bubble", id: "title-lyric", \.liveLyric, on: .nowPlaying)
                 }
-                if spec.liveLyric == true { LyricNote() }
-                SwatchRow(label: "Text", hex: binding(\.text))
+                if spec.liveLyric == true { LyricNote().padding(.horizontal, 16) }
             }
-            .padding(16)
+            .padding(.vertical, 12)
         case .seek:
-            VStack(alignment: .leading, spacing: 10) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(SeekBarStyle.allCases) { style in
-                            PictureChip(on: (spec.seekBar ?? "line") == style.rawValue, label: style.name, id: "seek-\(style.rawValue)") {
-                                SeekPreview(look: look.with { $0.seekBar = style }).frame(width: 52)
-                            } action: { change { $0.seekBar = style.rawValue } }
-                        }
+            VStack(alignment: .leading, spacing: 12) {
+                extras("How far the song is") {
+                    ForEach(SeekBarStyle.allCases) { style in
+                        PictureChip(on: (spec.seekBar ?? "line") == style.rawValue, label: style.name, id: "seek-\(style.rawValue)") {
+                            SeekPreview(look: look.with { $0.seekBar = style }).frame(width: 52)
+                        } action: { screen = .nowPlaying; change { $0.seekBar = style.rawValue } }
                     }
                 }
-                HStack(spacing: 8) {
-                    toggle("Scrolling", "waveform.path", id: "seek-scroll", \.waveScroll)
-                    toggle("Lyric lane", "text.line.first.and.arrowtriangle.forward", id: "seek-lane", \.waveBubbles)
+                extras("Waveform") {
+                    toggle("Slides past", "waveform.path", id: "seek-scroll", \.waveScroll, on: .nowPlaying)
+                    toggle("Lyrics over it", "text.bubble", id: "seek-lane", \.waveBubbles, on: .nowPlaying)
+                    colourLink(.accent)
                 }
-                if spec.waveBubbles == true { LyricNote() }
-                SwatchRow(label: "Accent", hex: binding(\.accent))
+                if spec.waveBubbles == true { LyricNote().padding(.horizontal, 16) }
             }
-            .padding(16)
+            .padding(.vertical, 12)
         case .buttons:
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
+                extras("Play button") {
                     ForEach(PlayButtonStyle.allCases) { style in
                         PictureChip(on: (spec.playButton ?? "white") == style.rawValue, label: style.name, id: "play-\(style.rawValue)") {
                             PlayPicture(style: style, accent: look.switchOn)
-                        } action: { change { $0.playButton = style.rawValue } }
+                        } action: { screen = .nowPlaying; change { $0.playButton = style.rawValue } }
                     }
-                    PictureChip(on: spec.menus == MenuStyle.sheet.rawValue, label: "Big menus", id: "buttons-sheet") {
-                        Image(systemName: "rectangle.bottomhalf.inset.filled").font(.title3)
-                    } action: { change { $0.menus = $0.menus == MenuStyle.sheet.rawValue ? MenuStyle.native.rawValue : MenuStyle.sheet.rawValue } }
+                    colourLink(.accent)
                 }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        toggle("Volume", "speaker.wave.2", id: "buttons-volume", \.volumeBar)
+                extras("Buttons round the song") {
+                    ForEach(PlayerChrome.allCases) { chrome in
+                        PictureChip(on: look.chrome == chrome, label: chrome.name, id: "chrome-\(chrome.rawValue)") {
+                            Image(systemName: chrome.symbol).font(.title3)
+                        } action: { screen = .nowPlaying; change { $0.chrome = chrome.rawValue } }
                     }
                 }
-                SwatchRow(label: "Dim text and icons", hex: binding(\.dim))
+                extras("Extras") {
+                    toggle("Volume", "speaker.wave.2", id: "buttons-volume", \.volumeBar, on: .nowPlaying)
+                    toggle("Big menus", "rectangle.bottomhalf.inset.filled", id: "buttons-sheet", Self.bigMenus)
+                }
             }
-            .padding(16)
-        case .more:
-            EmptyView()
+            .padding(.vertical, 12)
         }
     }
 
-    private var moreSheet: some View {
-        NavigationStack {
-            Form {
-                Section("Tiles and rows") {
-                    SwatchRow(label: "Tile colour", hex: binding(\.tile))
-                }
-                if !isNew {
-                    Section {
-                        ShareLink(item: ThemeFile.text(for: spec), subject: Text(spec.name),
-                                  preview: SharePreview("\(spec.name) – a Spotifast theme")) {
-                            Label("Share theme", systemImage: "square.and.arrow.up")
+    /// Two options kept as names, switched on and off like the others.
+    private static let titleOnTop: WritableKeyPath<ThemeSpec, Bool?> = \.titleOnTop
+    private static let bigMenus: WritableKeyPath<ThemeSpec, Bool?> = \.bigMenus
+
+    /// A choice of where the cover is, shown on Now Playing.
+    private func layoutChip<Picture: View>(_ label: String, _ id: String, on: Bool, @ViewBuilder _ picture: @escaping () -> Picture,
+                                           _ edit: @escaping (inout ThemeSpec) -> Void) -> some View {
+        PictureChip(on: on, label: label, id: id, picture: picture) { screen = .nowPlaying; change(edit) }
+    }
+
+    private func pick(leading: Bool) {
+        photoLeads = leading
+        if let sample = Demo.picture { use(sample) } else { pickPicture = true }
+    }
+
+    /// Your photo as the whole idea of the theme: behind it, with colours to
+    /// match and the cover out of its way.
+    private var photoCard: some View {
+        Button { pick(leading: true) } label: {
+            VStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(theme.dim.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                    .overlay {
+                        if let id = spec.picture, let image = OwnPicture.image(id) {
+                            PictureFill(image: image, spot: look.pictureSpot).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        } else {
+                            Image(systemName: "photo.on.rectangle.angled").font(.title2.weight(.semibold)).foregroundStyle(theme.text)
                         }
-                        .accessibilityIdentifier("shareTheme")
-                    } footer: {
-                        Text("Only colours and parts. Never your account, music or anything about you.")
                     }
-                    Section {
-                        Button("Delete theme", role: .destructive) { confirmDelete = true }
-                            .accessibilityIdentifier("deleteTheme")
-                            .confirmationDialog("Delete \(spec.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                                Button("Delete theme", role: .destructive) { showMore = false; delete() }
-                            } message: {
-                                Text("You can undo this on the Themes page.")
-                            }
-                    }
-                }
+                    .frame(width: 72, height: 110)
+                Text("Your photo").font(.caption2.weight(.semibold)).lineLimit(1).frame(width: 78).foregroundStyle(theme.text)
             }
-            .navigationTitle("More")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { showMore = false } } }
         }
-        .presentationDetents([.medium, .large])
-        .cleanTaps()
+        .accessibilityLabel("Your photo")
+        .accessibilityHint("Makes a theme from a photo: behind every page, with colours to match")
+        .accessibilityIdentifier("start-photo")
+    }
+
+    private var pictureTools: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                Text("Fade").font(.subheadline).foregroundStyle(theme.dim)
+                Slider(value: Binding(get: { spec.pictureFade ?? OwnPicture.usualFade }, set: { new in change(merging: true) { $0.pictureFade = new } }), in: OwnPicture.fades)
+                    .tint(look.switchOn)
+                    .accessibilityLabel("Fade the picture").accessibilityIdentifier("pictureFade")
+            }
+            HStack(spacing: 18) {
+                Button("Move and zoom") { movePicture = true }.accessibilityIdentifier("pictureMove")
+                Button("Remove") { change { $0.picture = nil; $0.pictureFade = nil; $0.pictureX = nil; $0.pictureY = nil; $0.pictureZoom = nil } }
+                    .accessibilityLabel("Remove the picture").accessibilityIdentifier("pictureRemove")
+            }
+            .font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).frame(minHeight: 44)
+            Text("The picture stays on this phone. Sharing the theme leaves it out.").font(.caption).foregroundStyle(theme.dim)
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private func colourChip(_ part: ColourPart) -> some View {
+        Button { colour = part } label: {
+            VStack(spacing: 5) {
+                Circle().fill(shown(part)).frame(width: 34, height: 34)
+                    .overlay(Circle().strokeBorder(theme.dim.opacity(0.5), lineWidth: 1))
+                    .overlay(Circle().strokeBorder(theme.text, lineWidth: colour == part ? 2.5 : 0).padding(-4))
+                Text(part.name).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    .foregroundStyle(colour == part ? theme.text : theme.dim)
+            }
+            .frame(maxWidth: .infinity).padding(.top, 4).contentShape(Rectangle())
+        }
+        .accessibilityLabel("\(part.name) colour").accessibilityHint(part.paints)
+        .accessibilityAddTraits(colour == part ? .isSelected : [])
+        .accessibilityIdentifier("colour-\(part.rawValue)")
     }
 
     /// Five colours at once; the theme's shapes and layout stay.
@@ -645,12 +800,14 @@ struct ThemeEditor: View {
             template = item.id
         } label: {
             VStack(spacing: 6) {
+                // Drawn at its own size, then made small, so nothing is cut off.
                 ThemePreview(look: item)
-                    .frame(width: 64, height: 96)
+                    .frame(width: 144, height: 220)
+                    .scaleEffect(0.5).frame(width: 72, height: 110)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(chosen ? look.switchOn : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1))
-                Text(item.name).font(.caption2.weight(.semibold)).lineLimit(1).frame(width: 72)
+                Text(item.name).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75).frame(width: 78)
                     .foregroundStyle(theme.text)
             }
         }
@@ -712,30 +869,30 @@ struct ThemeEditor: View {
 
 /// The editor's tools, one per part of the canvas.
 enum EditorTool: String, CaseIterable, Identifiable {
-    case start, pages, background, cover, title, seek, buttons, more
+    case start, colours, pages, background, cover, title, seek, buttons
     var id: String { rawValue }
     var title: String {
         switch self {
         case .start: "Start"
         case .pages: "Pages"
-        case .background: "Back"
+        case .colours: "Colours"
+        case .background: "Backdrop"
         case .cover: "Cover"
         case .title: "Text"
-        case .seek: "Seek"
+        case .seek: "Timeline"
         case .buttons: "Buttons"
-        case .more: "More"
         }
     }
     var icon: String {
         switch self {
         case .start: "wand.and.stars"
         case .pages: "rectangle.3.group"
-        case .background: "paintbrush.fill"
-        case .cover: "photo"
+        case .colours: "paintpalette.fill"
+        case .background: "photo.on.rectangle"
+        case .cover: "square.fill"
         case .title: "textformat"
         case .seek: "waveform"
         case .buttons: "play.circle"
-        case .more: "ellipsis.circle"
         }
     }
     /// The part of the screen it changes, for VoiceOver.
@@ -743,12 +900,12 @@ enum EditorTool: String, CaseIterable, Identifiable {
         switch self {
         case .start: "Theme"
         case .pages: "Page layout"
+        case .colours: "Colour"
         case .background: "Background"
         case .cover: "Cover"
         case .title: "Text"
-        case .seek: "Seek bar and accent"
+        case .seek: "Seek bar"
         case .buttons: "Buttons"
-        case .more: "More"
         }
     }
 }
@@ -761,7 +918,7 @@ struct EditorCanvas: View {
     let look: Theme
     let screen: CanvasScreen
     let selected: EditorTool
-    let pick: (EditorTool) -> Void
+    let pick: (EditorTool, String) -> Void
     let moveTitle: (TitleSpot) -> Void
     @State private var parts: [PreviewPart] = []
     @State private var titleDrag: CGFloat = 0
@@ -774,7 +931,7 @@ struct EditorCanvas: View {
             .overlay {
                 GeometryReader { geo in
                     ZStack(alignment: .topLeading) {
-                        Color.clear.contentShape(Rectangle()).onTapGesture { pick(.background) }
+                        Color.clear.contentShape(Rectangle()).onTapGesture { pick(.background, "") }
                         ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
                             touchable(part, first: parts.firstIndex { $0.id == part.id } == i, height: geo.size.height)
                         }
@@ -800,9 +957,9 @@ struct EditorCanvas: View {
             .opacity(selected == part.tool && part.tool != .background ? 1 : 0)
             .contentShape(Rectangle())
             .frame(width: part.frame.width, height: part.frame.height)
-            .onTapGesture { pick(part.tool) }
+            .onTapGesture { pick(part.tool, part.id) }
             .gesture(DragGesture(minimumDistance: 8)
-                .onChanged { titleDrag = $0.translation.height; pick(.title) }
+                .onChanged { titleDrag = $0.translation.height; pick(.title, part.id) }
                 .onEnded { g in
                     // Drag far enough up or down to move the title there.
                     if g.translation.height < -height * 0.2 { moveTitle(.top) }
@@ -839,29 +996,35 @@ struct SwatchRow: View {
     let label: String
     @Binding var hex: String
 
-    static let swatches = ["#000000", "#121212", "#1E1E2A", "#FFFFFF", "#F2F2F2", "#1DB954", "#FF5500",
+    static let swatches = ["#000000", "#121212", "#1E1E2A", "#FFFFFF", "#F2F2F2", "#F3E3C3", "#D9A066", "#B5532A", "#3B2418", "#1DB954", "#FF5500",
                            "#E91429", "#FF2D55", "#8B7CFF", "#0A84FF", "#FFD60A", "#30D158", "#8E8E93"]
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
                 // "Album colour": this part follows the song's cover.
                 Button { hex = CoverRole.album } label: {
+                    VStack(spacing: 5) {
                     Circle()
                         .fill(AngularGradient(colors: [.red, .orange, .yellow, .green, .blue, .purple, .red], center: .center))
                         .overlay(Image(systemName: "photo").font(.caption.weight(.bold)).foregroundStyle(.white))
                         .frame(width: 30, height: 30)
                         .overlay(Circle().strokeBorder(theme.text, lineWidth: hex == CoverRole.album ? 3 : 0).padding(-4))
-                        .padding(2)
+                        .frame(height: 34)
+                    Text("From cover").font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.dim).fixedSize()
+                    }
                 }
                 .buttonStyle(CleanTapStyle(pressedOpacity: 0.7))
                 .accessibilityLabel("Album colour")
                 .accessibilityAddTraits(hex == CoverRole.album ? .isSelected : [])
                 .accessibilityIdentifier("album-\(label)")
+                VStack(spacing: 5) {
                 ColorPicker(label, selection: Binding(get: { ThemeSpec.color(hex) ?? .gray }, set: { hex = $0.hex }), supportsOpacity: false)
                     .labelsHidden()
                     .frame(width: 34, height: 34)
                     .accessibilityIdentifier("wheel-\(label)")
+                Text("Any colour").font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.dim).fixedSize().accessibilityHidden(true)
+                }
                 ForEach(Self.swatches, id: \.self) { swatch in
                     let on = swatch.caseInsensitiveCompare(hex) == .orderedSame
                     Button { hex = swatch } label: {
@@ -888,6 +1051,8 @@ struct PictureChip<Picture: View>: View {
     let on: Bool
     let label: String
     let id: String
+    /// On or off by itself, rather than one of a row: shown by a tick.
+    var flips = false
     @ViewBuilder let picture: () -> Picture
     let action: () -> Void
 
@@ -898,9 +1063,16 @@ struct PictureChip<Picture: View>: View {
                     .frame(width: 56, height: 44)
                     .background(theme.tile, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(on ? theme.text : .clear, lineWidth: 2.5))
-                Text(label).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                    .frame(width: 60)
+                        .strokeBorder(on && !flips ? theme.text : .clear, lineWidth: 2.5))
+                    .overlay(alignment: .topTrailing) {
+                        if flips {
+                            Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(on ? theme.text : theme.dim)
+                                .background(theme.tile, in: Circle()).offset(x: 4, y: -4)
+                        }
+                    }
+                Text(label).font(.system(size: 10, weight: .semibold)).lineLimit(2).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true).frame(width: 66)
             }
             .foregroundStyle(theme.text)
         }

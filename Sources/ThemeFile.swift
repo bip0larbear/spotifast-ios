@@ -65,6 +65,8 @@ enum ThemeFile {
         if let v = spec.menus { fields["menus"] = v }
         if let v = spec.chrome { fields["chrome"] = v }
         if let v = spec.discStyle { fields["discStyle"] = v }
+        if let v = spec.titleFace { fields["titleFace"] = v }
+        if let v = spec.titleSize { fields["titleSize"] = v }
         for page in ThemeSpec.pages { if let v = spec[keyPath: page.spec] { fields[page.name] = v } }
         for (key, path) in flags { if let v = spec[keyPath: path] { fields[key] = v } }
         guard let data = try? JSONSerialization.data(withJSONObject: fields, options: [.prettyPrinted, .sortedKeys]),
@@ -111,9 +113,10 @@ enum ThemeFile {
         ("waveScroll", \.waveScroll), ("artDrift", \.artDrift), ("waveBubbles", \.waveBubbles),
         ("tapToPlay", \.tapToPlay), ("pillMini", \.pillMini), ("songLengths", \.songLengths), ("outlineIcons", \.outlineIcons),
         ("coverBars", \.coverBars), ("stripes", \.stripes), ("reflection", \.reflection), ("display", \.display), ("volumeBar", \.volumeBar), ("rowLines", \.rowLines),
+        ("titleCaps", \.titleCaps), ("grain", \.grain), ("smallCover", \.smallCover),
     ]
 
-    private static let known: Set<String> = Set(["titleSpot", "menus", "chrome", "discStyle"] + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
+    private static let known: Set<String> = Set(["titleSpot", "menus", "chrome", "discStyle", "titleFace", "titleSize"] + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
                                                  "seekBar", "layout", "playButton", "glass"] + colourKeys)
 
     private static func read(fields: [String: Any], id: String, needsMarker: Bool) -> Swift.Result<Result, Problem> {
@@ -169,6 +172,8 @@ enum ThemeFile {
         spec.menus = pick("menus", from: MenuStyle.allCases.map(\.rawValue))
         spec.chrome = pick("chrome", from: PlayerChrome.allCases.map(\.rawValue))
         spec.discStyle = pick("discStyle", from: DiscStyle.allCases.map(\.rawValue))
+        spec.titleFace = pick("titleFace", from: TitleFace.allCases.map(\.rawValue))
+        spec.titleSize = pick("titleSize", from: TitleSize.allCases.map(\.rawValue))
         for page in ThemeSpec.pages { spec[keyPath: page.spec] = pick(page.name, from: page.all) }
         for (key, path) in flags { spec[keyPath: path] = flag(key) }
         return .success(Result(spec: spec, ignored: ignored))

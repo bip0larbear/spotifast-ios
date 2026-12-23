@@ -715,6 +715,8 @@ struct Marquee: View {
     var ticker = false
     /// Only as wide as the words when they fit (for a strip behind them).
     var hug = false
+    /// In capitals, but read out as words.
+    var caps = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var textWidth: CGFloat = 0
     @State private var boxWidth: CGFloat = 0
@@ -723,13 +725,14 @@ struct Marquee: View {
 
     var body: some View {
         let overflow = textWidth - boxWidth
+        let text = caps ? self.text.uppercased() : self.text
         Text(text).font(font).lineLimit(1).hidden()
             .frame(maxWidth: hug && textWidth > 0 && overflow <= 1 ? textWidth : .infinity, alignment: .leading)
             .overlay(alignment: .leading) {
                 GeometryReader { box in
                     HStack(spacing: Self.gap) {
                         Text(text).font(font).lineLimit(1).fixedSize()
-                            .background(GeometryReader { t in Color.clear.onAppear { textWidth = t.size.width }.onChange(of: text) { textWidth = t.size.width } })
+                            .background(GeometryReader { t in Color.clear.onAppear { textWidth = t.size.width }.onChange(of: t.size.width) { textWidth = t.size.width } })
                         if ticker { Text(text).font(font).lineLimit(1).fixedSize() }
                     }
                     .fixedSize()
@@ -748,7 +751,7 @@ struct Marquee: View {
                                  : [.init(color: .black, location: 0), .init(color: .black, location: 1)],
                                  startPoint: .leading, endPoint: .trailing))
             .clipped()
-            .accessibilityElement().accessibilityLabel(text).accessibilityAddTraits(.isStaticText)
+            .accessibilityElement().accessibilityLabel(self.text).accessibilityAddTraits(.isStaticText)
             .onChange(of: text) { restart() }
             .onChange(of: textWidth) { restart() }
             .onChange(of: boxWidth) { restart() }

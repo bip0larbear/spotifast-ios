@@ -32,7 +32,7 @@ final class ThemeFileTests: XCTestCase {
     /// Your own picture is on this phone only: sharing never says it's there, and a theme can't name one.
     func testYourPictureIsNeverShared() throws {
         var spec = ThemeSpec(from: .midnight, id: "a", name: "Mine")
-        spec.picture = "secret-name"; spec.pictureFade = 0.5
+        spec.picture = "secret-name"; spec.pictureFade = 0.5; spec.pictureX = 0.2; spec.pictureZoom = 2
         XCTAssertEqual(spec.theme()?.picture, "secret-name")
         let text = ThemeFile.text(for: spec)
         XCTAssertFalse(text.contains("secret-name") || text.contains("picture"))
@@ -57,7 +57,7 @@ final class ThemeFileTests: XCTestCase {
     }
 
     func testSharingKeepsEveryOption() {
-        for look in Theme.builtIn + [Theme.disc.with { $0.discStyle = .vinyl }] {
+        for look in Theme.builtIn + [Theme.disc.with { $0.discStyle = .vinyl }, Theme.midnight.with { $0.titleFace = .poster; $0.titleSize = .huge; $0.titleCaps = true; $0.grain = true; $0.smallCover = true }] {
             let spec = ThemeSpec(from: look, id: "own-same", name: "Shared")
             guard case .success(let found) = ThemeFile.read(ThemeFile.text(for: spec), id: "own-same") else { XCTFail("\(look.id) didn't read back"); continue }
             XCTAssertEqual(found.spec, spec, look.id)

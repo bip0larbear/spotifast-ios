@@ -132,8 +132,8 @@ final class SwipeSafetyTests: XCTestCase {
         app.buttons["themesRow"].tap()
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8), "Themes didn't open")
         app.buttons["newTheme"].tap()
-        XCTAssertTrue(app.buttons["tool-background"].waitForExistence(timeout: 8))
-        app.buttons["tool-background"].tap()
+        XCTAssertTrue(app.buttons["tool-colours"].waitForExistence(timeout: 8))
+        app.buttons["tool-colours"].tap()
         sleep(1)
         walk("Theme editor, colours", limit: 30)
     }

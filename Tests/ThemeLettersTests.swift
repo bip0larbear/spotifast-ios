@@ -1,0 +1,95 @@
+import XCTest
+import UIKit
+@testable import Spotifast
+
+/// Titles with their own letters, a theme from a photo, and icons that exist.
+final class ThemeLettersTests: XCTestCase {
+    func testEveryLetterStyleIsOnThePhone() {
+        for face in TitleFace.allCases {
+            if let file = face.file { XCTAssertNotNil(UIFont(name: file, size: 20), "\(face.name) isn't on this iPhone") }
+            XCTAssertEqual(face.uiFont(20) == nil, face == .same)
+        }
+    }
+
+    /// A symbol that doesn't exist draws nothing: an empty button.
+    func testEverySymbolInTheAppExists() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources")
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "swift" }
+        guard !files.isEmpty else { throw XCTSkip("the source isn't here") }
+        let patterns = [#"(?:systemName|systemImage|icon): "([a-z0-9.]+)""#, #"[tT]oggle\("[^"]+", "([a-z0-9.]+)""#]
+        var seen = Set<String>()
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for pattern in patterns {
+                let find = try NSRegularExpression(pattern: pattern)
+                for match in find.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                    guard let range = Range(match.range(at: 1), in: text) else { continue }
+                    let name = String(text[range])
+                    if seen.insert(name).inserted { XCTAssertNotNil(UIImage(systemName: name), "\(file.lastPathComponent): no symbol \(name)") }
+                }
+            }
+        }
+        XCTAssertGreaterThan(seen.count, 60)
+        for tool in EditorTool.allCases { XCTAssertNotNil(UIImage(systemName: tool.icon), tool.title) }
+        for chrome in PlayerChrome.allCases { XCTAssertNotNil(UIImage(systemName: chrome.symbol), chrome.name) }
+    }
+
+    private func photo(_ colours: [UIColor]) -> CGImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 90, height: 90), format: format).image { context in
+            for (i, colour) in colours.enumerated() {
+                colour.setFill()
+                context.fill(CGRect(x: 0, y: i * 90 / colours.count, width: 90, height: 90 / colours.count + 1))
+            }
+        }.cgImage!
+    }
+
+    func testAPhotosColoursCanAlwaysBeRead() throws {
+        func light(_ hex: String) throws -> CGFloat {
+            var w: CGFloat = 0
+            UIColor(try XCTUnwrap(ThemeSpec.color(hex))).getWhite(&w, alpha: nil)
+            return w
+        }
+        for colours in [[UIColor.white], [.black], [.gray], [.yellow, .white], [.systemOrange, .brown, .black], [.blue, .systemPink]] {
+            let palette = try XCTUnwrap(PhotoColours.palette(from: photo(colours)))
+            XCTAssertLessThan(try light(palette.background), 0.15)
+            XCTAssertGreaterThan(try light(palette.text), 0.85)
+            XCTAssertGreaterThan(try light(palette.dim), 0.5)
+        }
+        // An orange photo gives an orange theme, a grey one no colour at all.
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0
+        UIColor(ThemeSpec.color(try XCTUnwrap(PhotoColours.palette(from: photo([.orange, .black]))).accent)!).getHue(&h, saturation: &s, brightness: &b, alpha: nil)
+        XCTAssertEqual(h, 30.0 / 360, accuracy: 0.04)
+        UIColor(ThemeSpec.color(try XCTUnwrap(PhotoColours.palette(from: photo([.gray]))).accent)!).getHue(&h, saturation: &s, brightness: &b, alpha: nil)
+        XCTAssertLessThan(s, 0.02)
+    }
+
+    func testAPictureAlwaysFillsItsPlace() {
+        let room = CGSize(width: 393, height: 852)
+        for picture in [CGSize(width: 1800, height: 1200), CGSize(width: 900, height: 1800), room] {
+            for spot in [PictureSpot(), PictureSpot(x: 0, y: 1, zoom: 2.5), PictureSpot(x: 1, y: 0, zoom: 9)] {
+                let place = spot.frame(of: picture, in: room).insetBy(dx: -0.01, dy: -0.01)
+                XCTAssertTrue(place.contains(CGRect(origin: .zero, size: room)), "a gap at \(spot)")
+            }
+        }
+        // Dragged right, the picture goes right, and stops at its edge.
+        let wide = CGSize(width: 1800, height: 1200)
+        let start = PictureSpot(), moved = start.moved(by: CGSize(width: 50, height: 0), picture: wide, room: room)
+        XCTAssertEqual(moved.frame(of: wide, in: room).minX - start.frame(of: wide, in: room).minX, 50, accuracy: 0.5)
+        XCTAssertEqual(start.moved(by: CGSize(width: 9_000, height: 0), picture: wide, room: room).x, 0)
+        XCTAssertEqual(PictureSpot(x: .nan, y: 7, zoom: -1), PictureSpot(x: 0.5, y: 1, zoom: 1))
+    }
+
+    func testASmallCoverNeedsTheCoverLayout() {
+        var disc = ThemeSpec(from: .disc, id: "custom-test", name: "Test")
+        let before = disc
+        disc.smallCover = true
+        disc.settle(from: before)
+        XCTAssertEqual(disc.layout, "classic")
+        let small = disc
+        disc.layout = "fullArt"
+        disc.settle(from: small)
+        XCTAssertEqual(disc.smallCover, false)
+    }
+}

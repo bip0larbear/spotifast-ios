@@ -768,6 +768,89 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.sliders["pictureFade"].waitForNonExistence(timeout: 5), "the picture stayed")
     }
 
+    /// A photo makes a whole theme: behind it, colours to match, the cover
+    /// small and out of the way; then it can be moved and zoomed.
+    func testAPhotoMakesATheme() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-demoPlaying", "-theme", "midnight"]
+        app.launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["start-photo"].waitForExistence(timeout: 8), "no photo to start from")
+        func keep(_ name: String) {
+            sleep(2)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        app.buttons["start-photo"].tap()
+        keep("photo-theme")
+        app.buttons["tool-cover"].tap()
+        XCTAssertTrue(app.buttons["layout-small"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["layout-small"].isSelected, "the cover is still in the photo's way")
+        // Letters with character, big and in capitals, over a worn page.
+        app.buttons["tool-title"].tap()
+        for id in ["face-soul", "size-huge", "title-caps"] {
+            app.buttons[id].tapHere(in: app); sleep(1)
+            XCTAssertTrue(app.buttons[id].isSelected, "\(id) isn't lit")
+        }
+        app.buttons["tool-background"].tap()
+        app.buttons["bg-grain"].tapHere(in: app)
+        XCTAssertTrue(app.buttons["bg-grain"].isSelected)
+        keep("photo-soul")
+        app.buttons["pictureMove"].tapHere(in: app)
+        XCTAssertTrue(app.sliders["pictureZoom"].waitForExistence(timeout: 8), "the picture can't be moved")
+        app.sliders["pictureZoom"].adjust(toNormalizedSliderPosition: 0.6)
+        keep("photo-move")
+        app.descendants(matching: .any)["pictureDone"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["saveTheme"].waitForExistence(timeout: 8))
+        app.buttons["editorFullSize"].tap()
+        keep("photo-full")
+        app.descendants(matching: .any)["fullPreview"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["editorUndo"].waitForExistence(timeout: 8))
+        // Undo takes back the whole photo in one step too.
+        for _ in 0..<12 where app.buttons["editorUndo"].isEnabled { app.buttons["editorUndo"].tap() }
+        app.buttons["tool-cover"].tap()
+        XCTAssertFalse(app.buttons["layout-small"].isSelected, "Undo kept the photo's layout")
+    }
+
+    /// A record sleeve and a poster, as the artist wanted them.
+    func testThemesWithCharacter() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "midnight"]
+        app.launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        func make(_ name: String, _ steps: [(String, [String])]) {
+            app.buttons["newTheme"].firstMatch.tap()
+            for (tool, ids) in steps {
+                XCTAssertTrue(app.buttons["tool-\(tool)"].waitForExistence(timeout: 8))
+                app.buttons["tool-\(tool)"].tap(); sleep(1)
+                for id in ids {
+                    let chip = app.buttons[id]
+                    XCTAssertTrue(chip.waitForExistence(timeout: 5), "no \(id)")
+                    chip.tapHere(in: app)
+                }
+            }
+            for screen in ["Playing", "Home", "Album"] {
+                app.segmentedControls["canvasScreen"].buttons[screen].tap(); sleep(1)
+                app.buttons["editorFullSize"].tap(); sleep(3)
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "\(name)-\(screen)"; shot.lifetime = .keepAlways; add(shot)
+                app.descendants(matching: .any)["fullPreview"].firstMatch.tap()
+                XCTAssertTrue(app.buttons["BackButton"].firstMatch.waitForExistence(timeout: 5))
+            }
+            app.buttons["BackButton"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8))
+        }
+        make("sleeve", [("colours", ["colours-ready", "palette-soul"]), ("background", ["bg-grain"]),
+                        ("title", ["face-soul", "size-large"]), ("buttons", ["play-bigRound"]), ("pages", ["home-covers", "header-banner"])])
+        make("poster", [("colours", ["colours-ready", "palette-bold-print"]),
+                        ("title", ["face-poster", "size-huge", "title-caps"]), ("buttons", ["play-bare"]), ("pages", ["home-list", "header-split"])])
+    }
+
     /// Every icon color is there to see, and the app's own is the one in use.
     func testAppIconsCanBePicked() {
         app.buttons["settingsButton"].tap()
@@ -866,8 +949,15 @@ final class TouchTests: XCTestCase {
         app.buttons["themesRow"].tap()
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
         app.buttons["newTheme"].tap()
-        XCTAssertTrue(app.buttons["start-colours"].waitForExistence(timeout: 5), "no colours to start from")
-        app.buttons["start-colours"].tap()
+        XCTAssertTrue(app.buttons["tool-colours"].waitForExistence(timeout: 5), "no colours to start from")
+        app.buttons["tool-colours"].tap()
+        // Every colour has a name and says what it paints.
+        for part in ["background", "accent", "text", "dim", "tile"] {
+            app.buttons["colour-\(part)"].tap()
+            XCTAssertTrue(app.buttons["colour-\(part)"].isSelected, "\(part) wasn't picked")
+            XCTAssertFalse(app.staticTexts["colourPaints"].label.isEmpty)
+        }
+        app.buttons["colours-ready"].tap()
         let mocha = app.buttons["palette-mocha"]
         XCTAssertTrue(mocha.waitForExistence(timeout: 5))
         mocha.tap()
@@ -1131,14 +1221,14 @@ final class TouchTests: XCTestCase {
         sleep(2)
         shoot("editor-0-opened")
         let floor = app.buttons["tool-start"].frame.maxY
-        for (i, tool) in ["start", "pages", "background", "cover", "title", "seek", "buttons", "more"].enumerated() {
+        for (i, tool) in ["start", "colours", "pages", "background", "cover", "title", "seek", "buttons"].enumerated() {
             app.buttons["tool-\(tool)"].tap()
             sleep(1)
             shoot("editor-\(i + 1)-\(tool)")
-            if tool == "start" { app.buttons["start-colours"].tap(); sleep(1); shoot("editor-\(i + 1)-start-colours") }
+            if tool == "colours" { app.buttons["colours-ready"].tap(); sleep(1); shoot("editor-\(i + 1)-colours-ready") }
             // What lies further down the tray.
-            if tool != "start", tool != "more" {
-                for page in 1...(tool == "pages" ? 4 : 1) {
+            if tool != "start", tool != "colours" {
+                for page in 1...(tool == "pages" ? 4 : 2) {
                     let low = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 8, dy: app.frame.maxY - 20))
                     low.press(forDuration: 0.05, thenDragTo: low.withOffset(CGVector(dx: 0, dy: -(app.frame.maxY - floor - 40))), withVelocity: 400, thenHoldForDuration: 0.3)
                     shoot("editor-\(i + 1)-\(tool)-down\(page)")
@@ -1166,7 +1256,8 @@ final class TouchTests: XCTestCase {
         let play = app.descendants(matching: .any)["screen-play"].firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: 3), "the album preview isn't shown")
         play.tap()
-        XCTAssertTrue(app.buttons["tool-seek"].isSelected, "touching the play button didn't pick the accent")
+        XCTAssertTrue(app.buttons["tool-colours"].isSelected && app.buttons["colour-accent"].isSelected, "touching the play button didn't pick the main colour")
+        app.buttons["tool-seek"].tap()
         for id in ["seek-scroll", "seek-lane", "seek-mirror"] {
             XCTAssertTrue(app.buttons[id].exists, "no \(id) in the editor")
         }
@@ -1278,9 +1369,9 @@ final class TouchTests: XCTestCase {
         let edit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'edit-custom-'")).firstMatch
         XCTAssertTrue(edit.exists)
         edit.tap()
-        // Rarely used things (share, delete) are under More.
-        XCTAssertTrue(app.buttons["tool-more"].waitForExistence(timeout: 5))
-        app.buttons["tool-more"].tap()
+        // Share and delete are under "…" at the top.
+        XCTAssertTrue(app.buttons["editorMore"].waitForExistence(timeout: 5))
+        app.buttons["editorMore"].tap()
         let delete = app.buttons["deleteTheme"]
         XCTAssertTrue(delete.waitForExistence(timeout: 3), "no Delete under More")
         delete.tap()

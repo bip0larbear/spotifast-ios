@@ -63,7 +63,7 @@ struct PageBackground: View {
     @Environment(\.theme) private var theme
     var body: some View {
         if let id = theme.picture, let image = OwnPicture.image(id) {
-            PictureFill(image: image).overlay(theme.background.opacity(theme.pictureFade))
+            PictureFill(image: image, spot: theme.pictureSpot).overlay(theme.background.opacity(theme.pictureFade))
         } else {
             theme.background
         }
@@ -73,8 +73,15 @@ struct PageBackground: View {
 /// Fills its place without pushing it wider.
 struct PictureFill: View {
     let image: UIImage
+    var spot = PictureSpot()
     var body: some View {
-        Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped().accessibilityHidden(true)
+        Color.clear.overlay {
+            GeometryReader { room in
+                let place = spot.frame(of: image.size, in: room.size)
+                Image(uiImage: image).resizable().frame(width: place.width, height: place.height).offset(x: place.minX, y: place.minY)
+            }
+        }
+        .clipped().accessibilityHidden(true)
     }
 }
 

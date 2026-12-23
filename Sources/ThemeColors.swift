@@ -19,6 +19,9 @@ struct Palette: Identifiable {
     /// colour schemes people know from other apps.
     static let all: [Palette] = [
         Palette(name: "Pure black", background: "#000000", tile: "#141414", text: "#FFFFFF", dim: "#A0A0A0", accent: "#1ED760"),
+        Palette(name: "Lamplight", background: "#1C120C", tile: "#35231A", text: "#FFEBD2", dim: "#C9A888", accent: "#FFA94D"),
+        Palette(name: "Soul", background: "#2B1710", tile: "#4A2A1A", text: "#F6E3BC", dim: "#CDAA7C", accent: "#E0A526"),
+        Palette(name: "Bold print", background: "#F1EEE6", tile: "#DEDACF", text: "#0A0A0A", dim: "#4F4D48", accent: "#D7261E", dark: false),
         Palette(name: "Mocha", background: "#1E1E2E", tile: "#313244", text: "#CDD6F4", dim: "#A6ADC8", accent: "#CBA6F7"),
         Palette(name: "Dracula", background: "#282A36", tile: "#44475A", text: "#F8F8F2", dim: "#B4B8CC", accent: "#BD93F9"),
         Palette(name: "Nord", background: "#2E3440", tile: "#3B4252", text: "#ECEFF4", dim: "#B3BCCB", accent: "#88C0D0"),
@@ -31,6 +34,44 @@ struct Palette: Identifiable {
         Palette(name: "Latte", background: "#EFF1F5", tile: "#DCE0E8", text: "#4C4F69", dim: "#5C5F77", accent: "#8839EF", dark: false),
         Palette(name: "Paper", background: "#FDF6E3", tile: "#EEE8D5", text: "#33464D", dim: "#5F6F75", accent: "#1F78B4", dark: false),
     ]
+}
+
+/// One of a theme's five colours, with what it paints in plain words.
+enum ColourPart: String, CaseIterable, Identifiable {
+    case background, accent, text, dim, tile
+
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .background: "Background"
+        case .accent: "Main"
+        case .text: "Words"
+        case .dim: "Faded"
+        case .tile: "Boxes"
+        }
+    }
+    var paints: String {
+        switch self {
+        case .background: "Behind every page"
+        case .accent: "What's playing, lit buttons, the seek bar"
+        case .text: "Titles and names"
+        case .dim: "Artists, small text and quiet icons"
+        case .tile: "Cards, chips and the search box"
+        }
+    }
+    var key: WritableKeyPath<ThemeSpec, String> {
+        switch self {
+        case .background: \.background
+        case .accent: \.accent
+        case .text: \.text
+        case .dim: \.dim
+        case .tile: \.tile
+        }
+    }
+    /// The colour a touched part of the preview is painted with.
+    init(part: String) {
+        self = part.contains("dim") || part.contains("Info") ? .dim : .accent
+    }
 }
 
 /// Reads the `color.ini` colour schemes made for the desktop Spotify app:

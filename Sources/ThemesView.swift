@@ -351,6 +351,11 @@ struct ThemePreview: View {
             .overlay(Image(systemName: "music.note").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white.opacity(0.35)))
     }
 
+    /// The titles' letters, tiny.
+    private func small(_ size: CGFloat) -> Font {
+        look.titleFace.uiFont(size).map { Font($0) } ?? .system(size: size, weight: .bold, design: look.fontDesign)
+    }
+
     /// Bars standing for words, in the theme's type.
     private func words(_ width: CGFloat, _ height: CGFloat, _ opacity: Double) -> some View {
         Capsule().fill(Color.white.opacity(opacity)).frame(width: width, height: height)
@@ -358,7 +363,7 @@ struct ThemePreview: View {
 
     private var title: some View {
         VStack(alignment: .leading, spacing: look.titleTags ? 3 : 3) {
-            Text("Song title").font(.system(size: 11, weight: .bold, design: look.fontDesign)).foregroundStyle(.white)
+            Text("Song title").font(small(11)).textCase(look.titleCase).foregroundStyle(.white)
                 .lineLimit(1).fixedSize().tagged(look.titleTags)
             Text("Artist").font(.system(size: 9, design: look.fontDesign)).foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1).fixedSize().tagged(look.titleTags)
@@ -402,7 +407,9 @@ struct ThemePreview: View {
                             LinearGradient(colors: [look.tile.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom).frame(height: 9).offset(y: 10)
                         }
                     }
-                    .padding(.horizontal, 10).padding(.bottom, look.reflection ? 8 : 0)
+                    .frame(maxWidth: look.smallCover ? 44 : .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: look.smallCover ? .infinity : nil, alignment: .bottomLeading)
+                    .padding(.horizontal, look.smallCover ? 0 : 10).padding(.bottom, look.reflection ? 8 : 0)
             case .disc:
                 DiscFace(style: look.discStyle) { art }
                     .overlay {
@@ -420,7 +427,7 @@ struct ThemePreview: View {
             }
             if look.display {
                 VStack(spacing: 2) {
-                    Text("Song title").font(.system(size: 10, weight: .bold, design: look.fontDesign))
+                    Text("Song title").font(small(10)).textCase(look.titleCase)
                     Text("Artist").font(.system(size: 8, design: look.fontDesign)).opacity(0.75)
                     Capsule().fill(DisplayFace.ink.opacity(0.25)).frame(height: 2)
                         .overlay(alignment: .leading) { Capsule().fill(DisplayFace.ink).frame(width: 30) }
@@ -462,7 +469,7 @@ struct ThemePreview: View {
             } else if look.layout == .fullArt {
                 art.overlay(LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.7)], startPoint: .center, endPoint: .bottom))
             } else if let id = look.picture, let image = OwnPicture.image(id) {
-                PictureFill(image: image).overlay(Color.black.opacity(look.pictureFade))
+                PictureFill(image: image, spot: look.pictureSpot).overlay(Color.black.opacity(look.pictureFade))
             } else {
                 LinearGradient(colors: [look.playerBase, look.scheme == .dark ? look.background : Color(white: 0.07)],
                                startPoint: .top, endPoint: .init(x: 0.5, y: 0.8))

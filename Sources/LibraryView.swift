@@ -87,7 +87,7 @@ private struct LibraryMenu: View {
     private func row(_ name: String, _ symbol: String) -> some View {
         HStack(spacing: 16) {
             if icons { Image(systemName: symbol).accessibilityHidden(true).font(.title3).foregroundStyle(theme.switchOn).frame(width: 30) }
-            Text(name).font(icons ? .title3 : .title3.weight(.bold)).foregroundStyle(theme.text)
+            Text(name).font(icons ? .title3 : theme.title(.title3, .title3, grows: false)).textCase(icons ? nil : theme.titleCase).foregroundStyle(theme.text)
                 .editorPart(.title, "screen-text")
             Spacer()
             Image(systemName: "chevron.right").accessibilityHidden(true).font(.footnote.weight(.semibold)).foregroundStyle(theme.dim)
@@ -268,7 +268,7 @@ private struct LibraryCell: View {
                 if item.kind != .artist {
                     HStack(spacing: 4) {
                         if pins.has(item) { PinMark() }
-                        Text(item.subtitle).font(.caption).foregroundStyle(theme.dim).lineLimit(1).editorPart(.buttons, "screen-dim")
+                        Text(item.subtitle).font(.caption).foregroundStyle(theme.dim).lineLimit(1).editorPart(.colours, "screen-dim")
                     }
                 }
             }

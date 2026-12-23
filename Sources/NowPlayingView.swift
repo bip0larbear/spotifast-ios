@@ -146,6 +146,7 @@ struct NowPlayingView: View {
                 .onChange(of: geo.size.height < 680, initial: true) { _, small in short = small }
         }
         .foregroundStyle(.white)
+        .overlay { if theme.grain { Grain() } }
         .background {
             ZStack {
                 Color.clear
@@ -192,7 +193,7 @@ struct NowPlayingView: View {
                     .ignoresSafeArea()
             } else if let id = theme.picture, let image = OwnPicture.image(id) {
                 // Always dark here, whatever the theme: the words are white.
-                PictureFill(image: image).overlay(floor.opacity(theme.pictureFade)).ignoresSafeArea()
+                PictureFill(image: image, spot: theme.pictureSpot).overlay(floor.opacity(theme.pictureFade)).ignoresSafeArea()
             } else {
                 LinearGradient(colors: [base, floor], startPoint: .top, endPoint: .init(x: 0.5, y: 0.8))
                     .ignoresSafeArea()
@@ -386,7 +387,7 @@ struct NowPlayingView: View {
         HStack(alignment: .center) {
             if video != nil, theme.layout != .disc { canvasSwitch.padding(.trailing, 4) }
             VStack(alignment: .leading, spacing: theme.titleTags ? 4 : 2) {
-                Marquee(text: model.title, font: .title2.weight(.bold), ticker: theme.titleTicker, hug: theme.titleTags)
+                Marquee(text: model.title, font: theme.title(.title2, .title2), ticker: theme.titleTicker, hug: theme.titleTags, caps: theme.titleCaps)
                     .tagged(theme.titleTags)
                 Button {
                     if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } }
@@ -433,7 +434,7 @@ struct NowPlayingView: View {
             HStack(spacing: 4) {
                 Group { if canvasFile != nil { canvasSwitch } else { Color.clear } }.frame(width: 46, height: 46)
                 VStack(spacing: 1) {
-                    Marquee(text: model.title, font: .headline, ticker: theme.titleTicker, hug: true)
+                    Marquee(text: model.title, font: theme.title(.headline, .headline, .semibold, grows: false), ticker: theme.titleTicker, hug: true, caps: theme.titleCaps)
                     Button { if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } } } label: {
                         HStack(spacing: 5) {
                             if currentTrack?.explicit == true { ExplicitMark(ink: DisplayFace.ink.opacity(0.7), ground: .white) }
@@ -699,20 +700,24 @@ struct NowPlayingView: View {
                 .aspectRatio(1, contentMode: .fit)
                 .editorPart(.cover, "canvas-cover")
                 .modifier(Reflected(on: theme.reflection, url: model.coverUrl, radius: theme.coverRadius))
-                .neighborCover(drag: drag, gap: 48, radius: theme.coverRadius)
+                // The next cover waits just past the edge, however small they are.
+                .neighborCover(drag: drag, gap: theme.smallCover ? 280 : 48, radius: theme.coverRadius)
                 .accessibilityElement()
                 .accessibilityLabel("Album cover")
                 .accessibilityHint("Shows it full screen")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("nowPlayingCover")
                 // Nearly full width, as Spotify (bounded on an iPad held upright).
-                .frame(maxWidth: 560)
+                .frame(maxWidth: theme.smallCover ? 120 : 560)
                 .padding(.horizontal, 24).padding(.top, short ? 4 : 20).padding(.bottom, theme.reflection ? (short ? 18 : 30) : 0)
                 .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
                 .scaleEffect(model.audible || model.loading ? 1 : 0.9)
                 .animation(.spring(duration: 0.35), value: model.audible)
                 .offset(x: drag)
                 .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
+                // A small one sits over the title; a swipe beside it skips too.
+                .frame(maxWidth: theme.smallCover ? .infinity : nil, maxHeight: theme.smallCover ? .infinity : nil, alignment: .bottomLeading)
+                .contentShape(Rectangle())
                 .gesture(swipe)
         case .disc:
             DiscCover(url: model.coverUrl, spinning: model.audible, arc: theme.seekBar == .arc, clock: model.clock)

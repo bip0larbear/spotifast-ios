@@ -153,7 +153,7 @@ struct CanvasIdle<Like: View>: View {
                 lyric(strips: true)
                 // On its strips, unless they are already at the top.
                 if theme.titleSpot != .top {
-                    Text(model.title).font(.title3.weight(.bold)).lineLimit(1).tagged(true)
+                    Text(model.title).font(theme.title(.title3, .title3)).textCase(theme.titleCase).lineLimit(1).tagged(true)
                     Text(model.artist).font(.subheadline).lineLimit(1).tagged(true)
                 }
                 HStack(spacing: 10) { IdleSeek(clock: model.clock); like }
@@ -181,7 +181,7 @@ struct CanvasIdle<Like: View>: View {
             let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
             VStack(spacing: 5) {
                 lyric(centered: true).padding(.horizontal, -24).padding(.bottom, 4)
-                Text(model.title).font(.headline).lineLimit(1)
+                Text(model.title).font(theme.title(.headline, .headline, .semibold)).textCase(theme.titleCase).lineLimit(1)
                 Text(model.artist).font(.subheadline).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
                 IdleTimes(clock: model.clock)
             }
@@ -204,7 +204,7 @@ struct CanvasIdle<Like: View>: View {
         case .stage:
             VStack(spacing: 6) {
                 lyric(centered: true).padding(.bottom, 8)
-                Text(model.title).font(.title.weight(.bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                Text(model.title).font(theme.title(.title, .title1)).textCase(theme.titleCase).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
                 Text(model.artist).font(.body).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
                 HStack(spacing: 12) { IdleSeek(clock: model.clock); like }.padding(.top, 8)
             }
@@ -218,7 +218,7 @@ struct CanvasIdle<Like: View>: View {
 
     private func names(upper: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(model.title).font(.headline).textCase(upper ? .uppercase : nil).lineLimit(1)
+            Text(model.title).font(theme.title(.headline, .headline, .semibold)).textCase(upper ? .uppercase : theme.titleCase).lineLimit(1)
             Text(model.artist).font(.subheadline).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
         }
     }

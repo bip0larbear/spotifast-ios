@@ -282,7 +282,7 @@ struct ItemView: View {
     }
 
     private func pageTitle(_ font: Font, lines: Int = 2) -> some View {
-        Text(newName ?? item.name).font(font).foregroundStyle(theme.text).lineLimit(lines)
+        Text(newName ?? item.name).font(font).textCase(theme.titleCase).foregroundStyle(theme.text).lineLimit(lines)
             .editorPart(.title, "screen-albumTitle")
             .background(GeometryReader { geo in
                 Color.clear.preference(key: TitleBottom.self, value: geo.frame(in: .named("page")).maxY)
@@ -290,7 +290,7 @@ struct ItemView: View {
     }
 
     private var pageInfoLine: some View {
-        Text(kindLine).font(.footnote).foregroundStyle(theme.dim).editorPart(.buttons, "screen-albumInfo").monospacedDigit()
+        Text(kindLine).font(.footnote).foregroundStyle(theme.dim).editorPart(.colours, "screen-albumInfo").monospacedDigit()
     }
 
     /// Everything in the middle, with wide Play and Shuffle buttons.
@@ -306,7 +306,7 @@ struct ItemView: View {
                 .accessibilityLabel("Cover")
                 .accessibilityAddTraits(.isImage)
                 .accessibilityIdentifier("pageCover")
-            pageTitle(.title3.weight(.bold)).multilineTextAlignment(.center).padding(.top, 16)
+            pageTitle(theme.title(.title3, .title3)).multilineTextAlignment(.center).padding(.top, 16)
             ownerRow.padding(.top, 4)
             pageInfoLine.padding(.top, 4)
             HStack(spacing: 12) {
@@ -331,7 +331,7 @@ struct ItemView: View {
             .foregroundStyle(lit ? theme.switchOn.ink(preferring: .white) : theme.switchOn)
             .frame(maxWidth: 220, minHeight: 48)
             .background(lit ? theme.switchOn : theme.tile, in: RoundedRectangle(cornerRadius: min(theme.tileRadius, 12), style: .continuous))
-            .editorPart(.seek, "screen-play")
+            .editorPart(.colours, "screen-play")
             .contentShape(Rectangle())
     }
 
@@ -341,7 +341,7 @@ struct ItemView: View {
             HStack(alignment: .bottom, spacing: 14) {
                 pageCover(124).shadow(color: .black.opacity(0.35), radius: 8, y: 4)
                 VStack(alignment: .leading, spacing: 5) {
-                    pageTitle(.title3.weight(.heavy), lines: 3)
+                    pageTitle(theme.title(.title3, .title3, .heavy, grows: false), lines: 3)
                     ownerRow
                     pageInfoLine
                 }
@@ -367,7 +367,7 @@ struct ItemView: View {
             HStack(alignment: .top, spacing: 14) {
                 pageCover(112)
                 VStack(alignment: .leading, spacing: 5) {
-                    pageTitle(.headline, lines: 3)
+                    pageTitle(theme.title(.headline, .headline, .semibold, grows: false), lines: 3)
                     ownerRow
                     pageInfoLine
                 }
@@ -398,7 +398,7 @@ struct ItemView: View {
                 .accessibilityAddTraits(.isImage)
                 .accessibilityIdentifier("pageCover")
             Text(newName ?? item.name)
-                .font(.title2.weight(.heavy))
+                .font(theme.title(.title2, .title2, .heavy)).textCase(theme.titleCase)
                 .foregroundStyle(theme.text)
                 .lineLimit(2)
                 .editorPart(.title, "screen-albumTitle")
@@ -407,7 +407,7 @@ struct ItemView: View {
                     Color.clear.preference(key: TitleBottom.self, value: geo.frame(in: .named("page")).maxY)
                 })
             ownerRow.padding(.top, 8)
-            Text(kindLine).font(.footnote).foregroundStyle(theme.dim).editorPart(.buttons, "screen-albumInfo").padding(.top, 6).monospacedDigit()
+            Text(kindLine).font(.footnote).foregroundStyle(theme.dim).editorPart(.colours, "screen-albumInfo").padding(.top, 6).monospacedDigit()
             actionRow.padding(.top, 6)
         }
         .padding(.horizontal, 16)
@@ -530,7 +530,7 @@ struct ItemView: View {
                     .foregroundStyle(metal ? MetalFace.ink : theme.switchOn.ink(preferring: .black))
                     .frame(width: 56, height: 56)
                     .background { if metal { MetalFace() } else { Circle().fill(theme.switchOn) } }
-                    .editorPart(.seek, "screen-play")
+                    .editorPart(.colours, "screen-play")
                     .contentTransition(.symbolEffect(.replace))
             }
             .accessibilityLabel(isThisPlaying && model.playing ? "Pause" : "Play")

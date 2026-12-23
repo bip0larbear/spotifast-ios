@@ -56,6 +56,7 @@ struct RootView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             RootBars(tab: $tab, height: $barHeight, open: { showNow = true }) { resets[$0, default: 0] += 1 }
         }
+        .overlay { if theme.grain { Grain() } }
         .overlay(alignment: .bottom) {
             if let text = model.toast ?? model.loadNote {
                 ToastLabel(text: text, icon: model.toast == nil ? "hourglass" : model.toastIcon)
