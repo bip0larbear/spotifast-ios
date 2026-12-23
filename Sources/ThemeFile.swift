@@ -108,6 +108,7 @@ enum ThemeFile {
     private static let flags: [(String, WritableKeyPath<ThemeSpec, Bool?>)] = [
         ("artBlur", \.artBlur), ("titleTags", \.titleTags), ("titleTicker", \.titleTicker), ("liveLyric", \.liveLyric),
         ("waveScroll", \.waveScroll), ("artDrift", \.artDrift), ("waveBubbles", \.waveBubbles),
+        ("tapToPlay", \.tapToPlay), ("pillMini", \.pillMini), ("lineTabs", \.lineTabs), ("songLengths", \.songLengths), ("outlineIcons", \.outlineIcons),
     ]
 
     private static let known: Set<String> = Set(["titleSpot", "menus", "chrome", "discStyle"] + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",

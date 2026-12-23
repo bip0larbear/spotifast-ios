@@ -12,7 +12,7 @@ final class CustomThemes: ObservableObject {
     private init() {
         if let data = UserDefaults.standard.data(forKey: key),
            let saved = try? JSONDecoder().decode([ThemeSpec].self, from: data) {
-            specs = saved
+            specs = saved.map { $0.filled() }
         }
     }
 
@@ -20,7 +20,8 @@ final class CustomThemes: ObservableObject {
 
     func spec(_ id: String) -> ThemeSpec? { specs.first { $0.id == id } }
 
-    func save(_ spec: ThemeSpec) {
+    func save(_ new: ThemeSpec) {
+        let spec = new.filled()
         if let i = specs.firstIndex(where: { $0.id == spec.id }) { specs[i] = spec } else { specs.append(spec) }
         store()
     }
@@ -98,6 +99,11 @@ extension ThemeSpec {
         waveScroll = look.waveScroll
         artDrift = look.artDrift
         waveBubbles = look.waveBubbles
+        tapToPlay = look.tapToPlay
+        pillMini = look.pillMini
+        lineTabs = look.lineTabs
+        songLengths = look.songLengths
+        outlineIcons = look.outlineIcons
         discStyle = look.discStyle.rawValue
     }
 
@@ -110,6 +116,7 @@ extension ThemeSpec {
         if waveScroll == true, old.waveScroll != true { seekBar = SeekBarStyle.mirror.rawValue }
         if seekBar == SeekBarStyle.arc.rawValue, old.seekBar != seekBar { layout = PlayerLayout.disc.rawValue }
         if artDrift == true, old.artDrift != true { layout = PlayerLayout.fullArt.rawValue }
+        if tapToPlay == true, old.tapToPlay != true { layout = PlayerLayout.fullArt.rawValue; chrome = PlayerChrome.uploadPage.rawValue }
         if artBlur == true, old.artBlur != true, layout == PlayerLayout.fullArt.rawValue { layout = PlayerLayout.classic.rawValue }
         dropHidden()
     }
@@ -119,6 +126,7 @@ extension ThemeSpec {
         if waveBubbles == true, waveScroll != true { waveBubbles = false }
         if artDrift == true, layout != PlayerLayout.fullArt.rawValue { artDrift = false }
         if artBlur == true, layout == PlayerLayout.fullArt.rawValue { artBlur = false }
+        if tapToPlay == true, layout != PlayerLayout.fullArt.rawValue || chrome != PlayerChrome.uploadPage.rawValue { tapToPlay = false }
         if seekBar == SeekBarStyle.arc.rawValue, layout != PlayerLayout.disc.rawValue { seekBar = SeekBarStyle.line.rawValue }
     }
 
@@ -361,7 +369,8 @@ struct ThemeEditor: View {
                         .accessibilityIdentifier("cornerSlider")
                     Image(systemName: "app").foregroundStyle(theme.dim)
                 }
-                HStack(spacing: 8) {
+                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) {
+                    toggle("Tap to play", "hand.tap", id: "cover-tap", \.tapToPlay)
                     toggle("Art drifts", "arrow.up.left.and.arrow.down.right", id: "cover-drift", \.artDrift)
                     PictureChip(on: spec.chrome == PlayerChrome.uploadPage.rawValue, label: "Card layout", id: "cover-card") {
                         Image(systemName: "rectangle.portrait.inset.filled").font(.title3)
@@ -372,7 +381,7 @@ struct ThemeEditor: View {
                             DiscFace(style: style) { discArt }.frame(width: 36, height: 36)
                         } action: { change { $0.discStyle = style.rawValue; $0.layout = PlayerLayout.disc.rawValue } }
                     }
-                }
+                } }
             }
             .padding(16)
         case .title:
@@ -426,6 +435,14 @@ struct ThemeEditor: View {
                     PictureChip(on: spec.menus == MenuStyle.sheet.rawValue, label: "Big menus", id: "buttons-sheet") {
                         Image(systemName: "rectangle.bottomhalf.inset.filled").font(.title3)
                     } action: { change { $0.menus = $0.menus == MenuStyle.sheet.rawValue ? MenuStyle.native.rawValue : MenuStyle.sheet.rawValue } }
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        toggle("Round mini", "capsule", id: "buttons-pill", \.pillMini)
+                        toggle("Line tabs", "underline", id: "buttons-tabs", \.lineTabs)
+                        toggle("Song lengths", "clock", id: "buttons-lengths", \.songLengths)
+                        toggle("Thin icons", "house", id: "buttons-outline", \.outlineIcons)
+                    }
                 }
                 SwatchRow(label: "Dim text and icons", hex: binding(\.dim))
             }

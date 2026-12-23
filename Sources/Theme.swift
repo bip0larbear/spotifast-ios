@@ -62,11 +62,28 @@ struct Theme: Identifiable, Equatable {
     /// comments: a segment per line, as long as the line lasts, the sung one
     /// lit with its words above. Needs `waveScroll`.
     var waveBubbles: Bool = false
+    /// The art is the play button: a tap plays or pauses, a swipe skips, and
+    /// the usual buttons show over it while paused. See `tapsArt`.
+    var tapToPlay: Bool = false
+    /// The mini player is a pill, with the song's progress round its play button.
+    var pillMini: Bool = false
+    /// Tabs over a list are words with a line under the one you're on.
+    var lineTabs: Bool = false
+    /// Song rows show their length, and moving bars on the cover of the one playing.
+    var songLengths: Bool = false
+    /// Thin outlined symbols in the tab bar, filled for the tab you're on.
+    var outlineIcons: Bool = false
     /// Themes with a light and a dark look share a family id ("ember"); the
     /// picker shows them as one tile and the Appearance setting picks the look.
     var family: String? = nil
     /// Colours that follow the song's cover instead of a fixed colour.
     var coverRoles: Set<CoverRole> = []
+
+    /// `tapToPlay` needs the art behind the whole card.
+    var tapsArt: Bool { tapToPlay && chrome == .uploadPage && layout == .fullArt }
+
+    /// Spotify's plus and tick for saving, not a heart.
+    var ticks: Bool { menus == .sheet && chrome == .standard }
 
     /// The same theme with some parts swapped.
     func with(_ change: (inout Theme) -> Void) -> Theme {
@@ -121,11 +138,13 @@ struct Theme: Identifiable, Equatable {
     static let emberNight = make("ember-night", "Ember · Night", "Orange on black, tall mirrored waveform", bg: 0x111111, tile: 0x1E1E1E, text: 0xFFFFFF,
                                       dim: 0xA0A0A0, accent: 0xFF5500, cover: false, radius: 2, dark: true)
         .with { $0.seekBar = .mirror; $0.playButton = .bigRound; $0.layout = .fullArt
-                $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true; $0.menus = .sheet; $0.chrome = .uploadPage; $0.waveScroll = true; $0.artDrift = true; $0.waveBubbles = true }
+                $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true; $0.menus = .sheet; $0.chrome = .uploadPage; $0.waveScroll = true; $0.artDrift = true; $0.waveBubbles = true
+                $0.tapToPlay = true; $0.pillMini = true; $0.lineTabs = true; $0.songLengths = true; $0.outlineIcons = true }
     static let emberDay = make("ember-day", "Ember · Day", "Orange on white, tall mirrored waveform", bg: 0xFFFFFF, tile: 0xF2F2F2, text: 0x222222,
                                     dim: 0x888888, accent: 0xFF5500, cover: false, radius: 2, dark: false)
         .with { $0.seekBar = .mirror; $0.playButton = .bigRound; $0.layout = .fullArt
-                $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true; $0.menus = .sheet; $0.chrome = .uploadPage; $0.waveScroll = true; $0.artDrift = true; $0.waveBubbles = true }
+                $0.titleSpot = .top; $0.titleTags = true; $0.titleTicker = true; $0.menus = .sheet; $0.chrome = .uploadPage; $0.waveScroll = true; $0.artDrift = true; $0.waveBubbles = true
+                $0.tapToPlay = true; $0.pillMini = true; $0.lineTabs = true; $0.songLengths = true; $0.outlineIcons = true }
     // Studio: a 2000s desktop music library. Brushed graphite or silver,
     // frosted panels, a glossy round play button, serif titles.
     static let studioNight = make("studio-night", "Studio · Night", "Graphite library, frosted panels, serif", bg: 0x1A1B1F, tile: 0x2B2D33, text: 0xF4F5F7,
@@ -278,10 +297,29 @@ struct ThemeSpec: Codable, Equatable {
     var artDrift: Bool? = nil
     /// The lyric lane along the waveform.
     var waveBubbles: Bool? = nil
+    /// The five below came later. Nil in a card-layout theme from before
+    /// them means yes: they are what that layout was imitating.
+    var tapToPlay: Bool? = nil
+    var pillMini: Bool? = nil
+    var lineTabs: Bool? = nil
+    var songLengths: Bool? = nil
+    var outlineIcons: Bool? = nil
     /// "cd" or "vinyl", for the disc layout.
     var discStyle: String? = nil
 
+    static let cardParts: [WritableKeyPath<ThemeSpec, Bool?>] = [\.tapToPlay, \.pillMini, \.lineTabs, \.songLengths, \.outlineIcons]
+
+    /// With every option said, so the editor shows what the theme does.
+    func filled() -> ThemeSpec {
+        var spec = self
+        for part in Self.cardParts where spec[keyPath: part] == nil {
+            spec[keyPath: part] = chrome == PlayerChrome.uploadPage.rawValue && (part != \.tapToPlay || layout == PlayerLayout.fullArt.rawValue)
+        }
+        return spec
+    }
+
     func theme(prefix: String = "") -> Theme? {
+        let parts = filled()
         let isDark = dark ?? true
         // "album": the colour comes from the cover playing; until there is
         // one, a plain colour that suits the theme stands in.
@@ -324,6 +362,11 @@ struct ThemeSpec: Codable, Equatable {
                 t.waveScroll = waveScroll ?? false
                 t.artDrift = artDrift ?? false
                 t.waveBubbles = waveBubbles ?? false
+                t.tapToPlay = parts.tapToPlay ?? false
+                t.pillMini = parts.pillMini ?? false
+                t.lineTabs = parts.lineTabs ?? false
+                t.songLengths = parts.songLengths ?? false
+                t.outlineIcons = parts.outlineIcons ?? false
                 t.discStyle = DiscStyle(rawValue: discStyle ?? "") ?? .cd
             }
     }

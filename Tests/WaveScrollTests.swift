@@ -20,7 +20,35 @@ final class WaveScrollTests: XCTestCase {
             XCTAssertEqual(theme.waveScroll, ember, theme.name)
             XCTAssertEqual(theme.artDrift, ember, theme.name)
             XCTAssertEqual(theme.waveBubbles, ember, theme.name)
+            XCTAssertEqual([theme.tapsArt, theme.pillMini, theme.lineTabs, theme.songLengths, theme.outlineIcons], Array(repeating: ember, count: 5), theme.name)
         }
+    }
+
+    /// A theme made from Ember before these options existed gets them; one
+    /// that says no keeps its no, and other themes stay as they were.
+    func testOlderCardThemesGetTheNewParts() {
+        var old = ThemeSpec(from: .emberNight, id: "x", name: "Mine")
+        for part in ThemeSpec.cardParts { old[keyPath: part] = nil }
+        XCTAssertEqual(old.theme()?.tapsArt, true)
+        XCTAssertEqual(old.theme()?.pillMini, true)
+        old.pillMini = false
+        XCTAssertEqual(old.filled().theme()?.pillMini, false)
+        var plain = ThemeSpec(from: .midnight, id: "y", name: "Other")
+        for part in ThemeSpec.cardParts { plain[keyPath: part] = nil }
+        XCTAssertEqual(ThemeSpec.cardParts.map { plain.filled()[keyPath: $0] }, Array(repeating: false, count: 5))
+    }
+
+    /// Tap to play needs the art behind the card: picking it brings that.
+    func testTapToPlayBringsItsLayout() {
+        let before = ThemeSpec(from: .midnight, id: "x", name: "Mine")
+        var after = before
+        after.tapToPlay = true
+        after.settle(from: before)
+        XCTAssertEqual(after.theme()?.tapsArt, true)
+        let on = after
+        after.layout = PlayerLayout.classic.rawValue
+        after.settle(from: on)
+        XCTAssertEqual(after.tapToPlay, false)
     }
 
     /// The plain waveform stays a choice of its own: sliding is an extra.

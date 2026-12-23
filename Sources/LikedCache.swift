@@ -219,7 +219,7 @@ struct SavedMark: View {
     var body: some View {
         if saved {
             Button { Haptics.tick(); model.addTarget = track } label: {
-                Image(systemName: theme.menus == .sheet ? "checkmark.circle.fill" : "heart.fill")
+                Image(systemName: theme.ticks ? "checkmark.circle.fill" : "heart.fill")
                     .font(.body)
                     .foregroundStyle(theme.switchOn)
                     .frame(width: 32, height: 44)

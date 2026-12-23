@@ -30,6 +30,7 @@ struct QueueView: View {
                     if model.queue.indices.contains(model.index) {
                         Section {
                             row(model.queue[model.index], at: model.index, movable: false)
+                            modes
                         } header: { header("Now playing") }
                     }
                     let yours = model.index + 1
@@ -94,6 +95,31 @@ struct QueueView: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .tint(theme.text)
+    }
+
+    /// Shuffle and repeat change what comes next, so they are here too.
+    private var modes: some View {
+        HStack(spacing: 10) {
+            mode("Shuffle", "shuffle", on: model.shuffle, value: model.shuffle ? "On" : "Off", id: "queueShuffle") { model.toggleShuffle() }
+            mode(model.repeatMode == 2 ? "Repeat song" : "Repeat", model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0,
+                 value: ["Off", "All", "One"][model.repeatMode], id: "queueRepeat") { model.cycleRepeat() }
+        }
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+
+    private func mode(_ title: String, _ symbol: String, on: Bool, value: String, id: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol).font(.subheadline.weight(.semibold)).lineLimit(1)
+                .foregroundStyle(on ? theme.switchOn : theme.text)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(theme.tile, in: RoundedRectangle(cornerRadius: theme.tileRadius, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        // Of its own, or a list row fires both.
+        .buttonStyle(CleanTapStyle())
+        .accessibilityValue(value)
+        .accessibilityIdentifier(id)
     }
 
     /// Enough for a day of music, and few requests to Spotify.

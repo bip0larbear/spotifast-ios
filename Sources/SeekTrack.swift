@@ -20,6 +20,9 @@ struct SeekTrack: View {
     /// and ends (song fractions) and its words.
     var bubbles: [LyricSpan] = []
 
+    /// The sliding waveform's height, without the lyric lane.
+    static let slidingHeight: CGFloat = 88
+
     var body: some View {
         let x = width * fraction
         ZStack(alignment: .leading) {
@@ -49,9 +52,10 @@ struct SeekTrack: View {
                 }
                 ZStack(alignment: .leading) {
                     VStack(spacing: 2) {
-                        WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .bottom, count: 160)
-                        WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .top, count: 160)
-                            .frame(height: 20).opacity(0.55)
+                        WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .bottom, count: 160, rest: .white)
+                        // Its reflection, fading out.
+                        WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .top, count: 160, rest: .white)
+                            .frame(height: 24).opacity(0.45)
                     }
                     .frame(width: long)
                     .offset(x: shift)
@@ -59,11 +63,11 @@ struct SeekTrack: View {
                         .font(.caption2.weight(.semibold)).monospacedDigit()
                         .foregroundStyle(.white)
                         .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(.black.opacity(0.75), in: Capsule())
+                        .background(.black.opacity(0.88))
                         .fixedSize()
-                        .position(x: width / 2, y: 34)
+                        .position(x: width / 2, y: Self.slidingHeight - 35)
                 }
-                .frame(width: width, height: 64, alignment: .leading)
+                .frame(width: width, height: Self.slidingHeight, alignment: .leading)
                 .clipped()
                 }
             case .mirror:
@@ -105,6 +109,8 @@ struct WaveBars: View {
     /// Where the bars stand: the middle, or the bottom/top edge (mirrored waveform).
     var anchor: VerticalAlignment = .center
     var count = 64
+    /// What is still to play.
+    var rest = Color.white.opacity(0.32)
 
     var body: some View {
         GeometryReader { geo in
@@ -118,7 +124,7 @@ struct WaveBars: View {
             }
             .frame(width: geo.size.width, height: geo.size.height)
             ZStack(alignment: .leading) {
-                Color.white.opacity(0.32)
+                rest
                 accent.frame(width: geo.size.width * fraction)
                 // The glow only lights the bars, not the gaps between them.
                 LoadingSweep(active: loading)
@@ -334,7 +340,30 @@ struct FullArtBackground: View {
     let floor: Color
     /// 0…1 through the song when the art drifts (SoundCloud), else nil.
     var drift: Double? = nil
+    /// The cover fills the whole space, cropped at the sides, and stays
+    /// bright down to the waveform.
+    var fills = false
     var body: some View {
+        if fills { filled } else { faded }
+    }
+
+    private var filled: some View {
+        GeometryReader { geo in
+            ZStack {
+                floor
+                Cover(url: url, radius: 0)
+                    .modifier(ArtDrift(progress: drift))
+                    .frame(width: max(geo.size.width, geo.size.height), height: max(geo.size.width, geo.size.height))
+                LinearGradient(stops: [.init(color: .black.opacity(0.25), location: 0), .init(color: .clear, location: 0.2),
+                                       .init(color: .clear, location: 0.55), .init(color: .black.opacity(0.6), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
+        }
+    }
+
+    private var faded: some View {
         GeometryReader { geo in
             // The whole cover, full width at the top, over a blurred copy that
             // fills the rest: filling a tall screen with a square cover would

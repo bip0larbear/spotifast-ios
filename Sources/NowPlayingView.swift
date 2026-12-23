@@ -110,7 +110,8 @@ struct NowPlayingView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 0) {
                         VStack(spacing: 0) {
-                            topBar.background { if canvasLook == .slab { CanvasSlab(ruleOnTop: false).padding(.top, -400) } }
+                            // Over what follows: its lower buttons hang down into it.
+                            topBar.background { if canvasLook == .slab { CanvasSlab(ruleOnTop: false).padding(.top, -400) } }.zIndex(1)
                             // Upload-page themes put the title at the top, over
                             // the art; there it stays over a Canvas left alone.
                             if theme.titleSpot == .top {
@@ -120,15 +121,16 @@ struct NowPlayingView: View {
                                 // Sized first, from what the title and controls leave.
                                 .layoutPriority(1)
                             lowerStack(wide: false).modifier(CanvasGround(look: canvasLook)).modifier(Faded(on: $bare))
-                            Spacer(minLength: 4)
+                            if theme.tapsArt { uploadRow.modifier(Faded(on: $bare)) } else { Spacer(minLength: 4) }
                         }
-                        .frame(height: max(420, geo.size.height - Self.lyricsPeek))
-                        LyricsPreview(clock: model.clock) { showLyrics = true }
+                        .frame(height: max(420, geo.size.height - (theme.tapsArt ? 0 : Self.lyricsPeek)))
+                        // Tap-to-play themes open the words from a button.
+                        if !theme.tapsArt { LyricsPreview(clock: model.clock) { showLyrics = true }
                             // Under the panel it lies right on the video.
                             .background(.black.opacity(canvasLook == .panel ? 0.45 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .padding(.horizontal, 12).padding(.bottom, 24)
                             .accessibilityIdentifier("lyricsCard")
-                            .modifier(Faded(on: $bare))
+                            .modifier(Faded(on: $bare)) }
                     }
                     .background(GeometryReader { g in
                         Color.clear.preference(key: PlayerScrollKey.self, value: g.frame(in: .named("playerScroll")).minY)
@@ -176,10 +178,11 @@ struct NowPlayingView: View {
                 BlurredArtBackground(url: model.coverUrl, floor: floor).ignoresSafeArea()
             } else if theme.layout == .fullArt && theme.chrome == .uploadPage {
                 // The art in a rounded card, a little in from the edges.
-                DriftingArt(clock: model.clock, url: model.coverUrl, floor: floor, on: theme.artDrift, durationMs: model.durationMs)
+                DriftingArt(clock: model.clock, url: model.coverUrl, floor: floor, on: theme.artDrift, durationMs: model.durationMs, fills: tapsArt)
+                    .overlay { Color.black.opacity(showsTransport ? 0.4 : 0).animation(.easeInOut(duration: 0.2), value: showsTransport) }
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .neighborCover(drag: drag, gap: 12, radius: 18, fill: true)
-                    .padding(6)
+                    .padding(6).padding(.bottom, tapsArt ? Self.uploadRowHeight : 0)
                     .offset(x: drag)
                     .background(floor.ignoresSafeArea())
             } else if theme.layout == .fullArt {
@@ -271,9 +274,11 @@ struct NowPlayingView: View {
                                           look: canvasLook ?? .spotify, base: floor)
                 .transition(.opacity)
             if card {
-                backdrop.clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                backdrop
+                    .overlay { Color.black.opacity(showsTransport ? 0.4 : 0).animation(.easeInOut(duration: 0.2), value: showsTransport) }
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .neighborCover(drag: drag, gap: 12, radius: 18, fill: true)
-                    .padding(6).offset(x: drag)
+                    .padding(6).padding(.bottom, tapsArt ? Self.uploadRowHeight : 0).offset(x: drag)
             } else if theme.layout == .disc {
                 // The disc itself goes along with the swipe.
                 backdrop.ignoresSafeArea()
@@ -330,9 +335,12 @@ struct NowPlayingView: View {
             }
             .overlay(alignment: .topTrailing) {
                 // Where the sound goes, under the close button.
-                RoutePicker(showDevices: $showDevices).frame(width: 36, height: 36)
-                    .background(Color.black.opacity(0.55), in: Circle())
-                    .offset(y: 46)
+                VStack(spacing: 10) {
+                    RoutePicker(showDevices: $showDevices).frame(width: 36, height: 36)
+                        .background(Color.black.opacity(0.55), in: Circle())
+                    if tapsArt, !model.mirroring { roundSpeed.modifier(Faded(on: $bare)) }
+                }
+                .offset(y: 46)
             }
             .padding(.horizontal, 14).padding(.top, 8)
         } else {
@@ -381,6 +389,18 @@ struct NowPlayingView: View {
                     .fixedSize(horizontal: theme.titleTags, vertical: false)
                 }
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+                if theme.tapsArt, !model.playingFrom.isEmpty {
+                    // Where the music comes from; the top bar has no room for it.
+                    Button { if let source = model.playingSource, source.kind != .liked { showGo { model.openItem = source } } } label: {
+                        HStack(spacing: 4) {
+                            Text("From \(model.playingFrom)").lineLimit(1)
+                            if let source = model.playingSource, source.kind != .liked { Image(systemName: "chevron.right").font(.caption2.weight(.bold)) }
+                        }
+                        .font(.caption.weight(.semibold)).tagged(true)
+                    }
+                    .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+                    .accessibilityIdentifier("playingFrom")
+                }
             }
             Spacer(minLength: 8)
             if video == nil || theme.layout == .disc { canvasSwitch }
@@ -392,12 +412,10 @@ struct NowPlayingView: View {
         .padding(.trailing, theme.chrome == .uploadPage ? 44 : 0)
     }
 
-    private var spotifyLike: Bool { theme.menus == .sheet && theme.chrome == .standard }
-
     private var likeButton: some View {
             Button { Task { await toggleLike() } } label: {
                 // Spotify-like themes: a plus that turns into a green tick.
-                LikeIcon(liked: liked, tick: spotifyLike)
+                LikeIcon(liked: liked, tick: theme.ticks)
                     .font(.title2)
                     .foregroundStyle(liked == true ? theme.switchOn : .white)
                     .hitTarget()
@@ -536,7 +554,69 @@ struct NowPlayingView: View {
     /// The cover, in the theme's layout. Full-art draws its cover behind
     /// everything instead, and leaves this space for swiping.
     @ViewBuilder private func coverArea(wide: Bool) -> some View {
-        if let video, theme.layout != .disc { videoArea(video, wide: wide) } else { coverPicture }
+        if theme.tapsArt, !wide { tapArea }
+        else if let video, theme.layout != .disc { videoArea(video, wide: wide) } else { coverPicture }
+    }
+
+    /// The art as the play button, on themes that ask for it; on a wide
+    /// screen the buttons stand beside the art as everywhere.
+    private var tapsArt: Bool { theme.tapsArt && !wideNow }
+    /// While paused the usual buttons show over the art.
+    private var showsTransport: Bool { tapsArt && !model.audible && !model.loading }
+    static let uploadRowHeight: CGFloat = 58
+
+    private var tapArea: some View {
+        ZStack {
+            Color.clear.contentShape(Rectangle())
+                .onTapGesture {
+                    guard !TouchWatch.shared.moved else { return }
+                    if bare { withAnimation(.easeInOut(duration: 0.25)) { bare = false } } else { Haptics.tick(); model.togglePause() }
+                }
+                .gesture(swipe)
+                .accessibilityElement()
+                .accessibilityLabel(model.audible ? "Album art. Pauses the song" : "Album art. Plays the song")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier(video == nil ? "tapToPlay" : "canvasArea")
+            if showsTransport { controls.editorPart(.buttons, "canvas-buttons").transition(.opacity) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.easeInOut(duration: 0.2), value: showsTransport)
+        .editorPart(.cover, "canvas-cover")
+    }
+
+    /// Like, lyrics, share, queue and "…" under the card.
+    private var uploadRow: some View {
+        HStack(spacing: 0) {
+            Group {
+                likeButton
+                Button { showLyrics = true } label: { Image(systemName: "quote.bubble").font(.title3).hitTarget() }
+                    .accessibilityLabel("Lyrics").accessibilityIdentifier("lyricsButton")
+                if let track = currentTrack, let id = track.uri.split(separator: ":").last, let url = URL(string: "https://open.spotify.com/track/" + id) {
+                    ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.title3).hitTarget() }
+                }
+                Button { showQueue = true } label: { Image(systemName: "list.bullet").font(.title3).hitTarget() }
+                    .accessibilityLabel("Queue").accessibilityIdentifier("queueButton")
+                moreMenu
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+        .padding(.horizontal, 10)
+        .frame(height: Self.uploadRowHeight)
+        .editorPart(.buttons, "canvas-footer")
+    }
+
+    private var roundSpeed: some View {
+        let off = abs(model.speed - 1) > 0.001
+        let text = String(format: "%.2f", model.speed).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
+        return Button { showSpeed = true } label: {
+            Text(text + "×").font(.system(size: 12, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                .foregroundStyle(off ? theme.switchOn.ink(preferring: .black) : .white)
+                .frame(width: 36, height: 36)
+                .background(off ? theme.switchOn : Color.black.opacity(0.55), in: Circle())
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+        .accessibilityLabel("Speed \(text)×").accessibilityIdentifier("speedButton")
     }
 
     /// Where the cover was, over the Canvas: a tap hides the controls to
@@ -731,9 +811,13 @@ struct NowPlayingView: View {
             if theme.titleSpot == .belowCover || wide { titleRow }
             ScrubBar(clock: model.clock)
                 .editorPart(.seek, "canvas-seek")
-                .padding(.horizontal, 24).padding(.top, short ? 6 : 16)
-            controls.editorPart(.buttons, "canvas-buttons")
-            footer.editorPart(.buttons, "canvas-footer")
+                // Tap-to-play: from edge to edge of the card, over the art.
+                .padding(.horizontal, theme.tapsArt && !wide ? 6 : 24).padding(.top, short ? 6 : 16)
+                .padding(.bottom, theme.tapsArt && !wide ? 18 : 0)
+            if !theme.tapsArt || wide {
+                controls.editorPart(.buttons, "canvas-buttons")
+                footer.editorPart(.buttons, "canvas-footer")
+            }
             // Using the phone as a remote: the device's volume, and a way
             // to bring the song back here.
             if model.mirroring { RemoteStrip().padding(.horizontal, 24).padding(.top, 6) }
@@ -769,7 +853,7 @@ struct ScrubBar: View {
     @ObservedObject private var lyrics = LyricsStore.shared
 
     private var showsBubbles: Bool { theme.waveBubbles && theme.waveScroll && theme.seekBar == .mirror }
-    private var mirrorHeight: CGFloat { showsBubbles && lyrics.synced ? 102 : 64 }
+    private var mirrorHeight: CGFloat { (theme.waveScroll ? SeekTrack.slidingHeight : 64) + (showsBubbles && lyrics.synced ? 38 : 0) }
 
     /// The song's synced lines for the lyric lane; none without synced lyrics.
     private func bubbleLines(total: Double) -> [LyricSpan] {
@@ -790,7 +874,7 @@ struct ScrubBar: View {
                 let x = width * min(1, max(0, shown / total))
                 SeekTrack(style: style, fraction: min(1, max(0, shown / total)), width: width,
                           dragging: dragging, loading: model.loading, bars: model.waveform, accent: theme.switchOn,
-                          label: "\(Int(shown).clock) / \(Int(total).clock)", scroll: theme.waveScroll,
+                          label: "\(Int(shown).clock) \(theme.waveScroll ? "|" : "/") \(Int(total).clock)", scroll: theme.waveScroll,
                           bubbles: bubbleLines(total: total))
                     .frame(height: style == .mirror ? mirrorHeight : 44)
                 .contentShape(Rectangle())
@@ -961,9 +1045,10 @@ struct DriftingArt: View {
     let floor: Color
     let on: Bool
     let durationMs: Double
+    var fills = false
 
     var body: some View {
-        FullArtBackground(url: url, floor: floor, drift: on ? clock.ms / max(1, durationMs) : nil)
+        FullArtBackground(url: url, floor: floor, drift: on ? clock.ms / max(1, durationMs) : nil, fills: fills)
             .animation(.linear(duration: 0.15), value: clock.ms)
     }
 }

@@ -166,7 +166,8 @@ struct TabBar: View {
                     if tab == item { again(item) } else { tab = item }
                 } label: {
                     VStack(spacing: 2) {
-                        Image(systemName: item.symbol).font(.system(size: 22))
+                        Image(systemName: theme.outlineIcons && tab != item ? item.symbol.replacingOccurrences(of: ".fill", with: "") : item.symbol)
+                            .font(.system(size: 22, weight: theme.outlineIcons ? .light : .regular))
                         Text(item.rawValue).font(.system(size: 10, weight: .medium))
                     }
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -194,6 +195,7 @@ struct MiniPlayer: View {
     /// White on the theme's own colors; light glass takes the theme's text color.
     private var ink: Color { theme.glass && theme.scheme == .light ? theme.text : .white }
     @State private var showSpeed = false
+    @State private var showDevices = false
     /// Whether the song is in Liked Songs; nil until known.
     @ObservedObject private var likes = LikedCache.shared
     private var liked: Bool? { auth.connected ? model.nowLiked : nil }
@@ -204,10 +206,16 @@ struct MiniPlayer: View {
     private var peeked: Track? { peek < -30 ? model.upNext : peek > 30 ? model.upPrevious : nil }
 
     var body: some View {
+        // `pillMini`: a pill with the play button in a ring of progress, and
+        // no cover. Otherwise a card with the cover and a line under it.
+        let pill = theme.pillMini
+        let shape = RoundedRectangle(cornerRadius: pill ? 32 : theme.glass ? 16 : 8, style: .continuous)
         HStack(spacing: 10) {
+            if pill { ringPlay } else {
             Cover(url: peeked?.cover ?? model.coverUrl, radius: 4).frame(width: 40, height: 40)
                 .offset(x: peek * 0.25)
                 .accessibilityIdentifier(peeked == nil ? "miniCover" : "miniPeekCover")
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Marquee(text: peeked?.name ?? model.title, font: .footnote.weight(.semibold))
                 if let peeked {
@@ -229,11 +237,19 @@ struct MiniPlayer: View {
                 }
             }
             Spacer(minLength: 0)
+            if pill {
+                Button { Haptics.tick(); showDevices = true } label: {
+                    Image(systemName: model.outputDevice?.icon ?? "iphone").font(.body)
+                        .foregroundStyle(model.outputDevice == nil ? ink : theme.switchOn).hitTarget()
+                }
+                .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+                .accessibilityLabel("Choose where to play").accessibilityIdentifier("miniDevices")
+            }
             if auth.connected {
                 // As Spotify's mini player: saves to Liked Songs and opens
                 // "Save in", where the song's playlists are ticked.
                 Button { Task { await save() } } label: {
-                    LikeIcon(liked: liked, tick: theme.menus == .sheet)
+                    LikeIcon(liked: liked, tick: theme.ticks)
                         .font(.title3)
                         .foregroundStyle(liked == true ? theme.switchOn : ink)
                         .hitTarget()
@@ -242,7 +258,8 @@ struct MiniPlayer: View {
                 .accessibilityLabel(LikeIcon.label(liked, saved: "Saved. Change where it's saved", unsaved: "Save"))
                 .accessibilityIdentifier("miniSave")
             }
-            if !model.mirroring { Button { showSpeed = true } label: {
+            // On the pill only when it isn't the usual speed: there is less room.
+            if !model.mirroring, !pill || offSpeed { Button { showSpeed = true } label: {
                 Text(String(format: "%.2f", model.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×")
                     .font(.caption.weight(.bold)).monospacedDigit()
                     .lineLimit(1).fixedSize()
@@ -252,24 +269,25 @@ struct MiniPlayer: View {
                     .hitTarget()
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1)) }
-            Button { model.togglePause() } label: {
+            if !pill { Button { model.togglePause() } label: {
                 Group {
                     if model.loading { ProgressView().tint(ink) } else { Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title3) }
                 }
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+            .buttonStyle(CleanTapStyle(pressedOpacity: 1)) }
         }
         .foregroundStyle(ink)
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 8)
         .surface(theme.glass, (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase,
-                 in: RoundedRectangle(cornerRadius: theme.glass ? 16 : 8, style: .continuous))
-        .overlay(alignment: .bottom) { MiniProgress(clock: model.clock, ink: ink) }
+                 in: shape)
+        .overlay(alignment: .bottom) { if !pill { MiniProgress(clock: model.clock, ink: ink) } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("miniPlayer")
         .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
         .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, theme.scheme == .dark ? theme : .midnight) }
+        .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().presentationDetents([.medium, .large]) }
         .contentShape(Rectangle())
         // A tap only if the finger didn't move: a short sideways swipe (too
         // short to skip) used to open Now Playing.
@@ -289,6 +307,35 @@ struct MiniPlayer: View {
         )
     }
 
+    private var ringPlay: some View {
+        Button { model.togglePause() } label: {
+            ZStack {
+                MiniRing(clock: model.clock, ink: ink)
+                if model.loading { ProgressView().tint(ink) }
+                else { Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.body.weight(.semibold)) }
+            }
+            .frame(width: 44, height: 44)
+            .contentShape(Circle())
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+        .accessibilityLabel(model.audible ? "Pause" : "Play")
+    }
+}
+
+/// How far the song is, as a ring round the pill's play button.
+private struct MiniRing: View {
+    @Environment(\.theme) private var theme
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var clock: PlaybackClock
+    let ink: Color
+    var body: some View {
+        Circle().stroke(ink.opacity(0.22), lineWidth: 3)
+            .overlay {
+                Circle().trim(from: 0, to: model.durationMs > 0 ? min(1, max(0, clock.ms / model.durationMs)) : 0)
+                    .stroke(theme.switchOn, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
+            }
+            .padding(2)
+    }
 }
 
 struct MiniProgress: View {

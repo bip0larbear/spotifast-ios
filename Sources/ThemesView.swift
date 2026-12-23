@@ -327,6 +327,10 @@ struct ThemePreview: View {
                 SeekPreview(look: look).frame(height: look.seekBar == .mirror ? 16 : 8)
             }
             HStack {
+                if look.tapsArt {
+                    Image(systemName: "heart"); Spacer(); Image(systemName: "quote.bubble"); Spacer()
+                    Image(systemName: "square.and.arrow.up"); Spacer(); Image(systemName: "list.bullet"); Spacer(); Image(systemName: "ellipsis")
+                } else {
                 Image(systemName: "shuffle")
                 Spacer()
                 Image(systemName: "backward.fill")
@@ -336,6 +340,7 @@ struct ThemePreview: View {
                 Image(systemName: "forward.fill")
                 Spacer()
                 Image(systemName: "repeat")
+                }
             }
             .font(.system(size: 8, weight: .semibold)).foregroundStyle(.white)
             .padding(.bottom, 10)

@@ -149,6 +149,13 @@ struct Chip: View {
     var action: () -> Void = {}
     var body: some View {
         Button(action: action) {
+            if theme.lineTabs {
+                Text(title).font(.subheadline.weight(on ? .bold : .medium)).lineLimit(1).fixedSize()
+                    .foregroundStyle(on ? theme.text : theme.dim)
+                    .padding(.horizontal, 8).padding(.vertical, 8)
+                    .overlay(alignment: .bottom) { theme.text.frame(height: 2).opacity(on ? 1 : 0) }
+                    .contentShape(Rectangle())
+            } else {
             Text(title)
                 .font(.subheadline.weight(.medium))
                 .lineLimit(1)
@@ -156,6 +163,7 @@ struct Chip: View {
                 .padding(.horizontal, 14).padding(.vertical, 7)
                 .background(on ? theme.text : theme.tile, in: Capsule())
                 .foregroundStyle(on ? theme.background : theme.text)
+            }
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
     }
@@ -412,12 +420,13 @@ struct BarButton: View {
 /// when it's paused. iOS animates the symbol itself, off the app's own time.
 struct PlayingBars: View {
     @Environment(\.theme) private var theme
+    var ink: Color?
     @EnvironmentObject private var model: AppModel
     var body: some View {
         Image(systemName: "waveform")
             .font(.footnote.weight(.bold))
             .symbolEffect(.variableColor.iterative, isActive: model.audible)
-            .foregroundStyle(theme.switchOn)
+            .foregroundStyle(ink ?? theme.switchOn)
             .accessibilityHidden(true)
     }
 }
@@ -511,14 +520,23 @@ struct TrackRow: View {
         }
     }
 
+    /// The moving bars lie on the cover, where there is one.
+    private var barsOnCover: Bool { theme.songLengths && showCover && model.uri == track.uri }
+
     private var content: some View {
         HStack(spacing: 12) {
             if showCover {
-                Cover(url: track.cover, radius: 4).frame(width: 48, height: 48)
+                Cover(url: track.cover, radius: 4).frame(width: theme.songLengths ? 56 : 48, height: theme.songLengths ? 56 : 48)
+                    .overlay {
+                        if barsOnCover {
+                            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.black.opacity(0.5))
+                                .overlay { PlayingBars(ink: .white).scaleEffect(1.5) }
+                        }
+                    }
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    if model.uri == track.uri { PlayingBars() }
+                    if model.uri == track.uri, !barsOnCover { PlayingBars() }
                     Text(track.name)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(model.uri == track.uri ? theme.switchOn : theme.text)
@@ -528,6 +546,7 @@ struct TrackRow: View {
                     if track.explicit == true { ExplicitMark() }
                     Text(track.artists).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1)
                 }
+                if theme.songLengths { Text(track.durationMs.clock).font(.caption).monospacedDigit().foregroundStyle(theme.dim) }
             }
             Spacer(minLength: 0)
             if model.loading, model.currentUri == track.uri { ProgressView().tint(theme.switchOn) }

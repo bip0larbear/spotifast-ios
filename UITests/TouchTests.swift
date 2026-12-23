@@ -548,6 +548,51 @@ final class TouchTests: XCTestCase {
         shot.name = "lyrics-share"; shot.lifetime = .keepAlways; add(shot)
     }
 
+    /// Ember: the art is the play button, the mini player a pill, the words a
+    /// button away, and shuffle and repeat are in the queue as well.
+    func testEmberPlaysLikeAnUploadPage() {
+        continueAfterFailure = true
+        func keep(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        for theme in ["ember-night", "ember-day"] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-demoLyrics", "-demoPlaying", "-theme", theme]
+            app.launch()
+            XCTAssertTrue(app.buttons["miniDevices"].waitForExistence(timeout: 10), "\(theme): the mini player isn't the pill")
+            app.buttons["tab-Library"].tap()
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1'")).firstMatch.tap()
+            XCTAssertTrue(app.buttons["itemPlayButton"].waitForExistence(timeout: 5)); sleep(1)
+            app.swipeUp(); sleep(1)
+            keep("\(theme)-list")
+            app.buttons["tab-Search"].tap()
+            app.searchFields.firstMatch.tap(); app.typeText("song\n"); sleep(2)
+            keep("\(theme)-search")
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+            let art = app.buttons["tapToPlay"]
+            XCTAssertTrue(art.waitForExistence(timeout: 5), "\(theme): the art isn't the play button"); sleep(1)
+            keep("\(theme)-playing")
+            XCTAssertFalse(app.buttons["shuffleButton"].exists, "\(theme): the big buttons show while it plays")
+            art.tap()
+            XCTAssertTrue(app.buttons["shuffleButton"].waitForExistence(timeout: 5), "\(theme): no buttons while paused"); sleep(1)
+            keep("\(theme)-paused")
+            app.buttons["speedButton"].tap()
+            XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5), "\(theme): speed doesn't open")
+            app.buttons["Close"].tap(); sleep(1)
+            app.buttons["queueButton"].tap()
+            let shuffle = app.buttons["queueShuffle"]
+            XCTAssertTrue(shuffle.waitForExistence(timeout: 5), "\(theme): no shuffle in the queue")
+            let was = shuffle.value as? String
+            shuffle.tap()
+            XCTAssertNotEqual(shuffle.value as? String, was, "\(theme): shuffle in the queue does nothing")
+            keep("\(theme)-queue")
+            app.buttons["Close"].firstMatch.tap(); sleep(1)
+            app.buttons["lyricsButton"].tap()
+            XCTAssertTrue(app.buttons["closeLyrics"].waitForExistence(timeout: 5), "\(theme): the lyrics don't open")
+        }
+    }
+
     /// Every icon color is there to see, and the app's own is the one in use.
     func testAppIconsCanBePicked() {
         app.buttons["settingsButton"].tap()
@@ -1279,7 +1324,11 @@ final class ThemeEdgeTests: XCTestCase {
                 }
             }
             let area = app.descendants(matching: .any)["canvasArea"].firstMatch
-            if theme == "disc" {
+            if theme.hasPrefix("ember") {
+                // There the picture is the play button, video or not.
+                XCTAssertTrue(area.exists, "\(theme): the video isn't shown")
+                XCTAssertTrue(app.buttons["queueButton"].isHittable && app.buttons["lyricsButton"].isHittable, "\(theme): the row under the card is missing")
+            } else if theme == "disc" {
                 XCTAssertFalse(area.exists, "the disc keeps its place over the video")
             } else {
                 XCTAssertTrue(area.exists, "\(theme): the video isn't shown")
@@ -1427,7 +1476,9 @@ final class ThemeEdgeTests: XCTestCase {
             let diff = abs(a.0 - b.0) + abs(a.1 - b.1) + abs(a.2 - b.2)
             XCTAssertLessThan(diff, 60, "\(theme): status bar \(a) vs page \(b) — background stops below the status bar")
             let lyrics = app.text("Lyrics").firstMatch
-            if lyrics.waitForExistence(timeout: 3) {
+            if theme.hasPrefix("ember") {
+                XCTAssertTrue(app.buttons["lyricsButton"].isHittable, "\(theme): no way to the lyrics")
+            } else if lyrics.waitForExistence(timeout: 3) {
                 XCTAssertLessThanOrEqual(lyrics.frame.minY + 40, window.maxY, "\(theme): Lyrics card is cut off at the bottom (\(lyrics.frame))")
                 // As Spotify: the card only peeks at the bottom, leaving the room to the cover.
                 XCTAssertGreaterThan(lyrics.frame.minY, window.height * 0.8, "\(theme): the Lyrics card takes room from the cover (\(lyrics.frame))")

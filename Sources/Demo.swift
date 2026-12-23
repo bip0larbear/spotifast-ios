@@ -28,11 +28,33 @@ enum Demo {
         return url.absoluteString
     }()
 
+    /// A picture of our own on every song, with `-demoArt`: sun over hills.
+    static let art: String? = {
+        guard ProcessInfo.processInfo.arguments.contains("-demoArt") else { return nil }
+        let size = CGSize(width: 600, height: 600)
+        let data = UIGraphicsImageRenderer(size: size).pngData { context in
+            let c = context.cgContext
+            let sky = [UIColor(red: 0.16, green: 0.1, blue: 0.4, alpha: 1).cgColor, UIColor(red: 0.95, green: 0.4, blue: 0.5, alpha: 1).cgColor]
+            if let fade = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: sky as CFArray, locations: [0, 1]) {
+                c.drawLinearGradient(fade, start: .zero, end: CGPoint(x: 0, y: 420), options: .drawsAfterEndLocation)
+            }
+            UIColor(red: 1, green: 0.86, blue: 0.5, alpha: 1).setFill()
+            c.fillEllipse(in: CGRect(x: 200, y: 190, width: 200, height: 200))
+            for (x, y, shade) in [(-160.0, 330.0, 0.3), (180.0, 380.0, 0.2), (-60.0, 460.0, 0.12)] {
+                UIColor(red: shade, green: shade * 0.6, blue: shade * 1.8, alpha: 1).setFill()
+                c.fillEllipse(in: CGRect(x: x, y: y, width: 640, height: 420))
+            }
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-art.png")
+        try? data.write(to: url)
+        return url.absoluteString
+    }()
+
     static func tracks(_ prefix: String, count: Int) -> [Track] {
         (1...count).map { n in
             Track(uri: "spotify:track:demo\(prefix)\(n)", name: "\(prefix) song \(n) with a fairly long title",
                   artists: n % 3 == 0 ? "Artist \(n % 7), Featured Artist" : "Artist \(n % 7)",
-                  album: "Album \(n % 5)", durationMs: 150_000 + n * 3_100, cover: nil,
+                  album: "Album \(n % 5)", durationMs: 150_000 + n * 3_100, cover: art,
                   albumId: "demoalbum\(n % 5)", artistId: "demoartist\(n % 7)",
                   explicit: n % 4 == 1 ? true : nil, disc: prefix.hasPrefix("Album") ? (n > 8 ? 2 : 1) : nil)
         }

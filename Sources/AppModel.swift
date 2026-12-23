@@ -293,6 +293,7 @@ final class AppModel: ObservableObject {
             uri = now.uri; title = now.name; artist = now.artists; albumName = now.album
             durationMs = Double(now.durationMs)
             waveform = Demo.waveform
+            coverUrl = now.cover
             playingFrom = "Playlist 1"
             playingSource = Demo.playlists.first
             if ProcessInfo.processInfo.arguments.contains("-demoPlaysLiked") {
@@ -304,6 +305,8 @@ final class AppModel: ObservableObject {
             outputDevice = OutputDevice.current()
             signedInAs = Demo.account
             needsSignIn = ProcessInfo.processInfo.arguments.contains("-demoSignedOut")
+            // Looks like it plays; the clock stands still.
+            playing = ProcessInfo.processInfo.arguments.contains("-demoPlaying")
             offline = ProcessInfo.processInfo.arguments.contains("-demoOffline")
             if ProcessInfo.processInfo.arguments.contains("-demoElsewhere") {
                 elsewhere = Elsewhere(device: "Demo PC", uri: queue[1].uri, positionMs: 30_000, durationMs: Double(queue[1].durationMs),

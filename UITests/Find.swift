@@ -38,7 +38,9 @@ extension XCUIElement {
     /// under the buttons beside it, so its middle can be on one of those: tap
     /// just left of the first.
     func tapMini(in app: XCUIApplication) {
-        let save = app.buttons["miniSave"].firstMatch
+        // On the pill the device button comes before it.
+        let devices = app.buttons["miniDevices"].firstMatch
+        let save = devices.exists ? devices : app.buttons["miniSave"].firstMatch
         // Always there, not only when its middle is on a button now: a long
         // title moves between the look and the tap.
         guard save.exists else { tap(); return }
