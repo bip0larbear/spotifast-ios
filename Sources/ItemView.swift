@@ -282,7 +282,7 @@ struct ItemView: View {
     }
 
     private func pageTitle(_ font: Font, lines: Int = 2) -> some View {
-        Text(newName ?? item.name).font(font).textCase(theme.titleCase).foregroundStyle(theme.text).lineLimit(lines)
+        Text(newName ?? item.name).font(font).titled(theme).foregroundStyle(theme.text).lineLimit(lines)
             .editorPart(.title, "screen-albumTitle")
             .background(GeometryReader { geo in
                 Color.clear.preference(key: TitleBottom.self, value: geo.frame(in: .named("page")).maxY)
@@ -398,7 +398,7 @@ struct ItemView: View {
                 .accessibilityAddTraits(.isImage)
                 .accessibilityIdentifier("pageCover")
             Text(newName ?? item.name)
-                .font(theme.title(.title2, .title2, .heavy)).textCase(theme.titleCase)
+                .font(theme.title(.title2, .title2, .heavy)).titled(theme)
                 .foregroundStyle(theme.text)
                 .lineLimit(2)
                 .editorPart(.title, "screen-albumTitle")

@@ -151,12 +151,12 @@ struct Heading: View {
         Group {
             switch theme.headings {
             case .bold:
-                Text(text).font(big ? theme.title(.title2, .title2) : theme.title(.headline, .headline, .semibold)).textCase(theme.titleCase).foregroundStyle(theme.text)
+                Text(text).font(big ? theme.title(.title2, .title2) : theme.title(.headline, .headline, .semibold)).titled(theme).foregroundStyle(theme.text)
             case .small:
                 Text(text).font(.footnote.weight(.bold)).foregroundStyle(theme.dim)
             case .rule:
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(text).font(theme.title(.headline, .headline, .heavy)).textCase(theme.titleCase).foregroundStyle(theme.text)
+                    Text(text).font(theme.title(.headline, .headline, .heavy)).titled(theme).foregroundStyle(theme.text)
                     theme.text.frame(height: 3).accessibilityHidden(true)
                 }
             }

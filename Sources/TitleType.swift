@@ -88,6 +88,17 @@ extension Theme {
 
     /// For `.textCase`: VoiceOver still reads the words, not letters.
     var titleCase: Text.Case? { titleCaps ? .uppercase : nil }
+
+    /// The app sets its type for everything inside it, which would swap a
+    /// title's own letters for the plain ones; nil keeps them.
+    var titleDesign: Font.Design? { titleFace == .same ? fontDesign : nil }
+}
+
+extension View {
+    /// With `theme.title(…)`: the title's own letters and capitals.
+    func titled(_ theme: Theme, upper: Bool = false) -> some View {
+        textCase(upper ? .uppercase : theme.titleCase).fontDesign(theme.titleDesign)
+    }
 }
 
 /// A worn, printed look: fine specks over the pages and Now Playing. One

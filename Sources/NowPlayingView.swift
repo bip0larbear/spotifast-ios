@@ -393,6 +393,7 @@ struct NowPlayingView: View {
             if video != nil, theme.layout != .disc { canvasSwitch.padding(.trailing, 4) }
             VStack(alignment: .leading, spacing: theme.titleTags ? 4 : 2) {
                 Marquee(text: model.title, font: theme.title(.title2, .title2), ticker: theme.titleTicker, hug: theme.titleTags, caps: theme.titleCaps)
+                    .fontDesign(theme.titleDesign)
                     .tagged(theme.titleTags)
                 Button {
                     if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } }
@@ -440,6 +441,7 @@ struct NowPlayingView: View {
                 Group { if canvasFile != nil { canvasSwitch } else { Color.clear } }.frame(width: 46, height: 46)
                 VStack(spacing: 1) {
                     Marquee(text: model.title, font: theme.title(.headline, .headline, .semibold, grows: false), ticker: theme.titleTicker, hug: true, caps: theme.titleCaps)
+                        .fontDesign(theme.titleDesign)
                     Button { if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } } } label: {
                         HStack(spacing: 5) {
                             if currentTrack?.explicit == true { ExplicitMark(ink: DisplayFace.ink.opacity(0.7), ground: .white) }

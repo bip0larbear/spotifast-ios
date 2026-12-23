@@ -463,6 +463,8 @@ struct ThemePreview: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 220)
+        // Its own theme's type, not the one in use.
+        .fontDesign(nil)
         .background {
             if look.artBlur && look.layout != .fullArt {
                 art.blur(radius: 14, opaque: true).overlay(Color.black.opacity(0.28))

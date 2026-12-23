@@ -615,7 +615,7 @@ struct ThemeEditor: View {
                 extras("Letters of titles") {
                     ForEach(TitleFace.allCases) { face in
                         PictureChip(on: look.titleFace == face, label: face.name, id: "face-\(face.rawValue)") {
-                            Text("Aa").font(face.uiFont(22).map { Font($0) } ?? .system(size: 22, weight: .bold, design: look.fontDesign)).lineLimit(1)
+                            Text("Aa").font(face.uiFont(22).map { Font($0) } ?? .system(size: 22, weight: .bold, design: look.fontDesign)).lineLimit(1).fontDesign(nil)
                         } action: { change { $0.titleFace = face.rawValue } }
                     }
                 }
@@ -631,7 +631,7 @@ struct ThemeEditor: View {
                 extras("Letters everywhere else") {
                     ForEach([("default", "Plain", Font.Design.default), ("rounded", "Rounded", .rounded), ("serif", "Book", .serif), ("monospaced", "Code", .monospaced)], id: \.0) { key, name, design in
                         PictureChip(on: (spec.font ?? "default") == key, label: name, id: "font-\(key)") {
-                            Text("Aa").font(.system(size: 22, weight: .bold, design: design))
+                            Text("Aa").font(.system(size: 22, weight: .bold, design: design)).fontDesign(nil)
                         } action: { change { $0.font = key } }
                     }
                 }

@@ -25,7 +25,7 @@ struct HomeView: View {
     private var waiting: Bool { library.playlists.isEmpty && library.loading }
 
     private func pageTitle(_ text: String) -> some View {
-        Text(text).font(theme.headings == .small ? theme.title(.title3, .title3) : theme.title(.title, .title1)).textCase(theme.titleCase)
+        Text(text).font(theme.headings == .small ? theme.title(.title3, .title3) : theme.title(.title, .title1)).titled(theme).foregroundStyle(theme.text)
             .editorPart(.title, "screen-heading").padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
     }
 

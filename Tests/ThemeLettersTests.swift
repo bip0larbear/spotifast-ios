@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 import UIKit
 @testable import Spotifast
@@ -8,6 +9,23 @@ final class ThemeLettersTests: XCTestCase {
         for face in TitleFace.allCases {
             if let file = face.file { XCTAssertNotNil(UIFont(name: file, size: 20), "\(face.name) isn't on this iPhone") }
             XCTAssertEqual(face.uiFont(20) == nil, face == .same)
+        }
+    }
+
+    /// Drawn inside the app, which sets its own type for everything in it.
+    @MainActor func testTitlesAreDrawnInTheirOwnLetters() throws {
+        let words = "Ragtime Gospel"
+        func width(_ theme: Theme) throws -> CGFloat {
+            let title = Text(words).font(theme.title(.title2, .title2)).titled(theme).lineLimit(1).fixedSize()
+            return try XCTUnwrap(ImageRenderer(content: VStack { title }.fontDesign(theme.fontDesign)).uiImage).size.width
+        }
+        for design in [Font.Design.default, .serif] {
+            for face in TitleFace.allCases where face != .same {
+                let theme = Theme.midnight.with { $0.titleFace = face; $0.fontDesign = design }
+                let font = try XCTUnwrap(face.uiFont(UIFont.preferredFont(forTextStyle: .title2).pointSize))
+                let real = (words as NSString).size(withAttributes: [.font: font]).width
+                XCTAssertEqual(try width(theme), real, accuracy: 4, "\(face.name) isn't drawn in its own letters")
+            }
         }
     }
 
