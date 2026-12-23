@@ -479,7 +479,8 @@ final class TouchTests: XCTestCase {
         save.tap()
         XCTAssertTrue(app.buttons["itemPlayButton"].waitForExistence(timeout: 5))
         app.swipeUp()
-        let first = app.text("Playlist 2 song 1 with").firstMatch, second = app.text("Playlist 2 song 2 with").firstMatch
+        func song(_ n: Int) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Playlist 2 song \(n) with")).firstMatch }
+        let first = song(1), second = song(2)
         XCTAssertTrue(first.waitForExistence(timeout: 5) && second.exists)
         XCTAssertGreaterThan(first.frame.minY, second.frame.minY, "the page kept the old order")
     }
@@ -490,7 +491,8 @@ final class TouchTests: XCTestCase {
         app.launchArguments += ["-playExplicit", "NO"]
         app.launch()
         app.buttons["tab-Library"].tap()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1'")).firstMatch
+        // Not Playlist 1: it is the one playing, so its button pauses.
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 2'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(app.buttons["itemPlayButton"].waitForExistence(timeout: 5))
@@ -559,7 +561,7 @@ final class TouchTests: XCTestCase {
         app.launch()
         app.text(miniTitle).firstMatch.tapMini(in: app)
         XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))
-        let card = app.buttons["lyricsPreview"]
+        let card = app.buttons["lyricsCard"].firstMatch
         for _ in 0..<4 where !card.isHittable { app.swipeUp() }
         card.tap()
         let share = app.buttons["shareLyrics"]
@@ -711,7 +713,8 @@ final class TouchTests: XCTestCase {
         app.swipeUp(); sleep(1)
         let list = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         list.name = "theme-list"; list.lifetime = .keepAlways; add(list)
-        app.swipeDown(); app.swipeDown(); sleep(1)
+        // Once: at the top, another would close the sheet.
+        app.swipeDown(); sleep(1)
         app.buttons["newTheme"].firstMatch.tap()
         let tool = app.buttons["tool-pages"]
         XCTAssertTrue(tool.waitForExistence(timeout: 8), "no Pages tool")
@@ -775,6 +778,18 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["icon-Christmas"].isHittable)
         let more = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         more.name = "app-icons-more"; more.lifetime = .keepAlways; add(more)
+    }
+
+    /// VoiceOver reads a whole row as one button: its name and what it is, no symbol names.
+    func testRowsAreReadWhole() {
+        XCTAssertTrue(app.buttons["Liked Songs"].firstMatch.waitForExistence(timeout: 5), "Home's tile for Liked Songs isn't read by its name")
+        app.buttons["tab-Library"].tap()
+        for name in ["Liked Songs, Playlist", "Playlist 2, Playlist · Demo user"] {
+            XCTAssertTrue(app.buttons[name].firstMatch.waitForExistence(timeout: 5), "no row read as \(name)")
+        }
+        app.buttons["Playlist 2, Playlist · Demo user"].firstMatch.tap()
+        let song = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 2 song 2 with' AND label CONTAINS 'Artist 2'")).firstMatch
+        XCTAssertTrue(song.waitForExistence(timeout: 8), "a song isn't read with its artist")
     }
 
     /// What you play most, at the foot of Home: songs, then artists, whose pages open.

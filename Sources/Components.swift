@@ -124,7 +124,7 @@ struct LikedCover: View {
         ZStack {
             LinearGradient(colors: [Color(red: 0.29, green: 0.18, blue: 0.82), Color(red: 0.66, green: 0.72, blue: 0.94)],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
-            Image(systemName: "heart.fill").foregroundStyle(.white).font(.title3)
+            Image(systemName: "heart.fill").accessibilityHidden(true).foregroundStyle(.white).font(.title3)
         }
         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
@@ -235,7 +235,7 @@ struct ToastLabel: View {
     let icon: String?
     var body: some View {
         HStack(spacing: 8) {
-            if let icon { Image(systemName: icon) }
+            if let icon { Image(systemName: icon).accessibilityHidden(true) }
             Text(text)
             if model.toastHasUndo {
                 Button("Undo") { model.undoLast() }
@@ -266,10 +266,11 @@ private struct CleanTapButton: View {
 
     var body: some View {
         configuration.label
-            .modifier(CleanTap(pressedOpacity: pressedOpacity, action: configuration.trigger))
-            // One element, read as one label, like a real button (otherwise every
-            // text inside reads as a separate button).
+            // One element, read as one label, like a real button. Joined before
+            // it is made a button: after, each text inside is a button already
+            // and only the first is read ("Playlist 1", never whose it is).
             .accessibilityElement(children: .combine)
+            .modifier(CleanTap(pressedOpacity: pressedOpacity, action: configuration.trigger))
     }
 }
 
@@ -636,9 +637,9 @@ struct TrackRow: View {
     @ViewBuilder private var menu: some View {
         Button { Haptics.tick(); model.addToQueue(track) } label: { Label("Add to queue", systemImage: "text.badge.plus") }
         Button { Haptics.tick(); model.playNext(track) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
-        LikeMenuButton(uri: track.uri, inLiked: context?.kind == .liked, like: likeIt, remove: { removeIt(from: .liked) })
+        LikeMenuButton(uri: track.uri, inLiked: context?.kind == .liked, like: likeIt, remove: { afterMenu { removeIt(from: .liked) } })
         if let context, context.kind == .playlist, canEdit(context) {
-            Button(role: .destructive) { removeIt(from: context) } label: { Label("Remove from this playlist", systemImage: "minus.circle") }
+            Button(role: .destructive) { afterMenu { removeIt(from: context) } } label: { Label("Remove from this playlist", systemImage: "minus.circle") }
         }
         Button { model.addTarget = track } label: { Label("Save in playlist…", systemImage: "music.note.list") }
         if track.albumId != nil { Button { model.goToAlbum(track) } label: { Label("Go to album", systemImage: "square.stack") } }
@@ -646,6 +647,15 @@ struct TrackRow: View {
         ShareLink(item: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? ""))!) {
             Label("Share", systemImage: "square.and.arrow.up")
         }
+    }
+}
+
+/// Runs once a press-and-hold menu has gone. A list that changes under a
+/// closing menu leaves the menu standing.
+@MainActor func afterMenu(_ action: @escaping @MainActor () -> Void) {
+    Task { @MainActor in
+        try? await Task.sleep(for: .seconds(0.6))
+        action()
     }
 }
 
@@ -874,7 +884,7 @@ struct GestureHint: View {
     var body: some View {
         if !seen {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "hand.draw").foregroundStyle(theme.link)
+                Image(systemName: "hand.draw").accessibilityHidden(true).foregroundStyle(theme.link)
                 Text(text).font(.footnote).foregroundStyle(theme.text)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)

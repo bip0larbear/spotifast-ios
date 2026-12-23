@@ -65,6 +65,8 @@ final class SwipeSafetyTests: XCTestCase {
 
     func testSpeedSheet() {
         openNowPlaying()
+        // The page behind still shows in the tree, under the sheet.
+        behind = Set(everything().filter { $0.elementType == .button }.map { $0.identifier.isEmpty ? $0.label : $0.identifier })
         app.buttons["speedButton"].tap()
         // Until then the page under the sheet is what gets read.
         XCTAssertTrue(app.staticTexts["Playback speed"].waitForExistence(timeout: 10), "Speed didn't open")
@@ -159,6 +161,8 @@ final class SwipeSafetyTests: XCTestCase {
     private var lastAll: [XCUIElementSnapshot] = []
     /// The title of the sheet being tried, for one without a grabber to go by.
     private var sheetBar: String?
+    /// What was on the page before the sheet opened over it.
+    private var behind: Set<String> = []
 
     /// What a button press could change, leaving out where things are
     /// (a drag may scroll the page, which is fine).
@@ -335,7 +339,7 @@ final class SwipeSafetyTests: XCTestCase {
         guard [.button, .switch, .toggle, .colorWell].contains(e.elementType) else { return nil }
         let name = e.identifier.isEmpty ? e.label : e.identifier
         let mid = CGPoint(x: e.frame.midX, y: e.frame.midY)
-        guard !name.isEmpty, name != "Sheet Grabber", e.isEnabled, !e.frame.isEmpty,
+        guard !name.isEmpty, !behind.contains(name), name != "Sheet Grabber", e.isEnabled, !e.frame.isEmpty,
               app.frame.insetBy(dx: 0, dy: 44).contains(mid) else { return nil }
         let all = all ?? lastAll
         let mini = all.first { $0.identifier == "miniPlayer" }?.frame ?? .null

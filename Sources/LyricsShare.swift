@@ -50,7 +50,7 @@ struct LyricsShareView: View {
                                 let on = picked.contains(i)
                                 Button { Haptics.tick(); picked = Self.tap(i, in: picked) } label: {
                                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                        Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                                        Image(systemName: on ? "checkmark.circle.fill" : "circle").accessibilityHidden(true)
                                             .foregroundStyle(on ? theme.switchOn : theme.dim)
                                         Text(lines[i].text).foregroundStyle(on ? theme.text : theme.dim)
                                             .multilineTextAlignment(.leading)

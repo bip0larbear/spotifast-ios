@@ -67,7 +67,7 @@ struct SongActionsSheet: View {
 
     private func row(_ icon: String, _ title: String) -> some View {
         HStack(spacing: 18) {
-            Image(systemName: icon).font(.system(size: 22, weight: .regular)).frame(width: 30)
+            Image(systemName: icon).accessibilityHidden(true).font(.system(size: 22, weight: .regular)).frame(width: 30)
             Text(title).font(.body).lineLimit(1)
             Spacer(minLength: 0)
         }
@@ -114,11 +114,12 @@ struct SleepTimerPage: View {
             HStack {
                 Text(title).font(.body).foregroundStyle(destructive ? Color.red : theme.text)
                 Spacer()
-                if on { Image(systemName: "checkmark").foregroundStyle(theme.switchOn) }
+                if on { Image(systemName: "checkmark").accessibilityHidden(true).foregroundStyle(theme.switchOn) }
             }
             .frame(minHeight: 52)
             .contentShape(Rectangle())
         }
+        .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("sleep-\(title)")
     }
 }

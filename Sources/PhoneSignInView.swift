@@ -13,7 +13,7 @@ struct PhoneSignInSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 22) {
-                Image(systemName: "person.crop.circle.badge.checkmark")
+                Image(systemName: "person.crop.circle.badge.checkmark").accessibilityHidden(true)
                     .font(.system(size: 56)).foregroundStyle(theme.switchOn)
                 Text("Sign in with Spotify").font(.title2.weight(.bold))
                 if let sign = model.phoneSignIn {

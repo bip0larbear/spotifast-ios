@@ -43,7 +43,7 @@ struct PinButton: View {
     var body: some View {
         if inLibrary {
             let on = pins.has(item)
-            Button { Haptics.tick(); withAnimation(.easeInOut(duration: 0.25)) { pins.toggle(item) } } label: {
+            Button { Haptics.tick(); afterMenu { withAnimation(.easeInOut(duration: 0.25)) { pins.toggle(item) } } } label: {
                 Label(on ? "Unpin from Library" : "Pin in Library", systemImage: on ? "pin.slash" : "pin")
             }
             .accessibilityIdentifier("pinItem")

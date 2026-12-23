@@ -57,7 +57,7 @@ struct SaveInSheet: View {
                     songHeader
                     Button { newName = ""; naming = true } label: {
                         HStack(spacing: 14) {
-                            Image(systemName: "plus").font(.title3.weight(.semibold))
+                            Image(systemName: "plus").accessibilityHidden(true).font(.title3.weight(.semibold))
                                 .frame(width: 48, height: 48)
                                 .background(theme.tile, in: RoundedRectangle(cornerRadius: 6))
                             Text("New playlist").font(.body.weight(.semibold))

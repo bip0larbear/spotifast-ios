@@ -191,10 +191,10 @@ struct HomeView: View {
                         if !library.playlists.isEmpty {
                             NavigationLink(value: TopMusicLink()) {
                                 HStack(spacing: 12) {
-                                    Image(systemName: "chart.bar.fill").foregroundStyle(theme.switchOn)
+                                    Image(systemName: "chart.bar.fill").accessibilityHidden(true).foregroundStyle(theme.switchOn)
                                     Text("What you play most").font(.body.weight(.semibold)).foregroundStyle(theme.text)
                                     Spacer()
-                                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(theme.dim)
+                                    Image(systemName: "chevron.right").accessibilityHidden(true).font(.footnote.weight(.semibold)).foregroundStyle(theme.dim)
                                 }
                                 .padding(.horizontal, 14).frame(minHeight: 52)
                                 .background(theme.tile, in: RoundedRectangle(cornerRadius: theme.tileRadius, style: .continuous))

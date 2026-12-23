@@ -34,7 +34,7 @@ struct SearchView: View {
                             ForEach(recents, id: \.self) { term in
                                 Button { text = term } label: {
                                     HStack(spacing: 14) {
-                                        Image(systemName: "clock.arrow.circlepath").foregroundStyle(theme.dim)
+                                        Image(systemName: "clock.arrow.circlepath").accessibilityHidden(true).foregroundStyle(theme.dim)
                                         Text(term)
                                         Spacer()
                                     }

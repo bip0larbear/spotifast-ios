@@ -127,7 +127,7 @@ struct ThemesView: View {
     @ViewBuilder private var undoBanner: some View {
         if let gone = custom.recentlyRemoved {
             HStack(spacing: 12) {
-                Image(systemName: "trash")
+                Image(systemName: "trash").accessibilityHidden(true)
                 Text("Deleted \(gone.spec.name)").lineLimit(1)
                 Spacer(minLength: 8)
                 Button("Undo") {
@@ -183,7 +183,7 @@ struct ThemesView: View {
                 HStack(spacing: 6) {
                     Text(looks[0].familyName).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).lineLimit(1)
                     Image(systemName: "circle.lefthalf.filled").font(.caption).foregroundStyle(theme.dim)
-                    if chosen { Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.switchOn) }
+                    if chosen { Image(systemName: "checkmark.circle.fill").accessibilityHidden(true).foregroundStyle(theme.switchOn) }
                 }
                 Text(shown.detail).font(.caption).foregroundStyle(theme.dim).lineLimit(2)
             }
@@ -209,7 +209,7 @@ struct ThemesView: View {
                     PagePicture(look: item)
                     HStack(spacing: 6) {
                         Text(item.name).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).lineLimit(1)
-                        if chosen { Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.switchOn) }
+                        if chosen { Image(systemName: "checkmark.circle.fill").accessibilityHidden(true).foregroundStyle(theme.switchOn) }
                     }
                     Text(item.detail).font(.caption).foregroundStyle(theme.dim).lineLimit(2)
                 }

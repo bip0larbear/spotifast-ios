@@ -86,11 +86,11 @@ private struct LibraryMenu: View {
 
     private func row(_ name: String, _ symbol: String) -> some View {
         HStack(spacing: 16) {
-            if icons { Image(systemName: symbol).font(.title3).foregroundStyle(theme.switchOn).frame(width: 30) }
+            if icons { Image(systemName: symbol).accessibilityHidden(true).font(.title3).foregroundStyle(theme.switchOn).frame(width: 30) }
             Text(name).font(icons ? .title3 : .title3.weight(.bold)).foregroundStyle(theme.text)
                 .editorPart(.title, "screen-text")
             Spacer()
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(theme.dim)
+            Image(systemName: "chevron.right").accessibilityHidden(true).font(.footnote.weight(.semibold)).foregroundStyle(theme.dim)
         }
         .padding(.horizontal, 16).frame(minHeight: 52)
         .overlay(alignment: .bottom) {

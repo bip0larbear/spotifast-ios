@@ -368,7 +368,7 @@ struct ThemeEditor: View {
                     if item == .more { showMore = true } else { withAnimation(.easeOut(duration: 0.15)) { tool = item } }
                 } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: item.icon).font(.system(size: 18, weight: .semibold))
+                        Image(systemName: item.icon).accessibilityHidden(true).font(.system(size: 18, weight: .semibold))
                         Text(item.title).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity, minHeight: 48)

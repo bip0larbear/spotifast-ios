@@ -58,12 +58,13 @@ struct SpeedSheet: View {
                                 Text(preset.name)
                                 Spacer()
                                 Text(String(format: "%.2f", preset.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×").foregroundStyle(theme.dim)
-                                Image(systemName: "checkmark").foregroundStyle(theme.link)
+                                Image(systemName: "checkmark").accessibilityHidden(true).foregroundStyle(theme.link)
                                     .opacity(isOn(preset) ? 1 : 0)
                                 if model.presets.count > 1 { DragHandle(color: theme.dim) }
                             }
                         }
                         .foregroundStyle(theme.text)
+                        .accessibilityAddTraits(isOn(preset) ? .isSelected : [])
                         .swipeActions {
                             Button("Delete", role: .destructive) { model.deleteCustomPreset(preset) }
                         }

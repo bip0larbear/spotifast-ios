@@ -405,7 +405,7 @@ struct NowPlayingView: View {
                     Button { if let source = model.playingSource, source.kind != .liked { showGo { model.openItem = source } } } label: {
                         HStack(spacing: 4) {
                             Text("From \(model.playingFrom)").lineLimit(1)
-                            if let source = model.playingSource, source.kind != .liked { Image(systemName: "chevron.right").font(.caption2.weight(.bold)) }
+                            if let source = model.playingSource, source.kind != .liked { Image(systemName: "chevron.right").accessibilityHidden(true).font(.caption2.weight(.bold)) }
                         }
                         .font(.caption.weight(.semibold)).tagged(true)
                     }
@@ -849,7 +849,7 @@ struct NowPlayingView: View {
         HStack {
             if !model.mirroring { Button { showSpeed = true } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "speedometer")
+                    Image(systemName: "speedometer").accessibilityHidden(true)
                     Text(speedText).monospacedDigit().lineLimit(1).fixedSize()
                 }
                 .font(.footnote.weight(.semibold))
@@ -1045,7 +1045,9 @@ struct LyricsPreview: View {
             .background(.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        .accessibilityIdentifier("lyricsPreview")
+        // Not every line of the song in one breath.
+        .accessibilityLabel("Lyrics")
+        .accessibilityHint("Opens the words")
         .task(id: model.uri) { await lyrics.load(model: model) }
     }
 }
@@ -1236,7 +1238,7 @@ struct RemoteStrip: View {
                 }
                 Button { Task { await model.takeOverElsewhere() } } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "desktopcomputer")
+                        Image(systemName: "desktopcomputer").accessibilityHidden(true)
                         Text("Playing on \(e.device)").lineLimit(1)
                         Spacer(minLength: 6)
                         Text("Continue here").fontWeight(.bold)

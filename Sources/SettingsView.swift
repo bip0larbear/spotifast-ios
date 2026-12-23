@@ -125,7 +125,7 @@ struct SettingsRow: View {
                 Label(title, systemImage: icon).foregroundStyle(theme.text)
                 Spacer()
                 if !detail.isEmpty { Text(detail).foregroundStyle(theme.dim).lineLimit(1) }
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").accessibilityHidden(true).font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
         }
     }

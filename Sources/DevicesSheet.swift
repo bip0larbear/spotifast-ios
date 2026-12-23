@@ -20,7 +20,7 @@ struct DevicesSheet: View {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        Image(systemName: model.outputDevice?.icon ?? "iphone")
+                        Image(systemName: model.outputDevice?.icon ?? "iphone").accessibilityHidden(true)
                             .font(.title3).foregroundStyle(theme.switchOn).frame(width: 30)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(model.outputDevice?.name ?? Self.thisDevice).font(.body.weight(.semibold)).foregroundStyle(theme.switchOn)
@@ -46,7 +46,7 @@ struct DevicesSheet: View {
                     Section {
                         Button { Task { await takeOver(remote) } } label: {
                             HStack(spacing: 14) {
-                                Image(systemName: "arrow.down.forward.circle.fill").font(.title2).foregroundStyle(theme.switchOn).frame(width: 30)
+                                Image(systemName: "arrow.down.forward.circle.fill").accessibilityHidden(true).font(.title2).foregroundStyle(theme.switchOn).frame(width: 30)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Continue here").font(.body.weight(.semibold)).foregroundStyle(theme.text)
                                     Text("\(remote.track.name) · \(remote.track.artists)").font(.caption).foregroundStyle(theme.dim).lineLimit(1)
@@ -79,7 +79,7 @@ struct DevicesSheet: View {
                         ForEach(devices.filter { !AppModel.isSelf($0.name) }) { device in
                             Button { Task { await handOver(to: device) } } label: {
                                 HStack(spacing: 14) {
-                                    Image(systemName: device.icon).font(.title3).foregroundStyle(theme.text).frame(width: 30)
+                                    Image(systemName: device.icon).accessibilityHidden(true).font(.title3).foregroundStyle(theme.text).frame(width: 30)
                                     Text(device.name).font(.body).foregroundStyle(theme.text)
                                     Spacer()
                                 }
