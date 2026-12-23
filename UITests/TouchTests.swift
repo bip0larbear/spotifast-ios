@@ -11,7 +11,7 @@ final class TouchTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-demo"]
+        app.launchArguments = ["-demo", "-demoFresh"]
         app.launch()
         XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 10))
     }
@@ -697,7 +697,10 @@ final class TouchTests: XCTestCase {
                 app.buttons["Albums"].firstMatch.tap(); sleep(1)
                 app.buttons["Playlists"].firstMatch.tap(); sleep(1)
             }
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1'")).firstMatch.tap()
+            let list = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1'")).firstMatch
+            // Clear of the bars: under them a tap lands on a tab.
+            for _ in 0..<4 where list.frame.midY > app.buttons["tab-Library"].frame.minY - 90 { app.swipeUp(velocity: .slow); sleep(1) }
+            list.tap()
             let play = app.buttons["itemPlayButton"]
             XCTAssertTrue(play.waitForExistence(timeout: 5) && play.isHittable, "\(theme): no Play on a playlist"); sleep(1)
             XCTAssertTrue(app.buttons["itemShuffleButton"].isHittable && app.buttons["itemMore"].isHittable && app.buttons["itemSort"].isHittable,
@@ -1726,9 +1729,13 @@ final class ThemeEdgeTests: XCTestCase {
             let mini = app.text("Queue song 1 with a fairly long title").firstMatch
             guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
             mini.tapMini(in: app)
-            guard app.buttons["moreButton"].waitForExistence(timeout: 5) else { XCTFail("\(theme): Now Playing didn't open"); continue }
-            app.buttons["moreButton"].tap()
-            app.buttons["action-goToAlbum"].tap()
+            // The app's own sheet on some themes, iOS's menu on the others.
+            let more = app.buttons.matching(NSPredicate(format: "identifier == 'moreButton' OR label == 'More'")).firstMatch
+            guard more.waitForExistence(timeout: 5) else { XCTFail("\(theme): Now Playing didn't open"); continue }
+            more.tapHere(in: app)
+            let go = app.buttons.matching(NSPredicate(format: "identifier == 'action-goToAlbum' OR label == 'Go to album'")).firstMatch
+            guard go.waitForExistence(timeout: 5) else { XCTFail("\(theme): no Go to album"); continue }
+            go.tap()
             let artist = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'albumArtist-'")).firstMatch
             guard artist.waitForExistence(timeout: 8) else { XCTFail("\(theme): no artist link"); continue }
             artist.tap()
@@ -1841,7 +1848,8 @@ final class ThemeEdgeTests: XCTestCase {
                 XCTAssertLessThan(title.frame.minY, height * 0.3, "\(theme): the title should sit at the top (\(title.frame))")
             } else if cover.exists && cover.frame.height > 40 {
                 // Under the cover, however big the screen lets the cover be.
-                XCTAssertGreaterThanOrEqual(title.frame.minY, cover.frame.maxY - 2, "\(theme): the title should sit under the cover (\(title.frame), cover \(cover.frame))")
+                // Studio's reflection counts as part of the cover: measure the square.
+                XCTAssertGreaterThanOrEqual(title.frame.minY, cover.frame.minY + min(cover.frame.height, cover.frame.width) - 2, "\(theme): the title should sit under the cover (\(title.frame), cover \(cover.frame))")
             } else {
                 XCTAssertGreaterThan(title.frame.minY, height * 0.33, "\(theme): the title should sit under the cover (\(title.frame))")
             }

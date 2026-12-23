@@ -156,6 +156,11 @@ struct NowPlayingView: View {
             .task(id: "\(model.uri) \(canvasOn) \(model.signedInAs != nil)") {
                 if canvasOn { await canvas.load(model: model) }
             }
+            // The Lyrics card gets the words; a theme without the card still
+            // shows the line being sung.
+            .task(id: "\(model.uri) \(handset || theme.tapsArt) \(theme.liveLyric) \(video != nil)") {
+                if handset || theme.tapsArt, theme.liveLyric || video != nil { await LyricsStore.shared.load(model: model) }
+            }
             // Left alone, only the top bar and one row at the bottom stay, as in
             // Spotify; the next song keeps it that way when it has a video too.
             .onChange(of: video) { _, now in if now == nil { bare = false } }
@@ -527,6 +532,7 @@ struct NowPlayingView: View {
         } label: {
             Image(systemName: "ellipsis").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
         }
+        .accessibilityLabel("More")
     }
 
     private func showGo(_ action: @escaping () -> Void) {

@@ -15,6 +15,13 @@ enum Demo {
 
     static let on = ProcessInfo.processInfo.arguments.contains("-demo")
 
+    /// With `-demoFresh`: the look a new install has, whatever theme the test
+    /// before this one left on.
+    static func startFresh() {
+        guard on, ProcessInfo.processInfo.arguments.contains("-demoFresh") else { return }
+        for key in ["theme", "appearance", "customThemes"] { UserDefaults.standard.removeObject(forKey: key) }
+    }
+
     /// A bright picture for an artist's page, with `-demoPhoto`.
     static let photo: String? = {
         guard ProcessInfo.processInfo.arguments.contains("-demoPhoto") else { return nil }
