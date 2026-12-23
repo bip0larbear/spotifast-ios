@@ -221,6 +221,22 @@ final class TrackLoads: ObservableObject {
         if whole.contains(key) || lists[key] == nil, !Demo.on { store.write(key, list, total: store.total(key).map { $0 - (before - list.count) }) }
     }
 
+    /// The songs of a page, put in another order here and on Spotify.
+    func reorder(_ item: MusicItem, _ tracks: [Track], version: String) {
+        let key = Self.key(item)
+        guard !tracks.isEmpty else { return }
+        tasks[key]?.cancel(); tasks[key] = nil
+        runs[key] = (runs[key] ?? 0) + 1
+        loading.remove(key); fromCache.remove(key); errors[key] = nil
+        lists[key] = tracks
+        whole.insert(key)
+        if Demo.on { return }
+        store.write(key, tracks, total: tracks.count)
+        store.mark(key)
+        store.setVersion(key, version)
+        store.loaded(key, at: Date())
+    }
+
     /// Waits until the page has songs to play (the saved copy or the first page).
     func firstSongs(_ item: MusicItem, api: SpotifyAPI) async -> [Track]? {
         let key = Self.key(item)

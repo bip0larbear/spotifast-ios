@@ -344,6 +344,32 @@ extension SpotifyAPI {
         try await send("PUT", "/playlists/\(playlistId)", body: ["name": name])
     }
 
+    /// A playlist's songs as they are on Spotify this moment, and its version.
+    /// `hidden`: how many Spotify counts but doesn't show to apps.
+    func playlistNow(_ item: MusicItem) async throws -> (tracks: [Track], version: String, hidden: Int) {
+        if Demo.on { return (TrackLoads.shared.known(item) ?? [], "demo", 0) }
+        guard let version = try await get("/playlists/\(item.id)?fields=snapshot_id")["snapshot_id"] as? String else { throw URLError(.cannotParseResponse) }
+        // The songs on the phone are the ones, if they came with this version.
+        let key = TrackLoads.key(item), store = TrackStore.shared
+        if store.version(key) == version, let total = store.total(key), let tracks = TrackLoads.shared.known(item) {
+            return (tracks, version, max(0, total - tracks.count))
+        }
+        var total: Int?
+        var tracks: [Track] = []
+        for try await page in trackPages(item, first: { _, count in total = count; return true }) { tracks += page }
+        guard let total else { throw URLError(.cannotParseResponse) }
+        return (tracks, version, max(0, total - tracks.count))
+    }
+
+    /// Puts the song at `from` before the one at `to`, counted in `version`;
+    /// gives the version after it.
+    func moveInPlaylist(_ playlistId: String, from: Int, to: Int, version: String) async throws -> String {
+        if Demo.on { return version }
+        let data = try await send("PUT", "/playlists/\(playlistId)/items", body: ["range_start": from, "insert_before": to, "range_length": 1, "snapshot_id": version])
+        guard let next = Json.parse(data)["snapshot_id"] as? String else { throw URLError(.cannotParseResponse) }
+        return next
+    }
+
     /// Many songs at the end of a playlist, 100 to a request.
     func addToPlaylist(_ playlistId: String, uris: [String]) async throws {
         if Demo.on { uris.forEach { Demo.store($0, in: playlistId, true) }; return }

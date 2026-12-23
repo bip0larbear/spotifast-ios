@@ -19,6 +19,7 @@ struct ItemView: View {
     @State private var typedName = ""
     @State private var renaming = false
     @State private var confirmDelete = false
+    @State private var ordering = false
     @Environment(\.dismiss) private var dismiss
     /// Picked here; nil until then (`ListSort.saved`).
     @State private var pickedSort: ListSort?
@@ -168,6 +169,9 @@ struct ItemView: View {
             TextField("Name", text: $typedName)
             Button("Cancel", role: .cancel) {}
             Button("Save") { Task { await rename() } }
+        }
+        .sheet(isPresented: $ordering) {
+            PlaylistOrderSheet(item: item) { pickedSort = .own; ListSort.save(.own, for: key) }.cleanTaps()
         }
         .confirmationDialog("Delete “\(newName ?? item.name)”?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete playlist", role: .destructive) { Task { await deleteList() } }
@@ -466,6 +470,9 @@ struct ItemView: View {
             Divider()
             Button { typedName = newName ?? item.name; renaming = true } label: { Label("Rename", systemImage: "pencil") }
                 .accessibilityIdentifier("renamePlaylist")
+            Button { ordering = true } label: { Label("Change order", systemImage: "line.3.horizontal") }
+                .disabled(tracks.count < 2)
+                .accessibilityIdentifier("orderPlaylist")
             Button(role: .destructive) { confirmDelete = true } label: { Label("Delete playlist", systemImage: "trash") }
                 .accessibilityIdentifier("deletePlaylist")
         }

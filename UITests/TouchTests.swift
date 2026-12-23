@@ -457,6 +457,33 @@ final class TouchTests: XCTestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 2 renamed'")).firstMatch.exists)
     }
 
+    /// A playlist of yours in another order: drag, Save, and the page shows it.
+    func testAPlaylistCanBePutInAnotherOrder() {
+        app.buttons["tab-Library"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 2,'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.buttons["itemMore"].waitForExistence(timeout: 5))
+        app.buttons["itemMore"].tap()
+        XCTAssertTrue(app.buttons["Change order"].waitForExistence(timeout: 5), "no Change order")
+        app.buttons["Change order"].tap()
+        let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
+        XCTAssertTrue(handles.element(boundBy: 3).waitForExistence(timeout: 5), "nothing to drag")
+        XCTAssertFalse(app.buttons["Save"].isEnabled, "Save with nothing changed")
+        handles.element(boundBy: 0).press(forDuration: 0.6, thenDragTo: handles.element(boundBy: 3))
+        let save = app.buttons["Save"]
+        let on = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: save)
+        wait(for: [on], timeout: 5)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "playlist-order"; shot.lifetime = .keepAlways; add(shot)
+        save.tap()
+        XCTAssertTrue(app.buttons["itemPlayButton"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        let first = app.text("Playlist 2 song 1 with").firstMatch, second = app.text("Playlist 2 song 2 with").firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 5) && second.exists)
+        XCTAssertGreaterThan(first.frame.minY, second.frame.minY, "the page kept the old order")
+    }
+
     /// Explicit songs can be switched off: they grey out and are skipped.
     func testExplicitSongsCanBeSkipped() {
         app.terminate()
