@@ -221,6 +221,7 @@ struct ThemeEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            titleBar
             topRow
             HStack(spacing: 10) {
                 Picker("Screen", selection: $screen) {
@@ -251,15 +252,8 @@ struct ThemeEditor: View {
                 .background(theme.tile.opacity(0.5))
         }
         .background(theme.background.ignoresSafeArea())
-        .navigationTitle(isNew ? "New theme" : "Edit theme")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                BarButton("Save", bold: true) { save() }
-                    .disabled(!hasName)
-                    .accessibilityIdentifier("saveTheme")
-            }
-        }
+        .tint(theme.text)
+        .preferredColorScheme(theme.scheme)
         .sheet(isPresented: $showMore) { moreSheet }
         .photosPicker(isPresented: $pickPicture, selection: $picked, matching: .images)
         .onChange(of: picked) { _, item in
@@ -295,6 +289,24 @@ struct ThemeEditor: View {
     }
 
     // MARK: Top: name, undo, redo, light or dark
+
+    /// As the top bar of any other page.
+    private var titleBar: some View {
+        ZStack {
+            Text(isNew ? "New theme" : "Edit theme").font(.headline).foregroundStyle(theme.text)
+                .accessibilityAddTraits(.isHeader)
+            HStack {
+                BarIcon(systemName: "chevron.left", label: "Back") { dismiss() }
+                    .fontWeight(.semibold).accessibilityIdentifier("BackButton")
+                Spacer()
+                BarButton("Save", bold: true) { save() }
+                    .disabled(!hasName)
+                    .accessibilityIdentifier("saveTheme")
+            }
+            .padding(.horizontal, 8)
+        }
+        .frame(height: 44)
+    }
 
     private var topRow: some View {
         HStack(spacing: 10) {

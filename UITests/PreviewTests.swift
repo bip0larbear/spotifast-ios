@@ -174,7 +174,7 @@ final class PreviewTests: XCTestCase {
         XCTAssertTrue(app.buttons["testTheme"].waitForExistence(timeout: 8), "didn't go back to the editor")
         sleep(1)
         XCTAssertTrue(app.buttons["testTheme"].isHittable, "something stayed over the editor")
-        app.navigationBars["New theme"].buttons["Back"].firstMatch.tap()
+        app.buttons["BackButton"].firstMatch.tap()
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.text("My theme").firstMatch.exists, "a test saved the theme")
     }

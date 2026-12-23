@@ -18,10 +18,7 @@ import XCTest
 
     func testTheSmallLibraryHasItsOwnBar() async throws {
         let auth = SpotifyAuth()
-        let page = NavigationStack {
-            PhonePreview(look: .midnight, screen: .library) { _ in }
-                .navigationTitle("Editor").navigationBarTitleDisplayMode(.inline)
-        }
+        let page = PhonePreview(look: .midnight, screen: .library) { _ in }
         .environmentObject(AppModel.sample).environmentObject(auth).environmentObject(SpotifyAPI(auth: auth)).environmentObject(Library())
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
@@ -33,6 +30,6 @@ import XCTest
         print("PREVIEW TREE\n" + tree(window.rootViewController!))
         for bar in all { print("PREVIEW BAR \(bar.topItem?.title ?? "-") hidden=\(bar.isHidden) alpha=\(bar.alpha) \(bar.frame) next=\(String(describing: bar.delegate).prefix(70))") }
         XCTAssertTrue(all.contains { !$0.isHidden && $0.topItem?.title == "Your Library" }, "the small Library has no bar of its own")
-        XCTAssertEqual(all.first { $0.topItem?.title == "Editor" }?.topItem?.title, "Editor", "the editor lost its title")
+        XCTAssertEqual(all.count, 1)
     }
 }

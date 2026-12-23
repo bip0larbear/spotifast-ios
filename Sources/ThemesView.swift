@@ -35,7 +35,9 @@ struct ThemesView: View {
         .navigationTitle("Themes")
         .onChange(of: themeId) { _, id in AppIcon.follow(Theme.named(id)) }
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $editing) { ThemeEditor(edit: $0).cleanBack() }
+        // A screen of its own, not a page in here: iOS would join the top
+        // bars of the small screens it shows into this one's.
+        .fullScreenCover(item: $editing) { ThemeEditor(edit: $0).cleanTaps() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 BarIcon(systemName: "square.and.arrow.down", label: "Add a shared theme") { adding = true }
@@ -98,14 +100,14 @@ struct ThemesView: View {
     /// Long-press and "…" actions. Built-in themes can only be copied.
     @ViewBuilder private func actions(_ item: Theme, own: Bool) -> some View {
         if own, let spec = custom.spec(item.id) {
-            Button { editing = ThemeEdit(spec: spec, isNew: false) } label: { Label("Edit", systemImage: "slider.horizontal.3") }
+            Button { afterMenu { editing = ThemeEdit(spec: spec, isNew: false) } } label: { Label("Edit", systemImage: "slider.horizontal.3") }
             Button { newName = item.name; renaming = item } label: { Label("Rename", systemImage: "pencil") }
         }
         Button {
             // Once the menu has gone: a new tile in the list while it closes
             // left the menu standing, and a page opened then is dropped.
             // "Make a copy to edit" opens the copy; Duplicate stays on the list.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            afterMenu {
                 let copy = custom.duplicate(item)
                 if !own { editing = ThemeEdit(spec: copy, isNew: false) }
                 else { model.say("Made \(copy.name)", icon: "plus.square.on.square") }

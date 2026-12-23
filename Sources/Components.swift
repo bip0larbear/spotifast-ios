@@ -654,9 +654,21 @@ struct TrackRow: View {
 /// closing menu leaves the menu standing.
 @MainActor func afterMenu(_ action: @escaping @MainActor () -> Void) {
     Task { @MainActor in
-        try? await Task.sleep(for: .seconds(0.6))
+        let since = Date()
+        repeat { try? await Task.sleep(for: .seconds(0.15)) }
+        while Date().timeIntervalSince(since) < 0.45 || (menuShows() && Date().timeIntervalSince(since) < 3)
+        if Demo.on { NSLog("MENU gone after %.2f s, shows %@", Date().timeIntervalSince(since), String(menuShows())) }
         action()
     }
+}
+
+/// iOS doesn't say when such a menu has gone; its view is in the window until then.
+@MainActor private func menuShows() -> Bool {
+    func has(_ view: UIView, _ depth: Int) -> Bool {
+        if String(describing: type(of: view)).contains("ContextMenu") { return true }
+        return depth > 0 && view.subviews.contains { has($0, depth - 1) }
+    }
+    return UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).contains { has($0, 2) }
 }
 
 extension View {

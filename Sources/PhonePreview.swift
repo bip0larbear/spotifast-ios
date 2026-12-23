@@ -212,10 +212,11 @@ private final class PhoneHostController<Content: View>: UIViewController {
         // Typing the theme's name must not squeeze the picture.
         host.safeAreaRegions = .container
         host.view.backgroundColor = .clear
-        // Not a child of this controller: found inside the editor's own pages,
-        // the screen's title, search box and buttons would go up into the
-        // editor's bar instead of its own.
+        // Never show this inside a NavigationStack: the screen's title, search
+        // box and buttons would go up into that one's bar.
+        addChild(host)
         view.addSubview(host.view)
+        host.didMove(toParent: self)
     }
 
     override func viewDidLayoutSubviews() {
@@ -230,8 +231,6 @@ private final class PhoneHostController<Content: View>: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        host.beginAppearanceTransition(true, animated: false)
-        host.endAppearanceTransition()
         timer?.invalidate()
         guard found != nil else { return }
         // A few times a second is plenty: parts move only when the theme changes.
@@ -243,8 +242,6 @@ private final class PhoneHostController<Content: View>: UIViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        host.beginAppearanceTransition(false, animated: false)
-        host.endAppearanceTransition()
         timer?.invalidate()
         timer = nil
     }

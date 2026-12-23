@@ -70,6 +70,9 @@ final class SwipeSafetyTests: XCTestCase {
         app.buttons["speedButton"].tap()
         // Until then the page under the sheet is what gets read.
         XCTAssertTrue(app.staticTexts["Playback speed"].waitForExistence(timeout: 10), "Speed didn't open")
+        // Pulled all the way up: half open, only the page behind it is read.
+        let bar = app.navigationBars["Playback speed"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        bar.press(forDuration: 0.05, thenDragTo: bar.withOffset(CGVector(dx: 0, dy: -300)))
         sheetBar = "Playback speed"
         walk("Speed")
     }
