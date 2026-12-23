@@ -5,9 +5,9 @@ import XCTest
 /// Which way of putting a page inside another keeps their top bars apart.
 @MainActor final class BarLabTests: XCTestCase {
     private final class Holder: UIViewController {
-        let inner = UIHostingController(rootView: NavigationStack {
+        let inner = UIHostingController(rootView: AnyView(NavigationStack {
             Text("Page").navigationTitle("Inner").toolbar { ToolbarItem(placement: .topBarLeading) { Text("gear") } }
-        })
+        }))
         var own: UIWindow?
         let mode: Int
         init(_ mode: Int) { self.mode = mode; super.init(nibName: nil, bundle: nil) }
