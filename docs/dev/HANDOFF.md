@@ -1104,7 +1104,7 @@ Status column right.
 - Lists saved before explicit marks existed are read whole once
   (`TrackStore.marked`), up to 500 songs, to spare Spotify's budget.
 - "Same volume for every song": `Engine.set_leveling`, librespot's Basic
-  method. It only turns loud songs down. Off by default.
+  method. It only turns loud songs down. On by default, as in Spotify.
 - `SleepFade`: the last 20 seconds before the sleep timer stops the music.
 - `ThemeColors.swift`: colour sets for the editor's Start tray, and
   `color.ini` files. Data only, like `ThemeFile`: nothing is fetched or run.
