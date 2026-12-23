@@ -36,11 +36,12 @@ def dots(count, seed, fill="#fff", low=3, high=8, top=1024):
 
 
 def midnight():
-    return (grad("bg", (0, "#2b3a7a"), (.6, "#121a3f"), (1, "#070a1c")) + grad("moon", (0, "#fffbe6"), (1, "#f0d98c")) + GLOW
-            + '<mask id="cut"><rect width="1024" height="1024" fill="#fff"/><circle cx="590" cy="440" r="290" fill="#000"/></mask>',
-            full("url(#bg)") + dots(46, 4)
-            + '<circle cx="490" cy="530" r="350" fill="#f0d98c" opacity=".35" mask="url(#cut)" filter="url(#glow)"/>'
-            + '<circle cx="490" cy="530" r="350" fill="url(#moon)" mask="url(#cut)"/>' + play(610, 440, 135, "#1ed760"))
+    # A crescent drawn as one shape, the play button resting in its hollow.
+    stars = "".join(f'<path d="M{x} {y - r} Q{x} {y} {x + r} {y} Q{x} {y} {x} {y + r} Q{x} {y} {x - r} {y} Q{x} {y} {x} {y - r} Z" fill="#fff6cf"/>' for x, y, r in [(830, 190, 66), (900, 420, 38), (170, 150, 40), (880, 880, 46)])
+    return (grad("bg", (0, "#3a4aa0"), (.6, "#18215a"), (1, "#0a0e2c")) + grad("moon", (0, "#fffbe6"), (1, "#f3d67e")) + SHADOW,
+            full("url(#bg)") + stars
+            + '<path d="M560 130 A390 390 0 1 0 890 590 A310 310 0 1 1 560 130 Z" fill="url(#moon)" stroke="url(#moon)" stroke-width="24" stroke-linejoin="round" filter="url(#shadow)"/>'
+            + play(600, 420, 130, "#fff"))
 
 
 def ember():
@@ -53,36 +54,27 @@ def ember():
 
 
 def studio():
-    ticks = ""
-    for i in range(11):
-        a = math.radians(-140 + i * 10)
-        a = math.radians(-145 + i * 11)
-        r1, r2 = 400, 450 if i % 5 else 475
-        color = "#c8352b" if i > 7 else "#2b2d33"
-        ticks += f'<line x1="{512 + r1 * math.cos(a):.0f}" y1="{800 + r1 * math.sin(a):.0f}" x2="{512 + r2 * math.cos(a):.0f}" y2="{800 + r2 * math.sin(a):.0f}" stroke="{color}" stroke-width="16" stroke-linecap="round"/>'
-    def arc(a, b, color, w):
-        p = [f"{512 + 400 * math.cos(math.radians(x)):.0f} {800 + 400 * math.sin(math.radians(x)):.0f}" for x in (a, b)]
-        return f'<path d="M{p[0]} A400 400 0 0 1 {p[1]}" fill="none" stroke="{color}" stroke-width="{w}"/>'
-    a = math.radians(-62)
-    return (grad("bg", (0, "#f3f4f6"), (.5, "#c9ccd2"), (1, "#9a9ea7")) + grad("face", (0, "#fff8e2"), (1, "#f0dfae")) + SHADOW
-            + '<clipPath id="win"><rect x="112" y="212" width="800" height="600" rx="70"/></clipPath>',
-            full("url(#bg)") + '<rect x="84" y="184" width="856" height="656" rx="96" fill="#2b2d33" filter="url(#shadow)"/><rect x="112" y="212" width="800" height="600" rx="70" fill="url(#face)"/>'
-            + '<g clip-path="url(#win)">' + arc(-145, -68, "#2b2d33", 12) + arc(-68, -35, "#c8352b", 26) + ticks
-            + f'<line x1="512" y1="830" x2="{512 + 455 * math.cos(a):.0f}" y2="{830 + 455 * math.sin(a):.0f}" stroke="#15161a" stroke-width="18" stroke-linecap="round"/>'
-            + '<circle cx="512" cy="840" r="110" fill="#2b2d33"/></g>' + play(505, 655, 58, "#2b2d33"))
+    # An old desktop player: a pale display over round metal buttons.
+    bars = "".join(f'<rect x="{212 + i * 62}" y="{410 - h}" width="42" height="{h}" fill="#39452c"/>' for i, h in enumerate([90, 150, 210, 130, 230, 180, 110, 200, 140, 80]))
+    def button(x, r):
+        return f'<circle cx="{x}" cy="690" r="{r}" fill="url(#metal)" stroke="#6d7179" stroke-width="8" filter="url(#shadow)"/>'
+    def skip(x, way):
+        one = f'<polygon points="0,-38 0,38 54,0" fill="#2b2d33"/>'
+        return f'<g transform="translate({x} 690) scale({way} 1)"><g transform="translate(-54 0)">{one}</g>{one}</g>'
+    return (grad("bg", (0, "#d9dbe0"), (.5, "#a9adb5"), (1, "#7e828b")) + grad("metal", (0, "#ffffff"), (.5, "#d5d7dc"), (1, "#a4a8b0")) + grad("face", (0, "#f3f6dc"), (1, "#cfdab0")) + SHADOW,
+            full("url(#bg)") + '<rect x="112" y="122" width="800" height="340" rx="56" fill="url(#face)" stroke="#5c6068" stroke-width="16"/>' + bars
+            + button(220, 112) + button(804, 112) + button(512, 188) + skip(216, -1) + skip(808, 1) + play(494, 690, 88, "#1e6fd9"))
 
 
 def photocopy():
-    ink = ""
-    for row in range(26):
-        for col in range(26):
-            x, y = col * 42 + (21 if row % 2 else 0), row * 42
-            r = max(0, 23 * (y / 1024) ** 1.4)
-            if r > 1.5: ink += f'<circle cx="{x}" cy="{y}" r="{r:.1f}"/>'
-    return ("", full("#f4f2ec") + f'<g fill="#111">{ink}</g>'
-            + '<g transform="rotate(-7 512 500)"><path d="M170 215 L402 196 L640 214 L858 190 L872 470 L852 806 L600 790 L380 816 L158 796 L176 500 Z" fill="#0c0c0c"/>'
-            + play(480, 505, 205, "#f4f2ec") + '</g><g transform="rotate(5 512 180)"><rect x="352" y="120" width="320" height="104" fill="#fff" stroke="#111" stroke-width="8"/>'
-            + "".join(f'<rect x="{382 + i * 30}" y="{172 - h // 2}" width="16" height="{h}" fill="#111"/>' for i, h in enumerate([24, 52, 70, 38, 62, 28, 56, 34, 18])) + "</g>")
+    # Cut-and-paste print: one bold play button, its shadow in whole coarse dots.
+    def inside(x, y):
+        x, y = x + 96, y - 110
+        return x > 318 and y > 190 + (x - 300) * .55 and y < 806 - (x - 300) * .55
+    ink = "".join(f'<circle cx="{x}" cy="{y}" r="30"/>' for r in range(18) for c in range(16)
+                  for x, y in [(c * 84 + (42 if r % 2 else 0) + 30, r * 73)] if inside(x, y))
+    shape = "M300 175 Q300 100 372 138 L842 422 Q905 465 842 510 L372 796 Q300 836 300 756 Z"
+    return ("", full("#f4f2ec") + f'<g fill="#111">{ink}</g><path d="{shape}" fill="#0c0c0c" stroke="#f4f2ec" stroke-width="22" paint-order="stroke"/>')
 
 
 def velvet():
@@ -97,11 +89,10 @@ def velvet():
 
 
 def glass():
-    return (grad("bg", (0, "#3a1c71"), (1, "#0b486b"), way="0 0 1 1") + grad("pane", (0, "#fff", .5), (.5, "#fff", .16), (1, "#fff", .3), way="0 0 1 1")
-            + grad("rim", (0, "#fff", .95), (.5, "#fff", .15), (1, "#fff", .7), way="0 0 1 1") + BLUR + SHADOW,
-            full("url(#bg)") + '<g filter="url(#blur)"><circle cx="230" cy="250" r="240" fill="#ff5ea8"/><circle cx="830" cy="300" r="230" fill="#4fd3ff"/><circle cx="760" cy="850" r="260" fill="#7c5cff"/><circle cx="210" cy="850" r="230" fill="#ffb347"/></g>'
-            + '<rect x="172" y="172" width="680" height="680" rx="230" fill="url(#pane)" stroke="url(#rim)" stroke-width="14" filter="url(#shadow)"/>'
-            + '<path d="M250 420 Q270 250 440 235 Q620 225 700 245 Q420 270 250 420 Z" fill="#fff" opacity=".35"/>' + play(490, 520, 165, "#fff"))
+    # One clear bubble over two colours.
+    return (grad("bg", (0, "#ff5ea8"), (.5, "#8a5cff"), (1, "#2fb6ff"), way="0 0 1 1") + grad("pane", (0, "#fff", .62), (.55, "#fff", .22), (1, "#fff", .42), way=".2 0 .8 1")
+            + grad("rim", (0, "#fff", 1), (.5, "#fff", .35), (1, "#fff", .85), way="0 0 1 1") + SHADOW,
+            full("url(#bg)") + '<circle cx="512" cy="512" r="372" fill="url(#pane)" stroke="url(#rim)" stroke-width="20" filter="url(#shadow)"/>' + play(480, 512, 190, "#fff"))
 
 
 def disc():
@@ -119,27 +110,26 @@ def streaks(items, color="#fff"):
 
 
 def puff():
-    # A play button off so fast that it leaves a cloud of dust.
-    cloud = [(300, 690, 120), (190, 735, 86), (420, 735, 92), (112, 778, 52), (505, 780, 50)]
-    return (grad("bg", (0, "#ffb02e"), (.55, "#ff6a13"), (1, "#f23c0a")) + SHADOW + grad("ball", (0, "#fff"), (1, "#ffe3cc")),
-            full("url(#bg)") + '<g opacity=".95">' + "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#fff"/>' for x, y, r in cloud) + '<rect x="112" y="730" width="393" height="100" fill="#fff"/></g>'
-            + streaks([(80, 330, 230, 40), (150, 430, 150, 40), (60, 530, 220, 40)])
-            + '<g filter="url(#shadow)"><circle cx="630" cy="440" r="280" fill="url(#ball)"/></g>' + play(612, 440, 135, "#ff5a0d"))
+    # A cloud off at speed, the play button cut into it.
+    return (grad("bg", (0, "#ffb02e"), (.55, "#ff6a13"), (1, "#f23c0a")) + SHADOW,
+            full("url(#bg)") + '<g filter="url(#shadow)" fill="#fff"><circle cx="560" cy="430" r="225"/><circle cx="375" cy="550" r="160"/><circle cx="760" cy="560" r="150"/><rect x="375" y="500" width="385" height="210"/></g>'
+            + streaks([(300, 775, 460, 46), (400, 865, 260, 46)]) + play(545, 520, 125, "#ff5a0d"))
 
 
 def fastnote():
-    # A pair of notes on wheels, leaning into the corner.
-    return (grad("bg", (0, "#ff7eb0"), (.5, "#fb3f6c"), (1, "#c81e4e")) + SHADOW,
-            full("url(#bg)") + streaks([(70, 400, 170, 36), (110, 500, 130, 36), (50, 600, 150, 36)])
-            + '<g transform="translate(70 0) skewX(-12) translate(130 0)" filter="url(#shadow)"><path d="M370 300 L760 215 V330 L370 415 Z" fill="#fff" stroke="#fff" stroke-width="30" stroke-linejoin="round"/>'
-            + '<rect x="355" y="300" width="62" height="430" rx="20" fill="#fff"/><rect x="713" y="230" width="62" height="430" rx="20" fill="#fff"/></g>'
-            + "".join(f'<g filter="url(#shadow)"><circle cx="{x}" cy="{y}" r="122" fill="#fff"/></g><circle cx="{x}" cy="{y}" r="68" fill="#c81e4e"/>' + play(x - 4, y, 32, "#fff") for x, y in [(370, 750), (730, 680)]))
+    # A pair of notes leaning into the wind.
+    return (grad("bg", (0, "#ff8a5c"), (.5, "#f0467f"), (1, "#7a35d8"), way="0 0 1 1") + SHADOW,
+            full("url(#bg)") + streaks([(80, 330, 210, 46), (50, 470, 190, 46), (90, 610, 110, 46)])
+            + '<g transform="translate(150 0) skewX(-10)" filter="url(#shadow)" fill="#fff"><path d="M400 250 L800 165 V330 L400 415 Z" stroke="#fff" stroke-width="30" stroke-linejoin="round"/>'
+            + '<rect x="385" y="250" width="74" height="500" rx="20"/><rect x="741" y="180" width="74" height="490" rx="20"/>'
+            + '<ellipse cx="345" cy="760" rx="124" ry="96" transform="rotate(-16 345 760)"/><ellipse cx="701" cy="680" rx="124" ry="96" transform="rotate(-16 701 680)"/></g>')
 
 
 def streak():
-    return (grad("bg", (0, "#ffffff"), (1, "#dff5e6")) + grad("ball", (0, "#43e97b"), (1, "#0fa94c")) + SHADOW,
-            full("url(#bg)") + '<g transform="rotate(-14 512 512)">' + streaks([(-60, 330, 420, 58), (40, 440, 320, 58), (-40, 550, 380, 58), (110, 660, 330, 58)], "url(#ball)")
-            + '<circle cx="620" cy="520" r="300" fill="url(#ball)" filter="url(#shadow)"/>' + play(600, 520, 145, "#fff") + "</g>")
+    # The app's own play button with the wind behind it.
+    return (grad("bg", (0, "#ffffff"), (1, "#d3f3de")) + grad("ball", (0, "#3fe07a"), (1, "#0b9343")) + SHADOW,
+            full("url(#bg)") + streaks([(150, 330, 300, 60), (70, 482, 300, 60), (150, 634, 300, 60)], "#0b9343")
+            + '<circle cx="610" cy="512" r="318" fill="url(#ball)" filter="url(#shadow)"/>' + play(580, 512, 160, "#fff"))
 
 
 def cassette():
@@ -149,29 +139,31 @@ def cassette():
     return (grad("bg", (0, "#2ec4b6"), (1, "#127a86")) + SHADOW,
             full("url(#bg)") + '<rect x="112" y="232" width="800" height="560" rx="60" fill="#26323f" filter="url(#shadow)"/><rect x="168" y="286" width="688" height="372" rx="30" fill="#f7efdc"/>'
             + "".join(f'<rect x="168" y="{y}" width="688" height="34" fill="{c}"/>' for y, c in [(556, "#ff6b5e"), (590, "#ffb84d"), (624, "#2ec4b6")])
-            + '<rect x="196" y="312" width="632" height="52" rx="10" fill="#fff"/>' + '<rect x="270" y="404" width="484" height="216" rx="108" fill="#26323f"/>' + reel(384) + reel(640) + play(507, 512, 34, "#ffb84d")
+            + '<rect x="196" y="312" width="632" height="52" rx="10" fill="#fff"/>' + '<rect x="270" y="404" width="484" height="216" rx="108" fill="#26323f"/>' + reel(384) + reel(640) + play(505, 512, 40, "#ffb84d")
             + '<path d="M290 792 L330 690 H694 L734 792 Z" fill="#3b4a5a"/><circle cx="400" cy="745" r="17" fill="#17202a"/><circle cx="624" cy="745" r="17" fill="#17202a"/>')
 
 
 def pixel():
-    art = ["................", "....########....", "..##++++++++##..", "..#++++++++++#..", ".#++++o+++++++#.", ".#++++ooo+++++#.", ".#++++ooooo+++#.", ".#++++oooooo++#.", ".#++++oooooo++#.", ".#++++ooooo+++#.", ".#++++ooo+++++#.", ".#++++o+++++++#.", "..#----------#..", "..##--------##..", "....########....", "................"]
-    color = {"#": "#0b3d2a", "+": "#2be07a", "-": "#17a957", "o": "#ffffff"}
-    out = "".join(f'<rect x="{x * 64}" y="{y * 64}" width="64" height="64" fill="{color[c]}"/>' for y, row in enumerate(art) for x, c in enumerate(row) if c != ".")
-    return ("", full("#1b1440") + "".join(f'<rect x="{x * 64}" y="{y * 64}" width="64" height="64" fill="{c}"/>' for x, y, c in [(1, 1, "#ffd84d"), (14, 2, "#ff5ea8"), (1, 13, "#ff5ea8"), (14, 14, "#ffd84d"), (13, 0, "#6fd3ff"), (0, 6, "#6fd3ff")]) + out)
+    # Two notes from an old game, joined by a beam, on a calm sky.
+    art = ["...########..", "...########..", "...##....##..", "...##....##..", "...##....##..", "...##....##..", ".####..####..", "#####.#####..", "#####.#####..", ".###...###..."]
+    def draw(dx, dy, c):
+        return "".join(f'<rect x="{x * 72 + 90 + dx}" y="{y * 72 + 152 + dy}" width="73" height="73" fill="{c}"/>' for y, row in enumerate(art) for x, k in enumerate(row) if k == "#")
+    sky = "".join(f'<rect x="{x}" y="{y}" width="36" height="36" fill="#a99bff"/>' for x, y in [(144, 144), (864, 252), (828, 828), (108, 576)])
+    return ("", full("#4326a8") + sky + draw(36, 36, "#1c0d5c") + draw(0, 0, "#54f08c"))
 
 
 def neon():
-    tri = '<polygon points="430,352 430,672 706,512" fill="none" stroke="{c}" stroke-width="{w}" stroke-linejoin="round"/>'
-    ring = '<circle cx="512" cy="512" r="330" fill="none" stroke="{c}" stroke-width="{w}" stroke-dasharray="1930 143" stroke-dashoffset="-60" stroke-linecap="round"/>'
-    bricks = "".join(f'<rect x="{x * 176 - (88 if y % 2 else 0) + 4}" y="{y * 86 + 4}" width="168" height="78" rx="6" fill="#1c1230"/>' for y in range(12) for x in range(7))
-    return (GLOW, full("#0e0819") + bricks + '<g filter="url(#glow)">' + ring.format(c="#ff2fa8", w=54) + tri.format(c="#21e6ff", w=50) + "</g>"
-            + ring.format(c="#ff2fa8", w=30) + ring.format(c="#ffd9ef", w=11) + tri.format(c="#21e6ff", w=28) + tri.format(c="#dcfbff", w=10))
+    tri = '<polygon points="425,335 425,689 735,512" fill="none" stroke="{c}" stroke-width="{w}" stroke-linejoin="round"/>'
+    ring = '<circle cx="512" cy="512" r="345" fill="none" stroke="{c}" stroke-width="{w}"/>'
+    bricks = "".join(f'<rect x="{x * 256 - (128 if y % 2 else 0) + 6}" y="{y * 128 + 6}" width="244" height="116" rx="10" fill="#2a1b47"/>' for y in range(8) for x in range(5))
+    return (GLOW, full("#120a22") + bricks + '<g filter="url(#glow)">' + ring.format(c="#ff2fa8", w=80) + tri.format(c="#21e6ff", w=74) + "</g>"
+            + ring.format(c="#ff2fa8", w=46) + ring.format(c="#ffd9ef", w=16) + tri.format(c="#21e6ff", w=46) + tri.format(c="#e6fdff", w=16))
 
 
 def christmas():
     return (grad("bg", (0, "#1f7a4d"), (1, "#07301d"), way=".5 .4 .8", kind="radial") + grad("ball", (0, "#ff7a70"), (.45, "#e0262f"), (1, "#7d0712"), way=".35 .3 .8", kind="radial")
             + grad("gold", (0, "#ffeaa3"), (1, "#d79a22")) + SHADOW,
-            full("url(#bg)") + dots(60, 12, low=5, high=14) + '<rect x="507" y="-10" width="10" height="190" fill="#ffeaa3"/><circle cx="512" cy="190" r="36" fill="none" stroke="url(#gold)" stroke-width="16"/>'
+            full("url(#bg)") + dots(60, 12, low=5, high=14) + '<rect x="507" y="-10" width="10" height="164" fill="#ffeaa3"/><circle cx="512" cy="190" r="36" fill="none" stroke="url(#gold)" stroke-width="16"/>'
             + '<circle cx="512" cy="590" r="340" fill="url(#ball)" filter="url(#shadow)"/><rect x="432" y="212" width="160" height="70" rx="16" fill="url(#gold)"/>'
             + '<ellipse cx="365" cy="425" rx="95" ry="52" fill="#fff" opacity=".35" transform="rotate(-42 365 425)"/>' + play(492, 600, 145, "#fff"))
 
@@ -181,10 +173,10 @@ def newyear():
         out = ""
         for i in range(n):
             a = 2 * math.pi * i / n
-            out += f'<line x1="{x + r * .42 * math.cos(a):.0f}" y1="{y + r * .42 * math.sin(a):.0f}" x2="{x + r * .86 * math.cos(a):.0f}" y2="{y + r * .86 * math.sin(a):.0f}" stroke="{c}" stroke-width="{r * .055:.0f}" stroke-linecap="round"/><circle cx="{x + r * math.cos(a):.0f}" cy="{y + r * math.sin(a):.0f}" r="{r * .05:.0f}" fill="{c}"/>'
+            out += f'<line x1="{x + r * .42 * math.cos(a):.0f}" y1="{y + r * .42 * math.sin(a):.0f}" x2="{x + r * .86 * math.cos(a):.0f}" y2="{y + r * .86 * math.sin(a):.0f}" stroke="{c}" stroke-width="{r * .075:.0f}" stroke-linecap="round"/><circle cx="{x + r * math.cos(a):.0f}" cy="{y + r * math.sin(a):.0f}" r="{r * .065:.0f}" fill="{c}"/>'
         return out
-    art = burst(512, 500, 340, "#ffd35c", 14) + burst(170, 180, 125, "#ff6fae", 10) + burst(866, 190, 120, "#6fe0ff", 10) + burst(858, 850, 125, "#b78bff", 10) + burst(165, 852, 120, "#7dffa8", 10)
-    return (grad("bg", (0, "#17184a"), (1, "#06061a")) + GLOW, full("url(#bg)") + dots(30, 9, high=5) + f'<g filter="url(#glow)" opacity=".6">{art}</g>{art}' + play(498, 500, 105, "#fff"))
+    art = burst(440, 590, 340, "#ffd35c", 12) + burst(825, 215, 165, "#ff6fae", 9) + burst(870, 830, 110, "#6fe0ff", 9)
+    return (grad("bg", (0, "#17184a"), (1, "#06061a")) + GLOW, full("url(#bg)") + dots(30, 9, high=5) + f'<g filter="url(#glow)" opacity=".6">{art}</g>{art}' + play(424, 590, 115, "#fff"))
 
 
 def valentine():
@@ -206,24 +198,26 @@ def clover():
     leaf = '<path d="M512 505 C400 430 330 370 330 285 C330 215 385 172 440 172 C478 172 502 196 512 222 C522 196 546 172 584 172 C639 172 694 215 694 285 C694 370 624 430 512 505 Z" fill="url(#leaf)" stroke="#0d6b35" stroke-width="10" transform="rotate({a} 512 505)"/>'
     return (grad("bg", (0, "#fbf3cf"), (1, "#f0d980")) + grad("leaf", (0, "#4fd17a"), (1, "#138a45")) + SHADOW,
             full("url(#bg)") + '<path d="M512 520 Q600 760 505 960" fill="none" stroke="#138a45" stroke-width="46" stroke-linecap="round"/><g filter="url(#shadow)">' + "".join(leaf.format(a=a) for a in (45, 135, 225, 315))
-            + '</g><circle cx="512" cy="505" r="118" fill="#fbf3cf"/>' + play(502, 505, 56, "#138a45"))
+            + '</g><circle cx="512" cy="505" r="160" fill="#fbf3cf"/>' + play(496, 505, 84, "#138a45"))
 
 
 def easter():
-    wave = "".join(f'<rect x="{212 + i * 50}" y="{530 - h // 2}" width="30" height="{h}" rx="15" fill="#fff"/>' for i, h in enumerate([60, 120, 190, 110, 210, 260, 170, 230, 130, 190, 90, 60]))
-    zig = lambda y, c: f'<polyline points="{" ".join(f"{150 + i * 60},{y + (28 if i % 2 else -28)}" for i in range(14))}" fill="none" stroke="{c}" stroke-width="26" stroke-linejoin="round"/>'
-    egg = "M512 108 C700 108 842 400 842 600 C842 800 700 924 512 924 C324 924 182 800 182 600 C182 400 324 108 512 108 Z"
-    return (grad("bg", (0, "#c9f0ff"), (1, "#d9f7c8")) + grad("egg", (0, "#c69bff"), (1, "#8f6bf0")) + SHADOW + f'<clipPath id="egg-shape"><path d="{egg}"/></clipPath>',
-            full("url(#bg)") + f'<path d="{egg}" fill="url(#egg)" filter="url(#shadow)"/><g clip-path="url(#egg-shape)">' + zig(330, "#ffe27a") + zig(740, "#8df0c8")
-            + "".join(f'<circle cx="{x}" cy="{y}" r="22" fill="#ff9ec7"/>' for x, y in [(440, 230), (512, 215), (584, 230), (330, 840), (430, 850), (512, 855), (594, 850), (694, 840)]) + wave + "</g>")
+    # An egg painted with a sound wave between two bands.
+    wave = "".join(f'<rect x="{232 + i * 82}" y="{560 - h // 2}" width="50" height="{h}" rx="25" fill="#fff"/>' for i, h in enumerate([110, 200, 130, 250, 160, 210, 100]))
+    egg = "M512 92 C710 92 856 400 856 608 C856 816 706 936 512 936 C318 936 168 816 168 608 C168 400 314 92 512 92 Z"
+    return (grad("bg", (0, "#c9f0ff"), (1, "#bfeeb0")) + grad("egg", (0, "#b583ff"), (1, "#7c50e6")) + SHADOW + f'<clipPath id="egg-shape"><path d="{egg}"/></clipPath>',
+            full("url(#bg)") + f'<path d="{egg}" fill="url(#egg)" filter="url(#shadow)"/><g clip-path="url(#egg-shape)">'
+            + '<rect x="100" y="290" width="824" height="84" fill="#ffd84d"/><rect x="100" y="748" width="824" height="84" fill="#ff7fb2"/>' + wave + "</g>")
 
 
 def halloween():
-    lobes = "".join(f'<ellipse cx="{x}" cy="570" rx="{rx}" ry="330" fill="url(#skin)" stroke="#a63d05" stroke-width="10"/>' for x, rx in [(270, 190), (754, 190), (385, 190), (639, 190), (512, 190)])
-    light = 'fill="url(#light)" stroke="url(#light)" stroke-width="26" stroke-linejoin="round"'
-    face = f'<polygon points="312,410 312,540 424,475" {light}/><polygon points="600,410 600,540 712,475" {light}/><path d="M270 640 L360 675 L400 640 L450 690 L512 650 L574 690 L624 640 L664 675 L754 640 Q700 810 512 815 Q324 810 270 640 Z" {light}/>'
-    return (grad("bg", (0, "#4a2380"), (1, "#140826")) + grad("skin", (0, "#ffa13d"), (1, "#e05a0a")) + '<linearGradient id="light" gradientUnits="userSpaceOnUse" x1="0" y1="400" x2="0" y2="820"><stop offset="0" stop-color="#fff3a0"/><stop offset="1" stop-color="#ffc21f"/></linearGradient>' + GLOW,
-            full("url(#bg)") + '<circle cx="790" cy="200" r="120" fill="#fff0b8" opacity=".9"/><path d="M490 270 Q480 150 590 110 L630 170 Q555 200 560 280 Z" fill="#3f8a34"/>' + lobes + f'<g filter="url(#glow)" opacity=".7">{face}</g>{face}')
+    # Back lobes first, each a shade lighter towards the middle: ridges without outlines.
+    lobes = "".join(f'<ellipse cx="{x}" cy="590" rx="{rx}" ry="{ry}" fill="{c}"/>' for x, rx, ry, c in
+                    [(262, 180, 280, "#c94f08"), (762, 180, 280, "#c94f08"), (362, 190, 312, "#e56a10"), (662, 190, 312, "#e56a10"), (512, 170, 325, "#ff8a1f")])
+    light = 'fill="url(#light)" stroke="url(#light)" stroke-width="30" stroke-linejoin="round"'
+    face = f'<polygon points="300,420 300,560 420,490" {light}/><polygon points="610,420 610,560 730,490" {light}/><path d="M262 670 L362 700 L412 662 L462 712 L512 668 L562 712 L612 662 L662 700 L762 670 Q700 830 512 836 Q324 830 262 670 Z" {light}/>'
+    return (grad("bg", (0, "#6a35b0"), (1, "#1d0b38")) + '<linearGradient id="light" gradientUnits="userSpaceOnUse" x1="0" y1="400" x2="0" y2="840"><stop offset="0" stop-color="#fff6b0"/><stop offset="1" stop-color="#ffc21f"/></linearGradient>' + GLOW,
+            full("url(#bg)") + '<path d="M448 300 C462 220 440 160 392 128 L486 84 C560 130 580 210 572 300 Z" fill="#4c9a3a"/>' + lobes + f'<g filter="url(#glow)" opacity=".6">{face}</g>{face}')
 
 
 ART = {"Midnight": midnight, "Ember": ember, "Studio": studio, "Photocopy": photocopy, "Velvet": velvet, "Glass": glass, "Disc": disc,

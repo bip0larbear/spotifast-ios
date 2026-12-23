@@ -179,6 +179,7 @@ struct ThemesView: View {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .strokeBorder(chosen ? theme.switchOn : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1)
                 )
+                PagePicture(look: shown)
                 HStack(spacing: 6) {
                     Text(looks[0].familyName).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).lineLimit(1)
                     Image(systemName: "circle.lefthalf.filled").font(.caption).foregroundStyle(theme.dim)
@@ -205,6 +206,7 @@ struct ThemesView: View {
                             RoundedRectangle(cornerRadius: 18, style: .continuous)
                                 .strokeBorder(chosen ? theme.switchOn : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1)
                         )
+                    PagePicture(look: item)
                     HStack(spacing: 6) {
                         Text(item.name).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).lineLimit(1)
                         if chosen { Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.switchOn) }
@@ -243,6 +245,95 @@ struct ThemesView: View {
                 }
             }
         }
+    }
+}
+
+/// Home and the bottom bar in one theme, very small: how its pages are laid out.
+struct PagePicture: View {
+    let look: Theme
+
+    private var accent: Color { look.switchOn.opacity(0.85) }
+    private func words(_ width: CGFloat, _ height: CGFloat = 4, dim: Bool = false) -> some View {
+        Capsule().fill(dim ? look.dim.opacity(0.6) : look.text.opacity(0.85)).frame(width: width, height: height)
+    }
+    private func square(_ side: CGFloat, _ fill: Color? = nil) -> some View {
+        RoundedRectangle(cornerRadius: min(3, look.tileRadius), style: .continuous).fill(fill ?? look.dim.opacity(0.45)).frame(width: side, height: side)
+    }
+
+    @ViewBuilder private var page: some View {
+        switch look.home {
+        case .tiles:
+            VStack(spacing: 4) {
+                ForEach(0..<3, id: \.self) { _ in
+                    HStack(spacing: 4) {
+                        ForEach(0..<2, id: \.self) { _ in
+                            HStack(spacing: 5) { look.dim.opacity(0.45).frame(width: 14); words(26, 3); Spacer(minLength: 0) }
+                                .frame(height: 14).background(look.tile).clipShape(RoundedRectangle(cornerRadius: min(4, look.tileRadius)))
+                        }
+                    }
+                }
+            }
+        case .covers:
+            HStack(alignment: .top, spacing: 7) {
+                square(48, accent); square(48); square(48)
+            }
+            .fixedSize().frame(maxWidth: .infinity, alignment: .leading)
+        case .feed:
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(0..<3, id: \.self) { n in
+                    HStack(spacing: 7) {
+                        square(14, n == 0 ? accent : nil)
+                        VStack(alignment: .leading, spacing: 3) { words(56, 3); words(34, 3, dim: true) }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        case .list:
+            VStack(spacing: 0) {
+                ForEach(0..<5, id: \.self) { n in
+                    HStack(spacing: 6) { square(6, n == 0 ? accent : nil); words(48, 3); Spacer(); words(10, 3, dim: true) }
+                        .frame(height: 10.5).padding(.horizontal, 4)
+                        .background(look.stripes && n % 2 == 1 ? look.tile : .clear)
+                        .overlay(alignment: .bottom) { if look.rowLines { look.dim.opacity(0.4).frame(height: 0.5) } }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var bar: some View {
+        let icons = HStack {
+            ForEach(["house", "magnifyingglass", "books.vertical"], id: \.self) { name in
+                Image(systemName: name + (look.outlineIcons || name == "magnifyingglass" ? "" : ".fill")).font(.system(size: 8))
+                    .foregroundStyle(name == "house" ? (look.bar == .labels ? look.text : look.switchOn) : look.dim).frame(maxWidth: .infinity)
+            }
+        }
+        switch look.bar {
+        case .labels: icons.frame(height: 17)
+        case .floating: icons.frame(height: 16).background(look.tile, in: Capsule()).padding(.horizontal, 16).padding(.bottom, 4)
+        case .metal:
+            icons.frame(height: 17).background(LinearGradient(colors: [look.tile.under(.white, 0.3), look.tile.under(.black, 0.2)], startPoint: .top, endPoint: .bottom))
+        case .words:
+            HStack(spacing: 0) {
+                ForEach(0..<3, id: \.self) { n in
+                    Capsule().fill(n == 0 ? look.background : look.text).frame(width: 20, height: 3)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity).background(n == 0 ? look.text : .clear)
+                }
+            }
+            .frame(height: 14).overlay(alignment: .top) { look.text.frame(height: 1) }
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            page.padding(.horizontal, 10).padding(.top, 9)
+            Spacer(minLength: 3)
+            bar
+        }
+        .frame(height: 84).frame(maxWidth: .infinity)
+        .background(look.background)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(look.dim.opacity(0.3), lineWidth: 1) }
+        .accessibilityHidden(true)
     }
 }
 

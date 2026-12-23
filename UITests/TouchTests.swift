@@ -683,6 +683,10 @@ final class TouchTests: XCTestCase {
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.swipeUp(); sleep(1)
+        let list = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        list.name = "theme-list"; list.lifetime = .keepAlways; add(list)
+        app.swipeDown(); app.swipeDown(); sleep(1)
         app.buttons["newTheme"].firstMatch.tap()
         let tool = app.buttons["tool-pages"]
         XCTAssertTrue(tool.waitForExistence(timeout: 8), "no Pages tool")
