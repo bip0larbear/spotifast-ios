@@ -474,19 +474,22 @@ final class TouchTests: XCTestCase {
         shot.name = "explicit-off"; shot.lifetime = .keepAlways; add(shot)
     }
 
-    /// A part of the song can be repeated from "…"; a pill says so and turns it off.
+    /// A part of the song can be repeated from the Speed sheet; a pill says so and turns it off.
     func testAPartOfASongRepeats() {
         app.tapMini()
-        XCTAssertTrue(app.buttons["moreButton"].waitForExistence(timeout: 5))
-        app.buttons["moreButton"].tap()
-        let action = app.buttons["action-repeatPart"]
-        XCTAssertTrue(action.waitForExistence(timeout: 5), "no Repeat a part")
+        XCTAssertTrue(app.buttons["speedButton"].waitForExistence(timeout: 5))
+        app.buttons["speedButton"].tap()
+        let action = app.buttons["repeatPart"]
+        for _ in 0..<4 where !action.isHittable { app.swipeUp() }
+        XCTAssertTrue(action.isHittable, "no Repeat a part")
         action.tap()
         XCTAssertTrue(app.staticTexts["partFrom"].waitForExistence(timeout: 5), "nothing to set")
         app.buttons["Ends at, one second later"].tap()
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "repeat-part"; shot.lifetime = .keepAlways; add(shot)
-        app.buttons["Done"].tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5))
+        app.buttons["Close"].tap()
         let pill = app.buttons["partPill"]
         XCTAssertTrue(pill.waitForExistence(timeout: 5), "nothing says a part repeats")
         let again = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

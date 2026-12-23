@@ -8,7 +8,6 @@ struct SongActions {
     var goToQueue: () -> Void
     var goToAlbum: (() -> Void)?
     var goToArtist: (() -> Void)?
-    var repeatPart: (() -> Void)?
 }
 
 /// The app's own "…" sheet, for themes whose menus are sheets (Spotify-like):
@@ -37,7 +36,6 @@ struct SongActionsSheet: View {
                     button("list.bullet", "Go to queue", id: "action-goToQueue", actions.goToQueue)
                     if let go = actions.goToAlbum { button("square.stack", "Go to album", id: "action-goToAlbum", go) }
                     if let go = actions.goToArtist { button("music.mic", "Go to artist", id: "action-goToArtist", go) }
-                    if let go = actions.repeatPart { button("repeat", "Repeat a part", id: "action-repeatPart", go) }
                     button("moon.zzz", sleepTitle, id: "action-sleep") { sleepPage = true }
                 }
                 .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 12)

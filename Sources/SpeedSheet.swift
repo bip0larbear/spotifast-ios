@@ -85,6 +85,11 @@ struct SpeedSheet: View {
                         .disabled(model.title.isEmpty)
                         .tint(theme.switchOn)
                     NavigationLink { EqualizerView().cleanBack() } label: { Label("Equalizer", systemImage: "slider.vertical.3").foregroundStyle(theme.text) }
+                    // Another device's song can't be looped from here.
+                    if !model.mirroring, SongPart.fits(model.durationMs) {
+                        NavigationLink { PartPage(clock: model.clock).cleanBack() } label: { Label("Repeat a part", systemImage: "repeat").foregroundStyle(theme.text) }
+                            .accessibilityIdentifier("repeatPart")
+                    }
                 } footer: {
                     Text(model.perSongSpeed ? "Every song remembers its own speed (Remember speed for each song is on in Settings)."
                          : model.title.isEmpty ? "Everything plays at this speed."

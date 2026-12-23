@@ -35,37 +35,33 @@ struct SongPart: Equatable {
 
 /// "Repeat a part": where it starts and ends, by a second at a time or at the
 /// spot playing now.
-struct PartSheet: View {
+struct PartPage: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var model: AppModel
     @ObservedObject var clock: PlaybackClock
 
     var body: some View {
-        NavigationStack {
-            List {
-                if let part = model.part {
-                    Section {
-                        end("Starts at", part.from, id: "partFrom") { ms in change { $0.set(from: ms, total: model.durationMs) } }
-                        end("Ends at", part.to, id: "partTo") { ms in change { $0.set(to: ms, total: model.durationMs) } }
-                    } footer: {
-                        Text("Now at \(Int(clock.ms).clock). The part repeats until you turn it off or another song plays.").monospacedDigit()
-                    }
-                    Section {
-                        Button("Stop repeating", role: .destructive) { model.part = nil; dismiss() }
-                            .accessibilityIdentifier("partStop")
-                    }
-                } else {
-                    Text("Nothing is playing.").foregroundStyle(theme.dim)
+        List {
+            if let part = model.part {
+                Section {
+                    end("Starts at", part.from, id: "partFrom") { ms in change { $0.set(from: ms, total: model.durationMs) } }
+                    end("Ends at", part.to, id: "partTo") { ms in change { $0.set(to: ms, total: model.durationMs) } }
+                } footer: {
+                    Text("Now at \(Int(clock.ms).clock). The part repeats until you turn it off or another song plays.").monospacedDigit()
                 }
+                Section {
+                    Button("Stop repeating", role: .destructive) { model.part = nil; dismiss() }
+                        .accessibilityIdentifier("partStop")
+                }
+            } else {
+                Text("Nothing is playing.").foregroundStyle(theme.dim)
             }
-            .navigationTitle("Repeat a part")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .tint(theme.text)
+        .navigationTitle("Repeat a part")
+        .navigationBarTitleDisplayMode(.inline)
+        .scrollContentBackground(.hidden)
+        .background(Color.sheetDark)
         .onAppear {
             if model.part == nil, !model.uri.isEmpty, SongPart.fits(model.durationMs) {
                 model.part = .start(uri: model.uri, at: clock.ms, total: model.durationMs)
@@ -107,6 +103,24 @@ struct PartSheet: View {
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         .accessibilityLabel(label)
+    }
+}
+
+/// The same page as a sheet, from the pill on Now Playing.
+struct PartSheet: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    let clock: PlaybackClock
+
+    var body: some View {
+        NavigationStack {
+            PartPage(clock: clock)
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .tint(theme.text)
+        .preferredColorScheme(.dark)
     }
 }
 

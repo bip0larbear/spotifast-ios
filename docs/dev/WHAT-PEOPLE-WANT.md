@@ -18,7 +18,7 @@ app: **built** means the code and its tests are written; the release notes say w
 | 4 | Library as a grid, and by what you played last | Spotify, Apple Music | many | small | built |
 | 5 | Say there is no internet | Spotify, Apple Music | many | small | built |
 | 6 | Search: one top result, then a few of each | Spotify, Apple Music | many | small | built |
-| 7 | Same volume for every song | Spotify, Apple Music, Plexamp | many | small | built, off until switched on |
+| 7 | Same volume for every song | Spotify, Apple Music, Plexamp | many | small | built, on as in Spotify |
 | 8 | Crossfade between songs | Spotify, Apple Music, Plexamp | many | large | next: the player holds one song at a time |
 | 9 | Music goes on when the queue ends (similar songs) | all the big ones | many | medium | needs a source of similar songs; Spotify closed that to apps like this |
 | 10 | Share a line of the lyrics as a picture | Spotify, Apple Music | many | medium | built |
@@ -59,7 +59,7 @@ app: **built** means the code and its tests are written; the release notes say w
 | 12 | Visualizers | Plexamp | some | large | later: must not cost battery |
 | 13 | App icon to match the theme | Marvis Pro (40 and more) | some | medium | needs a yes: new artwork |
 
-## 3. Needs a yes from the owner
+## 3. What had to wait for a yes (given for all of it, 23 Dec)
 
 - **Listening stats from Spotify** (1.11). Top songs and artists need one more Spotify permission, so
   you would sign in to the library again once. Counting only on the phone needs no permission but starts from zero.
@@ -71,7 +71,9 @@ app: **built** means the code and its tests are written; the release notes say w
 
 ## 4. Defaults picked along the way
 
-- Same volume is **off**, so nobody's music sounds quieter after an update. It only turns loud songs down, so it can't distort.
+- **The rule for all of it (owner, 23 Dec): the default is the best choice for a typical listener, and tools for a few stay
+  inside a page you open on purpose.** So Repeat a part is in the Speed sheet, not in the song's menu.
+- Same volume is **on**, as in Spotify. It only turns loud songs down, so it can't distort.
 - Explicit songs play unless switched off in Settings. Off, they are greyed out and skipped, except in music brought over from another device.
 - Deleting a playlist asks first, as it changes the account.
 - Sort is kept per list and only on this phone; the playlist on Spotify doesn't change.

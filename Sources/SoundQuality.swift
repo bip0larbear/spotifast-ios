@@ -15,8 +15,8 @@ enum SoundQuality: String, CaseIterable, Identifiable {
     }
 
     static let levelKey = "levelSongs"
-    /// Loud songs brought down to the others. Off until switched on.
-    static var levels: Bool { UserDefaults.standard.bool(forKey: levelKey) }
+    /// Loud songs brought down to the others: on, as in Spotify, until switched off.
+    static var levels: Bool { UserDefaults.standard.object(forKey: levelKey) == nil || UserDefaults.standard.bool(forKey: levelKey) }
 
     static let wifiKey = "qualityWifi", cellularKey = "qualityCellular"
     /// The best on both, until someone picks otherwise.
@@ -55,7 +55,7 @@ struct SoundQualitySection: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage(SoundQuality.wifiKey) private var wifi = SoundQuality.usual
     @AppStorage(SoundQuality.cellularKey) private var cellular = SoundQuality.usual
-    @AppStorage(SoundQuality.levelKey) private var levels = false
+    @AppStorage(SoundQuality.levelKey) private var levels = true
 
     var body: some View {
         Section {
@@ -70,7 +70,7 @@ struct SoundQualitySection: View {
             Toggle("Same volume for every song", isOn: $levels)
                 .accessibilityIdentifier("levelSongs")
         } footer: {
-            Text("Brings loud songs down to the level of the others, from the next song on.")
+            Text("Brings loud songs down to the level of the others. A change is heard from the next song.")
         }
         .onChange(of: levels) { _, _ in model.applyQuality() }
         .onChange(of: wifi) { _, _ in model.applyQuality() }
