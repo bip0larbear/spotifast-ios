@@ -548,6 +548,20 @@ final class TouchTests: XCTestCase {
         shot.name = "lyrics-share"; shot.lifetime = .keepAlways; add(shot)
     }
 
+    /// Every icon color is there to see, and the app's own is the one in use.
+    func testAppIconsCanBePicked() {
+        app.buttons["settingsButton"].tap()
+        let row = app.buttons["appIconRow"]
+        for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        for name in ["Green", "Blue", "Purple", "Pink", "Red", "Orange", "Gold", "Silver"] {
+            XCTAssertTrue(app.buttons["icon-\(name)"].waitForExistence(timeout: 5), name)
+        }
+        XCTAssertTrue(app.buttons["icon-Green"].isSelected)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "app-icons"; shot.lifetime = .keepAlways; add(shot)
+    }
+
     /// What you play most, at the foot of Home: songs, then artists, whose pages open.
     func testWhatYouPlayMost() {
         let row = app.buttons["topMusic"]

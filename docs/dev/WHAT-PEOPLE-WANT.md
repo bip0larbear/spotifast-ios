@@ -57,7 +57,7 @@ app: **built** means the code and its tests are written; the release notes say w
 | 10 | Share a theme as a code to scan | few | some | small | later |
 | 11 | A gallery of shared themes | Spicetify's Marketplace, spotifast-mobile | some | medium | needs a yes, see below |
 | 12 | Visualizers | Plexamp | some | large | later: must not cost battery |
-| 13 | App icon to match the theme | Marvis Pro (40 and more) | some | medium | needs a yes: new artwork |
+| 13 | App icon to match the theme | Marvis Pro (40 and more) | some | medium | built: 8 colors, in Settings under Appearance |
 
 ## 3. What had to wait for a yes (given for all of it, 23 Dec)
 

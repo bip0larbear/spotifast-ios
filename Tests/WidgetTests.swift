@@ -47,3 +47,14 @@ final class WidgetTests: XCTestCase {
         XCTAssertNil(UserDefaults.standard.object(forKey: LyricsActivity.key))
     }
 }
+
+/// Every icon color offered is in the app, or iOS refuses it.
+final class AppIconTests: XCTestCase {
+    func testEveryIconIsInTheApp() {
+        let icons = (Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any])?["CFBundleAlternateIcons"] as? [String: Any] ?? [:]
+        for icon in AppIcon.allCases {
+            XCTAssertNotNil(UIImage(named: icon.preview), icon.rawValue)
+            if let file = icon.file { XCTAssertNotNil(icons[file], file) }
+        }
+    }
+}

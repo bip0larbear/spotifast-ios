@@ -12,6 +12,7 @@ struct SettingsView: View {
     @AppStorage("theme") private var themeId = Theme.midnight.id
     @Environment(\.testing) private var testing
     @State private var showThemes = false
+    @State private var showIcons = false
     @State private var showEqualizer = false
     @State private var showPhoneSignIn = false
     @State private var showAccount = false
@@ -41,6 +42,8 @@ struct SettingsView: View {
                     .accessibilityIdentifier("themesRow")
                     // Another theme picked here would be set for real, unseen.
                     .disabled(testing)
+                    SettingsRow(title: "App icon", icon: "app") { showIcons = true }
+                        .accessibilityIdentifier("appIconRow")
                     if testing { Text("Leave Test mode to change themes.").font(.caption).foregroundStyle(theme.dim) }
                 }
                 Section {
@@ -82,6 +85,7 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .privacyCover()
             .navigationDestination(isPresented: $showThemes) { ThemesView().cleanBack() }
+            .navigationDestination(isPresented: $showIcons) { AppIconView().cleanBack() }
             .navigationDestination(isPresented: $showEqualizer) { EqualizerView().cleanBack() }
             .navigationDestination(isPresented: $showAccount) { AccountView().cleanBack() }
             .navigationDestination(isPresented: $showDeveloper) { DeveloperView().cleanBack() }
