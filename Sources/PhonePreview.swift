@@ -259,6 +259,13 @@ private final class PhoneHostController<Content: View>: UIViewController {
         host.view.transform = CGAffineTransform(scaleX: scale, y: scale)
     }
 
+    /// Inside the editor's own pages, iOS hides the top bar of the page shown
+    /// here; the real screen has one.
+    private func showBars(_ controller: UIViewController) {
+        if let pages = controller as? UINavigationController, pages.isNavigationBarHidden { pages.setNavigationBarHidden(false, animated: false) }
+        controller.children.forEach(showBars)
+    }
+
     private func look() {
         guard let found else { return }
         var parts: [PreviewPart] = []
@@ -270,6 +277,7 @@ private final class PhoneHostController<Content: View>: UIViewController {
             v.subviews.forEach(visit)
         }
         visit(host.view)
+        showBars(host)
         let now = PreviewPart.reachable(parts, in: view.bounds.size)
         guard now != last else { return }
         last = now

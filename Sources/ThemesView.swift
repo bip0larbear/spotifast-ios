@@ -101,11 +101,14 @@ struct ThemesView: View {
             Button { newName = item.name; renaming = item } label: { Label("Rename", systemImage: "pencil") }
         }
         Button {
-            let copy = custom.duplicate(item)
-            // Once the menu has gone: a page opened while it closes is dropped.
+            // Once the menu has gone: a new tile in the list while it closes
+            // left the menu standing, and a page opened then is dropped.
             // "Make a copy to edit" opens the copy; Duplicate stays on the list.
-            if !own { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { editing = ThemeEdit(spec: copy, isNew: false) } }
-            else { model.say("Made \(copy.name)", icon: "plus.square.on.square") }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                let copy = custom.duplicate(item)
+                if !own { editing = ThemeEdit(spec: copy, isNew: false) }
+                else { model.say("Made \(copy.name)", icon: "plus.square.on.square") }
+            }
         } label: { Label(own ? "Duplicate" : "Make a copy to edit", systemImage: "plus.square.on.square") }
         if own {
             Button(role: .destructive) { deleting = item } label: { Label("Delete", systemImage: "trash") }

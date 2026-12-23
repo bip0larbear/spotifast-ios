@@ -430,6 +430,10 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(marks.firstMatch.waitForExistence(timeout: 8), "no saved tick on the album page's saved songs")
         for _ in 0..<4 where inSight() == nil { app.swipeUp(); sleep(1) }
         guard let mark = inSight() else { XCTFail("no saved tick in sight on the album page"); return }
+        let before = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        before.name = "tick-\(Int(mark.frame.midX))-\(Int(mark.frame.midY))"
+        before.lifetime = .keepAlways
+        add(before)
         mark.tapHere(in: app)
         XCTAssertTrue(app.buttons["saveIn-liked"].waitForExistence(timeout: 5), "the tick didn't open Save in")
         XCTAssertTrue(app.buttons["saveIn-liked"].isSelected, "Liked Songs isn't ticked in Save in")
