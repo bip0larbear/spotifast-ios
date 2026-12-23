@@ -154,8 +154,11 @@ final class SpotifyAPI: ObservableObject {
         return all
     }
 
-    func myPlaylists() async throws -> [MusicItem] {
-        try await pages("/me/playlists?limit=50", pages: 40).compactMap(Json.playlist)
+    /// Your playlists, and the version Spotify gives each one's songs: it
+    /// changes whenever the songs do.
+    func myPlaylists() async throws -> (lists: [MusicItem], versions: [String: String]) {
+        let found = try await pages("/me/playlists?limit=50", pages: 40)
+        return (found.compactMap(Json.playlist), Json.versions(found))
     }
 
     func likedSongs(pages count: Int = 4) async throws -> [Track] {

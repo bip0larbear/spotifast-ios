@@ -108,6 +108,13 @@ enum Json {
                          count: ((p["items"] as? Dict)?["total"] ?? (p["tracks"] as? Dict)?["total"]) as? Int)
     }
 
+    /// Each playlist's version by its id, where Spotify says.
+    static func versions(_ playlists: [Dict]) -> [String: String] {
+        playlists.reduce(into: [:]) { all, p in
+            if let id = p["id"] as? String, let version = p["snapshot_id"] as? String, !version.isEmpty { all[id] = version }
+        }
+    }
+
     static func album(_ a: Dict) -> MusicItem? {
         guard let id = a["id"] as? String, let name = a["name"] as? String else { return nil }
         let artists = dicts(a["artists"]).compactMap { $0["name"] as? String }.joined(separator: ", ")

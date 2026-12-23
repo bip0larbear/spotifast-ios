@@ -86,7 +86,9 @@ struct SearchView: View {
             .task(id: text) {
                 // Search as you type, after a short pause. One letter waits
                 // longer: more are coming, and requests are few.
-                try? await Task.sleep(for: .seconds(text.count < 3 ? 0.7 : 0.4))
+                // An answer already here shows at once.
+                if let known = SearchAnswers.shared.answer(text) { show(known); return }
+                try? await Task.sleep(for: .seconds(text.count < 3 ? 0.7 : 0.35))
                 if !Task.isCancelled { await run() }
             }
             .hiddenWhenTabAway()
@@ -127,13 +129,25 @@ struct SearchView: View {
         recentRaw = list.prefix(10).joined(separator: "\n")
     }
 
+    private func show(_ found: SearchResults) {
+        results = found
+        error = nil
+        searching = false
+    }
+
     private func run(save: Bool = false) async {
         let query = text.trimmingCharacters(in: .whitespaces)
         guard auth.connected, !query.isEmpty else { return }
+        if let known = SearchAnswers.shared.answer(query) {
+            show(known)
+            if save, !known.isEmpty { remember(query) }
+            return
+        }
         searching = true
         defer { searching = false }
         do {
             let found = try await api.search(query)
+            SearchAnswers.shared.keep(found, for: query)
             if query == text.trimmingCharacters(in: .whitespaces) {
                 results = found
                 if save, !found.isEmpty { remember(query) }
@@ -143,4 +157,26 @@ struct SearchView: View {
             self.error = error.localizedDescription
         }
     }
+}
+
+/// What Spotify answered lately, so deleting a letter, coming back to Search
+/// or tapping a recent search shows it at once and asks nothing.
+@MainActor final class SearchAnswers {
+    static let shared = SearchAnswers()
+    private var kept: [String: (found: SearchResults, at: Date)] = [:]
+    private let most = 40, minutes = 10.0
+
+    private func key(_ text: String) -> String { text.trimmingCharacters(in: .whitespaces).lowercased() }
+
+    func answer(_ text: String, now: Date = Date()) -> SearchResults? {
+        guard let one = kept[key(text)], now.timeIntervalSince(one.at) < minutes * 60 else { return nil }
+        return one.found
+    }
+
+    func keep(_ found: SearchResults, for text: String, now: Date = Date()) {
+        kept[key(text)] = (found, now)
+        if kept.count > most, let oldest = kept.min(by: { $0.value.at < $1.value.at })?.key { kept[oldest] = nil }
+    }
+
+    func clear() { kept = [:] }
 }

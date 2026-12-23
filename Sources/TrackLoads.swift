@@ -45,10 +45,15 @@ final class TrackLoads: ObservableObject {
     /// shown as it is, with no request.
     func load(_ item: MusicItem, api: SpotifyAPI, again: Bool = false, maxAge: TimeInterval? = nil) {
         if Demo.on { loadDemo(item, again: again); return }
-        load(item, again: again, maxAge: maxAge ?? (item.kind == .liked ? 120 : 600)) { api.trackPages($0, first: $1) }
+        load(item, again: again, maxAge: maxAge ?? (item.kind == .liked ? 120 : 600), version: Library.current?.version(item)) { api.trackPages($0, first: $1) }
     }
 
-    func load(_ item: MusicItem, again: Bool = false, maxAge: TimeInterval = 0, pages: @escaping Pages) {
+    /// Which songs a playlist holds, in a word from Spotify, and when it said so.
+    struct Version { let id: String; let at: Date }
+
+    /// `version`: as listed in your library. The songs kept are known to be
+    /// right while it is the one they came with, and known to be old when not.
+    func load(_ item: MusicItem, again: Bool = false, maxAge: TimeInterval = 0, version: Version? = nil, pages: @escaping Pages) {
         let key = Self.key(item)
         if again { tasks[key]?.cancel(); tasks[key] = nil }
         guard tasks[key] == nil else { return }
@@ -65,6 +70,11 @@ final class TrackLoads: ObservableObject {
             }
         }
         if !again, whole.contains(key), let at = store.loadedAt(key), Date().timeIntervalSince(at) < maxAge { return }
+        let kept = store.version(key)
+        if !again, whole.contains(key), store.loadedAt(key) != nil, let version, version.id == kept,
+           Date().timeIntervalSince(version.at) < maxAge { return }
+        // Changed somewhere the first page may not show: every page is needed.
+        let moved = version != nil && kept != nil && version?.id != kept
         if whole.contains(key) { fromCache.insert(key) } else { fromCache.remove(key) }
         loading.insert(key)
         let started = Date()
@@ -84,7 +94,7 @@ final class TrackLoads: ObservableObject {
                     // The same songs on top and the same number of them:
                     // the other pages (dozens, in a big library) needn't
                     // load again. Pulling the page down loads them all.
-                    guard !again, self.whole.contains(key), let saved = self.lists[key],
+                    guard !again, !moved, self.whole.contains(key), let saved = self.lists[key],
                           let now = Self.merged(page, total: count, saved: saved, savedTotal: self.store.total(key),
                                                 newestFirst: item.kind == .liked) else { return true }
                     unchanged = true
@@ -127,6 +137,8 @@ final class TrackLoads: ObservableObject {
                 }
                 self.whole.insert(key)
                 self.store.loaded(key, at: started)
+                // Listed before these songs were read, so at worst they're newer.
+                if let version { self.store.setVersion(key, version.id) }
                 if item.kind == .liked { LikedCache.shared.list((self.lists[key] ?? []).map(\.uri), complete: true, started: started) }
             }
             self.fromCache.remove(key)
@@ -171,6 +183,7 @@ final class TrackLoads: ObservableObject {
 
     /// Disconnected from Spotify: another account's songs must not show.
     func reset() {
+        SearchAnswers.shared.clear()
         for task in tasks.values { task.cancel() }
         for key in runs.keys { runs[key]! += 1 }
         tasks = [:]; lists = [:]; loading = []; fromCache = []; errors = [:]; whole = []; failed = [:]
@@ -254,6 +267,11 @@ final class TrackStore: @unchecked Sendable {
     /// When the whole list last came from Spotify.
     func loadedAt(_ key: String) -> Date? { UserDefaults.standard.object(forKey: ageKey(key)) as? Date }
     func loaded(_ key: String, at date: Date?) { UserDefaults.standard.set(date, forKey: ageKey(key)) }
+
+    private func versionKey(_ key: String) -> String { "songsVersion-\(folder.lastPathComponent)-\(key)" }
+    /// The version Spotify gave the list when its songs were read.
+    func version(_ key: String) -> String? { UserDefaults.standard.string(forKey: versionKey(key)) }
+    func setVersion(_ key: String, _ version: String?) { UserDefaults.standard.set(version, forKey: versionKey(key)) }
 
     func write(_ key: String, _ tracks: [Track], total: Int? = nil) {
         UserDefaults.standard.set(total, forKey: totalKey(key))

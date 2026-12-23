@@ -1047,3 +1047,12 @@ an old copy of Liked Songs can say "saved" but not "not saved".
 Page headers draw their own bar (`ItemView`, `clearTopEdge`): iOS 26's effect
 behind the bar cut the artist's picture. The test phones run iOS 18, so only
 the `scroll-new-ios` shard sees such things; it now runs `ThemeEdgeTests` too.
+
+## Speed against spotifast-mobile (read 22 Dec 2026, its 0.4.0, MIT)
+
+From its code, not timed on a phone. No code copied.
+
+- Taken as ideas: a playlist's `snapshot_id` says whether its songs changed (`TrackLoads.Version`); recent answers are kept (`SearchAnswers`); search waits 0.35 s.
+- Ours does already: loads the picked song straight away (theirs first asks Spotify for the whole playlist's context), keeps played audio and covers on the phone (theirs streams them again after closing), shows state by events (theirs looks twice a second).
+- Theirs plays 160 kbps, half the data of our 320: on a weak signal its first sound can come sooner. The sound quality choice is the answer.
+- Not taken: reading artist pages, libraries and playlists over the playback session to spare the Web API limit.

@@ -107,6 +107,62 @@ import XCTest
         XCTAssertEqual(asked, 0)
     }
 
+    /// Spotify's version of a playlist says whether its songs changed.
+    func testAPlaylistsVersionSaysWhetherToLoadIt() async {
+        let loads = TrackLoads(store: store)
+        let list = MusicItem(id: "p", kind: .playlist, name: "P", subtitle: "", cover: nil)
+        let key = TrackLoads.key(list)
+        func settle() async {
+            for _ in 0..<100 where loads.loading.contains(key) { try? await Task.sleep(nanoseconds: 20_000_000) }
+            store.settle()
+        }
+        func version(_ id: String, minutesAgo: Double = 0) -> TrackLoads.Version { .init(id: id, at: Date(timeIntervalSinceNow: -minutesAgo * 60)) }
+        loads.load(list, version: version("one"), pages: pages(songs(0..<300)))
+        await settle()
+        XCTAssertEqual(loads.lists[key]?.count, 300)
+        store.loaded(key, at: Date(timeIntervalSinceNow: -86_400))
+        // Read yesterday, but Spotify just said it hasn't changed.
+        var asked = 0
+        loads.load(list, maxAge: 600, version: version("one"), pages: pages(songs(0..<300), count: { asked += 1 }))
+        XCTAssertFalse(loads.loading.contains(key))
+        XCTAssertEqual(asked, 0)
+        // Said an hour ago: worth one look.
+        loads.load(list, maxAge: 600, version: version("one", minutesAgo: 60), pages: pages(songs(0..<300), count: { asked += 1 }))
+        await settle()
+        XCTAssertEqual(asked, 1)
+        // One song swapped far down: the first page and the number of songs look the same.
+        store.loaded(key, at: Date(timeIntervalSinceNow: -86_400))
+        let swapped = songs(0..<250) + songs(900..<901) + songs(251..<300)
+        loads.load(list, maxAge: 600, version: version("two"), pages: pages(swapped))
+        await settle()
+        XCTAssertEqual(loads.lists[key]?.map(\.uri), swapped.map(\.uri))
+        // Changed from here: asked again, whatever the version.
+        store.loaded(key, at: nil)
+        asked = 0
+        loads.load(list, maxAge: 600, version: version("two"), pages: pages(swapped, count: { asked += 1 }))
+        await settle()
+        XCTAssertGreaterThan(asked, 0)
+    }
+
+    func testVersionsComeFromTheLibraryList() {
+        XCTAssertEqual(Json.versions([["id": "a", "snapshot_id": "x"], ["id": "b"], ["id": "c", "snapshot_id": ""]]), ["a": "x"])
+    }
+
+    func testSearchAnswersAreKeptForAWhile() {
+        let answers = SearchAnswers()
+        let found = SearchResults(tracks: songs(0..<3))
+        let now = Date()
+        answers.keep(found, for: "Song ", now: now)
+        XCTAssertEqual(answers.answer("song", now: now)?.tracks.count, 3)
+        XCTAssertNil(answers.answer("son", now: now))
+        XCTAssertNil(answers.answer("song", now: now.addingTimeInterval(3600)), "old answers must be asked again")
+        for n in 0..<60 { answers.keep(found, for: "\(n)", now: now.addingTimeInterval(Double(n + 1))) }
+        XCTAssertNil(answers.answer("song", now: now), "the oldest goes first")
+        XCTAssertNotNil(answers.answer("59", now: now))
+        answers.clear()
+        XCTAssertNil(answers.answer("59", now: now))
+    }
+
     func testSlowDownWaitsShortlyOrSaysSo() {
         XCTAssertEqual(SpotifyAPI.retryWait(asked: 3, attempt: 1, spent: 0), 3)
         XCTAssertNil(SpotifyAPI.retryWait(asked: 3600, attempt: 1, spent: 0), "asking early makes Spotify wait longer")

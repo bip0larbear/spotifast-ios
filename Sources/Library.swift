@@ -29,10 +29,18 @@ final class Library: ObservableObject {
         playlists = saved.playlists; recent = saved.recent
         userName = saved.userName; userId = saved.userId
         loadedFor = saved.at
+        versions = saved.versions ?? [:]
     }
     private var loadedFor: Date?
+    private var versions: [String: String] = [:]
 
-    private struct Saved: Codable { var playlists: [MusicItem]; var recent: [Track]; var userName, userId: String; var at: Date }
+    /// A playlist's version as Spotify last listed it, and when that was.
+    func version(_ item: MusicItem) -> TrackLoads.Version? {
+        guard item.kind == .playlist, let at = loadedFor, let id = versions[item.id] else { return nil }
+        return .init(id: id, at: at)
+    }
+
+    private struct Saved: Codable { var playlists: [MusicItem]; var recent: [Track]; var userName, userId: String; var at: Date; var versions: [String: String]? }
     /// Beside the song lists, so Disconnect removes it too.
     private static var file: URL { TrackStore.shared.folder.appendingPathComponent("library.json") }
 
@@ -55,12 +63,16 @@ final class Library: ObservableObject {
         do {
             async let lists = api.myPlaylists()
             async let played = api.recentlyPlayed()
-            playlists = try await lists
+            // The versions are as old as the asking, not the answer.
+            let asked = Date()
+            let found = try await lists
+            playlists = found.lists
+            versions = found.versions
             recent = (try? await played) ?? []
             if userId.isEmpty, let me = try? await api.meWithId() { userName = me.name; userId = me.id }
             error = nil
-            loadedFor = Date()
-            let saved = Saved(playlists: playlists, recent: recent, userName: userName, userId: userId, at: Date())
+            loadedFor = asked
+            let saved = Saved(playlists: playlists, recent: recent, userName: userName, userId: userId, at: asked, versions: versions)
             if let data = try? JSONEncoder().encode(saved) { try? data.write(to: Self.file, options: .atomic) }
         } catch {
             self.error = error.localizedDescription
