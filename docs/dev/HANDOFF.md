@@ -1072,3 +1072,35 @@ From its code, not timed on a phone. No code copied.
 - Ours does already: loads the picked song straight away (theirs first asks Spotify for the whole playlist's context), keeps played audio and covers on the phone (theirs streams them again after closing), shows state by events (theirs looks twice a second).
 - Theirs plays 160 kbps, half the data of our 320: on a weak signal its first sound can come sooner. Ours can now be set to that, or to Automatic.
 - Not taken: reading artist pages, libraries and playlists over the playback session to spare the Web API limit.
+
+## What people want: the first batch (owner asked for it, 23 Dec)
+
+The ranked list for the app and for themes, its sources, the defaults picked
+and what needs the owner's yes: `docs/dev/WHAT-PEOPLE-WANT.md`. Keep its
+Status column right.
+
+- `ListSort.swift`: the order of a playlist or Liked Songs, kept per list on
+  the phone. What shows is what plays: every way to start a list goes through
+  `ListSort`. `SortMemo` stops a redraw from sorting again.
+- `Pins.swift`: pinned items first in Library, under Liked Songs.
+- `ExplicitRule` (`QueueRules.swift`): filters what a tap starts and the pages
+  that arrive later. `play(..., asIs: true)` is for music carried over from
+  another device; without it the queued count would be wrong.
+- Lists saved before explicit marks existed are read whole once
+  (`TrackStore.marked`), up to 500 songs, to spare Spotify's budget.
+- "Same volume for every song": `Engine.set_leveling`, librespot's Basic
+  method. It only turns loud songs down. Off by default.
+- `SleepFade`: the last 20 seconds before the sleep timer stops the music.
+- `ThemeColors.swift`: colour sets for the editor's Start tray, and
+  `color.ini` files. Data only, like `ThemeFile`: nothing is fetched or run.
+- `PartSheet.swift`: Repeat a part. The jump back isn't told to other devices.
+- `LyricsShare.swift`: up to five lines next to each other, as a picture.
+- **Jumping back near a song's end.** The player reads about 10 seconds ahead,
+  so by then the song is over for it and a plain seek does nothing. `seek`
+  opens the song again there (`EndGuard.over`). Before, jumping back in the
+  last 5 seconds, or twice to the same spot, could start the next song.
+
+Settings since 23 Dec: Account first, then Appearance, Playback, sound and
+storage. The day log, the reliability page and the engine are under
+Settings > Developer; signing in and the library are under "Sign-in and
+library". Older notes in this file name the old places.
