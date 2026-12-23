@@ -125,7 +125,7 @@ struct LibraryView: View {
                                     }
                                     Spacer(minLength: 0)
                                     if isPlaying {
-                                        Image(systemName: "speaker.wave.2.fill").font(.footnote).foregroundStyle(theme.switchOn).editorPart(.seek, "screen-accent")
+                                        PlayingBars().editorPart(.seek, "screen-accent")
                                     }
                                 }
                                 .padding(.horizontal, 16).padding(.vertical, 7)

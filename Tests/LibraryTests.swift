@@ -47,6 +47,21 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(lines, ["© 2024 Label", "℗ 2024 Label"])
     }
 
+    func testTheTopResultIsWhatWasTyped() {
+        func thing(_ name: String, _ kind: MusicItem.Kind) -> MusicItem { MusicItem(id: name, kind: kind, name: name, subtitle: "", cover: nil) }
+        func song(_ name: String) -> Track { Track(uri: "spotify:track:\(name)", name: name, artists: "", album: "", durationMs: 1, cover: nil) }
+        var found = SearchResults()
+        XCTAssertNil(SearchTop.best("x", in: found))
+        found.playlists = [thing("Mix", .playlist)]
+        XCTAssertEqual(SearchTop.best("x", in: found), .item(found.playlists[0]))
+        found.tracks = [song("Halo"), song("Other")]
+        found.artists = [thing("Beyonce Fans", .artist), thing("Beyoncé", .artist)]
+        XCTAssertEqual(SearchTop.best("beyonce ", in: found), .item(found.artists[1]), "the artist typed, accent or not")
+        XCTAssertEqual(SearchTop.best("halo", in: found), .song(found.tracks[0]))
+        XCTAssertEqual(SearchTop.best("hal", in: found), .song(found.tracks[0]))
+        XCTAssertNil(SearchTop.best("  ", in: found))
+    }
+
     func testASongKnowsItsDiscAndWhetherItIsExplicit() {
         let song: Json.Dict = ["uri": "spotify:track:1", "name": "One", "explicit": true, "disc_number": 2]
         XCTAssertEqual(Json.track(song)?.explicit, true)

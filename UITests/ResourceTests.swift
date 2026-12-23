@@ -61,7 +61,7 @@ final class ResourceTests: XCTestCase {
 
     func testFastSpeedDragsStayLight() {
         launch()
-        app.text(miniTitle).firstMatch.tap()
+        app.text(miniTitle).firstMatch.tapMini(in: app)
         XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))
         app.buttons["speedButton"].tap()
         let slider = app.sliders["speedSlider"]
@@ -93,7 +93,7 @@ final class ResourceTests: XCTestCase {
 
     func testFastEqualizerDragsStayLight() {
         launch()
-        app.text(miniTitle).firstMatch.tap()
+        app.text(miniTitle).firstMatch.tapMini(in: app)
         XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))
         app.buttons["speedButton"].tap()
         sleep(1)
@@ -180,7 +180,7 @@ final class ResourceTests: XCTestCase {
     /// timing all run. CPU must stay modest and memory flat.
     func testNowPlayingForAMinute() {
         launch()
-        app.text(miniTitle).firstMatch.tap()
+        app.text(miniTitle).firstMatch.tapMini(in: app)
         XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))
         sleep(2)
         let start = meter().memory

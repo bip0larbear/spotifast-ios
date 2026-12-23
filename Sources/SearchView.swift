@@ -9,11 +9,11 @@ struct SearchView: View {
     @State private var results = SearchResults()
     @State private var searching = false
     @State private var error: String?
-    @State private var kind = "Songs"
+    @State private var kind = "Top"
     @AppStorage("recentSearches") private var recentRaw = ""
     private var recents: [String] { recentRaw.split(separator: "\n").map(String.init) }
 
-    private let kinds = ["Songs", "Albums", "Artists", "Playlists"]
+    private let kinds = ["Top", "Songs", "Albums", "Artists", "Playlists"]
 
     var body: some View {
         PageStack {
@@ -38,10 +38,19 @@ struct SearchView: View {
                                         Text(term)
                                         Spacer()
                                     }
-                                    .padding(.horizontal, 16).padding(.vertical, 10)
+                                    .padding(.leading, 16).padding(.trailing, 48).padding(.vertical, 10)
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(CleanTapStyle())
+                                .overlay(alignment: .trailing) {
+                                    Button { recentRaw = recents.filter { $0 != term }.joined(separator: "\n") } label: {
+                                        Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(theme.dim).hitTarget()
+                                    }
+                                    .buttonStyle(CleanTapStyle())
+                                    .padding(.trailing, 6)
+                                    .accessibilityLabel("Remove \(term)")
+                                    .accessibilityIdentifier("forget-\(term)")
+                                }
                             }
                         }
                     }
@@ -58,16 +67,8 @@ struct SearchView: View {
                                 .padding(.horizontal, 16).padding(.vertical, 8)
                         }
                         switch kind {
-                        case "Songs":
-                            ForEach(results.tracks) { track in
-                                Button {
-                                    rememberTyped()
-                                    model.play(tracks: results.tracks, start: results.tracks.firstIndex(of: track) ?? 0, from: "Search")
-                                } label: {
-                                    TrackRow(track: track).padding(.horizontal, 16).padding(.vertical, 6)
-                                }
-                                .buttonStyle(CleanTapStyle())
-                            }
+                        case "Top": top
+                        case "Songs": songRows(results.tracks)
                         case "Albums": itemRows(results.albums)
                         case "Artists": itemRows(results.artists)
                         default: itemRows(results.playlists)
@@ -93,6 +94,64 @@ struct SearchView: View {
             }
             .hiddenWhenTabAway()
             .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
+        }
+    }
+
+    /// The best match first, then a few of each kind, each with the rest a
+    /// tap away. All from the one answer: nothing more is asked.
+    @ViewBuilder private var top: some View {
+        let best = SearchTop.best(text, in: results)
+        if let best {
+            heading("Top result")
+            Group {
+                switch best {
+                case .item(let item): itemRows([item])
+                case .song(let track): songRows([track])
+                }
+            }
+            .accessibilityIdentifier("topResult")
+        }
+        let songs = results.tracks.filter { best != .song($0) }
+        if !songs.isEmpty {
+            heading("Songs", more: results.tracks.count > 5)
+            songRows(Array(songs.prefix(5)))
+        }
+        ForEach([("Artists", results.artists), ("Albums", results.albums), ("Playlists", results.playlists)], id: \.0) { name, all in
+            let items = all.filter { best != .item($0) }
+            if !items.isEmpty {
+                heading(name, more: all.count > 3)
+                itemRows(Array(items.prefix(3)))
+            }
+        }
+    }
+
+    private func heading(_ title: String, more: Bool = false) -> some View {
+        HStack {
+            Text(title).font(.headline).foregroundStyle(theme.text).accessibilityAddTraits(.isHeader)
+            Spacer()
+            if more {
+                Button { kind = title } label: {
+                    Text("See all").font(.subheadline.weight(.semibold)).foregroundStyle(theme.dim).hitTarget()
+                }
+                .buttonStyle(CleanTapStyle())
+                .accessibilityLabel("See all \(title.lowercased())")
+                .accessibilityIdentifier("all-\(title)")
+            }
+        }
+        .frame(minHeight: 44)
+        .padding(.horizontal, 16).padding(.top, 6)
+    }
+
+    /// Songs found; a tap plays from there on through all of them.
+    private func songRows(_ tracks: [Track]) -> some View {
+        ForEach(tracks) { track in
+            Button {
+                rememberTyped()
+                model.play(tracks: results.tracks, start: results.tracks.firstIndex(of: track) ?? 0, from: "Search")
+            } label: {
+                TrackRow(track: track).padding(.horizontal, 16).padding(.vertical, 6)
+            }
+            .buttonStyle(CleanTapStyle())
         }
     }
 
@@ -158,6 +217,27 @@ struct SearchView: View {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+}
+
+/// The one result to put on top. Spotify ranks within each kind but not
+/// between them: something named just what was typed wins (an artist first),
+/// otherwise the first song.
+enum SearchTop {
+    enum Best: Equatable { case item(MusicItem), song(Track) }
+
+    private static func plain(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespaces).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    }
+
+    static func best(_ typed: String, in results: SearchResults) -> Best? {
+        let query = plain(typed)
+        guard !query.isEmpty else { return nil }
+        if let artist = results.artists.prefix(3).first(where: { plain($0.name) == query }) { return .item(artist) }
+        if let song = results.tracks.first, plain(song.name) == query { return .song(song) }
+        if let album = results.albums.prefix(3).first(where: { plain($0.name) == query }) { return .item(album) }
+        if let song = results.tracks.first { return .song(song) }
+        return (results.artists.first ?? results.albums.first ?? results.playlists.first).map { .item($0) }
     }
 }
 

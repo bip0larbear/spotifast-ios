@@ -90,7 +90,7 @@ final class PreviewTests: XCTestCase {
             same(home, XCUIScreen.main.screenshot().image, "\(theme)-home")
             app.buttons["tab-Library"].tap(); sleep(1)
             same(library, XCUIScreen.main.screenshot().image, "\(theme)-library")
-            app.text("Queue song 1 with a fairly long title").firstMatch.tap()
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
             XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5)); sleep(1)
             let real = XCUIScreen.main.screenshot().image
             same(small, real, "\(theme)-playing")

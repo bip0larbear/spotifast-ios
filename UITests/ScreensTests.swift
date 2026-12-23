@@ -64,6 +64,8 @@ final class ScreensTests: XCTestCase {
             field.typeText("demo\n")
             sleep(2)
             shot("search-results")
+            tap(app.buttons["Songs"].firstMatch, "Songs chip")
+            sleep(1)
             scrollToBottom()
             shot("search-bottom")
             clearOfBar(app.text("Found song 10 with a fairly long title"), "Search last song")

@@ -408,6 +408,20 @@ struct BarButton: View {
 }
 
 
+/// What's playing, in lists: bars that move with the music and stand still
+/// when it's paused. iOS animates the symbol itself, off the app's own time.
+struct PlayingBars: View {
+    @Environment(\.theme) private var theme
+    @EnvironmentObject private var model: AppModel
+    var body: some View {
+        Image(systemName: "waveform")
+            .font(.footnote.weight(.bold))
+            .symbolEffect(.variableColor.iterative, isActive: model.audible)
+            .foregroundStyle(theme.switchOn)
+            .accessibilityHidden(true)
+    }
+}
+
 /// The small "E" before the artist on songs Spotify marks explicit.
 struct ExplicitMark: View {
     @Environment(\.theme) private var theme
@@ -503,10 +517,13 @@ struct TrackRow: View {
                 Cover(url: track.cover, radius: 4).frame(width: 48, height: 48)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(track.name)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(model.uri == track.uri ? theme.switchOn : theme.text)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    if model.uri == track.uri { PlayingBars() }
+                    Text(track.name)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(model.uri == track.uri ? theme.switchOn : theme.text)
+                        .lineLimit(1)
+                }
                 HStack(spacing: 5) {
                     if track.explicit == true { ExplicitMark() }
                     Text(track.artists).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1)

@@ -344,6 +344,30 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(share.exists && share.isHittable, "no way to share the log")
     }
 
+    /// Search shows the best match first with a few of each kind, "See all"
+    /// opens the rest, and one recent search can be forgotten.
+    func testSearchShowsTheTopResultAndForgetsOne() {
+        app.buttons["tab-Search"].tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("artist 1\n")
+        XCTAssertTrue(app.text("Top result").waitForExistence(timeout: 5), "no top result")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "search-top"; shot.lifetime = .keepAlways; add(shot)
+        let all = app.buttons["all-Songs"]
+        XCTAssertTrue(all.exists, "no way to see every song")
+        all.tapHere(in: app)
+        XCTAssertTrue(app.text("Found song 7 with a fairly long title").waitForExistence(timeout: 5), "See all didn't show the rest")
+        // Empty the field: the search is in Recent searches, then gone.
+        field.tap()
+        if app.buttons["Clear text"].exists { app.buttons["Clear text"].tap() }
+        let forget = app.buttons["forget-artist 1"]
+        XCTAssertTrue(forget.waitForExistence(timeout: 5), "no way to forget one search")
+        forget.tap()
+        XCTAssertTrue(forget.waitForNonExistence(timeout: 3), "it's still there")
+    }
+
     /// Library as a grid opens the same pages, stays that way, and goes back.
     func testLibraryShowsAGrid() {
         app.buttons["tab-Library"].tap()
@@ -468,7 +492,7 @@ final class TouchTests: XCTestCase {
         field.tapHere(in: app)
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
         if app.buttons["Queue song 1 with a fairly long title"].exists || app.text("Queue song 1 with a fairly long title").firstMatch.exists {
-            app.text("Queue song 1 with a fairly long title").firstMatch.tap()
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "the keyboard stayed up over Now Playing")
         }
     }

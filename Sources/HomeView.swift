@@ -154,7 +154,7 @@ struct Tile: View {
                 .foregroundStyle(isPlaying ? theme.switchOn : theme.text)
             Spacer(minLength: 0)
             if isPlaying {
-                Image(systemName: "speaker.wave.2.fill").font(.caption).foregroundStyle(theme.switchOn).padding(.trailing, 8)
+                PlayingBars().padding(.trailing, 8)
             }
         }
         .frame(height: 56)
