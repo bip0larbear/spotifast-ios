@@ -28,8 +28,11 @@ const FADE_FRAMES: usize = 441;
 
 /// Counts flushes, so a write waiting for room drops old sound too.
 static FLUSHES: AtomicU64 = AtomicU64::new(0);
-/// Asks the writing side to stop waiting for room (the player is stopping).
-static STOP: AtomicBool = AtomicBool::new(false);
+/// The newest writer's number. A writer that finds a higher one is an old
+/// player's: it stops waiting for room and lets go of the ring.
+static NEWEST: AtomicU64 = AtomicU64::new(0);
+/// How long a new player waits for an old one to let go of the ring.
+const HAND_OVER: Duration = Duration::from_secs(20);
 /// Frames iOS has played since the last flush: the position of the sound
 /// actually heard, as opposed to the one decoded two seconds ahead.
 static PLAYED: AtomicU64 = AtomicU64::new(0);
@@ -95,14 +98,33 @@ pub fn queued_frames() -> u64 {
 
 /// librespot's sink: the writing end of the ring.
 pub struct RingSink {
+    number: u64,
     producer: Option<HeapProd<f32>>,
 }
 
 impl RingSink {
     pub fn new() -> Self {
-        STOP.store(false, Ordering::Relaxed);
         Self {
+            number: NEWEST.fetch_add(1, Ordering::AcqRel) + 1,
             producer: ring().producer.lock().ok().and_then(|mut p| p.take()),
+        }
+    }
+}
+
+impl RingSink {
+    fn is_old(&self) -> bool {
+        NEWEST.load(Ordering::Acquire) != self.number
+    }
+
+    /// Signing in again: the old player's sink may still be holding the ring,
+    /// so wait a moment for it.
+    fn take_ring(&mut self) {
+        let since = std::time::Instant::now();
+        while self.producer.is_none() && !self.is_old() && since.elapsed() < HAND_OVER {
+            self.producer = ring().producer.lock().ok().and_then(|mut p| p.take());
+            if self.producer.is_none() {
+                std::thread::sleep(Duration::from_millis(10));
+            }
         }
     }
 }
@@ -121,11 +143,11 @@ impl Sink for RingSink {
     }
 
     fn write(&mut self, packet: AudioPacket, converter: &mut Converter) -> SinkResult<()> {
-        if self.producer.is_none() {
-            // Signing in again: the old player's sink may have let go of the
-            // ring only after this one was made.
-            self.producer = ring().producer.lock().ok().and_then(|mut p| p.take());
+        if self.is_old() {
+            return Ok(());
         }
+        self.take_ring();
+        let number = self.number;
         let Some(producer) = self.producer.as_mut() else {
             return Err(SinkError::NotConnected("the sound is already taken".into()));
         };
@@ -139,7 +161,7 @@ impl Sink for RingSink {
             let pushed = producer.push_slice(rest);
             rest = &rest[pushed..];
             if rest.is_empty()
-                || STOP.load(Ordering::Relaxed)
+                || NEWEST.load(Ordering::Acquire) != number
                 || FLUSHES.load(Ordering::Acquire) != flushes
             {
                 break;
@@ -214,8 +236,12 @@ fn fade(out: &mut [f32], frames: usize, rising: bool) {
 
 /// Lets a waiting write give up, when the player stops.
 pub fn stop_waiting() {
-    STOP.store(true, Ordering::Relaxed);
+    NEWEST.fetch_add(1, Ordering::AcqRel);
 }
+
+/// Tests that use the one ring take turns.
+#[cfg(test)]
+pub(crate) static TURN: Mutex<()> = Mutex::new(());
 
 #[cfg(test)]
 mod tests {
@@ -247,10 +273,28 @@ mod tests {
         assert_eq!(RING_SAMPLES, RATE as usize * CHANNELS * 10);
     }
 
+    /// Signing in again makes a new player before the old one is gone: the new
+    /// one waits for the ring instead of failing (which paused the song).
+    #[test]
+    fn a_new_player_waits_for_the_ring() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let old = RingSink::new();
+        assert!(old.producer.is_some());
+        let mut new = RingSink::new();
+        assert!(old.is_old() && new.producer.is_none());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            drop(old);
+        });
+        new.take_ring();
+        assert!(new.producer.is_some());
+    }
+
     /// A new song's start, decoded before iOS asks for sound again, is heard
     /// from its very first sample (it used to be thrown away with the old song).
     #[test]
     fn a_new_song_starts_at_its_first_sample() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
         let mut producer = ring().producer.lock().unwrap().take().unwrap();
         // The old song, still waiting in the ring.
         producer.push_slice(&vec![0.5f32; 4000]);

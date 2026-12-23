@@ -6,7 +6,9 @@
 //! as "Spotifast". It follows the real one (same song, same spot, playing or
 //! paused), so the PC can take the song over at the right place; and when
 //! the PC sends a song to "Spotifast", the shadow gets it and the app plays
-//! it for real. Kept apart from the real player on purpose: if this part
+//! it for real. It downloads no songs (`PlayerConfig::silent`): a second copy
+//! of each cost data and a second key, which made the real one start later.
+//! Kept apart from the real player on purpose: if this part
 //! fails, the music doesn't.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -18,7 +20,7 @@ use librespot_core::authentication::Credentials;
 use librespot_core::config::DeviceType;
 use librespot_core::{Session, SessionConfig};
 use librespot_playback::audio_backend::{Sink, SinkResult};
-use librespot_playback::config::{Bitrate, PlayerConfig};
+use librespot_playback::config::PlayerConfig;
 use librespot_playback::convert::Converter;
 use librespot_playback::decoder::AudioPacket;
 use librespot_playback::mixer::softmixer::SoftMixer;
@@ -123,7 +125,7 @@ impl Presence {
     ) -> Result<Presence, String> {
         let session = Session::new(SessionConfig { client_id, ..SessionConfig::default() }, None);
         let shadow = Player::new(
-            PlayerConfig { bitrate: Bitrate::Bitrate96, gapless: true, ..PlayerConfig::default() },
+            PlayerConfig { silent: true, gapless: true, ..PlayerConfig::default() },
             session.clone(),
             Box::new(NoOpVolume),
             || Box::new(PacedSilence),

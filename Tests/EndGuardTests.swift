@@ -5,6 +5,12 @@ import XCTest
 /// the very end, past it, or into the last second can all report "ended"
 /// more than once, and each repeat used to be able to start a song again.
 final class EndGuardTests: XCTestCase {
+    func testASongCutShortIsNotOver() {
+        XCTAssertTrue(EndGuard.cutShort(heardMs: 60_000, durationMs: 200_000))
+        XCTAssertFalse(EndGuard.cutShort(heardMs: 199_500, durationMs: 200_000))
+        XCTAssertFalse(EndGuard.cutShort(heardMs: 60_000, durationMs: 0), "length unknown")
+    }
+
     func testASongsEndMovesOnOnce() {
         var guardian = EndGuard()
         XCTAssertTrue(guardian.shouldMoveOn(after: "spotify:track:a"))

@@ -130,6 +130,7 @@ impl Engine {
     /// folder in Caches, for up to `cache_limit` bytes of songs.
     #[uniffi::constructor]
     pub fn new(data_dir: String, cache_dir: String, cache_limit: u64, listener: Arc<dyn Listener>) -> Result<Arc<Self>, EngineError> {
+        note_panics(PathBuf::from(&cache_dir).join("last-panic.txt"));
         fetch_ahead();
         let (data_dir, cache_dir) = (PathBuf::from(data_dir), PathBuf::from(cache_dir));
         move_old_cache(&data_dir, &cache_dir);
@@ -341,6 +342,13 @@ impl Engine {
         if let Ok(uri) = SpotifyUri::from_uri(&to_uri(&link)) {
             self.with_player(|p| p.preload(uri));
         }
+    }
+
+    /// Gets the starts of the songs after that too, so skipping is quick:
+    /// about 128 KB each, nothing decoded.
+    pub fn prefetch(&self, links: Vec<String>) {
+        let uris = links.iter().filter_map(|l| SpotifyUri::from_uri(&to_uri(l)).ok()).collect();
+        self.with_player(|p| p.prefetch(uris));
     }
 
     /// Frames decoded but not heard yet, so Swift can tell the position heard.
@@ -567,6 +575,10 @@ impl Engine {
                 audio::stop_waiting();
                 old.player.stop();
                 old.session.shutdown();
+                // Letting go of a player waits for its thread, seconds when
+                // its download has died. This runs on the app's main thread,
+                // so that would freeze the screen.
+                std::thread::spawn(move || drop(old));
             }
         }
         let config = SessionConfig {
@@ -586,6 +598,7 @@ impl Engine {
         });
         let mut events = player.get_player_event_channel();
         let forward = Arc::clone(&listener);
+        let player_watch = Arc::clone(&self.generation);
         self.runtime.spawn(async move {
             // Each load starts a new play request. Events of an older one (a
             // song that ended just as another was tapped) must not act on the
@@ -602,6 +615,11 @@ impl Engine {
                 if let Some(event) = translate(event) {
                     forward.on_event(event);
                 }
+            }
+            // The player broke down (it isn't being replaced by a new
+            // sign-in): signing in again makes a new one.
+            if player_watch.load(Ordering::SeqCst) == generation {
+                forward.on_event(EngineEvent::Disconnected);
             }
         });
         if let Ok(mut live) = self.live.lock() {
@@ -785,6 +803,7 @@ mod tests {
     /// engine's runtime, which librespot needs, and the app aborted.
     #[test]
     fn signing_in_from_swift_does_not_crash() {
+        let _turn = audio::TURN.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("spotifast-core-{}", std::process::id()));
         let engine = Engine::new(dir.to_string_lossy().into_owned(), dir.join("cache").to_string_lossy().into_owned(), 1 << 30, Arc::new(Quiet)).unwrap();
         let pairing = r#"{"credentials":{"username":"someone","auth_type":1,"auth_data":"AAAA"}}"#;
@@ -955,6 +974,22 @@ fn phone_sign_in_error(raw: &str) -> String {
     } else {
         "Couldn't finish signing in with Spotify. Try again.".into()
     }
+}
+
+/// Writes where the engine broke down, for Settings > Developer. The place in
+/// the code only: a message could hold something private.
+fn note_panics(file: PathBuf) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let before = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            if let Some(at) = info.location() {
+                let name = at.file().rsplit(['/', '\\']).next().unwrap_or_default();
+                let _ = std::fs::write(&file, format!("{name}:{}", at.line()));
+            }
+            before(info);
+        }));
+    });
 }
 
 fn fetch_ahead() {

@@ -13,7 +13,9 @@ struct RequestGate: Codable, Equatable {
 
     /// What Spotifast allows itself; Spotify doesn't publish its limits.
     static let burstTime: TimeInterval = 30
-    static let burst = 15, hour = 240
+    /// 15 at once left the second or third page you opened waiting up to half
+    /// a minute; the hour's limit is what keeps the quota safe.
+    static let burst = 30, hour = 240
     /// The part of it for checks nobody tapped for.
     static let quietBurst = 5, quietHour = 30
 

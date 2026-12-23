@@ -75,7 +75,7 @@ struct NowPlayingView: View {
             let layout = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 8)) : AnyLayout(VStackLayout(spacing: 0))
             if wide {
                 VStack(spacing: 0) {
-                    topBar.modifier(Faded(on: bare))
+                    topBar.modifier(Faded(on: $bare))
                     layout {
                         coverArea(wide: true).frame(maxHeight: geo.size.height - 120)
                         VStack(spacing: 0) {
@@ -94,7 +94,7 @@ struct NowPlayingView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 0) {
                         VStack(spacing: 0) {
-                            topBar.modifier(Faded(on: bare))
+                            topBar.modifier(Faded(on: $bare))
                             // Upload-page themes put the title at the top, over the art.
                             if theme.titleSpot == .top { titleRow }
                             coverArea(wide: false)
@@ -128,6 +128,20 @@ struct NowPlayingView: View {
                 if canvasOn, !reduceMotion { await canvas.load(model: model) }
             }
             .onChange(of: model.uri) { bare = false }
+            // Left alone, the video plays with only the title and the bar, as in Spotify.
+            .task(id: video) {
+                guard video != nil, !previewing else { return }
+                let since = Date()
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    guard !Task.isCancelled else { return }
+                    let quiet = Date().timeIntervalSince(max(since, TouchWatch.shared.lastTouch)) > 8
+                    if quiet, !bare, model.playing, !scrolledDown, !showSpeed, !showQueue, !showActions, !showLyrics, !showArt, savingTrack == nil,
+                       !UIAccessibility.isVoiceOverRunning {
+                        withAnimation(.easeInOut(duration: 0.5)) { bare = true }
+                    }
+                }
+            }
         }
         .background {
             if theme.artBlur && theme.layout != .fullArt {
@@ -648,7 +662,8 @@ struct NowPlayingView: View {
     /// The live lyric line, title, seek bar, controls and footer.
     private func lowerStack(wide: Bool) -> some View {
         VStack(spacing: 0) {
-            if theme.liveLyric {
+            // Not over a Canvas, as in Spotify: the Lyrics card has the words.
+            if theme.liveLyric, video == nil {
                 LiveLyricLine(clock: model.clock)
                     .editorPart(.title, "canvas-lyric")
                     .padding(.horizontal, 24).padding(.top, 14)
@@ -657,8 +672,8 @@ struct NowPlayingView: View {
             ScrubBar(clock: model.clock)
                 .editorPart(.seek, "canvas-seek")
                 .padding(.horizontal, 24).padding(.top, 16)
-            controls.editorPart(.buttons, "canvas-buttons").modifier(Faded(on: bare))
-            footer.editorPart(.buttons, "canvas-footer").modifier(Faded(on: bare))
+            controls.editorPart(.buttons, "canvas-buttons").modifier(Faded(on: $bare))
+            footer.editorPart(.buttons, "canvas-footer").modifier(Faded(on: $bare))
             // Using the phone as a remote: the device's volume, and a way
             // to bring the song back here.
             if model.mirroring { RemoteStrip().padding(.horizontal, 24).padding(.top, 6) }
@@ -890,9 +905,16 @@ struct DriftingArt: View {
 
 /// Controls out of the way while a Canvas is watched.
 private struct Faded: ViewModifier {
-    let on: Bool
+    @Binding var on: Bool
     func body(content: Content) -> some View {
         content.opacity(on ? 0 : 1).allowsHitTesting(!on).accessibilityHidden(on)
+            // A tap where they were brings them back; it presses nothing.
+            .overlay {
+                if on {
+                    Color.clear.contentShape(Rectangle())
+                        .onTapGesture { withAnimation(.easeInOut(duration: 0.25)) { on = false } }
+                }
+            }
     }
 }
 

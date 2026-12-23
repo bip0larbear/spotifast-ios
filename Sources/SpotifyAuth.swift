@@ -85,6 +85,7 @@ final class SpotifyAuth: ObservableObject {
         connected = false
         LikedCache.shared.reset()
         TrackLoads.shared.reset()
+        Storage.removeOld(in: AnswerStore.shared.folder, days: -1)
         message = "Disconnected"
     }
 

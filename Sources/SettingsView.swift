@@ -9,6 +9,7 @@ struct SettingsView: View {
     @AppStorage("pairLink") private var pairLink = ""
     @AppStorage("songLink") private var songLink = ""
     @AppStorage(CrashNotes.key) private var lastClose = ""
+    private let closes = UserDefaults.standard.stringArray(forKey: LastRun.key) ?? []
     @AppStorage("perSongSpeed") private var perSongSpeed = false
     @AppStorage("theme") private var themeId = Theme.midnight.id
     @AppStorage(HelloLog.countKey) private var count = 0
@@ -127,6 +128,7 @@ struct SettingsView: View {
                     LabeledContent("Last songs took to start", value: model.startTimes.isEmpty ? "None yet" :
                         model.startTimes.suffix(5).map { String(format: "%.1f s", $0) }.joined(separator: ", "))
                     LabeledContent("Last playlist's first page", value: loads.lastFirstPage.map { String(format: "%.1f s", $0) } ?? "None yet")
+                    ForEach(closes, id: \.self) { Text($0).font(.footnote).textSelection(.enabled) }
                     if !lastClose.isEmpty {
                         LabeledContent("Last time it closed by itself", value: lastClose)
                         if FileManager.default.fileExists(atPath: CrashNotes.report.path) {

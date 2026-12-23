@@ -7,6 +7,9 @@ mod passthrough_decoder;
 #[cfg(feature = "passthrough-decoder")]
 pub use passthrough_decoder::PassthroughDecoder;
 
+mod silent_decoder;
+pub use silent_decoder::SilentDecoder;
+
 mod symphonia_decoder;
 pub use symphonia_decoder::SymphoniaDecoder;
 

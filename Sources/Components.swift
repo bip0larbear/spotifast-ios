@@ -307,6 +307,8 @@ private struct CleanSwitch: View {
     /// The finger moved since the last touch down: a tap ending now isn't clean.
     private(set) var moved = false
     private var watching = false
+    /// When a finger last touched the screen.
+    private(set) var lastTouch = Date()
 
     func start() {
         guard !watching else { return }
@@ -334,7 +336,7 @@ private struct CleanSwitch: View {
 
     // A new touch starts clean.
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        if touch.phase == .began { moved = false; ControlDrag.active = false }
+        if touch.phase == .began { moved = false; ControlDrag.active = false; lastTouch = Date() }
         return true
     }
 

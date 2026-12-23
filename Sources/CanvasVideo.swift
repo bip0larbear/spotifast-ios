@@ -43,9 +43,12 @@ import SwiftUI
             return
         }
         if files.fileExists(atPath: none.path) { return }
-        // Skipping through songs asks nothing.
-        try? await Task.sleep(for: .seconds(1.2))
-        guard !Task.isCancelled, uri == model.uri else { return }
+        // Skipping through songs asks nothing, and the song comes first: the
+        // video waits until plenty of sound is ready.
+        repeat {
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !Task.isCancelled, uri == model.uri else { return }
+        } while !model.soundIsAhead
         do {
             let link = try await model.canvasLink(uri)
             try? files.createDirectory(at: Self.folder, withIntermediateDirectories: true)
@@ -56,6 +59,8 @@ import SwiftUI
             var request = URLRequest(url: url)
             // Not in Low Data Mode, nor on cellular when Settings says so.
             request.allowsConstrainedNetworkAccess = false
+            // Gives way to the music and covers.
+            request.networkServiceType = .background
             request.allowsExpensiveNetworkAccess = !UserDefaults.standard.bool(forKey: Self.wifiKey)
             let (temp, response) = try await URLSession.shared.download(for: request)
             defer { try? files.removeItem(at: temp) }
@@ -140,7 +145,8 @@ final class LoopingVideoView: UIView {
     }
 }
 
-/// The video filling Now Playing, dimmed where the text and buttons are. On
+/// The video filling Now Playing as Spotify shows it: clear, and dark only
+/// where the text and buttons are. On
 /// a wide screen it stands where the cover does instead (it's a tall video).
 struct CanvasBackdrop: View {
     let file: URL
@@ -158,8 +164,8 @@ struct CanvasBackdrop: View {
                 LoopingVideo(file: file, rate: rate)
                     .modifier(ArtDrift(progress: drifts ? clock.ms / max(1, durationMs) : nil))
                     .frame(width: geo.size.width, height: geo.size.height)
-                    .overlay(LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0), .init(color: .black.opacity(0.05), location: 0.2),
-                                                    .init(color: .black.opacity(0.1), location: 0.45), .init(color: .black.opacity(0.7), location: 0.8),
+                    .overlay(LinearGradient(stops: [.init(color: .black.opacity(0.3), location: 0), .init(color: .clear, location: 0.13),
+                                                    .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.55), location: 0.72),
                                                     .init(color: .black.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom))
                     .clipped()
             }
@@ -177,7 +183,7 @@ struct CanvasSection: View {
             Toggle("Canvas videos", isOn: $on).accessibilityIdentifier("canvasOn")
             if on { Toggle("Download only on Wi-Fi", isOn: $wifiOnly).accessibilityIdentifier("canvasWifiOnly") }
         } header: { Text("Canvas") } footer: {
-            Text("Some songs have a short looping video behind Now Playing. Tap the small cover by the title for the album cover instead. Each video is a few MB the first time, then it's kept on this device.")
+            Text("Some songs have a short looping video behind Now Playing. Tap the small cover by the title for the album cover instead. The buttons fade away after a few seconds; tap to bring them back. Each video is a few MB the first time, then it's kept on this device.")
         }
     }
 }

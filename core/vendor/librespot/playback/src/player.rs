@@ -6,7 +6,6 @@ use std::{
     io::{self, Read, Seek, SeekFrom},
     mem,
     pin::{Pin, pin},
-    process::exit,
     sync::Mutex,
     sync::{
         Arc,
@@ -29,7 +28,7 @@ use crate::{
         audio_key::{AudioKey, AudioKeyError},
         util::SeqGenerator,
     },
-    decoder::{AudioDecoder, AudioPacket, AudioPacketPosition, SymphoniaDecoder},
+    decoder::{AudioDecoder, AudioPacket, AudioPacketPosition, SilentDecoder, SymphoniaDecoder},
     local_file::{LocalFileLookup, create_local_file_lookup},
     metadata::audio::{AudioFileFormat, AudioFiles, AudioItem},
     mixer::VolumeGetter,
@@ -881,14 +880,21 @@ enum PlayerState {
 }
 
 impl PlayerState {
+    /// Itself, or stopped when it's of no use any more.
+    fn or_stopped(self) -> Self {
+        if matches!(self, PlayerState::Invalid) { PlayerState::Stopped } else { self }
+    }
+
     fn is_playing(&self) -> bool {
         use self::PlayerState::*;
         match *self {
             Stopped | EndOfTrack { .. } | Paused { .. } | Loading { .. } => false,
             Playing { .. } => true,
             Invalid => {
+                // Spotifast: this and the other dead ends below ended the whole
+                // app (`exit(1)`); now only the song stops.
                 error!("PlayerState::is_playing in invalid state");
-                exit(1);
+                false
             }
         }
     }
@@ -917,7 +923,7 @@ impl PlayerState {
             } => Some(decoder),
             Invalid => {
                 error!("PlayerState::decoder in invalid state");
-                exit(1);
+                None
             }
         }
     }
@@ -956,7 +962,7 @@ impl PlayerState {
             }
             _ => {
                 error!("Called playing_to_end_of_track in non-playing state: {new_state:?}");
-                exit(1);
+                *self = new_state.or_stopped();
             }
         }
     }
@@ -998,7 +1004,7 @@ impl PlayerState {
             }
             _ => {
                 error!("PlayerState::paused_to_playing in invalid state: {new_state:?}");
-                exit(1);
+                *self = new_state.or_stopped();
             }
         }
     }
@@ -1039,7 +1045,7 @@ impl PlayerState {
             }
             _ => {
                 error!("PlayerState::playing_to_paused in invalid state: {new_state:?}");
-                exit(1);
+                *self = new_state.or_stopped();
             }
         }
     }
@@ -1342,6 +1348,24 @@ impl PlayerTrackLoader {
             bytes_per_second,
         } = track;
 
+        // Spotifast: nobody hears this player, so its songs need no download
+        // and no key, only their length.
+        if self.config.silent {
+            let duration_ms = audio_item.duration_ms;
+            let mut decoder = SilentDecoder::new(duration_ms);
+            let stream_position_ms = decoder.seek(position_ms).unwrap_or(0);
+            return Ok(PlayerLoadedTrackData {
+                decoder: Box::new(decoder),
+                normalisation_data: NormalisationData::default(),
+                stream_loader_controller: StreamLoaderController::from_local_file(0),
+                bytes_per_second,
+                duration_ms,
+                stream_position_ms,
+                is_explicit: audio_item.is_explicit,
+                audio_item,
+            });
+        }
+
         // This is only a loop to be able to reload the file if an error occurred
         // while opening a cached file.
         loop {
@@ -1642,6 +1666,10 @@ impl Future for PlayerInternal {
             if let Some(cmd) = cmd {
                 if let Err(e) = self.handle_command(cmd) {
                     error!("Error handling command: {e}");
+                    // A failed seek inside a load leaves no song behind.
+                    if matches!(self.state, PlayerState::Invalid) {
+                        self.state = PlayerState::Stopped;
+                    }
                 }
             }
 
@@ -1668,7 +1696,7 @@ impl Future for PlayerInternal {
                             );
                             if let PlayerState::Loading { .. } = self.state {
                                 error!("The state wasn't changed by start_playback()");
-                                exit(1);
+                                self.state = PlayerState::Stopped;
                             }
                         }
                         Poll::Ready(Err(LoadError::Unavailable)) => {
@@ -1746,6 +1774,7 @@ impl Future for PlayerInternal {
                 } = self.state
                 {
                     let track_id = track_id.clone();
+                    let mut broken = false;
                     match decoder.next_packet() {
                         Ok(result) => {
                             if let Some((ref packet_position, ref packet)) = result {
@@ -1834,7 +1863,8 @@ impl Future for PlayerInternal {
                                             self.send_event(PlayerEvent::EndOfTrack {
                                                 track_id,
                                                 play_request_id,
-                                            })
+                                            });
+                                            broken = true;
                                         }
                                     }
                                 }
@@ -1849,12 +1879,22 @@ impl Future for PlayerInternal {
                             self.send_event(PlayerEvent::EndOfTrack {
                                 track_id,
                                 play_request_id,
-                            })
+                            });
+                            broken = true;
                         }
+                    }
+                    // Spotifast: a song that can't be read any further ends
+                    // once. It stayed "playing", so when its download had
+                    // died this loop said "ended" without a pause, millions
+                    // of times, until the phone ran out of memory.
+                    if broken {
+                        // Stopped, not `EndOfTrack`: that keeps the dead song
+                        // to play again.
+                        self.state = PlayerState::Stopped;
                     }
                 } else {
                     error!("PlayerInternal poll: Invalid PlayerState");
-                    exit(1);
+                    self.state = PlayerState::Stopped;
                 };
             }
 
@@ -1933,7 +1973,7 @@ impl PlayerInternal {
                     }
                     Err(e) => {
                         error!("{e}");
-                        exit(1);
+                        self.sink_status = SinkStatus::Closed;
                     }
                 }
             }
@@ -1983,7 +2023,7 @@ impl PlayerInternal {
             PlayerState::Stopped => (),
             PlayerState::Invalid => {
                 error!("PlayerInternal::handle_player_stop in invalid state");
-                exit(1);
+                self.state = PlayerState::Stopped;
             }
         }
     }
@@ -2168,7 +2208,6 @@ impl PlayerInternal {
                     })
                 } else {
                     error!("PlayerInternal handle_packet: Invalid PlayerState");
-                    exit(1);
                 }
             }
         }
@@ -2251,7 +2290,26 @@ impl PlayerInternal {
         }
     }
 
+    /// Loads a song; when what's left of it in memory can't be used (its
+    /// download died, so a seek fails), loads it afresh.
     fn handle_command_load(
+        &mut self,
+        track_id: SpotifyUri,
+        play_request_id_option: Option<u64>,
+        play: bool,
+        position_ms: u32,
+    ) -> PlayerResult {
+        let first = self.load_once(track_id.clone(), play_request_id_option, play, position_ms);
+        if let Err(e) = first {
+            warn!("Loading <{track_id}> afresh: {e}");
+            self.state = PlayerState::Stopped;
+            self.preload = PlayerPreload::None;
+            return self.load_once(track_id, play_request_id_option, play, position_ms);
+        }
+        first
+    }
+
+    fn load_once(
         &mut self,
         track_id: SpotifyUri,
         play_request_id_option: Option<u64>,
@@ -2829,6 +2887,11 @@ impl Drop for PlayerInternal {
     fn drop(&mut self) {
         debug!("drop PlayerInternal[{}]", self.player_id);
 
+        // Spotifast: loads nobody wants any more stop now; waiting for them
+        // below could take forever on a dead connection.
+        self.state = PlayerState::Stopped;
+        self.preload = PlayerPreload::None;
+
         let handles: Vec<thread::JoinHandle<()>> = {
             // waiting for the thread while holding the mutex would result in a deadlock
             let mut load_handles = self.load_handles.lock().expect(LOAD_HANDLES_POISON_MSG);
@@ -3155,5 +3218,126 @@ mod abandoned_load_tests {
             std::future::pending::<u32>(),
         ));
         assert_eq!(output, None);
+    }
+}
+
+#[cfg(test)]
+mod spotifast_tests {
+    use super::*;
+    use crate::{core::SessionConfig, decoder::{DecoderError, DecoderResult}, mixer::NoOpVolume};
+    use std::sync::atomic::AtomicUsize;
+
+    static READS: AtomicUsize = AtomicUsize::new(0);
+
+    /// A song whose download died: every read fails at once.
+    struct Broken;
+    impl AudioDecoder for Broken {
+        fn seek(&mut self, _: u32) -> Result<u32, DecoderError> {
+            Err(DecoderError::SymphoniaDecoder("gone".into()))
+        }
+        fn next_packet(&mut self) -> DecoderResult<Option<(AudioPacketPosition, AudioPacket)>> {
+            assert!(READS.fetch_add(1, Ordering::SeqCst) < 1000, "read a dead song 1000 times");
+            Err(DecoderError::SymphoniaDecoder("gone".into()))
+        }
+    }
+
+    struct NoSink;
+    impl Sink for NoSink {
+        fn write(&mut self, _: AudioPacket, _: &mut Converter) -> crate::audio_backend::SinkResult<()> {
+            Ok(())
+        }
+    }
+
+    fn song() -> SpotifyUri {
+        SpotifyUri::from_uri("spotify:track:14XWXWv5FoCbFzLksawpEe").unwrap()
+    }
+
+    fn broken_song() -> PlayerLoadedTrackData {
+        PlayerLoadedTrackData {
+            decoder: Box::new(Broken),
+            normalisation_data: NormalisationData::default(),
+            stream_loader_controller: StreamLoaderController::from_local_file(0),
+            audio_item: AudioItem {
+                duration_ms: 200_000,
+                uri: song().to_uri(),
+                track_id: song(),
+                files: Default::default(),
+                name: "Song".into(),
+                covers: vec![],
+                language: vec![],
+                is_explicit: false,
+                availability: Ok(()),
+                alternatives: None,
+                unique_fields: UniqueFields::Local {
+                    artists: None, album: None, album_artists: None, number: None, disc_number: None, path: Default::default(),
+                },
+            },
+            bytes_per_second: 1,
+            duration_ms: 200_000,
+            stream_position_ms: 0,
+            is_explicit: false,
+        }
+    }
+
+    /// A download that dies mid-song ends the song once and goes quiet; it
+    /// used to say "ended" forever. Playing it again from a spot it can't seek
+    /// to loads it afresh; that used to close the app.
+    #[tokio::test]
+    async fn a_song_that_breaks_ends_once() {
+        let (commands_tx, commands) = mpsc::unbounded_channel();
+        let (events_tx, mut events) = mpsc::unbounded_channel();
+        let mut player = PlayerInternal {
+            session: Session::new(SessionConfig::default(), None),
+            config: PlayerConfig::default(),
+            commands,
+            load_handles: Arc::default(),
+            state: PlayerState::Stopped,
+            preload: PlayerPreload::None,
+            sink: Box::new(NoSink),
+            sink_status: SinkStatus::Closed,
+            sink_event_callback: None,
+            volume_getter: Box::new(NoOpVolume),
+            event_senders: vec![events_tx],
+            converter: Converter::new(None),
+            normalisation_peaks: [0.0; 2],
+            normalisation_integrators: [0.0; 2],
+            normalisation_channel: 0,
+            normalisation_knee_factor: 1.0,
+            auto_normalise_as_album: false,
+            player_id: 0,
+            play_request_id_generator: SeqGenerator::new(0),
+            last_progress_update: Instant::now(),
+            local_file_lookup: Arc::new(create_local_file_lookup(&[])),
+            prefetches: Arc::default(),
+        };
+        player.start_playback(song(), 1, broken_song(), true);
+        let mut cx = Context::from_waker(futures_util::task::noop_waker_ref());
+        assert!(Pin::new(&mut player).poll(&mut cx).is_pending());
+        assert_eq!(READS.load(Ordering::SeqCst), 1, "it kept reading a dead song");
+        let mut ended = 0;
+        while let Ok(event) = events.try_recv() {
+            ended += usize::from(matches!(event, PlayerEvent::EndOfTrack { .. }));
+        }
+        assert_eq!(ended, 1);
+        assert!(matches!(player.state, PlayerState::Stopped));
+
+        // Played to its end, then once more from the middle.
+        player.start_playback(song(), 2, broken_song(), true);
+        player.state.playing_to_end_of_track();
+        player.handle_command_load(song(), None, true, 50_000).unwrap();
+        assert!(matches!(player.state, PlayerState::Loading { .. }));
+        drop(commands_tx);
+    }
+
+    #[test]
+    fn the_silent_player_keeps_time() {
+        let mut decoder = SilentDecoder::new(1_000);
+        assert_eq!(decoder.seek(900).unwrap(), 900);
+        let mut last = 0;
+        while let Some((at, _)) = decoder.next_packet().unwrap() {
+            last = at.position_ms;
+        }
+        assert_eq!(last, 950);
+        assert_eq!(decoder.seek(5_000).unwrap(), 1_000, "never past the end");
     }
 }

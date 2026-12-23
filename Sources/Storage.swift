@@ -83,6 +83,7 @@ enum Storage {
     static func tidy() {
         removeOld(in: caches.appendingPathComponent("lyrics"), days: 30)
         CanvasStore.trim()
+        removeOld(in: AnswerStore.shared.folder, days: 1)
         TrackStore.shared.tidy()
     }
 
@@ -91,6 +92,7 @@ enum Storage {
         CoverCache.urlCache.removeAllCachedResponses()
         removeOld(in: caches.appendingPathComponent("lyrics"), days: -1)
         removeOld(in: CanvasStore.folder, days: -1)
+        removeOld(in: AnswerStore.shared.folder, days: -1)
     }
 }
 

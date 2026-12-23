@@ -26,8 +26,8 @@ final class SpotifyAPI: ObservableObject {
     @discardableResult
     private func send(_ method: String, _ path: String, body: [String: Any]? = nil, background: Bool = false) async throws -> Data {
         let area = RequestGate.area(path)
-        let keeps = method == "GET" && ["artists", "albums", "tracks", "users"].contains(area)
-        if keeps, let hit = kept[path], hit.until > Date() { return hit.data }
+        let keeps = method == "GET"
+        if keeps, let hit = AnswerStore.shared.read(path) { return hit }
         var started: Date?
         var attempt = 0
         while true {
@@ -43,10 +43,7 @@ final class SpotifyAPI: ObservableObject {
             started = first
             do {
                 let data = try await sendOnce(method, path, body: body)
-                if keeps {
-                    if kept.count > 200 { kept = [:] }
-                    kept[path] = (data, Date().addingTimeInterval(3600))
-                }
+                if keeps { AnswerStore.shared.write(path, data) }
                 return data
             } catch let limit as RetryAfter {
                 gate.refused(area: area, quota: limit.quota, seconds: limit.seconds, now: Date())
@@ -69,12 +66,10 @@ final class SpotifyAPI: ObservableObject {
     private struct RetryAfter: Error { let seconds: Double; let quota: Bool }
 
     private var gate = RequestGate.load()
-    /// Artists, albums and songs looked up in the last hour: they don't change.
-    private var kept: [String: (data: Data, until: Date)] = [:]
-    /// This album was looked up in the last hour: its page needs no request.
+    /// This album was looked up lately: its page needs no request.
     func has(_ album: MusicItem) -> Bool {
         if Demo.on { return true }
-        return ["/albums/\(album.id)", "/albums/\(album.id)/tracks?limit=50"].allSatisfy { (kept[$0]?.until ?? .distantPast) > Date() }
+        return ["/albums/\(album.id)", "/albums/\(album.id)/tracks?limit=50"].allSatisfy { AnswerStore.shared.has($0) }
     }
 
     /// No new try after this many seconds: better an answer than a spinner.

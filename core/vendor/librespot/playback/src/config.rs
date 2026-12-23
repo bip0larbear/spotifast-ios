@@ -135,6 +135,9 @@ pub struct PlayerConfig {
     /// Setting this will enable periodically sending events during playback informing about the playback position
     /// To consume the PlayerEvent::PositionChanged event, listen to events via `Player::get_player_event_channel()``
     pub position_update_interval: Option<Duration>,
+    /// Spotifast: play silence as long as each song, downloading none of it
+    /// (the copy that only shows in Spotify's device list).
+    pub silent: bool,
 }
 
 impl Default for PlayerConfig {
@@ -154,6 +157,7 @@ impl Default for PlayerConfig {
             passthrough: false,
             ditherer: Some(mk_ditherer::<TriangularDitherer>),
             position_update_interval: None,
+            silent: false,
             local_file_directories: Vec::new(),
         }
     }

@@ -748,8 +748,20 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Low Data Mode is on for the connection in use.
+    private var savesData = false
+
+    /// Enough sound is waiting that other downloads can't hold it up.
+    var soundIsAhead: Bool {
+        mirroring || (playing && !loading && (engine?.queuedFrames() ?? 0) > UInt64(AudioOut.rate * 5))
+    }
+
     private func preloadNext() {
-        if index + 1 < queue.count { engine?.preload(link: queue[index + 1].uri) }
+        guard index + 1 < queue.count else { return }
+        engine?.preload(link: queue[index + 1].uri)
+        // The starts of the ones after, so skipping again is quick too. Not
+        // in Low Data Mode.
+        if !savesData { engine?.prefetch(links: queue[(index + 2)...].prefix(2).map(\.uri)) }
     }
 
     func togglePause() {
@@ -1219,6 +1231,7 @@ final class AppModel: ObservableObject {
 
     /// The engine says a song ended when it finished decoding, about two seconds
     /// before it is heard to end. Wait for the last of it, then go on.
+    private var brokeAt: (uri: String, ms: Double)?
     private func finishWhenHeard() {
         endWait?.cancel()
         endWait = Task { [weak self] in
@@ -1226,6 +1239,15 @@ final class AppModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 80_000_000)
             }
             guard let self, !Task.isCancelled else { return }
+            // Its download broke partway (the signal went): carry on from the
+            // same spot instead of skipping the rest. Once for each spot.
+            let at = self.heardNow(), link = self.currentUri
+            if EndGuard.cutShort(heardMs: at, durationMs: self.durationMs), self.brokeAt?.uri != link || at - (self.brokeAt?.ms ?? 0) > 10_000 {
+                self.brokeAt = (link, at)
+                self.log(gap: "Picked up: the song's download broke", at: Date())
+                self.startEngine(link: link, from: at)
+                return
+            }
             if self.sleepAtEnd {
                 self.sleepAtEnd = false
                 self.playing = false
@@ -1254,6 +1276,7 @@ final class AppModel: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 120_000_000)
                 self?.watchForStalls()
+                if let self { LastRun.mark(playing: self.playing, canvas: CanvasStore.shared.file(for: self.uri) != nil) }
                 if let self, self.mirroring, let e = self.elsewhere { self.positionMs = e.nowMs }
                 guard let self, self.playing else { continue }
                 if let at = self.sleepAt, Date() >= at {
@@ -1950,6 +1973,8 @@ extension AppModel {
             Task { @MainActor in
                 if !up { self?.offlineSince = self?.offlineSince ?? Date() } else { self?.offlineSince = nil }
             }
+            let saves = path.isConstrained
+            Task { @MainActor in self?.savesData = saves }
             guard up else { return }
             Task { @MainActor in self?.reconnectIfDown(); TrackLoads.shared.retryFailed() }
         }
@@ -2142,6 +2167,9 @@ struct EndGuard {
         movedOnFrom = uri
         return true
     }
+
+    /// "Ended" well before the song's end: its sound ran out, not the song.
+    static func cutShort(heardMs: Double, durationMs: Double) -> Bool { durationMs > 0 && durationMs - heardMs > 5000 }
 
     /// A song started playing (the next one, or the same one on repeat).
     mutating func started() { movedOnFrom = nil }

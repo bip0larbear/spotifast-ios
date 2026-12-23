@@ -958,3 +958,28 @@ the picture. Never draw a stand-in for a screen there again.
   new motion the same way, never from `playing`.
 - Sharing a theme dropped ten options (lane, live lyric, tags, card layout…).
   `ThemeFile` now carries all of them; `testSharingKeepsEveryOption` checks.
+
+## Crashes and slow songs (owner, 22 Dec evening)
+
+Found by reading the code; the first two are reproduced in tests. None is
+proven to be the owner's crash: the new note in Settings > Developer:
+reliability says how the app was doing when it closed.
+- A song whose download died mid-song stayed "playing" and reported "ended"
+  in an endless loop until memory ran out. It now ends once, and
+  `finishWhenHeard` carries on from the same spot (`EndGuard.cutShort`).
+- librespot called `exit(1)` in eleven places, closing the app with no crash
+  report. Vendored copy: the song stops instead. Never bring these back when
+  updating librespot (`grep "exit(1)"` in core/ and playback/player.rs).
+- Reconnecting dropped the old player on the main thread, which waited for its
+  download. It is dropped on a thread of its own; `RingSink` hands over.
+- `LastRun` notes memory, front/back and Canvas every 10 s of music.
+
+Slower: the silent Spotify Connect copy downloaded and decoded every song a
+second time and asked for a second key. `PlayerConfig::silent` needs only the
+song's length. Also: the next two songs' starts are fetched ahead
+(`Engine.prefetch`), Canvas waits for 5 s of sound (`soundIsAhead`) and runs
+at background priority, album/artist answers are kept a day (`AnswerStore`),
+and the burst budget is 30 per 30 s (the hour's 240 is unchanged).
+
+Canvas looks like Spotify's: no wash, dark only behind the text, no live lyric
+line over it, buttons fade after 8 s without a touch.
