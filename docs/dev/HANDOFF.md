@@ -1023,6 +1023,11 @@ said "stopped" and the app believed it. Its events are dropped now. iOS shows
 "playing" for as long as the sound output runs, so `SoundRest` turns it off when
 nothing plays, and drops the echo in a stall, a seek or a song change.
 
+Theme editor > Test (`TestMode.swift`): a second `RootView` over the editor
+wears the theme through the environment. The theme is never set, so there is
+nothing to undo. `inFront` keeps the app underneath from answering sheets.
+Not there yet: long titles and a loading song on demand.
+
 Open: the editor's Home, Library and Album previews lack the page's top bar
 (gear, search), so `testThePreviewIsTheRealScreen` fails at 14 to 16 against a
 limit of 14. Forcing the bar on (`showBars`) and hosting the screen without a

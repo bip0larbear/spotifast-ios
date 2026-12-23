@@ -357,6 +357,19 @@ extension AppModel {
     /// Words with times for the sample song (and for tests that ask).
     static func lyrics(for uri: String) -> [LyricLine]? {
         guard uri == AppModel.sampleUri || (Demo.on && ProcessInfo.processInfo.arguments.contains("-demoLyrics")) else { return nil }
-        return (0..<50).map { LyricLine(id: $0, ms: Double($0) * 4_000, text: "Line \($0 + 1) of the words being sung") }
+        return words
+    }
+
+    static let words = (0..<150).map { LyricLine(id: $0, ms: Double($0) * 4_000, text: "Line \($0 + 1) of the words being sung") }
+
+    /// A made-up Canvas for songs without one: soft colours drifting, two seconds.
+    static func canvas() async -> URL? {
+        await Task.detached(priority: .userInitiated) {
+            await Demo.video(named: "sample-canvas.mp4", frames: 60) { x, y, n in
+                let t = Double(n) / 60 * 2 * .pi
+                let a = 0.5 + 0.5 * sin(Double(y) / 70 + t), b = 0.5 + 0.5 * sin(Double(x + y) / 90 - t + 1)
+                return (UInt8(60 + 130 * a), UInt8(40 + 70 * b), UInt8(110 + 110 * (1 - a)))
+            }
+        }.value
     }
 }

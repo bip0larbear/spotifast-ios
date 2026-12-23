@@ -174,6 +174,7 @@ struct ThemeEditor: View {
     @State private var redo: [ThemeSpec] = []
     @State private var showMore = false
     @State private var showFull = false
+    @ObservedObject private var test = TestMode.shared
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var cover = CoverTint.shared
     let isNew: Bool
@@ -199,6 +200,14 @@ struct ThemeEditor: View {
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("canvasScreen")
                 icon("arrow.up.left.and.arrow.down.right", "See it at full size", id: "editorFullSize", enabled: true) { showFull = true }
+                Button { test.start() } label: {
+                    Text("Test").font(.subheadline.weight(.bold)).fixedSize()
+                        .padding(.horizontal, 14).frame(height: 40)
+                        .background(look.switchOn, in: Capsule())
+                        .foregroundStyle(look.switchOn.ink(preferring: .white))
+                }
+                .accessibilityLabel("Test this theme in the app")
+                .accessibilityIdentifier("testTheme")
             }
             .padding(.horizontal, 16).padding(.top, 8)
             EditorCanvas(look: look, screen: screen, selected: tool,
@@ -218,12 +227,21 @@ struct ThemeEditor: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 BarButton("Save", bold: true) { save() }
-                    .disabled(spec.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(!hasName)
                     .accessibilityIdentifier("saveTheme")
             }
         }
         .sheet(isPresented: $showMore) { moreSheet }
         .fullScreenCover(isPresented: $showFull) { FullPreview(look: look, screen: screen) }
+        .fullScreenCover(isPresented: $test.on, onDismiss: endTest) { TestApp(look: look, canSave: hasName) }
+    }
+
+    private var hasName: Bool { !spec.name.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    private func endTest() {
+        test.idle = false
+        if test.words != .song { test.words = .song; LyricsStore.shared.reload(model: model) }
+        if test.keeps { test.keeps = false; save() }
     }
 
     // MARK: Top: name, undo, redo, light or dark

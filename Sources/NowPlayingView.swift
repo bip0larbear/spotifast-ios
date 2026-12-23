@@ -47,8 +47,15 @@ struct NowPlayingView: View {
     @State private var wideNow = false
 
     /// This song's Canvas, when there is one to show.
-    private var canvasFile: URL? { canvasOn ? canvas.file(for: model.uri) : nil }
-    private var video: URL? { canvasShown ? canvasFile : nil }
+    private var canvasFile: URL? {
+        if testing, test.canvas != .song { return test.canvas == .sample ? test.sampleVideo : nil }
+        return canvasOn ? canvas.file(for: model.uri) : nil
+    }
+    private var video: URL? { showsCanvas ? canvasFile : nil }
+    /// A theme test leaves the choice remembered alone.
+    private var showsCanvas: Bool { testing ? !test.cover : canvasShown }
+    @Environment(\.testing) private var testing
+    @ObservedObject private var test = TestMode.shared
     /// How this theme shows the Canvas; nil with none to show, and on the
     /// Disc, whose disc keeps its place over the video.
     private var canvasLook: CanvasLook? { video == nil || theme.layout == .disc ? nil : theme.canvasLook }
@@ -145,6 +152,7 @@ struct NowPlayingView: View {
             // Left alone, only the top bar and one row at the bottom stay, as in
             // Spotify; the next song keeps it that way when it has a video too.
             .onChange(of: video) { _, now in if now == nil { bare = false } }
+            .modifier(TestIdle(bare: $bare, hasVideo: video != nil, never: wideNow || theme.layout == .disc))
             .task(id: "\(video?.path ?? "") \(restAfter)") {
                 guard video != nil, !previewing, theme.layout != .disc else { return }
                 let since = Date()
@@ -288,16 +296,16 @@ struct NowPlayingView: View {
         if canvasFile != nil {
             Button {
                 Haptics.tick()
-                withAnimation(.easeInOut(duration: 0.3)) { canvasShown.toggle(); bare = false }
+                withAnimation(.easeInOut(duration: 0.3)) { if testing { test.cover.toggle() } else { canvasShown.toggle() }; bare = false }
             } label: {
-                if canvasShown, theme.layout != .disc {
+                if showsCanvas, theme.layout != .disc {
                     Cover(url: model.coverUrl, radius: 4).frame(width: 46, height: 46)
                 } else {
-                    Image(systemName: canvasShown ? "play.rectangle.fill" : "play.rectangle").font(.title3).hitTarget()
+                    Image(systemName: showsCanvas ? "play.rectangle.fill" : "play.rectangle").font(.title3).hitTarget()
                 }
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 0.7))
-            .accessibilityLabel(canvasShown ? "Show the album cover" : "Show the Canvas video")
+            .accessibilityLabel(showsCanvas ? "Show the album cover" : "Show the Canvas video")
             .accessibilityIdentifier("canvasSwitch")
         }
     }

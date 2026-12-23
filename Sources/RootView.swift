@@ -18,6 +18,11 @@ struct RootView: View {
     @EnvironmentObject private var api: SpotifyAPI
     @EnvironmentObject private var auth: SpotifyAuth
     @EnvironmentObject private var library: Library
+    @Environment(\.testing) private var testing
+    @Environment(\.testCanSave) private var canSave
+    @ObservedObject private var test = TestMode.shared
+    /// With a theme test on top of the app, only the copy in front answers.
+    private var inFront: Bool { testing == test.on }
     @State private var tab: RootTab = .home
     @State private var showNow = false
     @State private var showSettings = false
@@ -69,10 +74,12 @@ struct RootView: View {
         .onChange(of: showNow) { Keyboard.hide() }
         .onChange(of: showSettings) { Keyboard.hide() }
         .onChange(of: model.addTarget) { Keyboard.hide() }
-        .fullScreenCover(isPresented: $showNow) { NowPlayingView().cleanTaps() }
+        .fullScreenCover(isPresented: $showNow) { NowPlayingView().testHeader(canSave: canSave, show: testing).cleanTaps() }
         .sheet(isPresented: $showSettings) { SettingsView().cleanTaps() }
-        .sheet(item: $model.addTarget) { track in SaveInSheet(track: track).cleanTaps() }
-        .confirmationDialog("Go to artist", isPresented: Binding(get: { model.artistChoice != nil }, set: { if !$0 { model.artistChoice = nil } }),
+        // The idle look is Now Playing's.
+        .onChange(of: test.idle) { _, idle in if testing, idle { showNow = true } }
+        .sheet(item: Binding(get: { inFront ? model.addTarget : nil }, set: { model.addTarget = $0 })) { track in SaveInSheet(track: track).cleanTaps() }
+        .confirmationDialog("Go to artist", isPresented: Binding(get: { inFront && model.artistChoice != nil }, set: { if !$0 { model.artistChoice = nil } }),
                             titleVisibility: .visible) {
             ForEach(model.artistChoice ?? []) { artist in
                 Button(artist.name) { model.artistChoice = nil; model.openItem = artist.item }
@@ -340,6 +347,7 @@ extension MiniPlayer {
 struct PageStack<Content: View>: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.tabShown) private var shown
+    @Environment(\.testing) private var testing
     @State private var path = NavigationPath()
     let content: Content
     init(@ViewBuilder content: () -> Content) { self.content = content() }
@@ -348,7 +356,7 @@ struct PageStack<Content: View>: View {
         NavigationStack(path: $path) { content }
             .onChange(of: path.count) { Keyboard.hide() }
             .onChange(of: model.openItem) { _, item in
-                guard shown, let item else { return }
+                guard shown, testing == TestMode.shared.on, let item else { return }
                 path.append(item)
                 model.openItem = nil
             }

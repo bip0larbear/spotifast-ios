@@ -15,6 +15,7 @@ struct SettingsView: View {
     @AppStorage(HelloLog.countKey) private var count = 0
     @AppStorage(HelloLog.lastKey) private var last = 0.0
     @State private var canvas = ""
+    @Environment(\.testing) private var testing
     @State private var reach = ""
     @State private var showThemes = false
     @State private var showEqualizer = false
@@ -37,6 +38,9 @@ struct SettingsView: View {
                         }
                     }
                     .accessibilityIdentifier("themesRow")
+                    // Another theme picked here would be set for real, unseen.
+                    .disabled(testing)
+                    if testing { Text("Leave Test mode to change themes.").font(.caption).foregroundStyle(theme.dim) }
                 }
                 Section {
                     if auth.connected {

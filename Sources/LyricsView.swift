@@ -57,9 +57,15 @@ final class LyricsStore: ObservableObject {
         if loadingFor == uri { loadingFor = "" }
     }
 
+    /// Looks the words up afresh: a theme test asked for others, or ended.
+    func reload(model: AppModel) {
+        loadedFor = ""
+        Task { await load(model: model) }
+    }
+
     private func fetch(model: AppModel, uri: String) async {
-        if let sample = Sample.lyrics(for: uri) {
-            lines = sample; synced = true; source = ""; loading = false
+        if let sample = TestMode.shared.lyrics ?? Sample.lyrics(for: uri) {
+            lines = sample; synced = !sample.isEmpty; source = ""; loading = false
             loadedFor = uri
             return
         }

@@ -228,7 +228,14 @@ extension Demo {
 
     /// A made-up video for tests: colours sliding down, one second.
     private static func makeCanvas() async -> URL? {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-canvas.mp4")
+        await video(named: "demo-canvas.mp4", frames: 30) { _, y, n in
+            ((y + n * 4) / 40) % 2 == 0 ? (40, 90, 200) : (220, 160, 60)
+        }
+    }
+
+    /// Writes a small looping video, `color` giving red, green and blue at x, y, frame.
+    static func video(named name: String, frames: Int, color: (Int, Int, Int) -> (UInt8, UInt8, UInt8)) async -> URL? {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         try? FileManager.default.removeItem(at: url)
         let w = 180, h = 320
         guard let writer = try? AVAssetWriter(outputURL: url, fileType: .mp4) else { return nil }
@@ -237,7 +244,7 @@ extension Demo {
         writer.add(input)
         guard writer.startWriting() else { return nil }
         writer.startSession(atSourceTime: .zero)
-        for n in 0..<30 {
+        for n in 0..<frames {
             while !input.isReadyForMoreMediaData { try? await Task.sleep(for: .milliseconds(10)) }
             var buffer: CVPixelBuffer?
             CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_32BGRA, nil, &buffer)
@@ -246,10 +253,9 @@ extension Demo {
             if let base = CVPixelBufferGetBaseAddress(buffer)?.assumingMemoryBound(to: UInt8.self) {
                 let row = CVPixelBufferGetBytesPerRow(buffer)
                 for y in 0..<h {
-                    let on = ((y + n * 4) / 40) % 2 == 0
                     for x in 0..<w {
-                        let p = y * row + x * 4
-                        base[p] = on ? 200 : 60; base[p + 1] = on ? 90 : 160; base[p + 2] = on ? 40 : 220; base[p + 3] = 255
+                        let p = y * row + x * 4, c = color(x, y, n)
+                        base[p] = c.2; base[p + 1] = c.1; base[p + 2] = c.0; base[p + 3] = 255
                     }
                 }
             }
