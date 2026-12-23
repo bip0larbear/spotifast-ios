@@ -216,6 +216,7 @@ enum PlayerCommand {
     EmitVolumeChangedEvent(u16),
     SetAutoNormaliseAsAlbum(bool),
     SetBitrate(Bitrate),
+    SetNormalisation(bool),
     EmitSessionDisconnectedEvent {
         connection_id: String,
         user_name: String,
@@ -744,6 +745,11 @@ impl Player {
     /// prefetched already keep theirs.
     pub fn set_bitrate(&self, bitrate: Bitrate) {
         self.command(PlayerCommand::SetBitrate(bitrate));
+    }
+
+    /// On from the next song; off at once.
+    pub fn set_normalisation(&self, on: bool) {
+        self.command(PlayerCommand::SetNormalisation(on));
     }
 
     pub fn set_auto_normalise_as_album(&self, setting: bool) {
@@ -2890,6 +2896,8 @@ impl PlayerInternal {
 
             PlayerCommand::SetBitrate(bitrate) => self.config.bitrate = bitrate,
 
+            PlayerCommand::SetNormalisation(on) => self.config.normalisation = on,
+
             PlayerCommand::SetAutoNormaliseAsAlbum(setting) => {
                 self.auto_normalise_as_album = setting
             }
@@ -3076,6 +3084,9 @@ impl fmt::Debug for PlayerCommand {
             PlayerCommand::SetBitrate(bitrate) => {
                 f.debug_tuple("SetBitrate").field(&bitrate).finish()
             }
+            PlayerCommand::SetNormalisation(on) => {
+                f.debug_tuple("SetNormalisation").field(&on).finish()
+            }
             PlayerCommand::SetAutoNormaliseAsAlbum(setting) => f
                 .debug_tuple("SetAutoNormaliseAsAlbum")
                 .field(&setting)
@@ -3247,8 +3258,31 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{LoadError, PlayerEvent, PlayerTrackLoader};
+    use super::{LoadError, NormalisationData, PlayerEvent, PlayerTrackLoader};
+    use crate::config::{NormalisationMethod, PlayerConfig};
     use crate::core::{Error, SpotifyUri, audio_key::AudioKeyError};
+
+    /// Loud songs come down to the common level; quiet ones are never pushed
+    /// past full scale, so leveling can't distort.
+    #[test]
+    fn basic_leveling_only_turns_down() {
+        let data = |gain: f64, peak: f64| NormalisationData {
+            track_gain_db: gain,
+            track_peak: peak,
+            album_gain_db: gain,
+            album_peak: peak,
+        };
+        let mut config = PlayerConfig {
+            normalisation: true,
+            normalisation_method: NormalisationMethod::Basic,
+            ..PlayerConfig::default()
+        };
+        let loud = NormalisationData::get_factor(&config, data(-6.0, 1.0));
+        assert!((loud - 0.501).abs() < 0.01, "{loud}");
+        assert_eq!(NormalisationData::get_factor(&config, data(5.0, 0.2)), 1.0);
+        config.normalisation = false;
+        assert_eq!(NormalisationData::get_factor(&config, data(-6.0, 1.0)), 1.0);
+    }
 
     #[test]
     fn only_an_explicit_audio_key_rejection_is_terminal() {

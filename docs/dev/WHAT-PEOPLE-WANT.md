@@ -1,0 +1,96 @@
+# What people want that we don't have
+
+Written 2026-12-23. What people who use Spotify, Apple Music, SoundCloud, YouTube Music, Plexamp and the
+iPhone players for enthusiasts would look for here and not find, and the same for themes.
+
+**How it was ranked.** *Who cares* is a judgement (many, some, few), from feature lists, reviews and
+request forums. No source gives a real count for most of these, so read the order as an informed guess,
+not a measurement. *Work* is small (hours), medium (a day), large (days). *Status* says what is in the
+app: **built** means the code and its tests are written; the release notes say which build has it.
+
+## 1. The app
+
+| # | What | Who has it | Who cares | Work | Status |
+|---|---|---|---|---|---|
+| 1 | Sort a playlist or Liked Songs, and play in that order | Spotify, Apple Music, spotifast-mobile | many | small | built |
+| 2 | Explicit marks on songs | all | many | small | built |
+| 3 | Pin playlists, albums and artists in Library | Spotify, Apple Music | many | small | built |
+| 4 | Library as a grid, and by what you played last | Spotify, Apple Music | many | small | built |
+| 5 | Say there is no internet | Spotify, Apple Music | many | small | built |
+| 6 | Search: one top result, then a few of each | Spotify, Apple Music | many | small | built |
+| 7 | Same volume for every song | Spotify, Apple Music, Plexamp | many | small | built, off until switched on |
+| 8 | Crossfade between songs | Spotify, Apple Music, Plexamp | many | large | next: the player holds one song at a time |
+| 9 | Music goes on when the queue ends (similar songs) | all the big ones | many | medium | needs a source of similar songs; Spotify closed that to apps like this |
+| 10 | Share a line of the lyrics as a picture | Spotify, Apple Music | many | medium | next |
+| 11 | Listening stats: top songs, artists, albums | Spotify (yearly), spotifast-mobile, Last.fm apps | many | medium | needs a yes, see below |
+| 12 | Home and Lock Screen widgets | all the big ones | many | medium | needs a yes, see below |
+| 13 | Rename, reorder and delete your playlists | all | many | medium | next; Spotify still allows it |
+| 14 | Save the queue as a playlist | spotifast-mobile | some | small | built |
+| 15 | Sleep timer that fades out | spotifast-mobile | some | small | built |
+| 16 | Hide or skip explicit songs | Spotify, Apple Music | some (families) | small | next |
+| 17 | Repeat one part of a song (A to B) | browser add-ons; asked for on Spotify's forum for years | some (musicians) | small | next |
+| 18 | Start or end a song at a time you pick | asked for on Spotify's forum for over ten years | some | small | with 17 |
+| 19 | Who wrote and made the song | Spotify, Apple Music | some | medium | later |
+| 20 | About the artist: picture and words | Spotify, Apple Music | some | medium | Spotify's app access has no text for it |
+| 21 | Send plays to Last.fm | Marvis Pro and most enthusiast players | some, strongly | medium | needs a yes: a second account |
+| 22 | Smart playlists with rules | Apple Music, Marvis Pro, spotifast-mobile | some | large | later |
+| 23 | Lyrics translated or spelled out | Apple Music | some | large | later, on the phone only |
+| 24 | More languages | all | many outside English | large | later: every text has to move first |
+| 25 | Set a song aside for a month | spotifast-mobile | few | small | later |
+| 26 | Timed comments on the waveform | SoundCloud | few here | - | left out: needs a server and accounts |
+| 27 | Listening together (Jam) | Spotify | some | - | left out: Spotify closed it to apps |
+| 28 | Downloads for flights | all paid apps | many | - | left out: songs already played stay on the phone; more would break Spotify's rules |
+
+## 2. Themes
+
+| # | What | Who has it | Who cares | Work | Status |
+|---|---|---|---|---|---|
+| 1 | Pure black for OLED screens | Namida, asked for on Spotify's forum | many | small | built: first of the colour sets |
+| 2 | Known colour schemes (Mocha, Dracula, Nord, Gruvbox, Tokyo Night, and more) | Spicetify, spotifast-mobile | many who theme | small | built: 12 sets in the editor, under Start |
+| 3 | Colours from the cover, across the app | Spicetify, PixelPlayer, VIVI | many | done | had it: each colour can follow the album |
+| 4 | Change colours without losing the layout | Spicetify | some | small | built, with the sets |
+| 5 | Open Spicetify's `color.ini` files | spotifast-mobile | some, strongly | small | built: a file of several schemes lets you pick |
+| 6 | Share a theme as text | spotifast-mobile | some | done | had it |
+| 7 | Your own picture as the background | Pi Music Player, asked for on Spotify's forum | many | medium | next: stays on the phone, never in a shared theme |
+| 8 | A light and a dark look in one theme of your own | Apple Music and the phone itself | some | medium | next |
+| 9 | Text size and more fonts | Namida | some | medium | next: only the phone's own fonts |
+| 10 | Share a theme as a code to scan | few | some | small | later |
+| 11 | A gallery of shared themes | Spicetify's Marketplace, spotifast-mobile | some | medium | needs a yes, see below |
+| 12 | Visualizers | Plexamp | some | large | later: must not cost battery |
+| 13 | App icon to match the theme | Marvis Pro (40 and more) | some | medium | needs a yes: new artwork |
+
+## 3. Needs a yes from the owner
+
+- **Listening stats from Spotify** (1.11). Top songs and artists need one more Spotify permission, so
+  you would sign in to the library again once. Counting only on the phone needs no permission but starts from zero.
+- **Widgets** (1.12). A widget is a second small app inside the app. With a free Apple ID it uses one more of
+  the ten weekly app IDs, and some sideloading tools remove it. The app could be harder to install for some people.
+- **Last.fm** (1.21). Sends the names of the songs you play to another company, for those who turn it on.
+- **A theme gallery** (2.11). A public folder of themes other people send in, which somebody has to look through.
+- **App icons** (2.13). New artwork that shows on the Home Screen.
+
+## 4. Defaults picked along the way
+
+- Same volume is **off**, so nobody's music sounds quieter after an update. It only turns loud songs down, so it can't distort.
+- Sort is kept per list and only on this phone; the playlist on Spotify doesn't change.
+- The last thing pinned goes first. Liked Songs stays above the pins. Pins are only on this phone.
+- Saving the queue takes the song playing and what is next, up to 500 songs, in a private playlist.
+- The sleep timer fades over its last 20 seconds. "End of song" doesn't fade: the song's own end is the end.
+- A colour set turns "Colour from cover" off, or its colours would not show on Now Playing. Undo brings it back.
+
+## 5. Sources
+
+- Spotify's forum: [repeat a part of a song](https://community.spotify.com/t5/Live-Ideas/Timed-Loop-AB-repeat-within-a-song/idi-p/5648839),
+  [custom start and end times](https://community.spotify.com/t5/Live-Ideas/Music-Custom-Start-amp-Ending-Times-for-a-Track/idi-p/40013/highlight/true/page/42),
+  [themes and backgrounds](https://community.spotify.com/t5/Live-Ideas/Allow-Users-to-Download-and-Apply-Custom-Themes-Backgrounds-to/idi-p/6993604)
+- What Spotify lets apps do: [changes, December 2026](https://developer.spotify.com/documentation/web-api/references/changes/december-2026),
+  [February 2026](https://developer.spotify.com/documentation/web-api/references/changes/february-2026)
+- Apple Music: [iOS 26 guide](https://www.macrumors.com/guide/ios-26-music/)
+- Plexamp: [features](https://plex.tv/plexamp/). Marvis Pro: [App Store](https://apps.apple.com/app/id1447768809)
+- YouTube Music: [App Store reviews](https://apps.apple.com/gb/app/youtube-music/id1017492454),
+  [leaving it for Spotify](https://www.androidcentral.com/apps-software/switching-from-youtube-music-to-spotify)
+- Themes: [Spicetify](https://spicetify.app/docs/customization/themes), [Namida](https://www.mintlify.com/namidaco/namida/customization/themes),
+  [VIVI](https://mintlify.wiki/vivizzz007/vivi-music/settings/appearance), [PixelPlayer](https://github.com/PixelPlayerHQ/PixelPlayer),
+  [Pi Music Player](https://www.manula.com/manuals/100pi-labs/pi-music-player/1/en/topic/3-11-custom-background)
+- Sideloading and widgets: [App IDs](https://faq.altstore.io/altstore-classic/app-ids)
+- Spotifast on the PC: [crmne/spotifast](https://github.com/crmne/spotifast); spotifast-mobile: its own README and theme guide

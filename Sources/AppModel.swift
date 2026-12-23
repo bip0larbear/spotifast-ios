@@ -837,6 +837,7 @@ final class AppModel: ObservableObject {
     /// Tells the player which quality to ask for: as picked for the
     /// connection in use, and what it can carry.
     func applyQuality() {
+        engine?.setLeveling(on: SoundQuality.levels)
         let picked = SoundQuality.saved(paysForData ? SoundQuality.cellularKey : SoundQuality.wifiKey)
         let kbps = picked.kbps(weak: signal.isWeak(), savesData: savesData)
         guard let engine, kbps != asksKbps else { return }
@@ -1440,6 +1441,7 @@ final class AppModel: ObservableObject {
                 if let self { LastRun.mark(playing: self.playing, canvas: CanvasStore.shared.file(for: self.uri) != nil) }
                 if let self, self.mirroring, let e = self.elsewhere { self.positionMs = e.nowMs }
                 guard let self, self.playing else { continue }
+                self.audio.sleepLevel = SleepFade.level(until: self.sleepAt)
                 if let at = self.sleepAt, Date() >= at {
                     self.sleepAt = nil
                     self.pause()

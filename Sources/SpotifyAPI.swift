@@ -327,6 +327,15 @@ extension SpotifyAPI {
         return item
     }
 
+    /// Many songs at the end of a playlist, 100 to a request.
+    func addToPlaylist(_ playlistId: String, uris: [String]) async throws {
+        if Demo.on { uris.forEach { Demo.store($0, in: playlistId, true) }; return }
+        for start in stride(from: 0, to: uris.count, by: 100) {
+            try await send("POST", "/playlists/\(playlistId)/items", body: ["uris": Array(uris[start..<min(uris.count, start + 100)])])
+        }
+        TrackLoads.shared.changed(playlist: playlistId)
+    }
+
     func addToPlaylist(_ playlistId: String, uri: String) async throws {
         if Demo.on { Demo.store(uri, in: playlistId, true); return }
         do {

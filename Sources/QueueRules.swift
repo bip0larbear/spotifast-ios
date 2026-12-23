@@ -1,5 +1,18 @@
 import Foundation
 
+/// The sleep timer's end: the music goes quiet over the last 20 seconds
+/// instead of stopping mid-word.
+enum SleepFade {
+    static let seconds = 20.0
+
+    static func level(until end: Date?, now: Date = Date()) -> Float {
+        guard let end else { return 1 }
+        let left = min(1, max(0, end.timeIntervalSince(now) / seconds))
+        // Ears hear loudness by ratio: squared sounds even.
+        return Float(left * left)
+    }
+}
+
 /// How the play queue moves, like Spotify's: a song you queued plays once and
 /// is gone after, so going back lands on the playlist's song before it, not
 /// on a queued song that already played. Kept apart from AppModel so it can

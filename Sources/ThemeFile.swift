@@ -29,6 +29,8 @@ enum ThemeFile {
         var spec: ThemeSpec
         /// What was left out (unknown keys, values out of range), for the preview.
         var ignored: [String]
+        /// Every scheme of a colour file that holds several, this one first.
+        var schemes: [ThemeSpec] = []
     }
 
     enum Problem: Error, Equatable {
@@ -72,6 +74,10 @@ enum ThemeFile {
     /// Reads one shared theme. `id` is made here, never taken from the text,
     /// so a theme can't replace a built-in one or another of yours.
     static func read(_ text: String, id: String = "own-" + UUID().uuidString.prefix(8).lowercased()) -> Swift.Result<Result, Problem> {
+        // Colours made for the desktop app: `[Scheme]` headings, not JSON.
+        if case let schemes = ColorIni.read(text, id: id), let first = schemes.first {
+            return .success(Result(spec: first, ignored: [], schemes: schemes))
+        }
         guard text.utf8.count <= maxBytes else { return .failure(.tooBig) }
         guard let data = text.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data, options: []),

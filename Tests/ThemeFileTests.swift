@@ -50,6 +50,79 @@ final class ThemeFileTests: XCTestCase {
         XCTAssertEqual(spec(hostile)?.id, "own-test")
     }
 
+    // MARK: color.ini colour schemes
+
+    private let ini = """
+    ; made for the desktop app
+    [Dark]
+    text = FFFFFF
+    subtext=#B0B0B0 ; note
+    main               = 101010
+    sidebar            = 000000
+    card               = 202020
+    button             = FF5500
+    [Light]
+    text = 111111
+    main = FAFAFA
+    button-active = 0055FF
+    [Broken]
+    main = ${xrdb:background}
+    text = javascript:alert(1)
+    """
+
+    func testAColourSchemeFileGivesItsSchemes() throws {
+        guard case .success(let found) = ThemeFile.read(ini, id: "own-test") else { return XCTFail("not read") }
+        XCTAssertEqual(found.schemes.map(\.name), ["Dark", "Light"], "one without colours is skipped")
+        XCTAssertEqual(found.spec, found.schemes[0])
+        let dark = found.spec, light = found.schemes[1]
+        XCTAssertEqual([dark.id, dark.background, dark.tile, dark.text, dark.dim, dark.accent],
+                       ["own-test", "#101010", "#202020", "#FFFFFF", "#B0B0B0", "#FF5500"])
+        XCTAssertEqual(dark.dark, true)
+        XCTAssertEqual([light.background, light.accent], ["#FAFAFA", "#0055FF"])
+        XCTAssertEqual(light.dark, false)
+        XCTAssertNotEqual(light.id, dark.id)
+        XCTAssertNotNil(dark.theme()); XCTAssertNotNil(light.theme())
+    }
+
+    func testAHugeColourFileIsRefused() {
+        XCTAssertEqual(problem(ini + String(repeating: "\nx = 1", count: 20_000)), .tooBig)
+        let many = (0..<500).map { "[S\($0)]\nmain=101010\ntext=FFFFFF\nbutton=FF5500" }.joined(separator: "\n")
+        guard case .success(let found) = ThemeFile.read(many) else { return XCTFail() }
+        XCTAssertEqual(found.schemes.count, ColorIni.maxSchemes)
+    }
+
+    // MARK: Palettes
+
+    func testPalettesAreRealColoursAndReadable() {
+        XCTAssertEqual(Set(Palette.all.map(\.id)).count, Palette.all.count)
+        func light(_ hex: String) -> Double {
+            let v = UInt32(hex.dropFirst(), radix: 16)!
+            let c = [16, 8, 0].map { s -> Double in
+                let x = Double(v >> UInt32(s) & 255) / 255
+                return x <= 0.03928 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+        }
+        func contrast(_ a: String, _ b: String) -> Double { (max(light(a), light(b)) + 0.05) / (min(light(a), light(b)) + 0.05) }
+        for p in Palette.all {
+            for hex in [p.background, p.tile, p.text, p.dim, p.accent] { XCTAssertEqual(ThemeFile.hex(hex), hex, p.name) }
+            XCTAssertEqual(ColorIni.isDark(p.background), p.dark, p.name)
+            XCTAssertGreaterThanOrEqual(contrast(p.text, p.background), 4.5, "\(p.name): text")
+            XCTAssertGreaterThanOrEqual(contrast(p.dim, p.background), 4.5, "\(p.name): small text")
+            XCTAssertGreaterThanOrEqual(contrast(p.accent, p.background), 3, "\(p.name): buttons")
+        }
+    }
+
+    /// A palette changes colours only.
+    func testAPaletteKeepsTheLayout() {
+        let before = ThemeSpec(from: .emberNight, id: "x", name: "Mine")
+        var after = before
+        Palette.all[1].paint(&after)
+        XCTAssertNotEqual(after, before)
+        XCTAssertEqual([after.layout, after.seekBar, after.playButton, after.chrome, after.font], [before.layout, before.seekBar, before.playButton, before.chrome, before.font])
+        XCTAssertEqual(after.name, "Mine")
+    }
+
     func testTooBigIsRefusedBeforeReading() {
         let huge = good.replacingOccurrences(of: "Sunset", with: String(repeating: "A", count: 20_000))
         XCTAssertEqual(problem(huge), .tooBig)

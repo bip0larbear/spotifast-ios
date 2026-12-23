@@ -388,6 +388,85 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(cell.waitForNonExistence(timeout: 5), "the list didn't come back")
     }
 
+    /// A playlist sorts from the button in its header, and stays that way.
+    func testAPlaylistKeepsTheOrderPicked() {
+        app.buttons["tab-Library"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1,'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let sort = app.buttons["itemSort"]
+        XCTAssertTrue(sort.waitForExistence(timeout: 5), "no sort button")
+        for name in ["Longest first", "Playlist order"] {
+            sort.tap()
+            let choice = app.buttons[name]
+            XCTAssertTrue(choice.waitForExistence(timeout: 5), "\(name) isn't offered")
+            choice.tap()
+            let set = expectation(for: NSPredicate(format: "value == %@", name), evaluatedWith: sort)
+            wait(for: [set], timeout: 5)
+            if name == "Longest first" {
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "playlist-sorted"; shot.lifetime = .keepAlways; add(shot)
+            }
+        }
+    }
+
+    /// Something pinned goes to the top of Library, and back when unpinned.
+    func testPinningKeepsAPlaylistAtTheTop() {
+        app.buttons["tab-Library"].tap()
+        let first = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1,'")).firstMatch
+        let third = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Playlist 3,'")).firstMatch
+        XCTAssertTrue(third.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(third.frame.minY, first.frame.minY)
+        func pin(_ title: String) {
+            third.press(forDuration: 1.0)
+            XCTAssertTrue(app.buttons[title].waitForExistence(timeout: 5), "no \(title)")
+            app.buttons[title].tap()
+            XCTAssertTrue(app.buttons[title].waitForNonExistence(timeout: 5))
+        }
+        pin("Pin in Library")
+        let up = expectation(for: NSPredicate { _, _ in third.frame.minY < first.frame.minY }, evaluatedWith: nil)
+        wait(for: [up], timeout: 5)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "library-pinned"; shot.lifetime = .keepAlways; add(shot)
+        pin("Unpin from Library")
+        let down = expectation(for: NSPredicate { _, _ in third.frame.minY > first.frame.minY }, evaluatedWith: nil)
+        wait(for: [down], timeout: 5)
+    }
+
+    /// The queue becomes a playlist of yours, named as you like.
+    func testTheQueueSavesAsAPlaylist() {
+        app.tapMini()
+        XCTAssertTrue(app.buttons["queueButton"].waitForExistence(timeout: 5))
+        app.buttons["queueButton"].tap()
+        let save = app.buttons["saveQueue"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "no Save as playlist")
+        XCTAssertTrue(app.buttons["Clear upcoming"].isHittable, "the two buttons don't fit")
+        save.tap()
+        let confirm = app.alerts.buttons["Save"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "nothing asks for a name")
+        confirm.tap()
+        XCTAssertTrue(app.text("Saved to").waitForExistence(timeout: 5), "nothing says it was saved")
+    }
+
+    /// Colours alone can be picked for a theme; Undo brings the old ones back.
+    func testAPaletteColoursATheme() {
+        app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 5))
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].tap()
+        XCTAssertTrue(app.buttons["start-colours"].waitForExistence(timeout: 5), "no colours to start from")
+        app.buttons["start-colours"].tap()
+        let mocha = app.buttons["palette-mocha"]
+        XCTAssertTrue(mocha.waitForExistence(timeout: 5))
+        mocha.tap()
+        XCTAssertTrue(mocha.isSelected, "the palette wasn't put on")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "editor-palettes"; shot.lifetime = .keepAlways; add(shot)
+        app.buttons["editorUndo"].tap()
+        XCTAssertFalse(mocha.isSelected, "Undo kept the palette")
+    }
+
     /// Without internet a bar says so above the tabs, which still work.
     func testNoInternetIsSaid() {
         XCTAssertFalse(app.descendants(matching: .any)["offlineBar"].exists)

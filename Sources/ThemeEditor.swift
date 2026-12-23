@@ -173,6 +173,8 @@ struct ThemeEditor: View {
     @State private var history: [ThemeSpec] = []
     @State private var redo: [ThemeSpec] = []
     @State private var showMore = false
+    /// The Start tray shows whole themes, or colours only.
+    @State private var startColours = false
     @State private var showFull = false
     @ObservedObject private var test = TestMode.shared
     @EnvironmentObject private var model: AppModel
@@ -310,12 +312,22 @@ struct ThemeEditor: View {
     @ViewBuilder private var tray: some View {
         switch tool {
         case .start:
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(Theme.everything.filter { $0.id != spec.id }) { templateChip($0) }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Chip(title: "Themes", on: !startColours) { startColours = false }.accessibilityIdentifier("start-themes")
+                    Chip(title: "Colours", on: startColours) { startColours = true }.accessibilityIdentifier("start-colours")
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12)
+                .padding(.horizontal, 16)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        if startColours { ForEach(Palette.all) { paletteChip($0) } }
+                        else { ForEach(Theme.everything.filter { $0.id != spec.id }) { templateChip($0) } }
+                    }
+                    .padding(.horizontal, 16).padding(.bottom, 8)
+                }
+                .id(startColours)
             }
+            .padding(.top, 6)
         case .background:
             VStack(alignment: .leading, spacing: 10) {
                 SwatchRow(label: "Background", hex: binding(\.background))
@@ -456,6 +468,35 @@ struct ThemeEditor: View {
         }
         .presentationDetents([.medium, .large])
         .cleanTaps()
+    }
+
+    /// Five colours at once; the theme's shapes and layout stay.
+    private func paletteChip(_ palette: Palette) -> some View {
+        var own = spec
+        palette.paint(&own)
+        let chosen = own == spec
+        func paint(_ hex: String) -> Color { ThemeSpec.color(hex) ?? .gray }
+        return Button { change { palette.paint(&$0) } } label: {
+            VStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 6) {
+                    RoundedRectangle(cornerRadius: 6).fill(paint(palette.tile)).frame(height: 34)
+                    Capsule().fill(paint(palette.text)).frame(width: 36, height: 5)
+                    Capsule().fill(paint(palette.dim)).frame(width: 26, height: 4)
+                    Spacer(minLength: 0)
+                    Circle().fill(paint(palette.accent)).frame(width: 18, height: 18)
+                }
+                .padding(8)
+                .frame(width: 64, height: 96)
+                .background(paint(palette.background), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(chosen ? look.switchOn : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1))
+                Text(palette.name).font(.caption2.weight(.semibold)).lineLimit(1).frame(width: 72)
+                    .foregroundStyle(theme.text)
+            }
+        }
+        .accessibilityLabel(palette.name)
+        .accessibilityIdentifier("palette-\(palette.id)")
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
     private func templateChip(_ item: Theme) -> some View {

@@ -14,6 +14,9 @@ struct ItemView: View {
     /// Counts loads, so an old one ending late changes nothing.
     @State private var ownRun = 0
     @State private var filter = ""
+    /// Picked here; nil until then (`ListSort.saved`).
+    @State private var pickedSort: ListSort?
+    @State private var memo = SortMemo()
     /// The artist's picture, fetched when the page was opened from a song.
     @State private var artistCover: String?
     /// A colour from the cover, behind the header.
@@ -36,6 +39,10 @@ struct ItemView: View {
     /// More of this page is still arriving: what you play now grows as it comes.
     private var loadingMore: Bool { shared && loads.isGrowing(item) }
 
+    private var sort: ListSort { shared ? pickedSort ?? ListSort.saved(key) : .own }
+    /// Every song, in the order picked: what shows is what plays.
+    private var ordered: [Track] { memo.sorted(tracks, by: sort) }
+
     /// What the list shows: an artist's top 5 (or 10), else every song.
     private var rows: [Track] {
         item.kind == .artist ? Array(shown.prefix(showAllPopular ? 10 : 5)) : shown
@@ -43,8 +50,8 @@ struct ItemView: View {
 
     private var shown: [Track] {
         let q = filter.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !q.isEmpty else { return tracks }
-        return tracks.filter { $0.name.lowercased().contains(q) || $0.artists.lowercased().contains(q) }
+        guard !q.isEmpty else { return ordered }
+        return ordered.filter { $0.name.lowercased().contains(q) || $0.artists.lowercased().contains(q) }
     }
 
     var body: some View {
@@ -353,12 +360,26 @@ struct ItemView: View {
             }
             .accessibilityLabel("More")
             .accessibilityIdentifier("itemMore")
+            if shared {
+                Menu {
+                    Picker("Sort by", selection: Binding(get: { sort }, set: { pickedSort = $0; ListSort.save($0, for: key) })) {
+                        ForEach(ListSort.allCases) { Text($0 == .own && item.kind == .liked ? "Last added" : $0.name).tag($0) }
+                    }
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down").font(.title3.weight(.semibold))
+                        .foregroundStyle(sort == .own ? theme.dim : theme.switchOn).hitTarget()
+                }
+                .accessibilityLabel("Sort")
+                .accessibilityValue(sort.name)
+                .accessibilityIdentifier("itemSort")
+                .disabled(tracks.isEmpty)
+            }
             Spacer()
             Button {
                 // Playing this list already: the button is a switch, like
                 // the one on Now Playing, so it can turn shuffle off too.
                 if isThisPlaying { model.toggleShuffle() }
-                else { model.play(tracks: tracks, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item, more: loadingMore) }
+                else { model.play(tracks: ordered, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item, more: loadingMore) }
             } label: {
                 ModeIcon(symbol: "shuffle", on: isThisPlaying && model.shuffle, color: theme.switchOn, off: theme.dim)
                     .font(.title2.weight(.semibold))
@@ -369,7 +390,7 @@ struct ItemView: View {
             .disabled(tracks.isEmpty)
             Button {
                 if isThisPlaying { model.togglePause() }
-                else { model.play(tracks: tracks, start: 0, from: item.name, source: item, more: loadingMore) }
+                else { model.play(tracks: ordered, start: 0, from: item.name, source: item, more: loadingMore) }
             } label: {
                 Image(systemName: isThisPlaying && model.playing ? "pause.fill" : "play.fill")
                     .font(.title2.weight(.bold))
@@ -393,6 +414,7 @@ struct ItemView: View {
         if item.kind == .album, let first = artistLinks.first {
             Button { model.openArtist(artistLinks) } label: { Label("Go to artist", systemImage: "music.mic") }
         }
+        PinButton(item: item)
         if let url = ItemPlayer.shareURL(item) {
             ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
         }

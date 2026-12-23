@@ -12,6 +12,7 @@ struct LibraryView: View {
     @AppStorage("librarySortBy") private var sortBy = ""
     /// Covers in columns instead of rows, as Spotify's button does.
     @AppStorage("libraryGrid") private var grid = false
+    @ObservedObject private var pins = Pins.shared
     @State private var section = "Playlists"
     @State private var find = ""
 
@@ -31,6 +32,7 @@ struct LibraryView: View {
         case "Recents": base = LibraryRecents.sorted(base)
         default: break
         }
+        base = pins.first(base)
         let q = find.trimmingCharacters(in: .whitespaces)
         if !q.isEmpty {
             return ([MusicItem.liked] + base).filter { $0.name.localizedCaseInsensitiveContains(q) || $0.subtitle.localizedCaseInsensitiveContains(q) }
@@ -121,7 +123,10 @@ struct LibraryView: View {
                                         Text(item.name).font(.body.weight(.semibold)).lineLimit(1)
                                             .foregroundStyle(isPlaying ? theme.switchOn : theme.text)
                                             .editorPart(.title, "screen-text")
-                                        Text(item.subtitle).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1).editorPart(.buttons, "screen-dim")
+                                        HStack(spacing: 5) {
+                                            if pins.has(item) { PinMark() }
+                                            Text(item.subtitle).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1).editorPart(.buttons, "screen-dim")
+                                        }
                                     }
                                     Spacer(minLength: 0)
                                     if isPlaying {
@@ -157,10 +162,20 @@ struct LibraryView: View {
     }
 }
 
+/// The pin beside what is kept at the top.
+private struct PinMark: View {
+    @Environment(\.theme) private var theme
+    var body: some View {
+        Image(systemName: "pin.fill").font(.caption2).rotationEffect(.degrees(45))
+            .foregroundStyle(theme.switchOn).accessibilityLabel("Pinned")
+    }
+}
+
 /// One playlist, album or artist in Library's grid.
 private struct LibraryCell: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
+    @ObservedObject private var pins = Pins.shared
     let item: MusicItem
 
     var body: some View {
@@ -173,7 +188,10 @@ private struct LibraryCell: View {
                     .foregroundStyle(isPlaying ? theme.switchOn : theme.text)
                     .editorPart(.title, "screen-text")
                 if item.kind != .artist {
-                    Text(item.subtitle).font(.caption).foregroundStyle(theme.dim).lineLimit(1).editorPart(.buttons, "screen-dim")
+                    HStack(spacing: 4) {
+                        if pins.has(item) { PinMark() }
+                        Text(item.subtitle).font(.caption).foregroundStyle(theme.dim).lineLimit(1).editorPart(.buttons, "screen-dim")
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: item.kind == .artist ? .center : .leading)

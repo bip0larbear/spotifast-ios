@@ -4,8 +4,12 @@ struct QueueView: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var api: SpotifyAPI
+    @EnvironmentObject private var library: Library
     @State private var confirmClear = false
     @State private var editing = false
+    @State private var naming = false
+    @State private var newName = ""
 
     var body: some View {
         if model.mirroring { RemoteQueue() } else { localQueue }
@@ -64,9 +68,22 @@ struct QueueView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { BarButton(editing ? "Done" : "Edit") { withAnimation { editing.toggle() } } }
+                ToolbarItem(placement: .bottomBar) {
+                    BarButton("Save as playlist") { newName = model.playingFrom.isEmpty ? "Queue" : model.playingFrom; naming = true }
+                        .disabled(model.queue.isEmpty || !(api.auth.connected || Demo.on))
+                        .accessibilityIdentifier("saveQueue")
+                }
+                ToolbarItem(placement: .bottomBar) { Spacer() }
                 ToolbarItem(placement: .bottomBar) { BarButton("Clear upcoming", role: .destructive) { confirmClear = true }.disabled(model.index + 1 >= model.queue.count) }
                 ToolbarItem(placement: .topBarTrailing) { if !editing { BarButton("Close") { dismiss() } } }
             }
+        }
+        .alert("Save as playlist", isPresented: $naming) {
+            TextField("Name", text: $newName)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") { Task { await saveQueue() } }
+        } message: {
+            Text("This song and what plays next\(upNext.count == Self.most ? ", the first \(Self.most) songs" : ""), in a private playlist of yours.")
         }
         .confirmationDialog("Remove every song after this one?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Clear \(max(0, model.queue.count - model.index - 1)) songs", role: .destructive) {
@@ -77,6 +94,28 @@ struct QueueView: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .tint(theme.text)
+    }
+
+    /// Enough for a day of music, and few requests to Spotify.
+    private static let most = 500
+    private var upNext: [String] {
+        guard model.queue.indices.contains(model.index) else { return [] }
+        return model.queue[model.index...].prefix(Self.most).map(\.uri)
+    }
+
+    private func saveQueue() async {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines), songs = upNext
+        guard !name.isEmpty, !songs.isEmpty else { return }
+        do {
+            let item = try await api.createPlaylist(named: String(name.prefix(100)))
+            library.playlists.insert(item, at: 0)
+            try await api.addToPlaylist(item.id, uris: songs)
+            Haptics.success()
+            model.say("Saved to \(item.name)", icon: "checkmark.circle.fill")
+        } catch {
+            Haptics.warning()
+            model.say(AppModel.plain(error), icon: "exclamationmark.circle")
+        }
     }
 
     /// A section title on a solid background, so rows don't show through it

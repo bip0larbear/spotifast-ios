@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use librespot_core::authentication::Credentials;
 use librespot_core::cache::Cache;
 use librespot_core::{Session, SessionConfig, SpotifyUri};
-use librespot_playback::config::{Bitrate, PlayerConfig};
+use librespot_playback::config::{Bitrate, NormalisationMethod, PlayerConfig};
 use librespot_playback::mixer::NoOpVolume;
 use librespot_playback::player::{Player, PlayerEvent};
 
@@ -121,6 +121,7 @@ pub struct Engine {
     cache_limit: AtomicU64,
     /// What to ask Spotify for, in kbps.
     quality: AtomicU32,
+    leveling: AtomicBool,
     listener: Arc<dyn Listener>,
     live: Mutex<Option<Live>>,
     /// Counts sign-ins, so a watcher of an old session stays quiet.
@@ -160,6 +161,7 @@ impl Engine {
             cache_dir,
             cache_limit: AtomicU64::new(cache_limit),
             quality: AtomicU32::new(320),
+            leveling: AtomicBool::new(false),
             listener,
             live: Mutex::new(None),
             generation: Arc::new(AtomicU64::new(0)),
@@ -186,6 +188,14 @@ impl Engine {
     pub fn set_quality(&self, kbps: u32) {
         if self.quality.swap(kbps, Ordering::SeqCst) != kbps {
             self.with_player(|p| p.set_bitrate(bitrate(kbps)));
+        }
+    }
+
+    /// Brings loud songs down to one level, by the loudness Spotify measured
+    /// for each. On from the next song, off at once.
+    pub fn set_leveling(&self, on: bool) {
+        if self.leveling.swap(on, Ordering::SeqCst) != on {
+            self.with_player(|p| p.set_normalisation(on));
         }
     }
 
@@ -631,6 +641,9 @@ impl Engine {
         let player_config = PlayerConfig {
             bitrate: bitrate(self.quality.load(Ordering::SeqCst)),
             gapless: true,
+            normalisation: self.leveling.load(Ordering::SeqCst),
+            // Never boosts, so it can't distort and costs next to nothing.
+            normalisation_method: NormalisationMethod::Basic,
             ..PlayerConfig::default()
         };
         let player = Player::new(player_config, session.clone(), Box::new(NoOpVolume), || {

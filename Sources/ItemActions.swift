@@ -9,7 +9,7 @@ enum ItemPlayer {
         let tracks: [Track]?
         switch item.kind {
         case .playlist, .liked:
-            tracks = await loads.firstSongs(item, api: api)
+            tracks = await loads.firstSongs(item, api: api).map { ListSort.saved(TrackLoads.key(item)).apply($0) }
         case .album:
             tracks = try? await api.albumTracks(item)
         case .artist:
@@ -43,6 +43,7 @@ struct ItemMenu: View {
         Button { Task { await ItemPlayer.play(item, shuffled: true, api: api, model: model) } } label: {
             Label("Shuffle play", systemImage: "shuffle")
         }
+        PinButton(item: item)
         if let url = ItemPlayer.shareURL(item) {
             ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
         }

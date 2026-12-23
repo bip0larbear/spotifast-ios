@@ -98,6 +98,10 @@ final class AudioOut {
 
     /// 1 lets the sound through, 0 is silence.
     private var gateLevel: Float = 1
+    /// Goes down before the sleep timer stops the music (see `SleepFade`).
+    var sleepLevel: Float = 1 {
+        didSet { if sleepLevel != oldValue { engine.mainMixerNode.outputVolume = loudness * gateLevel * sleepLevel } }
+    }
     private var loudness: Float = 1
     private var gateTimer: Timer?
     private var held = false
@@ -107,7 +111,7 @@ final class AudioOut {
         gateTimer?.invalidate()
         gateTimer = nil
         gateLevel = level
-        engine.mainMixerNode.outputVolume = loudness * level
+        engine.mainMixerNode.outputVolume = loudness * level * sleepLevel
     }
 
     private func fade(over seconds: Double, then: @escaping () -> Void) {
@@ -118,7 +122,7 @@ final class AudioOut {
             guard let self else { timer.invalidate(); return }
             step += 1
             self.gateLevel = from * (1 - Float(step) / Float(steps))
-            self.engine.mainMixerNode.outputVolume = self.loudness * self.gateLevel
+            self.engine.mainMixerNode.outputVolume = self.loudness * self.gateLevel * self.sleepLevel
             if step >= steps { timer.invalidate(); self.gateTimer = nil; then() }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -173,7 +177,7 @@ final class AudioOut {
             guard let self else { timer.invalidate(); return }
             step += 1
             self.loudness = start + (target - start) * Float(step) / 10
-            self.engine.mainMixerNode.outputVolume = self.loudness * self.gateLevel
+            self.engine.mainMixerNode.outputVolume = self.loudness * self.gateLevel * self.sleepLevel
             if step >= 10 { timer.invalidate() }
         }
     }

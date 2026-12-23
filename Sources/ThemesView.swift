@@ -376,7 +376,7 @@ struct AddThemeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("Paste a theme someone shared with you, or open a theme file. A theme is plain text: colours and the app's own parts, nothing else. The app checks every theme and leaves out anything it doesn't know, so a theme can't reach your account, files or music. Still, only add themes from people you trust.")
+                    Text("Paste a theme someone shared with you, or open a theme file. A theme is plain text: colours and the app's own parts, nothing else. A color.ini colour scheme works too. The app checks every theme and leaves out anything it doesn't know, so a theme can't reach your account, files or music. Still, only add themes from people you trust.")
                         .font(.subheadline).foregroundStyle(theme.dim)
                     HStack(spacing: 12) {
                         PasteButton(payloadType: String.self) { strings in
@@ -399,6 +399,16 @@ struct AddThemeView: View {
                                 Text(found.spec.name).font(.headline).foregroundStyle(theme.text)
                                 Text(found.spec.summary.isEmpty ? "Colours" : found.spec.summary)
                                     .font(.caption).foregroundStyle(theme.dim)
+                                if found.schemes.count > 1 {
+                                    Picker("Colours", selection: Binding(get: { found.spec.id }, set: { id in
+                                        guard let pick = found.schemes.first(where: { $0.id == id }) else { return }
+                                        result = .success(ThemeFile.Result(spec: pick, ignored: found.ignored, schemes: found.schemes))
+                                    })) {
+                                        ForEach(found.schemes, id: \.id) { Text($0.name).tag($0.id) }
+                                    }
+                                    .pickerStyle(.menu).tint(theme.text)
+                                    .accessibilityIdentifier("themeSchemes")
+                                }
                                 if !found.ignored.isEmpty {
                                     Text("Left out: " + found.ignored.prefix(6).joined(separator: ", "))
                                         .font(.caption).foregroundStyle(theme.dim)
@@ -428,7 +438,7 @@ struct AddThemeView: View {
                     .accessibilityIdentifier("addTheme")
                 }
             }
-            .fileImporter(isPresented: $picking, allowedContentTypes: [.json, .plainText, .text]) { picked in
+            .fileImporter(isPresented: $picking, allowedContentTypes: [.json, .plainText, .text] + [UTType(filenameExtension: "ini")].compactMap { $0 }) { picked in
                 guard case .success(let url) = picked else { return }
                 result = Self.readFile(url)
             }
@@ -441,8 +451,8 @@ struct AddThemeView: View {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize else { return .failure(.notText) }
-        guard size <= ThemeFile.maxBytes else { return .failure(.tooBig) }
-        guard let data = try? Data(contentsOf: url), data.count <= ThemeFile.maxBytes,
+        guard size <= ColorIni.maxBytes else { return .failure(.tooBig) }
+        guard let data = try? Data(contentsOf: url), data.count <= ColorIni.maxBytes,
               let text = String(data: data, encoding: .utf8) else { return .failure(.notText) }
         return ThemeFile.read(text)
     }

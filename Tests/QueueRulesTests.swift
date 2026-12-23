@@ -3,6 +3,15 @@ import XCTest
 
 /// Queued songs play once, like Spotify: never history, so going back skips them.
 final class QueueRulesTests: XCTestCase {
+    func testTheSleepTimerFadesOutAtItsEndOnly() {
+        let now = Date()
+        XCTAssertEqual(SleepFade.level(until: nil, now: now), 1)
+        XCTAssertEqual(SleepFade.level(until: now.addingTimeInterval(600), now: now), 1)
+        XCTAssertEqual(SleepFade.level(until: now.addingTimeInterval(SleepFade.seconds / 2), now: now), 0.25, accuracy: 0.001)
+        XCTAssertEqual(SleepFade.level(until: now, now: now), 0)
+        XCTAssertEqual(SleepFade.level(until: now.addingTimeInterval(-5), now: now), 0)
+    }
+
     private let list = Demo.tracks("P", count: 5)       // the playlist
     private let mine = Demo.tracks("Mine", count: 2)    // songs you queued
 
