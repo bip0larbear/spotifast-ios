@@ -23,7 +23,7 @@ final class LikedCache: ObservableObject {
     private var asking: Set<String> = []
     private var flush: Task<Void, Never>?
     private var failures = 0
-    /// Every liked song is known (loaded, or saved on the phone), so a song
+    /// Every liked song is known (loaded now or a moment ago), so a song
     /// not in it isn't liked: no heart needs a request.
     private var hasWhole = false
     private var listAskedAt = Date.distantPast
@@ -51,9 +51,17 @@ final class LikedCache: ObservableObject {
         let key = TrackLoads.key(.liked)
         Task { [weak self] in
             // Off the main thread: a big library is a big file.
-            let saved = await Task.detached { TrackStore.shared.read(key)?.map(\.uri) }.value
+            let (saved, whole, recent) = await Task.detached { () -> ([String]?, Bool, Bool) in
+                let store = TrackStore.shared
+                guard let list = store.read(key) else {
+                    // Cut short last time: still, every song in it is saved.
+                    return (store.read(key + TrackLoads.part)?.map(\.uri), false, false)
+                }
+                let age = store.loadedAt(key).map { Date().timeIntervalSince($0) } ?? .infinity
+                return (list.map(\.uri), true, age < 1800)
+            }.value
             guard let self, !self.listIsFresh, self.listed.isEmpty, let saved else { return }
-            self.hasWhole = true
+            self.saved(whole: whole, recent: recent)
             self.listed = Set(saved).filter { self.changed[$0] == nil }
         }
     }
@@ -71,9 +79,15 @@ final class LikedCache: ObservableObject {
         if vouch { vouched.insert(uri) }
         if listed.contains(uri) { return true }
         if hasWhole { return vouch }
+        // Not in an old copy proves nothing (saved since, on another device):
+        // the song playing is asked about, a row just shows no mark.
         if ask || Demo.on { want(uri) }
         return vouch ? true : nil
     }
+
+    /// What the list saved on the phone can answer: "not saved" only when it's
+    /// whole and was checked with Spotify a moment ago.
+    func saved(whole: Bool, recent: Bool) { hasWhole = whole && recent }
 
     /// Has the list looked at again, at most every half hour (one request
     /// when nothing changed).

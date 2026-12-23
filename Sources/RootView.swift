@@ -194,14 +194,13 @@ struct MiniPlayer: View {
                 // As Spotify's mini player: saves to Liked Songs and opens
                 // "Save in", where the song's playlists are ticked.
                 Button { Task { await save() } } label: {
-                    Image(systemName: liked == true ? (theme.menus == .sheet ? "checkmark.circle.fill" : "heart.fill")
-                                                    : (theme.menus == .sheet ? "plus.circle" : "heart"))
+                    LikeIcon(liked: liked, tick: theme.menus == .sheet)
                         .font(.title3)
                         .foregroundStyle(liked == true ? theme.switchOn : ink)
                         .hitTarget()
                 }
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-                .accessibilityLabel(liked == true ? "Saved. Change where it's saved" : "Save")
+                .accessibilityLabel(LikeIcon.label(liked, saved: "Saved. Change where it's saved", unsaved: "Save"))
                 .accessibilityIdentifier("miniSave")
             }
             if !model.mirroring { Button { showSpeed = true } label: {

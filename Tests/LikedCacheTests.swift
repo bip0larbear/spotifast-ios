@@ -105,6 +105,21 @@ import XCTest
         XCTAssertEqual(asked, 0)
     }
 
+    /// Spotify refusing the app (22 Dec): a liked song missing from an old
+    /// copy of the list showed a plus, as if it wasn't saved.
+    func testAnOldCopyOfTheListNeverSaysNotSaved() {
+        let cache = make { _ in throw Offline() }
+        cache.saved(whole: true, recent: false)
+        XCTAssertNil(cache.isLiked(song))
+        XCTAssertNil(cache.isLiked("spotify:track:row", ask: false))
+        XCTAssertEqual(cache.isLiked("spotify:track:playing", fromLiked: true), true)
+        cache.saved(whole: true, recent: true)
+        XCTAssertEqual(cache.isLiked("spotify:track:new"), false)
+        for tick in [true, false] {
+            XCTAssertFalse(["plus.circle", "heart"].contains(LikeIcon.symbol(nil, tick: tick)), "not known looks like not saved")
+        }
+    }
+
     func testSigningOutForgetsEverything() {
         let cache = make { _ in nil }
         cache.list([song], complete: true, started: Date())

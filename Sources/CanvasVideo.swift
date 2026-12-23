@@ -149,8 +149,8 @@ final class LoopingVideoView: UIView {
     }
 }
 
-/// The video filling Now Playing as Spotify shows it: clear on top, nearly
-/// black behind the title, bar and buttons. On a wide screen it stands where the cover does instead (it's a tall video).
+/// The video filling Now Playing, shaded in the theme's manner (`CanvasLook`).
+/// On a wide screen it stands where the cover does instead (it's a tall video).
 struct CanvasBackdrop: View {
     let file: URL
     let rate: Float
@@ -160,6 +160,9 @@ struct CanvasBackdrop: View {
     let durationMs: Double
     /// Left alone: dark only behind the one row at the very bottom.
     var idle = false
+    var look = CanvasLook.spotify
+    /// The theme's own dark.
+    var base = Color.black
 
     static func isWide(_ size: CGSize) -> Bool { size.width > size.height && size.width >= 600 }
 
@@ -169,12 +172,15 @@ struct CanvasBackdrop: View {
                 LoopingVideo(file: file, rate: rate)
                     .modifier(ArtDrift(progress: drifts ? clock.ms / max(1, durationMs) : nil))
                     .frame(width: geo.size.width, height: geo.size.height)
-                    .overlay(LinearGradient(stops: [.init(color: .black.opacity(0.3), location: 0), .init(color: .clear, location: 0.13),
-                                                    .init(color: .clear, location: 0.72), .init(color: .black.opacity(0.75), location: 1)],
-                                            startPoint: .top, endPoint: .bottom).opacity(idle ? 1 : 0))
-                    .overlay(LinearGradient(stops: [.init(color: .black.opacity(0.3), location: 0), .init(color: .clear, location: 0.13),
-                                                    .init(color: .clear, location: 0.38), .init(color: .black.opacity(0.6), location: 0.56),
-                                                    .init(color: .black.opacity(0.88), location: 0.72), .init(color: .black.opacity(0.96), location: 1)], startPoint: .top, endPoint: .bottom).opacity(idle ? 0 : 1))
+                    .mask {
+                        // Melting into the blurred cover behind it, where the controls are.
+                        ZStack {
+                            LinearGradient(stops: [.init(color: .black, location: 0.42), .init(color: look == .melt ? .clear : .black, location: 0.62)],
+                                           startPoint: .top, endPoint: .bottom)
+                            Color.black.opacity(idle ? 1 : 0)
+                        }
+                    }
+                    .overlay(CanvasShade(look: look, base: base, idle: idle))
                     .clipped()
             }
         }

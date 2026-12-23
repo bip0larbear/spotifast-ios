@@ -136,7 +136,8 @@ final class TrackLoads: ObservableObject {
         }
     }
 
-    private static let part = ".part"
+    /// What came of a list before it was cut short.
+    nonisolated static let part = ".part"
 
     /// The whole list as it is now, going by its first page alone: the saved
     /// one, plus songs newly on top where the newest come first. Nil when

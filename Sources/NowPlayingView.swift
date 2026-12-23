@@ -47,6 +47,9 @@ struct NowPlayingView: View {
     /// This song's Canvas, when there is one to show.
     private var canvasFile: URL? { canvasOn ? canvas.file(for: model.uri) : nil }
     private var video: URL? { canvasShown ? canvasFile : nil }
+    /// How this theme shows the Canvas; nil with none to show, and on the
+    /// Disc, whose disc keeps its place over the video.
+    private var canvasLook: CanvasLook? { video == nil || theme.layout == .disc ? nil : theme.canvasLook }
     private var videoRate: Float {
         guard model.audible, !model.loading, scenePhase == .active else { return 0 }
         return model.mirroring ? 1 : CanvasStore.rate(speed: model.speed)
@@ -95,13 +98,16 @@ struct NowPlayingView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 0) {
                         VStack(spacing: 0) {
-                            topBar
-                            // Upload-page themes put the title at the top, over the art.
-                            if theme.titleSpot == .top { titleRow.modifier(Faded(on: $bare)) }
+                            topBar.background { if canvasLook == .slab { CanvasSlab(ruleOnTop: false).padding(.top, -400) } }
+                            // Upload-page themes put the title at the top, over
+                            // the art; there it stays over a Canvas left alone.
+                            if theme.titleSpot == .top {
+                                titleRow.modifier(Faded(on: canvasLook == .card ? .constant(false) : $bare))
+                            }
                             coverArea(wide: false)
                                 // Sized first, from what the title and controls leave.
                                 .layoutPriority(1)
-                            lowerStack(wide: false).modifier(Faded(on: $bare))
+                            lowerStack(wide: false).modifier(CanvasGround(look: canvasLook)).modifier(Faded(on: $bare))
                             Spacer(minLength: 4)
                         }
                         .frame(height: max(420, geo.size.height - Self.lyricsPeek))
@@ -243,7 +249,8 @@ struct NowPlayingView: View {
     @ViewBuilder private var videoBackdrop: some View {
         if let video {
             let card = theme.layout == .fullArt && theme.chrome == .uploadPage
-            let backdrop = CanvasBackdrop(file: video, rate: videoRate, clock: model.clock, drifts: theme.artDrift, durationMs: model.durationMs, idle: bare)
+            let backdrop = CanvasBackdrop(file: video, rate: videoRate, clock: model.clock, drifts: theme.artDrift, durationMs: model.durationMs, idle: bare,
+                                          look: canvasLook ?? .spotify, base: floor)
                 .transition(.opacity)
             if card {
                 backdrop.clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -258,22 +265,9 @@ struct NowPlayingView: View {
         }
     }
 
-    /// All that stays over a Canvas left alone: the cover, the title, the
-    /// saved mark and a thin line for the position.
+    /// All that stays over a Canvas left alone, in the theme's manner.
     private var idleRow: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                Cover(url: model.coverUrl, radius: 4).frame(width: 46, height: 46)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(model.title).font(.headline).lineLimit(1)
-                    Text(model.artist).font(.subheadline).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
-                }
-                Spacer(minLength: 8)
-                likeButton.buttonStyle(CleanTapStyle(pressedOpacity: 1))
-            }
-            MiniProgress(clock: model.clock, ink: .white).padding(.horizontal, -8)
-        }
-        .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 16)
+        CanvasIdle { likeButton.buttonStyle(CleanTapStyle(pressedOpacity: 1)) }
         .contentShape(Rectangle())
         .onTapGesture {
             guard !TouchWatch.shared.moved else { return }
@@ -382,13 +376,12 @@ struct NowPlayingView: View {
     private var likeButton: some View {
             Button { Task { await toggleLike() } } label: {
                 // Spotify-like themes: a plus that turns into a green tick.
-                Image(systemName: spotifyLike ? (liked == true ? "checkmark.circle.fill" : "plus.circle") : (liked == true ? "heart.fill" : "heart"))
+                LikeIcon(liked: liked, tick: spotifyLike)
                     .font(.title2)
                     .foregroundStyle(liked == true ? theme.switchOn : .white)
-                    .opacity(liked == nil ? 0.5 : 1)
                     .hitTarget()
             }
-            .accessibilityLabel(liked == true ? "Remove from Liked Songs" : "Add to Liked Songs")
+            .accessibilityLabel(LikeIcon.label(liked, saved: "Remove from Liked Songs", unsaved: "Add to Liked Songs"))
             .accessibilityIdentifier("likeButton")
     }
 
@@ -628,9 +621,10 @@ struct NowPlayingView: View {
     /// The play button in the theme's style.
     @ViewBuilder private var playButton: some View {
         let big = theme.playButton == .bigRound
-        // Over a Canvas a plain icon gets lost: Spotify's white circle.
-        let bare = theme.playButton == .bare && (video == nil || theme.layout == .disc)
-        let glass = theme.glass && (video == nil || theme.layout == .disc)
+        // Right on a Canvas a plain icon gets lost: Spotify's white circle.
+        let plainFits = canvasLook?.hasOwnGround ?? true
+        let bare = theme.playButton == .bare && plainFits
+        let glass = theme.glass && plainFits
         let symbol = big ? theme.switchOn.ink(preferring: .white) : bare || glass ? Color.white : Color.black
         Group {
             if model.loading { ProgressView().tint(symbol).scaleEffect(1.3) }

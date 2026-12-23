@@ -1003,9 +1003,17 @@ Canvas looks like Spotify's: no wash, dark only behind the text, no live lyric
 line over it. Compared side by side by the owner (22 Dec, 8:06 PM): the top bar
 stays, only the name in it; near-black from the middle down; a white play
 circle; the song's length at the right; left alone 5 s, or tapped, only the
-top bar and one row at the very bottom stay (`idleRow`). Only the switch in
+top bar and one row at the very bottom stay (`CanvasIdle`). Only the switch in
 Settings turns it off: not Reduce Motion, not Low Power Mode (the owner's
 choice). Speed: 1.15x for anything faster, 0.85x for anything slower.
+
+The other themes have a Canvas look of their own (`CanvasLook`, picked from the
+theme's parts, so custom themes get one): card (Ember), melt (Glass), panel
+(Studio), slab (Photocopy), stage (Red and black). Same fade and tap for all;
+the Disc keeps its disc. Pictures: `canvas-*` and `canvas-idle-*` in the tests.
+
+A liked state that isn't known shows a dotted ring (`LikeIcon`), never a plus:
+an old copy of Liked Songs can say "saved" but not "not saved".
 
 Page headers draw their own bar (`ItemView`, `clearTopEdge`): iOS 26's effect
 behind the bar cut the artist's picture. The test phones run iOS 18, so only

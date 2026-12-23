@@ -873,12 +873,13 @@ final class ThemeEdgeTests: XCTestCase {
             shot.name = "canvas-\(theme)"; shot.lifetime = .keepAlways
             add(shot)
             XCTAssertTrue(toggle.isHittable, "\(theme): the switch can't be tapped")
-            // As Spotify: the video is clear on top and nearly black behind
-            // the controls.
+            // Dark enough for white text behind the controls: nearly black as
+            // Spotify, or the theme's own ground.
+            let brightest = ["ember-night", "ember-day", "studio-night", "studio-day", "glass"].contains(theme) ? 150 : 90
             let window = app.windows.firstMatch.frame, image = XCUIScreen.main.screenshot().image
             for y in [0.72, 0.85] {
                 if let c = pixel(image, CGPoint(x: 14, y: window.height * y), window.width) {
-                    XCTAssertLessThan(max(c.0, c.1, c.2), 90, "\(theme): too bright behind the controls at \(y) (\(c))")
+                    XCTAssertLessThan(max(c.0, c.1, c.2), brightest, "\(theme): too bright behind the controls at \(y) (\(c))")
                 }
             }
             let area = app.descendants(matching: .any)["canvasArea"].firstMatch
@@ -889,7 +890,8 @@ final class ThemeEdgeTests: XCTestCase {
                 area.tapHere(in: app); sleep(1)
                 XCTAssertFalse(app.buttons["queueButton"].isHittable, "\(theme): the controls stayed")
                 XCTAssertTrue(app.buttons["closeNowPlaying"].isHittable, "\(theme): the top bar went too")
-                XCTAssertTrue(app.descendants(matching: .any)["canvasIdle"].firstMatch.exists, "\(theme): no title row at the bottom")
+                XCTAssertTrue(app.descendants(matching: .any)["canvasIdle"].firstMatch.exists, "\(theme): nothing left at the bottom")
+                XCTAssertTrue(app.buttons["likeButton"].isHittable, "\(theme): the saved mark went too")
                 let idle = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                 idle.name = "canvas-idle-\(theme)"; idle.lifetime = .keepAlways
                 add(idle)
