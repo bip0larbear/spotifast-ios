@@ -344,6 +344,58 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(share.exists && share.isHittable, "no way to share the log")
     }
 
+    /// Library as a grid opens the same pages, stays that way, and goes back.
+    func testLibraryShowsAGrid() {
+        app.buttons["tab-Library"].tap()
+        let layout = app.buttons["libraryLayout"]
+        XCTAssertTrue(layout.waitForExistence(timeout: 5), "no grid button")
+        if app.buttons["cell-demolist1"].exists { layout.tap() }
+        layout.tap()
+        let cell = app.buttons["cell-demolist1"]
+        XCTAssertTrue(cell.waitForExistence(timeout: 5), "no grid")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "library-grid"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertLessThan(cell.frame.width, app.frame.width / 2, "one cover across isn't a grid")
+        cell.tap()
+        XCTAssertTrue(app.buttons["itemPlayButton"].waitForExistence(timeout: 5), "a grid cover doesn't open its page")
+        app.buttons["tab-Library"].tap()
+        XCTAssertTrue(layout.waitForExistence(timeout: 5))
+        layout.tap()
+        XCTAssertTrue(cell.waitForNonExistence(timeout: 5), "the list didn't come back")
+    }
+
+    /// Without internet a bar says so above the tabs, which still work.
+    func testNoInternetIsSaid() {
+        XCTAssertFalse(app.descendants(matching: .any)["offlineBar"].exists)
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoOffline"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["offlineBar"].waitForExistence(timeout: 10), "nothing says there's no internet")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "offline"; shot.lifetime = .keepAlways; add(shot)
+        app.buttons["tab-Library"].tap()
+        XCTAssertTrue(app.buttons["libraryLayout"].waitForExistence(timeout: 5))
+    }
+
+    /// An album of two discs says where each starts, marks explicit songs,
+    /// and ends with its date and label.
+    func testAnAlbumPageShowsDiscsAndItsDetails() {
+        app.buttons["tab-Library"].tap()
+        app.buttons["Albums"].tap()
+        let album = app.text("Album 1").firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 5))
+        album.tapHere(in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["disc-1"].waitForExistence(timeout: 8), "no Disc 1")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Explicit'")).firstMatch.exists, "no explicit mark")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "album-discs"; shot.lifetime = .keepAlways; add(shot)
+        let foot = app.descendants(matching: .any)["albumFoot"].firstMatch
+        for _ in 0..<6 where !(foot.exists && foot.isHittable) { app.swipeUp() }
+        XCTAssertTrue(foot.exists, "no release date at the end")
+        let end = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        end.name = "album-foot"; end.lifetime = .keepAlways; add(end)
+    }
+
     /// The Developer tools stay on a page of their own, out of the way of
     /// everyone who only wants the music; so do the set-up fields.
     func testSettingsKeepsToolsOnTheirOwnPages() {

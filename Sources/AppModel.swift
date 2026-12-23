@@ -238,6 +238,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var gapLog: [String] = []
     private var gapsSeen: UInt64 = 0
     private var offlineSince: Date?
+    /// No internet for a few seconds now: the bar above the tabs says so. A
+    /// blink (Wi-Fi to cellular) says nothing.
+    @Published private(set) var offline = false
     /// When a song was asked for, and how long the last ones took to start.
     private var tapAt: Date?
     /// What asked for it.
@@ -296,6 +299,7 @@ final class AppModel: ObservableObject {
             outputDevice = OutputDevice.current()
             signedInAs = Demo.account
             needsSignIn = ProcessInfo.processInfo.arguments.contains("-demoSignedOut")
+            offline = ProcessInfo.processInfo.arguments.contains("-demoOffline")
             if ProcessInfo.processInfo.arguments.contains("-demoElsewhere") {
                 elsewhere = Elsewhere(device: "Demo PC", uri: queue[1].uri, positionMs: 30_000, durationMs: Double(queue[1].durationMs),
                                       playing: true, at: Date(), track: queue[1], volume: 60)
@@ -402,6 +406,7 @@ final class AppModel: ObservableObject {
         expectsMore = more
         sourceCount = tracks.count
         playingSource = source
+        if let source { LibraryRecents.opened(source.id) }
         originalOrder = tracks
         playingFrom = name
         shuffle = shuffled
@@ -2181,9 +2186,16 @@ extension AppModel {
                 if !up {
                     if self.offlineSince == nil { DayLog.note("Offline") }
                     self.offlineSince = self.offlineSince ?? Date()
+                    Task { @MainActor [weak self] in
+                        try? await Task.sleep(for: .seconds(3))
+                        guard let self else { return }
+                        let still = self.offlineSince != nil
+                        if self.offline != still { self.offline = still }
+                    }
                 } else {
                     if let since = self.offlineSince { DayLog.note("Online again", "after \(Int(-since.timeIntervalSinceNow)) s") }
                     self.offlineSince = nil
+                    if self.offline { self.offline = false }
                 }
             }
             let saves = path.isConstrained, pays = path.isExpensive

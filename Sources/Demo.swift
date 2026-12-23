@@ -33,7 +33,8 @@ enum Demo {
             Track(uri: "spotify:track:demo\(prefix)\(n)", name: "\(prefix) song \(n) with a fairly long title",
                   artists: n % 3 == 0 ? "Artist \(n % 7), Featured Artist" : "Artist \(n % 7)",
                   album: "Album \(n % 5)", durationMs: 150_000 + n * 3_100, cover: nil,
-                  albumId: "demoalbum\(n % 5)", artistId: "demoartist\(n % 7)")
+                  albumId: "demoalbum\(n % 5)", artistId: "demoartist\(n % 7)",
+                  explicit: n % 4 == 1 ? true : nil, disc: prefix.hasPrefix("Album") ? (n > 8 ? 2 : 1) : nil)
         }
     }
 

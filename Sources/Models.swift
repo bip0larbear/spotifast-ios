@@ -13,6 +13,11 @@ struct Track: Identifiable, Hashable, Codable {
     var artistId: String? = nil
     /// Every artist on the song, for picking one when there are several.
     var artistRefs: [ArtistRef]? = nil
+    /// Marked explicit by Spotify; nil when it isn't, or in lists kept by an
+    /// older build.
+    var explicit: Bool? = nil
+    /// Which disc of the album, on albums of several.
+    var disc: Int? = nil
     var id: String { uri }
 
     /// The song's artists with their ids, as far as they're known.
@@ -96,7 +101,9 @@ enum Json {
             cover: cover(album) ?? fallbackCover,
             albumId: (album["id"] as? String) ?? fallbackAlbumId,
             artistId: dicts(t["artists"]).first?["id"] as? String,
-            artistRefs: ArtistRef.list(t["artists"])
+            artistRefs: ArtistRef.list(t["artists"]),
+            explicit: t["explicit"] as? Bool == true ? true : nil,
+            disc: t["disc_number"] as? Int
         )
     }
 

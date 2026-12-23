@@ -109,9 +109,20 @@ struct RootBars: View {
                     .editorPart(.background, PreviewPart.miniId)
                     .padding(.horizontal, 8).padding(.bottom, 6)
             }
+            if model.offline {
+                Label("No internet connection", systemImage: "wifi.slash")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(theme.text)
+                    .frame(maxWidth: .infinity).padding(.vertical, 5)
+                    .background(theme.tile)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("offlineBar")
+                    .transition(.opacity)
+            }
             TabBar(tab: $tab, again: again)
                 .editorPart(.background, PreviewPart.tabsId)
         }
+        .animation(.easeInOut(duration: 0.25), value: model.offline)
         .background(alignment: .bottom) {
             // Lists fade out behind the mini player instead of showing through the gap.
             LinearGradient(colors: [theme.background.opacity(0), theme.background.opacity(0.92), theme.background],

@@ -372,10 +372,13 @@ struct NowPlayingView: View {
                 Button {
                     if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } }
                 } label: {
-                    Text(model.artist).font(theme.titleTags ? .subheadline : .body)
-                        .foregroundStyle(.white.opacity(theme.titleTags ? 0.85 : 0.72)).lineLimit(1)
-                        .tagged(theme.titleTags)
-                        .fixedSize(horizontal: theme.titleTags, vertical: false)
+                    HStack(spacing: 6) {
+                        if currentTrack?.explicit == true { ExplicitMark(ink: .white.opacity(0.72), ground: .black) }
+                        Text(model.artist).font(theme.titleTags ? .subheadline : .body)
+                            .foregroundStyle(.white.opacity(theme.titleTags ? 0.85 : 0.72)).lineLimit(1)
+                    }
+                    .tagged(theme.titleTags)
+                    .fixedSize(horizontal: theme.titleTags, vertical: false)
                 }
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
             }

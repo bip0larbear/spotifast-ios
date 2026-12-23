@@ -82,6 +82,14 @@ struct ItemView: View {
                         // Keyed by song (and which copy of it), so filtering doesn't move a
                         // row's swipe or menu onto another song.
                         ForEach(Self.keyed(rows), id: \.key) { offset, track, _ in
+                            if let disc = discStart(offset) {
+                                Label("Disc \(disc)", systemImage: "opticaldisc")
+                                    .font(.subheadline.weight(.bold)).foregroundStyle(theme.dim)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, 16).padding(.top, offset == 0 ? 4 : 18).padding(.bottom, 6)
+                                    .accessibilityAddTraits(.isHeader)
+                                    .accessibilityIdentifier("disc-\(disc)")
+                            }
                             Button { model.play(tracks: shown, start: offset, shuffled: model.shuffle, from: item.name, source: item, more: loadingMore && filter.isEmpty) } label: {
                                 HStack(spacing: 10) {
                                     if item.kind == .artist {
@@ -105,6 +113,7 @@ struct ItemView: View {
                     }
                 }
                 if item.kind == .artist { ArtistShelves(artistId: item.id) }
+                if item.kind == .album, !tracks.isEmpty { albumFoot }
             }
             // Room for the mini player and tab bar, so the last row can scroll clear of them.
             BarSpacer()
@@ -142,6 +151,27 @@ struct ItemView: View {
             if item.kind != .liked, !isMine { saved = await api.isSaved(item) }
         }
         .modifier(FindInList(on: shared, text: $filter))
+    }
+
+    /// The disc that starts at this row, on albums of more than one.
+    private func discStart(_ row: Int) -> Int? {
+        guard item.kind == .album, rows.indices.contains(row), let disc = rows[row].disc,
+              rows.contains(where: { $0.disc != disc }) else { return nil }
+        return row == 0 || rows[row - 1].disc != disc ? disc : nil
+    }
+
+    /// Under an album's songs, as Spotify: when it came out and whose it is.
+    @ViewBuilder private var albumFoot: some View {
+        if info.released != nil || !info.rights.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                if let released = info.released { Text(released).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text) }
+                ForEach(info.rights, id: \.self) { Text($0).font(.caption).foregroundStyle(theme.dim) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16).padding(.top, 20)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("albumFoot")
+        }
     }
 
     /// Your own playlist is already yours: no add button.

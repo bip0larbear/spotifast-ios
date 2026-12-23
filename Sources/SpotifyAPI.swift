@@ -192,7 +192,7 @@ final class SpotifyAPI: ObservableObject {
         let artist = album.subtitle.replacingOccurrences(of: "Album · ", with: "")
         return entries.compactMap { entry in
             guard var track = Json.track(entry, fallbackCover: album.cover, fallbackAlbum: album.name, fallbackAlbumId: album.id) else { return nil }
-            if track.artists.isEmpty { track = Track(uri: track.uri, name: track.name, artists: artist, album: track.album, durationMs: track.durationMs, cover: track.cover, albumId: track.albumId, artistId: track.artistId, artistRefs: album.artists) }
+            if track.artists.isEmpty { track = Track(uri: track.uri, name: track.name, artists: artist, album: track.album, durationMs: track.durationMs, cover: track.cover, albumId: track.albumId, artistId: track.artistId, artistRefs: album.artists, explicit: track.explicit, disc: track.disc) }
             return track
         }
     }
@@ -446,17 +446,52 @@ struct PageInfo {
     var followers: Int?
     var ownerPhoto: String?
     var picture: String?
+    /// Albums: "March 3, 2024" (or just the year or month Spotify has), and
+    /// the ℗ and © lines.
+    var released: String?
+    var rights: [String] = []
+
+    /// Spotify's release date in words, as exact as it is.
+    static func date(_ text: String, precision: String?, locale: Locale = .current) -> String? {
+        let parts = text.split(separator: "-").compactMap { Int($0) }
+        guard let year = parts.first, year > 0 else { return nil }
+        guard precision != "year", parts.count > 1 else { return String(year) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let day = precision == "day" && parts.count > 2 ? parts[2] : 1
+        guard let date = calendar.date(from: DateComponents(year: year, month: parts[1], day: day)) else { return String(year) }
+        var style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: .gmt).year().month(.wide)
+        if precision == "day", parts.count > 2 { style = style.day() }
+        return date.formatted(style)
+    }
+
+    /// "℗ 2024 Label", without the sign twice when the text has its own.
+    static func rights(_ entries: [Json.Dict]) -> [String] {
+        var seen = Set<String>()
+        return entries.compactMap { entry in
+            guard var text = (entry["text"] as? String)?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return nil }
+            for sign in ["(C)", "(P)", "©", "℗"] where text.uppercased().hasPrefix(sign) {
+                text = String(text.dropFirst(sign.count)).trimmingCharacters(in: .whitespaces)
+            }
+            let line = (entry["type"] as? String == "P" ? "℗ " : "© ") + text
+            return seen.insert(line).inserted ? line : nil
+        }
+    }
 }
 
 extension SpotifyAPI {
     func pageInfo(_ item: MusicItem) async -> PageInfo {
         if Demo.on { return PageInfo(year: "2024", followers: item.kind == .artist ? 1_234_567 : nil,
-                                       picture: item.kind == .artist ? Demo.photo : nil) }
+                                       picture: item.kind == .artist ? Demo.photo : nil,
+                                       released: item.kind == .album ? "March 3, 2024" : nil,
+                                       rights: item.kind == .album ? ["© 2024 Demo label", "℗ 2024 Demo label"] : []) }
         var info = PageInfo()
         switch item.kind {
         case .album:
             if let album = try? await get("/albums/\(item.id)") {
                 info.year = (album["release_date"] as? String).map { String($0.prefix(4)) }
+                info.released = (album["release_date"] as? String).flatMap { PageInfo.date($0, precision: album["release_date_precision"] as? String) }
+                info.rights = PageInfo.rights(Json.dicts(album["copyrights"]))
                 if let first = Json.dicts(album["artists"]).first?["id"] as? String,
                    let artist = try? await get("/artists/\(first)") { info.ownerPhoto = Json.cover(artist) }
             }

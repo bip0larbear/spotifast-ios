@@ -408,6 +408,25 @@ struct BarButton: View {
 }
 
 
+/// The small "E" before the artist on songs Spotify marks explicit.
+struct ExplicitMark: View {
+    @Environment(\.theme) private var theme
+    /// Now Playing is white on every theme.
+    var ink: Color?
+    var ground: Color?
+
+    var body: some View {
+        Text("E")
+            .font(.system(size: 10, weight: .bold))
+            .foregroundStyle(ground ?? theme.background)
+            .frame(width: 15, height: 15)
+            .background(ink ?? theme.dim, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+            .fixedSize()
+            .accessibilityLabel("Explicit")
+            .accessibilityIdentifier("explicitMark")
+    }
+}
+
 struct TrackRow: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
@@ -488,7 +507,10 @@ struct TrackRow: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(model.uri == track.uri ? theme.switchOn : theme.text)
                     .lineLimit(1)
-                Text(track.artists).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1)
+                HStack(spacing: 5) {
+                    if track.explicit == true { ExplicitMark() }
+                    Text(track.artists).font(.subheadline).foregroundStyle(theme.dim).lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
             if model.loading, model.currentUri == track.uri { ProgressView().tint(theme.switchOn) }
