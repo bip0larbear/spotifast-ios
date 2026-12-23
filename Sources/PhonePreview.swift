@@ -209,9 +209,9 @@ private final class PhoneHostController<Content: View>: UIViewController {
         // Typing the theme's name must not squeeze the picture.
         host.safeAreaRegions = .container
         host.view.backgroundColor = .clear
-        // Its view only, not a child: inside the editor's own pages iOS takes
-        // the screen's pages for part of them and drops their top bar.
+        addChild(host)
         view.addSubview(host.view)
+        host.didMove(toParent: self)
     }
 
     override func viewDidLayoutSubviews() {
@@ -226,8 +226,6 @@ private final class PhoneHostController<Content: View>: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        host.beginAppearanceTransition(true, animated: false)
-        host.endAppearanceTransition()
         timer?.invalidate()
         guard found != nil else { return }
         // A few times a second is plenty: parts move only when the theme changes.
@@ -239,8 +237,6 @@ private final class PhoneHostController<Content: View>: UIViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        host.beginAppearanceTransition(false, animated: false)
-        host.endAppearanceTransition()
         timer?.invalidate()
         timer = nil
     }
@@ -263,6 +259,13 @@ private final class PhoneHostController<Content: View>: UIViewController {
         host.view.transform = CGAffineTransform(scaleX: scale, y: scale)
     }
 
+    /// Inside the editor's own pages, iOS hides the top bar of the page shown
+    /// here; the real screen has one.
+    private func showBars(_ controller: UIViewController) {
+        if let pages = controller as? UINavigationController, pages.isNavigationBarHidden { pages.setNavigationBarHidden(false, animated: false) }
+        controller.children.forEach(showBars)
+    }
+
     private func look() {
         guard let found else { return }
         var parts: [PreviewPart] = []
@@ -274,6 +277,7 @@ private final class PhoneHostController<Content: View>: UIViewController {
             v.subviews.forEach(visit)
         }
         visit(host.view)
+        showBars(host)
         let now = PreviewPart.reachable(parts, in: view.bounds.size)
         guard now != last else { return }
         last = now

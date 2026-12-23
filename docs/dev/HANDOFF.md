@@ -1012,6 +1012,12 @@ theme's parts, so custom themes get one): card (Ember), melt (Glass), panel
 (Studio), slab (Photocopy), stage (Red and black). Same fade and tap for all;
 the Disc keeps its disc. Pictures: `canvas-*` and `canvas-idle-*` in the tests.
 
+Open: the editor's Home, Library and Album previews lack the page's top bar
+(gear, search), so `testThePreviewIsTheRealScreen` fails at 14 to 16 against a
+limit of 14. Forcing the bar on (`showBars`) and hosting the screen without a
+parent controller both changed nothing. Next: print the controllers inside the
+preview on a Simulator instead of guessing.
+
 A playlist never gets lost by itself (22 Dec, 9:17 PM): the silent Connect copy
 moved on in its own order when a song ended, the app took that for the PC
 sending a song, and with Spotify refusing the playlist it played that song
