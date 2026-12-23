@@ -1073,6 +1073,21 @@ From its code, not timed on a phone. No code copied.
 - Theirs plays 160 kbps, half the data of our 320: on a weak signal its first sound can come sooner. Ours can now be set to that, or to Automatic.
 - Not taken: reading artist pages, libraries and playlists over the playback session to spare the Web API limit.
 
+## What people want: the second batch
+
+The owner said yes to the whole list, if every default suits a typical listener and tools for a few stay out of the way.
+
+- **Two app files from every build.** `Spotifast.ipa` is the plain one. `Spotifast-widgets.ipa` also holds the
+  widget extension (`Widgets/`), which takes a second App ID. Widgets only open a place in the app (`WidgetLink`);
+  they read nothing of the app's, so no App Group is needed. The app hides the lyrics setting when the extension is missing.
+- **Lyrics Live Activity** (`LyricsActivity`): off by default, as it shares the Dynamic Island with other apps' timers.
+  Sends only changes, at most once a second. iOS starts one only while the app is open. Not yet seen on a real phone.
+- **What you play most** (`TopMusicView`): needs the `user-top-read` permission; an older sign-in is asked to connect
+  again on that page only.
+- **Change order** (`PlaylistOrder.swift`): nothing is sent until Save. Places are counted in the playlist's version
+  (`snapshot_id`), and it refuses when Spotify hides some songs from apps, as their places are unknown.
+- **App icons**: made by `tools/make-icons.py` from the main icon.
+
 ## What people want: the first batch (owner asked for it, 23 Dec)
 
 The ranked list for the app and for themes, its sources, the defaults picked
