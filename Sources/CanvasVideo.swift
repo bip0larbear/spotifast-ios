@@ -215,10 +215,12 @@ struct CanvasSection: View {
 }
 
 extension Demo {
-    private static var made: URL?
+    /// Made once, however often it's asked for: two at a time spoiled the file.
+    private static let making = Task { await makeCanvas() }
+    static func canvas() async -> URL? { await making.value }
+
     /// A made-up video for tests: colours sliding down, one second.
-    static func canvas() async -> URL? {
-        if let made { return made }
+    private static func makeCanvas() async -> URL? {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-canvas.mp4")
         try? FileManager.default.removeItem(at: url)
         let w = 180, h = 320
@@ -249,8 +251,6 @@ extension Demo {
         }
         input.markAsFinished()
         await writer.finishWriting()
-        guard writer.status == .completed else { return nil }
-        made = url
-        return url
+        return writer.status == .completed ? url : nil
     }
 }

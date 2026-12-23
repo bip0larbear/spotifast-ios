@@ -212,7 +212,9 @@ struct IdleSeek: View {
             case .mirror: WaveBars(bars: model.waveform, fraction: fraction, accent: theme.switchOn, loading: model.loading, anchor: .bottom, count: 80).frame(height: 30)
             case .blocks: Segments(count: 28, fraction: fraction, accent: theme.switchOn, round: false, loading: model.loading).frame(height: 6)
             case .dots: Segments(count: 22, fraction: fraction, accent: theme.switchOn, round: true, loading: model.loading).frame(height: 8)
-            case .line, .arc: MiniProgress(clock: clock, ink: .white).padding(.horizontal, -8)
+            case .line, .arc:
+                MiniProgress(clock: clock, ink: .white).padding(.horizontal, -8)
+                    .background { Capsule().fill(.white.opacity(0.3)) }
             }
         }
         .accessibilityHidden(true)

@@ -112,6 +112,8 @@ struct NowPlayingView: View {
                         }
                         .frame(height: max(420, geo.size.height - Self.lyricsPeek))
                         LyricsPreview(clock: model.clock) { showLyrics = true }
+                            // Under the panel it lies right on the video.
+                            .background(.black.opacity(canvasLook == .panel ? 0.45 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .padding(.horizontal, 12).padding(.bottom, 24)
                             .accessibilityIdentifier("lyricsCard")
                             .modifier(Faded(on: $bare))

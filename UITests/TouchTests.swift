@@ -867,7 +867,12 @@ final class ThemeEdgeTests: XCTestCase {
             guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
             mini.tap()
             let toggle = app.buttons["canvasSwitch"]
-            guard toggle.waitForExistence(timeout: 10) else { XCTFail("\(theme): no Canvas"); continue }
+            guard toggle.waitForExistence(timeout: 10) else {
+                let missing = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                missing.name = "canvas-missing-\(theme)"; missing.lifetime = .keepAlways
+                add(missing)
+                XCTFail("\(theme): no Canvas"); continue
+            }
             sleep(1)
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = "canvas-\(theme)"; shot.lifetime = .keepAlways
