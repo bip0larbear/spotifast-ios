@@ -28,6 +28,18 @@ enum Demo {
         return url.absoluteString
     }()
 
+    /// Stands in for the photo picker, with `-demoPicture`.
+    static var picture: Data? {
+        guard on, ProcessInfo.processInfo.arguments.contains("-demoPicture") else { return nil }
+        return UIGraphicsImageRenderer(size: CGSize(width: 900, height: 1600)).image { context in
+            let colours = [UIColor.systemTeal.cgColor, UIColor.systemIndigo.cgColor, UIColor.systemOrange.cgColor] as CFArray
+            guard let blend = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colours, locations: [0, 0.5, 1]) else { return }
+            context.cgContext.drawLinearGradient(blend, start: .zero, end: CGPoint(x: 900, y: 1600), options: [])
+            UIColor.white.withAlphaComponent(0.8).setFill()
+            for n in 0..<7 { context.cgContext.fillEllipse(in: CGRect(x: 90 + n * 110, y: 130 + n * 210, width: 120, height: 120)) }
+        }.jpegData(compressionQuality: 0.9)
+    }
+
     /// A picture of our own on every song, with `-demoArt`: sun over hills.
     static let art: String? = {
         guard ProcessInfo.processInfo.arguments.contains("-demoArt") else { return nil }

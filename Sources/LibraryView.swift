@@ -40,7 +40,7 @@ struct LibraryView: View {
                 await library.load(api: api, force: true)
                 if section != "Playlists" { await library.loadSections(api: api, force: true) }
             }
-            .background(theme.background)
+            .pageBackground()
             .navigationTitle("Your Library")
             .searchable(text: $find, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Find in your library")
             .toolbar {
@@ -112,7 +112,7 @@ private struct LibraryPage: View {
             LibraryList(section: .constant(part.name), find: "", tabs: false)
             BarSpacer()
         }
-        .background(theme.background)
+        .pageBackground()
         .navigationTitle(part.name)
         .navigationBarTitleDisplayMode(.inline)
         .task { if part.name != "Playlists" { await library.loadSections(api: api) } }

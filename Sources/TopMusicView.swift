@@ -90,7 +90,7 @@ struct TopMusicView: View {
             }
             BarSpacer()
         }
-        .background(theme.background)
+        .pageBackground()
         .navigationTitle("What you play most")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: "\(span.rawValue) \(artistsShown) \(tries) \(auth.canSeeTop)") { await load() }

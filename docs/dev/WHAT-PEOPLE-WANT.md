@@ -51,7 +51,7 @@ app: **built** means the code and its tests are written; the release notes say w
 | 4 | Change colours without losing the layout | Spicetify | some | small | built, with the sets |
 | 5 | Open Spicetify's `color.ini` files | spotifast-mobile | some, strongly | small | built: a file of several schemes lets you pick |
 | 6 | Share a theme as text | spotifast-mobile | some | done | had it |
-| 7 | Your own picture as the background | Pi Music Player, asked for on Spotify's forum | many | medium | next: stays on the phone, never in a shared theme |
+| 7 | Your own picture as the background | Pi Music Player, asked for on Spotify's forum | many | medium | built: in the editor, under Back; stays on the phone, never in a shared theme |
 | 8 | A light and a dark look in one theme of your own | Apple Music and the phone itself | some | medium | next |
 | 9 | Text size and more fonts | Namida | some | medium | next: only the phone's own fonts |
 | 10 | Share a theme as a code to scan | few | some | small | later |

@@ -211,7 +211,7 @@ struct HomeView: View {
                 BarSpacer()
             }
             .refreshable { await library.load(api: api, force: true) }
-            .background(theme.background)
+            .pageBackground()
             .navigationTitle("Home")
             .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) } }
             .navigationBarTitleDisplayMode(.inline)

@@ -190,6 +190,9 @@ struct NowPlayingView: View {
                     .neighborCover(drag: drag, gap: 0, radius: 0, fill: true)
                     .offset(x: drag)
                     .ignoresSafeArea()
+            } else if let id = theme.picture, let image = OwnPicture.image(id) {
+                // Always dark here, whatever the theme: the words are white.
+                PictureFill(image: image).overlay(floor.opacity(theme.pictureFade)).ignoresSafeArea()
             } else {
                 LinearGradient(colors: [base, floor], startPoint: .top, endPoint: .init(x: 0.5, y: 0.8))
                     .ignoresSafeArea()

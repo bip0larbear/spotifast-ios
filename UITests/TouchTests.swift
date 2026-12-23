@@ -728,6 +728,36 @@ final class TouchTests: XCTestCase {
         }
     }
 
+    /// Your own picture behind a theme: on every page once saved, fades, and comes off.
+    func testYourPictureBehindATheme() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-theme", "midnight"]
+        app.launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["tool-background"].waitForExistence(timeout: 8))
+        app.buttons["tool-background"].tap()
+        app.buttons["bg-picture"].tapHere(in: app)
+        XCTAssertTrue(app.sliders["pictureFade"].waitForExistence(timeout: 8), "no picture came")
+        func keep(_ name: String) {
+            sleep(1)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        keep("picture-editor")
+        app.buttons["testTheme"].tap()
+        XCTAssertTrue(app.buttons["testBack"].waitForExistence(timeout: 8))
+        keep("picture-home")
+        app.buttons["tab-Library"].firstMatch.tapHere(in: app)
+        keep("picture-library")
+        app.buttons["testBack"].firstMatch.tapHere(in: app)
+        XCTAssertTrue(app.buttons["pictureRemove"].waitForExistence(timeout: 8))
+        app.buttons["pictureRemove"].tapHere(in: app)
+        XCTAssertTrue(app.sliders["pictureFade"].waitForNonExistence(timeout: 5), "the picture stayed")
+    }
+
     /// Every icon color is there to see, and the app's own is the one in use.
     func testAppIconsCanBePicked() {
         app.buttons["settingsButton"].tap()

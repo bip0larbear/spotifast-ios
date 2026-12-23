@@ -44,6 +44,10 @@ struct Theme: Identifiable, Equatable {
     var titleTicker: Bool = false
     /// Now Playing's background is the cover itself, blurred and dimmed.
     var artBlur: Bool = false
+    /// Your own picture behind the pages (OwnPicture), and how much of the
+    /// background colour lies over it.
+    var picture: String?
+    var pictureFade: Double = OwnPicture.usualFade
     /// How "…" and the sleep timer open: iOS's own menus, or the app's own
     /// sheets with big rows, as Spotify does.
     var menus: MenuStyle = .native
@@ -307,6 +311,9 @@ struct ThemeSpec: Codable, Equatable {
     /// "belowCover" or "top".
     var titleSpot: String?
     var artBlur: Bool?
+    /// Only on this phone: ThemeFile neither writes nor reads these two.
+    var picture: String? = nil
+    var pictureFade: Double? = nil
     /// Small tags (Explicit, the year) beside the title.
     var titleTags: Bool? = nil
     /// A long title scrolls sideways instead of being cut off.
@@ -409,6 +416,8 @@ struct ThemeSpec: Codable, Equatable {
                      artBlur: artBlur ?? false)
             .with { t in
                 t.coverRoles = roles
+                t.picture = picture
+                t.pictureFade = min(max(pictureFade ?? OwnPicture.usualFade, OwnPicture.fades.lowerBound), OwnPicture.fades.upperBound)
                 t.titleTags = titleTags ?? false
                 t.titleTicker = titleTicker ?? false
                 t.menus = MenuStyle(rawValue: menus ?? "") ?? .native

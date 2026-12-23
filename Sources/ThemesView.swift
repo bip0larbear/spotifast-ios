@@ -330,7 +330,7 @@ struct PagePicture: View {
             bar
         }
         .frame(height: 84).frame(maxWidth: .infinity)
-        .background(look.background)
+        .background { PageBackground().environment(\.theme, look) }
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(look.dim.opacity(0.3), lineWidth: 1) }
         .accessibilityHidden(true)
@@ -459,6 +459,8 @@ struct ThemePreview: View {
                 art.blur(radius: 14, opaque: true).overlay(Color.black.opacity(0.28))
             } else if look.layout == .fullArt {
                 art.overlay(LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.7)], startPoint: .center, endPoint: .bottom))
+            } else if let id = look.picture, let image = OwnPicture.image(id) {
+                PictureFill(image: image).overlay(Color.black.opacity(look.pictureFade))
             } else {
                 LinearGradient(colors: [look.playerBase, look.scheme == .dark ? look.background : Color(white: 0.07)],
                                startPoint: .top, endPoint: .init(x: 0.5, y: 0.8))

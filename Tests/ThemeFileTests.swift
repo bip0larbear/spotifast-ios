@@ -29,6 +29,33 @@ final class ThemeFileTests: XCTestCase {
     }
 
     /// Every option a theme can have comes through sharing, for every built-in look.
+    /// Your own picture is on this phone only: sharing never says it's there, and a theme can't name one.
+    func testYourPictureIsNeverShared() throws {
+        var spec = ThemeSpec(from: .midnight, id: "a", name: "Mine")
+        spec.picture = "secret-name"; spec.pictureFade = 0.5
+        XCTAssertEqual(spec.theme()?.picture, "secret-name")
+        let text = ThemeFile.text(for: spec)
+        XCTAssertFalse(text.contains("secret-name") || text.contains("picture"))
+        let sneaky = text.replacingOccurrences(of: "\"name\"", with: "\"picture\" : \"../x\",\n  \"name\"")
+        let back = try ThemeFile.read(sneaky).get()
+        XCTAssertNil(back.spec.picture)
+    }
+
+    func testAPictureIsMadeSmallAndTidiedAway() throws {
+        let big = UIGraphicsImageRenderer(size: CGSize(width: 3000, height: 1000), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }())
+            .jpegData(withCompressionQuality: 0.8) { UIColor.red.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 3000, height: 1000)) }
+        let id = try XCTUnwrap(OwnPicture.keep(big))
+        XCTAssertEqual(OwnPicture.image(id)?.cgImage?.width, OwnPicture.longest)
+        XCTAssertNil(OwnPicture.keep(Data("not a picture".utf8)))
+        let file = OwnPicture.folder.appendingPathComponent(id + ".jpg")
+        OwnPicture.tidy(keeping: [])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "a new one is kept: its theme may not be saved yet")
+        OwnPicture.tidy(keeping: [id], olderThan: 0)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        OwnPicture.tidy(keeping: [], olderThan: 0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
     func testSharingKeepsEveryOption() {
         for look in Theme.builtIn + [Theme.disc.with { $0.discStyle = .vinyl }] {
             let spec = ThemeSpec(from: look, id: "own-same", name: "Shared")

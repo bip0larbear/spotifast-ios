@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -14,6 +15,8 @@ final class CustomThemes: ObservableObject {
            let saved = try? JSONDecoder().decode([ThemeSpec].self, from: data) {
             specs = saved.map { $0.filled() }
         }
+        let used = Set(specs.compactMap(\.picture))
+        Task.detached(priority: .background) { OwnPicture.tidy(keeping: used) }
     }
 
     var themes: [Theme] { specs.compactMap { $0.theme() } }
@@ -98,6 +101,8 @@ extension ThemeSpec {
         liveLyric = look.liveLyric
         waveScroll = look.waveScroll
         artDrift = look.artDrift
+        picture = look.picture
+        pictureFade = look.picture == nil ? nil : look.pictureFade
         waveBubbles = look.waveBubbles
         tapToPlay = look.tapToPlay
         pillMini = look.pillMini
@@ -126,6 +131,8 @@ extension ThemeSpec {
         if display == true, old.display != true { seekBar = SeekBarStyle.line.rawValue; titleSpot = TitleSpot.belowCover.rawValue }
         if reflection == true, old.reflection != true { layout = PlayerLayout.classic.rawValue }
         if artBlur == true, old.artBlur != true, layout == PlayerLayout.fullArt.rawValue { layout = PlayerLayout.classic.rawValue }
+        // Now Playing shows one of them.
+        if picture != nil, old.picture != picture { artBlur = false }
         dropHidden()
     }
 
@@ -194,6 +201,8 @@ struct ThemeEditor: View {
     /// The Start tray shows whole themes, or colours only.
     @State private var startColours = false
     @State private var showFull = false
+    @State private var pickPicture = false
+    @State private var picked: PhotosPickerItem?
     @ObservedObject private var test = TestMode.shared
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var cover = CoverTint.shared
@@ -252,8 +261,29 @@ struct ThemeEditor: View {
             }
         }
         .sheet(isPresented: $showMore) { moreSheet }
+        .photosPicker(isPresented: $pickPicture, selection: $picked, matching: .images)
+        .onChange(of: picked) { _, item in
+            guard let item else { return }
+            picked = nil
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) { use(data) }
+                else { model.say("That picture couldn't be opened", icon: "exclamationmark.circle") }
+            }
+        }
         .fullScreenCover(isPresented: $showFull) { FullPreview(look: look, screen: screen) }
         .fullScreenCover(isPresented: $test.on, onDismiss: endTest) { TestApp(look: look, canSave: hasName) }
+    }
+
+    private func use(_ data: Data) {
+        Task {
+            // Off the main thread: a photo can be 50 megapixels.
+            guard let id = await Task.detached(priority: .userInitiated, operation: { OwnPicture.keep(data) }).value else {
+                model.say("That picture couldn't be opened", icon: "exclamationmark.circle"); return
+            }
+            change { $0.picture = id }
+            // Full-screen art hides it on Now Playing: show a page that has it.
+            if screen == .nowPlaying, look.layout == .fullArt { screen = .home }
+        }
     }
 
     private var hasName: Bool { !spec.name.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -406,6 +436,24 @@ struct ThemeEditor: View {
                     PictureChip(on: spec.glass == true, label: "Glass", id: "bg-glass") {
                         Image(systemName: "square.on.square.dashed").font(.title3)
                     } action: { change { $0.glass = !($0.glass ?? false) } }
+                    PictureChip(on: spec.picture != nil, label: "Your picture", id: "bg-picture") {
+                        Image(systemName: "photo.on.rectangle.angled").font(.title3)
+                    } action: {
+                        if let sample = Demo.picture { use(sample) } else { pickPicture = true }
+                    }
+                }
+                if spec.picture != nil {
+                    HStack(spacing: 10) {
+                        Text("Fade").font(.subheadline).foregroundStyle(theme.dim)
+                        Slider(value: Binding(get: { spec.pictureFade ?? OwnPicture.usualFade }, set: { new in change(merging: true) { $0.pictureFade = new } }), in: OwnPicture.fades)
+                            .tint(look.switchOn)
+                            .accessibilityLabel("Fade the picture").accessibilityIdentifier("pictureFade")
+                        Button("Remove") { change { $0.picture = nil; $0.pictureFade = nil } }
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).fixedSize()
+                            .frame(minHeight: 44)
+                            .accessibilityLabel("Remove the picture").accessibilityIdentifier("pictureRemove")
+                    }
+                    Text("The picture stays on this phone. Sharing the theme leaves it out.").font(.caption).foregroundStyle(theme.dim)
                 }
             }
             .padding(16)

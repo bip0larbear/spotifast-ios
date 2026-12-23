@@ -134,7 +134,7 @@ struct ItemView: View {
             BarSpacer()
         }
         .modifier(PullToReload(on: shared) { await load(again: true) })
-        .background(theme.background)
+        .pageBackground()
         .coordinateSpace(name: "page")
         // The artist's picture runs up under the bar, as in Spotify.
         .ignoresSafeArea(edges: item.kind == .artist ? .top : [])
