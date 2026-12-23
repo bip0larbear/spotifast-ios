@@ -213,6 +213,9 @@ final class SwipeSafetyTests: XCTestCase {
         firstSeen = [:]
         for e in everything() where touchable(e) != nil {
             let name = e.identifier.isEmpty ? e.label : e.identifier
+            // Sliding along Auto / Light / Dark picks one, as on any iPhone;
+            // dragging the title in the theme editor moves it.
+            if ["Auto", "Light", "Dark", "canvas-title"].contains(name) { continue }
             if !names.contains(name) { names.append(name); firstSeen[name] = e.frame }
             if names.count >= limit { break }
         }

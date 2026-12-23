@@ -74,7 +74,7 @@ struct RootView: View {
         .onChange(of: showNow) { Keyboard.hide() }
         .onChange(of: showSettings) { Keyboard.hide() }
         .onChange(of: model.addTarget) { Keyboard.hide() }
-        .fullScreenCover(isPresented: $showNow) { NowPlayingView().testHeader(canSave: canSave, show: testing).cleanTaps() }
+        .fullScreenCover(isPresented: $showNow) { NowPlayingView().testHeader(canSave: canSave, show: testing).cleanTaps(ownMessages: true) }
         .sheet(isPresented: $showSettings) { SettingsView().cleanTaps() }
         // The idle look is Now Playing's.
         .onChange(of: test.idle) { _, idle in if testing, idle { showNow = true } }

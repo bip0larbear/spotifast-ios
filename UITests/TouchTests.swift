@@ -733,8 +733,8 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(chip.isSelected, "\(id) isn't lit")
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = "pages-\(id)"; shot.lifetime = .keepAlways; add(shot)
-            // The page shown small keeps its own title, search box and buttons.
-            XCTAssertFalse(app.navigationBars["Your Library"].exists || app.searchFields.firstMatch.exists, "\(id): the small page's bar is on the editor")
+            // The page shown small keeps its bar to itself (see PreviewBarTests).
+            XCTAssertTrue(app.buttons["BackButton"].firstMatch.exists && app.buttons["saveTheme"].isHittable, "\(id): the editor lost its own bar")
         }
     }
 
@@ -831,11 +831,12 @@ final class TouchTests: XCTestCase {
     }
 
     /// Lyrics on the Lock Screen is there to switch on, and off by itself.
-    func testLyricsOnTheLockScreenAreOffByDefault() {
+    func testLyricsOnTheLockScreenAreOffByDefault() throws {
         app.buttons["settingsButton"].tap()
         let toggle = app.switches["lyricsActivity"]
         for _ in 0..<5 where !toggle.isHittable { app.swipeUp() }
-        XCTAssertTrue(toggle.isHittable, "no switch for it")
+        // Only the app file with widgets has it.
+        try XCTSkipUnless(toggle.exists, "this build has no widgets")
         XCTAssertEqual(toggle.value as? String, "0")
     }
 
@@ -851,7 +852,9 @@ final class TouchTests: XCTestCase {
         let confirm = app.alerts.buttons["Save"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "nothing asks for a name")
         confirm.tap()
-        XCTAssertTrue(app.text("Saved to").waitForExistence(timeout: 5), "nothing says it was saved")
+        let said = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Saved to '")).firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 5), "nothing says it was saved")
+        XCTAssertTrue(said.isHittable, "said behind the queue, where nobody sees it")
     }
 
     /// Colours alone can be picked for a theme; Undo brings the old ones back.
@@ -1046,9 +1049,11 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(album.waitForExistence(timeout: 3), "no Go to album")
         album.tap()
         // Any tick in sight: the first may sit under the mini player or be scrolled past.
-        func inSight() -> XCUIElement? { marks.allElementsBoundByIndex.first { $0.isHittable } }
+        let bars = app.buttons["miniSave"].frame.minY - 20
+        func inSight() -> XCUIElement? { marks.allElementsBoundByIndex.first { $0.isHittable && $0.frame.minY > 80 && $0.frame.maxY < bars } }
         XCTAssertTrue(marks.firstMatch.waitForExistence(timeout: 8), "no saved tick on the album page's saved songs")
-        for _ in 0..<4 where inSight() == nil { app.swipeUp(); sleep(1) }
+        for _ in 0..<4 where inSight() == nil { app.swipeUp(velocity: .slow); sleep(1) }
+        for _ in 0..<6 where inSight() == nil { app.swipeDown(velocity: .slow); sleep(1) }
         guard let mark = inSight() else { XCTFail("no saved tick in sight on the album page"); return }
         let before = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         before.name = "tick-\(Int(mark.frame.midX))-\(Int(mark.frame.midY))"
@@ -1289,9 +1294,7 @@ final class TouchTests: XCTestCase {
         let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 3))
         field.tap()
-        field.press(forDuration: 1.0)
-        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
-        field.typeText(XCUIKeyboardKey.delete.rawValue + "Renamed")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40) + "Renamed")
         app.alerts.buttons["Rename"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-' AND label BEGINSWITH 'Renamed'")).firstMatch
             .waitForExistence(timeout: 3), "rename didn't stick")

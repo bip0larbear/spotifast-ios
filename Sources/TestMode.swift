@@ -70,7 +70,7 @@ struct TestApp: View {
             .tint(look.text)
             .fontDesign(look.fontDesign)
             .preferredColorScheme(look.scheme)
-            .cleanTaps()
+            .cleanTaps(ownMessages: true)
     }
 }
 

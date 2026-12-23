@@ -228,6 +228,28 @@ enum Haptics {
     static func warning() { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
 }
 
+/// Messages on a sheet itself: the main screen and Now Playing show theirs
+/// too, but behind the sheet, where nobody sees them.
+private struct SheetMessages: ViewModifier {
+    @EnvironmentObject private var model: AppModel
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .bottom) {
+                if let text = model.toast {
+                    ToastLabel(text: text, icon: model.toastIcon)
+                        .font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(.horizontal, 16)
+                        // Above a page's bottom buttons.
+                        .padding(.bottom, 64)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: model.toast)
+    }
+}
+
 /// The confirmation pill: an icon and what just happened.
 struct ToastLabel: View {
     @EnvironmentObject private var model: AppModel
@@ -774,8 +796,13 @@ struct Marquee: View {
 
 extension View {
     /// Buttons inside act only on a clean tap (see `CleanTapStyle`). Set on
-    /// every sheet too, so it never depends on what a sheet inherits.
-    func cleanTaps() -> some View {
+    /// every sheet too, so it never depends on what a sheet inherits. A sheet
+    /// shows the app's messages itself; the screens with their own say so.
+    @ViewBuilder func cleanTaps(ownMessages: Bool = false) -> some View {
+        if ownMessages { onlyCleanTaps() } else { onlyCleanTaps().modifier(SheetMessages()) }
+    }
+
+    private func onlyCleanTaps() -> some View {
         buttonStyle(CleanTapStyle(pressedOpacity: 0.6)).toggleStyle(CleanSwitchStyle())
             // Scrolling any list in a sheet puts the keyboard away.
             .scrollDismissesKeyboard(.immediately)
