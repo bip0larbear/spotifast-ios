@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import Spotifast
 
@@ -44,6 +45,28 @@ final class DayLogTests: XCTestCase {
         log.forget(now: now)
         XCTAssertFalse(log.text().contains("Old"))
         XCTAssertTrue(log.text().hasSuffix("New\n"))
+    }
+
+    func testDetailNamesKindsOfDeviceOnly() {
+        XCTAssertEqual(DeviceNotes.kind(.carAudio), "CarPlay")
+        XCTAssertEqual(DeviceNotes.kind(.bluetoothA2DP), "Bluetooth")
+        XCTAssertEqual(DeviceNotes.kind(AVAudioSession.Port(rawValue: "New kind")), "something else")
+        XCTAssertEqual(DeviceNotes.reason(.oldDeviceUnavailable), "disconnected")
+        XCTAssertEqual(DeviceNotes.reason(nil), "changed")
+    }
+
+    func testInterruptionsSayWhetherMusicMayGoOn() {
+        let ended = AVAudioSession.InterruptionType.ended.rawValue
+        XCTAssertEqual(DeviceNotes.interruption([AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]), "began")
+        XCTAssertEqual(DeviceNotes.interruption([AVAudioSessionInterruptionTypeKey: ended,
+                                                 AVAudioSessionInterruptionOptionKey: AVAudioSession.InterruptionOptions.shouldResume.rawValue]), "over, music may go on")
+        XCTAssertEqual(DeviceNotes.interruption([AVAudioSessionInterruptionTypeKey: ended]), "over, iOS says stay paused")
+    }
+
+    func testAHoleInTheBeatIsSleep() {
+        let now = Date()
+        XCTAssertNil(DeviceNotes.sleep(from: now, to: now.addingTimeInterval(2)))
+        XCTAssertEqual(DeviceNotes.sleep(from: now, to: now.addingTimeInterval(90)), 90)
     }
 
     func testOffMeansNothingIsWritten() {

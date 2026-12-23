@@ -1055,6 +1055,10 @@ network and quality, stalls, drops, pauses, held-back and refused requests,
 freezes, memory, battery and heat. Never names of songs, lists, searches,
 accounts or devices. Add a line for any new thing that can go wrong.
 
+`DeviceNotes.swift` ("Detailed log", off by default) adds the sound's route,
+CarPlay, a paired watch, interruptions, locking, outside buttons and iOS putting
+the app to sleep. Kinds of device, never names.
+
 Room on the phone (`Storage.upkeep`, at launch and every ten minutes): songs as
 picked, covers 150 MB, Canvas 200 MB, lyrics, answers and waveforms 20 MB each,
 log 2 MB and a week, one crash report up to 5 MB. Under 500 MB free, songs give

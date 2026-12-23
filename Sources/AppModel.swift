@@ -1428,6 +1428,7 @@ final class AppModel: ObservableObject {
                 self?.watchForStalls()
                 if let self {
                     self.keepStorage()
+                    DeviceNotes.shared.beat(playing: self.playing)
                     DayLog.state { "\(self.playing ? "playing" : "not playing"), \(self.connectionName), \(SpotifyAPI.current?.requestsThisHour ?? 0) requests this hour" }
                 }
                 self?.keepSystemPlayerRight()
@@ -1620,10 +1621,13 @@ final class AppModel: ObservableObject {
                                                      iosSaysResume: options.contains(.shouldResume),
                                                      callGoingOn: self.calls.active) {
                     case .stayPaused:
+                        DeviceNotes.note("After the interruption", "stays paused")
                         self.resumeAfterInterruption = false
                     case .waitForCallToEnd:
+                        DeviceNotes.note("After the interruption", "waits for the call to end")
                         self.resumeWhenCallEnds = true
                     case .resume:
+                        DeviceNotes.note("After the interruption", "plays on")
                         self.resume()
                     }
                 @unknown default: break

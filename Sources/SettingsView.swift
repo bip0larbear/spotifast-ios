@@ -10,6 +10,7 @@ struct SettingsView: View {
     @AppStorage("songLink") private var songLink = ""
     @AppStorage(CrashNotes.key) private var lastClose = ""
     private let closes = UserDefaults.standard.stringArray(forKey: LastRun.key) ?? []
+    @AppStorage(DeviceNotes.key) private var detailedLog = false
     @AppStorage("perSongSpeed") private var perSongSpeed = false
     @AppStorage("theme") private var themeId = Theme.midnight.id
     @AppStorage(HelloLog.countKey) private var count = 0
@@ -131,12 +132,15 @@ struct SettingsView: View {
                     Text("“\(AppModel.connectName)” shows up in Spotify’s device list on your PC: pick your PC there and the song carries on from this spot; pick \(AppModel.connectName) and the phone takes it over. Uses a little extra data while playing. Speed, reverb and EQ only work while Spotifast plays.")
                 }
                 Section {
+                    Toggle("Detailed log", isOn: $detailedLog)
+                        .accessibilityIdentifier("detailedLog")
+                        .onChange(of: detailedLog) { _, _ in DeviceNotes.shared.start() }
                     ShareLink(item: DayReport(summary: reliability), preview: SharePreview("Spotifast log")) {
                         Label("Share the log", systemImage: "square.and.arrow.up")
                     }
                     .accessibilityIdentifier("shareLog")
                 } header: { Text("Developer: day log") } footer: {
-                    Text("What went slow or wrong over the last days, with times. It stays on this device until you share it, and holds no songs, searches or account.")
+                    Text("What went slow or wrong over the last days, with times. It stays on this device until you share it, and holds no songs, searches or account. Detailed adds what the sound plays through (CarPlay, Bluetooth, the speaker), calls, locking, buttons pressed outside the app and whether a watch is paired, without any device's name.")
                 }
                 Section("Developer: reliability") {
                     ForEach(Waits.Kind.allCases, id: \.self) { kind in
