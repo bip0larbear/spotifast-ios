@@ -48,7 +48,8 @@ final class DayLog: @unchecked Sendable {
             guard let size = try? out.seekToEnd() else { return }
             try? out.write(contentsOf: data)
             if size > UInt64(most) { trim() }
-        } else {
+        } else if !FileManager.default.fileExists(atPath: file.path) {
+            // Only when there is none: one that won't open now is kept.
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             // Readable while the phone is locked: music plays then too.
             try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])

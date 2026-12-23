@@ -163,7 +163,7 @@ final class PreviewTests: XCTestCase {
         keep(XCUIScreen.main.screenshot().image, "test-idle")
         app.buttons["testIdle"].firstMatch.tapHere(in: app)
         XCTAssertTrue(app.buttons["queueButton"].waitForExistence(timeout: 5)); sleep(1)
-        XCTAssertTrue(app.buttons["queueButton"].isHittable, "the buttons didn't come back")
+        XCTAssertFalse(app.descendants(matching: .any)["canvasIdle"].firstMatch.exists, "the buttons didn't come back")
         keep(XCUIScreen.main.screenshot().image, "test-playing")
         app.buttons["testBack"].firstMatch.tapHere(in: app)
         XCTAssertTrue(app.buttons["testTheme"].waitForExistence(timeout: 8), "didn't go back to the editor")

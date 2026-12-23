@@ -9,16 +9,25 @@ final class DayLogTests: XCTestCase {
     override func tearDown() { try? FileManager.default.removeItem(at: file) }
 
     func testLinesSurviveANewStart() {
-        DayLog(file: file).note("Skip", "0.40 s")
-        _ = DayLog(file: file).text()
-        // The first log's writes run on its own queue.
-        for _ in 0..<100 where !FileManager.default.fileExists(atPath: file.path) { usleep(20_000) }
+        let first = DayLog(file: file)
+        first.note("Skip", "0.40 s")
+        XCTAssertFalse(first.text().isEmpty)
         let next = DayLog(file: file)
         next.note("Offline")
         let lines = next.text().split(separator: "\n")
-        XCTAssertEqual(lines.count, 2)
+        guard lines.count == 2 else { return XCTFail("\(lines)") }
         XCTAssertTrue(lines[0].hasSuffix("Skip: 0.40 s"), "\(lines)")
         XCTAssertTrue(lines[1].hasSuffix("Offline"), "\(lines)")
+    }
+
+    /// As over a day: opened many times, never losing a line.
+    func testManyStartsKeepEveryLine() {
+        for n in 0..<50 {
+            let log = DayLog(file: file)
+            log.forget()
+            log.note("Start", "\(n)")
+            XCTAssertEqual(log.text().filter { $0 == "\n" }.count, n + 1)
+        }
     }
 
     func testLinksKeysAndAddressesStayOut() {

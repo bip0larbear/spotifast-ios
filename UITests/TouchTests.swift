@@ -310,7 +310,11 @@ final class TouchTests: XCTestCase {
         let cellular = app.descendants(matching: .any)["qualityCellular"].firstMatch
         for _ in 0..<6 where !(cellular.exists && cellular.isHittable) { app.swipeUp() }
         XCTAssertTrue(cellular.waitForExistence(timeout: 3), "no quality to pick for cellular")
-        cellular.tapHere(in: app)
+        // The value at the end of the row opens the menu.
+        cellular.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        sleep(1)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "quality-menu"; shot.lifetime = .keepAlways; add(shot)
         let high = app.buttons["High (160 kbps)"].firstMatch
         XCTAssertTrue(high.waitForExistence(timeout: 5), "the menu didn't open")
         high.tap()
