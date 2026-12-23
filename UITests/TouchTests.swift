@@ -336,9 +336,27 @@ final class TouchTests: XCTestCase {
     /// The day log can be shared from Settings.
     func testTheDayLogCanBeShared() {
         app.buttons["settingsButton"].tap()
+        let developer = app.buttons["developerRow"]
+        for _ in 0..<12 where !(developer.exists && developer.isHittable) { app.swipeUp() }
+        developer.tapHere(in: app)
         let share = app.descendants(matching: .any)["shareLog"].firstMatch
-        for _ in 0..<12 where !(share.exists && share.isHittable) { app.swipeUp() }
+        XCTAssertTrue(share.waitForExistence(timeout: 5), "Developer didn't open")
         XCTAssertTrue(share.exists && share.isHittable, "no way to share the log")
+    }
+
+    /// The Developer tools stay on a page of their own, out of the way of
+    /// everyone who only wants the music; so do the set-up fields.
+    func testSettingsKeepsToolsOnTheirOwnPages() {
+        app.buttons["settingsButton"].tap()
+        let account = app.buttons["accountRow"]
+        XCTAssertTrue(account.waitForExistence(timeout: 5), "no Sign-in and library")
+        for _ in 0..<12 where !app.buttons["developerRow"].exists {
+            for id in ["shareLog", "canvasTest", "pairLink", "gapCount"] {
+                XCTAssertFalse(app.descendants(matching: .any)[id].exists, "\(id) is on Settings' first page")
+            }
+            app.swipeUp()
+        }
+        XCTAssertTrue(app.buttons["developerRow"].exists, "no Developer page")
     }
 
     /// Settings shows what the app stores, lets you pick how much, and clears
@@ -1014,6 +1032,7 @@ final class ThemeEdgeTests: XCTestCase {
             let mini = app.text("Queue song 1 with a fairly long title").firstMatch
             guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
             mini.tapMini(in: app)
+            guard app.buttons["moreButton"].waitForExistence(timeout: 5) else { XCTFail("\(theme): Now Playing didn't open"); continue }
             app.buttons["moreButton"].tap()
             app.buttons["action-goToAlbum"].tap()
             let artist = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'albumArtist-'")).firstMatch

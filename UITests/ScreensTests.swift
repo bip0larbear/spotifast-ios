@@ -127,6 +127,10 @@ final class ScreensTests: XCTestCase {
         tap(app.buttons["settingsButton"], "settings button")
         sleep(1)
         shot("settings-top")
+        tap(app.buttons["accountRow"], "Sign-in and library row")
+        sleep(1)
+        shot("account-top")
+        tapBack("Sign-in and library back")
         tap(app.buttons["themesRow"], "Themes row")
         sleep(1)
         shot("themes-top")
@@ -145,6 +149,9 @@ final class ScreensTests: XCTestCase {
         tapBack("Themes back")
         scrollToBottom(times: 10)
         shot("settings-bottom")
+        tap(app.buttons["developerRow"], "Developer row")
+        sleep(1)
+        shot("developer-top")
 
         let checks = XCTAttachment(string: notes.joined(separator: "\n"))
         checks.name = "\(device)-checks"

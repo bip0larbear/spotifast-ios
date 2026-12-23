@@ -39,7 +39,9 @@ extension XCUIElement {
     /// just left of the first.
     func tapMini(in app: XCUIApplication) {
         let save = app.buttons["miniSave"].firstMatch
-        guard save.exists, frame.midX > save.frame.minX - 24 else { tap(); return }
+        // Always there, not only when its middle is on a button now: a long
+        // title moves between the look and the tap.
+        guard save.exists else { tap(); return }
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: save.frame.minX - 40, dy: frame.midY)).tap()
     }
 }

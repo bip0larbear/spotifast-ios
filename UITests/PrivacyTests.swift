@@ -45,6 +45,7 @@ final class PrivacyTests: XCTestCase {
 
     func testLinksAndIDsAreTypedIntoHiddenFields() {
         // The set-up link carries the computer's address and a key.
+        app.buttons["accountRow"].tap()
         let link = app.secureTextFields["pairLink"]
         for _ in 0..<6 where !link.exists { app.swipeUp() }
         XCTAssertTrue(link.exists, "the set-up link field isn't a hidden (secure) field")

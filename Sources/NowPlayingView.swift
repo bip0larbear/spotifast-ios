@@ -45,6 +45,9 @@ struct NowPlayingView: View {
     @AppStorage(CanvasRest.key) private var restAfter = CanvasRest.usual
     /// On a wide screen the video stands beside the controls: they stay.
     @State private var wideNow = false
+    /// The smallest iPhones (SE): less air around the title and controls, so
+    /// the cover keeps its size.
+    @State private var short = false
 
     /// This song's Canvas, when there is one to show.
     private var canvasFile: URL? {
@@ -138,6 +141,7 @@ struct NowPlayingView: View {
             }
             Color.clear.allowsHitTesting(false)
                 .onChange(of: wide, initial: true) { wideNow = wide; if wide { bare = false } }
+                .onChange(of: geo.size.height < 680, initial: true) { _, small in short = small }
         }
         .foregroundStyle(.white)
         .background {
@@ -380,7 +384,7 @@ struct NowPlayingView: View {
             if theme.chrome == .standard { likeButton }
         }
         .editorPart(.title, "canvas-title")
-        .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : 18)
+        .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : short ? 10 : 18)
         // Room for the device button under the round close button.
         .padding(.trailing, theme.chrome == .uploadPage ? 44 : 0)
     }
@@ -574,7 +578,7 @@ struct NowPlayingView: View {
                 .accessibilityIdentifier("nowPlayingCover")
                 // Nearly full width, as Spotify (bounded on an iPad held upright).
                 .frame(maxWidth: 560)
-                .padding(.horizontal, 24).padding(.top, 20)
+                .padding(.horizontal, 24).padding(.top, short ? 4 : 20)
                 .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
                 .scaleEffect(model.audible || model.loading ? 1 : 0.9)
                 .animation(.spring(duration: 0.35), value: model.audible)
@@ -677,7 +681,7 @@ struct NowPlayingView: View {
             }
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        .padding(.horizontal, 24).padding(.top, 18)
+        .padding(.horizontal, 24).padding(.top, short ? 8 : 18)
     }
 
     private func footerRow(named: Bool) -> some View {
@@ -724,7 +728,7 @@ struct NowPlayingView: View {
             if theme.titleSpot == .belowCover || wide { titleRow }
             ScrubBar(clock: model.clock)
                 .editorPart(.seek, "canvas-seek")
-                .padding(.horizontal, 24).padding(.top, 16)
+                .padding(.horizontal, 24).padding(.top, short ? 6 : 16)
             controls.editorPart(.buttons, "canvas-buttons")
             footer.editorPart(.buttons, "canvas-footer")
             // Using the phone as a remote: the device's volume, and a way

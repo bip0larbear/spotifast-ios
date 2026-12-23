@@ -81,15 +81,20 @@ group() {
 case "$SHARD" in
   unit-screens)
     group unit small 10 SpotifastTests
-    group small-screens small 30 ScreensTests ThemeEdgeTests ;;
+    group small-screens small 15 ScreensTests
+    group small-privacy small 8 PrivacyTests ;;
+  edges)
+    group small-edges small 45 ThemeEdgeTests ;;
   light-screens)
     group small-preview small 20 PreviewTests
-    group small-light light 30 ScreensTests ThemeEdgeTests ;;
+    group small-light light 15 ScreensTests ;;
+  light-edges)
+    group small-light-edges light 45 ThemeEdgeTests ;;
   touch-swipe-a)
     group small-touch small 25 TouchTests RotationTests
     group small-swipe-a small 15 SwipeSafetyTests/testHome SwipeSafetyTests/testSettings SwipeSafetyTests/testEqualizer ;;
   swipe-b)
-    group small-scroll small 13 ScrollFromButtonTests PrivacyTests
+    group small-scroll small 13 ScrollFromButtonTests
     group small-swipe-b small 20 SwipeSafetyTests/testSearch SwipeSafetyTests/testQueue SwipeSafetyTests/testLibrary ;;
   scroll-new-ios)
     xcrun simctl list runtimes | grep -i ios
@@ -98,7 +103,8 @@ case "$SHARD" in
     group new-ios-touch small 25 TouchTests ;;
   swipe-c)
     group small-resources small 25 SpeedTests ResourceTests
-    group small-swipe-c small 20 SwipeSafetyTests/testPlaylist SwipeSafetyTests/testSpeedSheet SwipeSafetyTests/testThemes SwipeSafetyTests/testNowPlaying SwipeSafetyTests/testThemeEditor ;;
+    group small-swipe-c small 20 SwipeSafetyTests/testPlaylist SwipeSafetyTests/testSpeedSheet SwipeSafetyTests/testThemes SwipeSafetyTests/testNowPlaying
+    group small-swipe-editor small 15 SwipeSafetyTests/testThemeEditor ;;
   ipad)
     # iPad and the foldable come after iPhone: screens, touch, scroll and turning.
     # Two parts each, so a long screens pass can't stop the rest unsaved.
