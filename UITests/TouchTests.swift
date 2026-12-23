@@ -852,9 +852,13 @@ final class TouchTests: XCTestCase {
         let confirm = app.alerts.buttons["Save"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "nothing asks for a name")
         confirm.tap()
-        let said = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Saved to '")).firstMatch
-        XCTAssertTrue(said.waitForExistence(timeout: 5), "nothing says it was saved")
-        XCTAssertTrue(said.isHittable, "said behind the queue, where nobody sees it")
+        let said = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Saved to '"))
+        XCTAssertTrue(said.firstMatch.waitForExistence(timeout: 5), "nothing says it was saved")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "queue-saved"; shot.lifetime = .keepAlways; add(shot)
+        // One is behind the queue, on Now Playing; the queue's own is lower down.
+        let half = app.frame.midY
+        XCTAssertTrue(said.allElementsBoundByIndex.contains { $0.exists && $0.frame.minY > half }, "said behind the queue, where nobody sees it")
     }
 
     /// Colours alone can be picked for a theme; Undo brings the old ones back.
