@@ -42,6 +42,8 @@ final class SpotifyAuth: ObservableObject {
         "user-read-private", "user-read-recently-played",
         // Your Spotify devices, to hand a song to your PC and take it back.
         "user-read-playback-state", "user-modify-playback-state",
+        // The songs and artists you play most.
+        "user-top-read",
     ].joined(separator: " ")
 
     private struct Stored: Codable {
@@ -58,6 +60,9 @@ final class SpotifyAuth: ObservableObject {
     var canUseDevices: Bool {
         Demo.on || (stored?.scope?.contains("user-modify-playback-state") ?? false)
     }
+
+    /// Whether this sign-in may see what you play most; else connect again.
+    var canSeeTop: Bool { Demo.on || (stored?.scope?.contains("user-top-read") ?? false) }
 
     /// The app ID of the current sign-in, to connect again with it.
     var clientId: String? { stored?.clientId }

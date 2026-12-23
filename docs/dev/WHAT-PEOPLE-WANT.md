@@ -22,7 +22,7 @@ app: **built** means the code and its tests are written; the release notes say w
 | 8 | Crossfade between songs | Spotify, Apple Music, Plexamp | many | large | next: the player holds one song at a time |
 | 9 | Music goes on when the queue ends (similar songs) | all the big ones | many | medium | needs a source of similar songs; Spotify closed that to apps like this |
 | 10 | Share a line of the lyrics as a picture | Spotify, Apple Music | many | medium | built |
-| 11 | Listening stats: top songs, artists, albums | Spotify (yearly), spotifast-mobile, Last.fm apps | many | medium | needs a yes, see below |
+| 11 | Listening stats: top songs, artists, albums | Spotify (yearly), spotifast-mobile, Last.fm apps | many | medium | built: at the foot of Home, asks for Spotify's OK when opened |
 | 12 | Home and Lock Screen widgets; the line being sung on the Lock Screen | all the big ones | many | medium | built, in a second app file; the lyrics are off until switched on |
 | 13 | Rename and delete your playlists; put songs in another order | all | many | medium | renaming and deleting built; reordering next |
 | 14 | Save the queue as a playlist | spotifast-mobile | some | small | built |

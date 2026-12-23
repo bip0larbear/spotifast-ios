@@ -521,6 +521,24 @@ final class TouchTests: XCTestCase {
         shot.name = "lyrics-share"; shot.lifetime = .keepAlways; add(shot)
     }
 
+    /// What you play most, at the foot of Home: songs, then artists, whose pages open.
+    func testWhatYouPlayMost() {
+        let row = app.buttons["topMusic"]
+        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+        XCTAssertTrue(row.isHittable, "no way to it on Home")
+        row.tap()
+        XCTAssertTrue(app.text("Top song 1 with").waitForExistence(timeout: 5), "no songs")
+        app.buttons["1 year"].tap()
+        XCTAssertTrue(app.text("Top song 1 with").waitForExistence(timeout: 5))
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "top-music"; shot.lifetime = .keepAlways; add(shot)
+        app.buttons["topArtists"].tap()
+        let artist = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Artist 1'")).firstMatch
+        XCTAssertTrue(artist.waitForExistence(timeout: 5), "no artists")
+        artist.tap()
+        XCTAssertTrue(app.buttons["artistFollow"].waitForExistence(timeout: 5), "an artist doesn't open")
+    }
+
     /// Taps on a widget lead to the right place.
     func testWidgetLinksOpenTheirPlace() {
         for (link, tab) in [("search", "tab-Search"), ("library", "tab-Library")] {

@@ -101,6 +101,22 @@ struct HomeView: View {
                                 .padding(.horizontal, 16)
                             }
                         }
+                        if !library.playlists.isEmpty {
+                            NavigationLink(value: TopMusicLink()) {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "chart.bar.fill").foregroundStyle(theme.switchOn)
+                                    Text("What you play most").font(.body.weight(.semibold)).foregroundStyle(theme.text)
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(theme.dim)
+                                }
+                                .padding(.horizontal, 14).frame(minHeight: 52)
+                                .background(theme.tile, in: RoundedRectangle(cornerRadius: theme.tileRadius, style: .continuous))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(CleanTapStyle())
+                            .padding(.horizontal, 12).padding(.top, 24)
+                            .accessibilityIdentifier("topMusic")
+                        }
                     }
                 }
                 .padding(.bottom, 16)
@@ -120,6 +136,7 @@ struct HomeView: View {
             }
             .hiddenWhenTabAway()
             .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
+            .navigationDestination(for: TopMusicLink.self) { _ in TopMusicView().cleanBack() }
         }
     }
 }

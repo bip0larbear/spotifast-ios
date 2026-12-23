@@ -197,6 +197,17 @@ final class SpotifyAPI: ObservableObject {
         }
     }
 
+    /// What you play most, the most played first.
+    func topSongs(_ span: TopSpan) async throws -> [Track] {
+        if Demo.on { return Demo.tracks("Top", count: 20) }
+        return Json.dicts(try await get("/me/top/tracks?limit=50&time_range=\(span.rawValue)")["items"]).compactMap { Json.track($0) }
+    }
+
+    func topArtists(_ span: TopSpan) async throws -> [MusicItem] {
+        if Demo.on { return Demo.artists }
+        return Json.dicts(try await get("/me/top/artists?limit=50&time_range=\(span.rawValue)")["items"]).compactMap(Json.artist)
+    }
+
     func recentlyPlayed() async throws -> [Track] {
         let entries = try await pages("/me/player/recently-played?limit=30", pages: 1)
         var seen = Set<String>()
