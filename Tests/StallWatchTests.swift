@@ -96,6 +96,13 @@ final class CanvasRestTests: XCTestCase {
     }
 }
 
+final class WaitsTests: XCTestCase {
+    func testTheMiddleWaitIsntSwayedByOneBadSignal() {
+        XCTAssertNil(Waits.middle([]))
+        XCTAssertEqual(Waits.middle([0.5, 60, 0.4]), 0.5)
+    }
+}
+
 /// Calls, Siri and alarms: paused while they last, back on only when iOS says so.
 final class InterruptionRuleTests: XCTestCase {
     func testNeverResumesDuringACall() {

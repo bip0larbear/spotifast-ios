@@ -85,6 +85,7 @@ struct RootView: View {
                 Button(artist.name) { model.artistChoice = nil; model.openItem = artist.item }
             }
         }
+        .onAppear { Waits.shared.appShown() }
         .task(id: auth.connected) { await library.load(api: api) }
     }
 }

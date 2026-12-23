@@ -15,6 +15,7 @@ struct SettingsView: View {
     @AppStorage(HelloLog.countKey) private var count = 0
     @AppStorage(HelloLog.lastKey) private var last = 0.0
     @State private var canvas = ""
+    @ObservedObject private var waits = Waits.shared
     @Environment(\.testing) private var testing
     @State private var reach = ""
     @State private var showThemes = false
@@ -129,6 +130,9 @@ struct SettingsView: View {
                     Text("“\(AppModel.connectName)” shows up in Spotify’s device list on your PC: pick your PC there and the song carries on from this spot; pick \(AppModel.connectName) and the phone takes it over. Uses a little extra data while playing. Speed, reverb and EQ only work while Spotifast plays.")
                 }
                 Section("Developer: reliability") {
+                    ForEach(Waits.Kind.allCases, id: \.self) { kind in
+                        if let line = waits.line(kind) { LabeledContent(kind.rawValue, value: line) }
+                    }
                     LabeledContent("Last songs took to start", value: model.startTimes.isEmpty ? "None yet" :
                         model.startTimes.suffix(5).map { String(format: "%.1f s", $0) }.joined(separator: ", "))
                     if !model.startSteps.isEmpty {

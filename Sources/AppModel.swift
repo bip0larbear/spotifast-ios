@@ -240,6 +240,12 @@ final class AppModel: ObservableObject {
     private var offlineSince: Date?
     /// When a song was asked for, and how long the last ones took to start.
     private var tapAt: Date?
+    /// What asked for it.
+    private var startKind = Waits.Kind.pick
+    /// The song left off at has been got ready once.
+    private var warmed = false
+    /// On cellular or a hotspot.
+    private var paysForData = false
     @Published private(set) var startTimes: [TimeInterval] = []
     /// What the last songs' starts were spent on, newest first.
     @Published private(set) var startSteps: [String] = []
@@ -632,6 +638,7 @@ final class AppModel: ObservableObject {
         var state = queueState
         if state.next(repeatAll: repeatAll) {
             queueState = state
+            if startKind != .follow { startKind = .skip }
             playCurrent()
         }
     }
@@ -644,6 +651,7 @@ final class AppModel: ObservableObject {
             seek(toMs: 0)
         } else {
             queueState = state
+            startKind = .skip
             playCurrent()
         }
     }
@@ -803,6 +811,14 @@ final class AppModel: ObservableObject {
         mirroring || (playing && !loading && (engine?.queuedFrames() ?? 0) > UInt64(AudioOut.rate * 5))
     }
 
+    /// Opened again: the song left off at is got ready, so Play starts it at
+    /// once. Its start only when data costs; nothing in Low Data Mode.
+    private func warmUp() {
+        guard !warmed, needsLoad, pendingPlay == nil, !currentUri.isEmpty, !savesData else { return }
+        warmed = true
+        if paysForData { engine?.prefetch(links: [currentUri]) } else { engine?.preload(link: currentUri) }
+    }
+
     private func preloadNext() {
         guard index + 1 < queue.count else { return }
         engine?.preload(link: queue[index + 1].uri)
@@ -850,6 +866,7 @@ final class AppModel: ObservableObject {
         }
         if needsLoad {
             // Reopened: load the song where it was left.
+            startKind = .reopen
             // This phone's own song, also while another device's is shown.
             let at = localShown?.positionMs ?? positionMs
             startEngine(link: currentUri, from: SoundRest.start(atMs: at, durationMs: localShown?.durationMs ?? durationMs))
@@ -1190,6 +1207,7 @@ final class AppModel: ObservableObject {
                 startEngine(link: pending.link, from: playing && !loading && pending.link == currentUri ? heardNow() : pending.ms)
             }
             if let saved = engine?.savedSignIn() { Keychain.save(saved) }
+            warmUp()
             Self.connectNameCache = Self.connectName
             engine?.setConnectName(name: Self.connectName, tablet: UIDevice.current.userInterfaceIdiom == .pad)
             engine?.setConnect(on: Self.showOnOtherDevices)
@@ -1234,6 +1252,8 @@ final class AppModel: ObservableObject {
                 // How long the song took to start, for Settings.
                 let took = Date().timeIntervalSince(tapAt)
                 startTimes = Array((startTimes + [took]).suffix(10))
+                Waits.shared.note(startKind, took)
+                startKind = .pick
                 if let steps = engine?.loadSteps(link: uri) {
                     startSteps = Array(([String(format: "%.1f s: ", took) + steps] + startSteps).prefix(5))
                 }
@@ -1340,6 +1360,7 @@ final class AppModel: ObservableObject {
             } else if self.repeatMode == 2, !self.queue.isEmpty {
                 self.playCurrent()
             } else if self.canNext {
+                self.startKind = .follow
                 self.next()
             } else {
                 self.playing = false; self.needsLoad = true; self.status = "Song ended"; self.positionMs = self.durationMs; self.updateLockScreen()
@@ -2105,8 +2126,8 @@ extension AppModel {
             Task { @MainActor in
                 if !up { self?.offlineSince = self?.offlineSince ?? Date() } else { self?.offlineSince = nil }
             }
-            let saves = path.isConstrained
-            Task { @MainActor in self?.savesData = saves }
+            let saves = path.isConstrained, pays = path.isExpensive
+            Task { @MainActor in self?.savesData = saves; self?.paysForData = pays }
             guard up else { return }
             Task { @MainActor in self?.reconnectIfDown(); TrackLoads.shared.retryFailed() }
         }

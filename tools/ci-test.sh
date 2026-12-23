@@ -97,7 +97,7 @@ case "$SHARD" in
     group new-ios-edge small 15 ThemeEdgeTests
     group new-ios-touch small 25 TouchTests ;;
   swipe-c)
-    group small-resources small 20 ResourceTests
+    group small-resources small 25 SpeedTests ResourceTests
     group small-swipe-c small 20 SwipeSafetyTests/testPlaylist SwipeSafetyTests/testSpeedSheet SwipeSafetyTests/testThemes SwipeSafetyTests/testNowPlaying SwipeSafetyTests/testThemeEditor ;;
   ipad)
     # iPad and the foldable come after iPhone: screens, touch, scroll and turning.
