@@ -503,7 +503,7 @@ final class TouchTests: XCTestCase {
 
     /// A part of the song can be repeated from the Speed sheet; a pill says so and turns it off.
     func testAPartOfASongRepeats() {
-        app.tapMini()
+        app.tapMini(in: app)
         XCTAssertTrue(app.buttons["speedButton"].waitForExistence(timeout: 5))
         app.buttons["speedButton"].tap()
         let action = app.buttons["repeatPart"]
@@ -532,7 +532,7 @@ final class TouchTests: XCTestCase {
         app.terminate()
         app.launchArguments += ["-demoLyrics"]
         app.launch()
-        app.tapMini()
+        app.tapMini(in: app)
         XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))
         let card = app.buttons["lyricsPreview"]
         for _ in 0..<4 where !card.isHittable { app.swipeUp() }
@@ -758,7 +758,7 @@ final class TouchTests: XCTestCase {
 
     /// The queue becomes a playlist of yours, named as you like.
     func testTheQueueSavesAsAPlaylist() {
-        app.tapMini()
+        app.tapMini(in: app)
         XCTAssertTrue(app.buttons["queueButton"].waitForExistence(timeout: 5))
         app.buttons["queueButton"].tap()
         let save = app.buttons["saveQueue"]
