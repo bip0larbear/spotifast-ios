@@ -308,7 +308,17 @@ final class TouchTests: XCTestCase {
     func testSoundQualityCanBePicked() {
         app.buttons["settingsButton"].tap()
         let cellular = app.descendants(matching: .any)["qualityCellular"].firstMatch
-        for _ in 0..<6 where !(cellular.exists && cellular.isHittable) { app.swipeUp() }
+        // Clear of the top bar: a row under it counts as hittable, and the
+        // tap lands on Done.
+        let screen = app.frame
+        for _ in 0..<10 {
+            let y = cellular.exists ? cellular.frame.midY : screen.maxY
+            if y > screen.height * 0.25, y < screen.height * 0.8 { break }
+            let up = y >= screen.height * 0.8
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: up ? 0.7 : 0.4))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: up ? 0.4 : 0.7)),
+                       withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
         XCTAssertTrue(cellular.waitForExistence(timeout: 3), "no quality to pick for cellular")
         // The value at the end of the row opens the menu.
         cellular.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
