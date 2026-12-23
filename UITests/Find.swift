@@ -33,4 +33,13 @@ extension XCUIElement {
             tap()
         }
     }
+
+    /// Opens Now Playing from the mini player's title. A long title scrolls
+    /// under the buttons beside it, so its middle can be on one of those: tap
+    /// just left of the first.
+    func tapMini(in app: XCUIApplication) {
+        let save = app.buttons["miniSave"].firstMatch
+        guard save.exists, frame.midX > save.frame.minX - 24 else { tap(); return }
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: save.frame.minX - 40, dy: frame.midY)).tap()
+    }
 }

@@ -147,8 +147,6 @@ final class PreviewTests: XCTestCase {
         for id in ["disc-cd", "disc-vinyl", "layout-fullArt", "cover-card"] { shows(id) }
     }
 
-    /// The button beside the screen switch shows the theme at full size; a
-    /// tap goes back to the editor.
     /// Test mode: the real app in the theme being made, its idle look at a
     /// tap, and nothing kept on the way out.
     func testATestWearsTheThemeAndKeepsNothing() {
@@ -158,16 +156,16 @@ final class PreviewTests: XCTestCase {
         XCTAssertTrue(app.buttons["testBack"].waitForExistence(timeout: 8), "no Test mode header")
         sleep(1)
         keep(XCUIScreen.main.screenshot().image, "test-home")
-        app.buttons["testIdle"].tap()
+        app.buttons["testIdle"].firstMatch.tapHere(in: app)
         XCTAssertTrue(app.descendants(matching: .any)["canvasIdle"].firstMatch.waitForExistence(timeout: 8), "the idle look didn't show")
         XCTAssertTrue(app.descendants(matching: .any)["liveLyric"].firstMatch.waitForExistence(timeout: 5), "no line being sung")
         sleep(1)
         keep(XCUIScreen.main.screenshot().image, "test-idle")
-        app.buttons["testIdle"].firstMatch.tap()
+        app.buttons["testIdle"].firstMatch.tapHere(in: app)
         XCTAssertTrue(app.buttons["queueButton"].waitForExistence(timeout: 5)); sleep(1)
         XCTAssertTrue(app.buttons["queueButton"].isHittable, "the buttons didn't come back")
         keep(XCUIScreen.main.screenshot().image, "test-playing")
-        app.buttons["testBack"].firstMatch.tap()
+        app.buttons["testBack"].firstMatch.tapHere(in: app)
         XCTAssertTrue(app.buttons["testTheme"].waitForExistence(timeout: 8), "didn't go back to the editor")
         sleep(1)
         XCTAssertTrue(app.buttons["testTheme"].isHittable, "something stayed over the editor")
@@ -176,6 +174,8 @@ final class PreviewTests: XCTestCase {
         XCTAssertFalse(app.text("My theme").firstMatch.exists, "a test saved the theme")
     }
 
+    /// The button beside the screen switch shows the theme at full size; a
+    /// tap goes back to the editor.
     func testFullSizeOpensAndCloses() {
         launch("midnight")
         openEditor()

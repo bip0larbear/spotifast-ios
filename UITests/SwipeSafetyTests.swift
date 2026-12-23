@@ -119,7 +119,7 @@ final class SwipeSafetyTests: XCTestCase {
 
     private func openNowPlaying() {
         launch()
-        app.text(miniTitle).firstMatch.tap()
+        app.text(miniTitle).firstMatch.tapMini(in: app)
         XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))
         sleep(1)
     }

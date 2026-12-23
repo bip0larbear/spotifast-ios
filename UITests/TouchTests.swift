@@ -21,7 +21,7 @@ final class TouchTests: XCTestCase {
     private func openNowPlaying() {
         let mini = app.text(miniTitle).firstMatch
         XCTAssertTrue(mini.waitForExistence(timeout: 5), "mini player missing")
-        mini.tap()
+        mini.tapMini(in: app)
         XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5), "Now Playing didn't open")
     }
 
@@ -250,7 +250,7 @@ final class TouchTests: XCTestCase {
     func testOutputButtonListsPhoneAndSpotifyDevices() {
         openNowPlaying()
         // The device's name is there whole, not as "…".
-        let name = app.descendants(matching: .any)["outputDevice"]
+        let name = app.descendants(matching: .any)["outputDevice"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 5), "no device name")
         XCTAssertGreaterThan(name.frame.width, 105, "the device's name is cut off")
         let button = app.buttons["outputPicker"]
@@ -852,7 +852,7 @@ final class ThemeEdgeTests: XCTestCase {
             app.launch()
             let mini = app.text("Queue song 1 with a fairly long title").firstMatch
             guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
-            mini.tap()
+            mini.tapMini(in: app)
             let close = app.buttons["closeNowPlaying"]
             guard close.waitForExistence(timeout: 5) else { XCTFail("\(theme): Now Playing didn't open"); continue }
             sleep(1)
@@ -895,7 +895,7 @@ final class ThemeEdgeTests: XCTestCase {
             app.launch()
             let mini = app.text("Queue song 1 with a fairly long title").firstMatch
             guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
-            mini.tap()
+            mini.tapMini(in: app)
             let toggle = app.buttons["canvasSwitch"]
             guard toggle.waitForExistence(timeout: 10) else {
                 let missing = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -956,7 +956,7 @@ final class ThemeEdgeTests: XCTestCase {
                 app.navigationBars.buttons["Cancel"].tap()
                 sleep(1)
             } else { XCTFail("\(theme): no save button in the mini player") }
-            mini.tap()
+            mini.tapMini(in: app)
             guard app.buttons["closeNowPlaying"].waitForExistence(timeout: 5) else { XCTFail("\(theme): Now Playing didn't open"); continue }
             sleep(1)
             let like = app.buttons["likeButton"]
@@ -980,7 +980,7 @@ final class ThemeEdgeTests: XCTestCase {
             // Long enough for the check with Spotify to have answered too.
             sleep(1)
             XCTAssertEqual(app.buttons["miniSave"].label, "Saved. Change where it's saved", "\(theme): the mini player shows it as not saved")
-            mini.tap()
+            mini.tapMini(in: app)
             let like = app.buttons["likeButton"]
             guard like.waitForExistence(timeout: 5) else { XCTFail("\(theme): no save button on Now Playing"); continue }
             XCTAssertEqual(like.label, "Remove from Liked Songs", "\(theme): Now Playing shows it as not saved")
@@ -999,7 +999,7 @@ final class ThemeEdgeTests: XCTestCase {
             app.launch()
             let mini = app.text("Queue song 1 with a fairly long title").firstMatch
             guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
-            mini.tap()
+            mini.tapMini(in: app)
             app.buttons["moreButton"].tap()
             app.buttons["action-goToAlbum"].tap()
             let artist = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'albumArtist-'")).firstMatch
@@ -1044,7 +1044,7 @@ final class ThemeEdgeTests: XCTestCase {
             home.name = "theme-\(theme)-home"
             home.lifetime = .keepAlways
             add(home)
-            mini.tap()
+            mini.tapMini(in: app)
             let close = app.buttons["closeNowPlaying"]
             guard close.waitForExistence(timeout: 5) else { XCTFail("\(theme): Now Playing didn't open"); continue }
             sleep(1)
@@ -1099,7 +1099,7 @@ final class ThemeEdgeTests: XCTestCase {
             app.launch()
             let mini = app.text("Queue song 1 with a fairly long title").firstMatch
             guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
-            mini.tap()
+            mini.tapMini(in: app)
             guard app.buttons["closeNowPlaying"].waitForExistence(timeout: 5) else { XCTFail("\(theme): Now Playing didn't open"); continue }
             sleep(1)
             let close = app.buttons["closeNowPlaying"].frame
@@ -1141,7 +1141,7 @@ final class ThemeEdgeTests: XCTestCase {
             app.launch()
             let mini = app.text("Queue song 1 with a fairly long title").firstMatch
             guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
-            mini.tap()
+            mini.tapMini(in: app)
             guard app.buttons["queueButton"].waitForExistence(timeout: 5) else { XCTFail("\(theme): Now Playing didn't open"); continue }
             app.buttons["queueButton"].tap()
             checkBar(app, "\(theme) queue", expect: "Close")
