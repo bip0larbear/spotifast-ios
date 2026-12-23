@@ -116,6 +116,21 @@ final class AppModel: ObservableObject {
     @Published var sleepAt: Date?
     /// The part of this song played over and over ("Repeat a part").
     @Published var part: SongPart?
+    /// Songs that start or end where you picked ("Start and end").
+    @Published private var trims: [String: SongTrim] = SongTrim.saved()
+    var trim: SongTrim? { trims[uri] }
+
+    /// Nil, or the whole song: nothing is kept.
+    func setTrim(_ trim: SongTrim?) {
+        guard !uri.isEmpty else { return }
+        trims[uri] = trim?.isWhole == false ? trim : nil
+        // Picked "ends here": not cut off under your finger, but next time.
+        playsPastTrim = trim?.to.map { $0 < positionMs + 3000 } ?? false
+        settle("trims") { [weak self] in if let self { SongTrim.save(self.trims) } }
+    }
+
+    private var playsPastTrim = false
+    private func firstMs(of link: String) -> Double { trims[link]?.from ?? 0 }
     private var partAt = Date.distantPast
     /// Off: songs Spotify marks as explicit are greyed out and skipped.
     @Published var playsExplicit = ExplicitRule.saved { didSet { UserDefaults.standard.set(playsExplicit, forKey: ExplicitRule.key) } }
@@ -513,7 +528,7 @@ final class AppModel: ObservableObject {
     /// The position you're hearing, for handing the song to another device.
     var heardMs: Int { Int(heardNow()) }
 
-    func play(link: String, from ms: Double = 0) {
+    func play(link: String, from ms: Double? = nil) {
         // Nothing of the playlist before may stay behind: its page went on
         // showing as playing. The song joins the queue when its details come.
         expectsMore = false
@@ -523,7 +538,7 @@ final class AppModel: ObservableObject {
         userQueued = 0; nowQueued = false
         originalOrder = []
         playingFrom = ""
-        startEngine(link: link, from: ms)
+        startEngine(link: link, from: ms ?? firstMs(of: link))
     }
 
     /// Another device handed over a song, and only the song is known: plays it
@@ -669,8 +684,9 @@ final class AppModel: ObservableObject {
         if controlsElsewhere { skipElsewhere(next: false); return }
         stopHold()
         var state = queueState
-        if positionMs > 3000 || (index == 0 && !nowQueued) || !state.previous() {
-            seek(toMs: 0)
+        let first = firstMs(of: currentUri)
+        if positionMs > first + 3000 || (index == 0 && !nowQueued) || !state.previous() {
+            seek(toMs: first)
         } else {
             queueState = state
             startKind = .skip
@@ -718,8 +734,9 @@ final class AppModel: ObservableObject {
         durationMs = Double(track.durationMs)
         positionMs = 0
         if track.cover != coverUrl { setCover(track.cover) }
-        positionMs = startAtMs ?? 0
-        startEngine(link: track.uri, from: startAtMs ?? 0)
+        let from = startAtMs ?? firstMs(of: track.uri)
+        positionMs = from
+        startEngine(link: track.uri, from: from)
         startAtMs = nil
         saveSession()
         // The new song at once, not when the engine gets round to it (while
@@ -793,6 +810,7 @@ final class AppModel: ObservableObject {
     private func startEngine(link: String, from ms: Double = 0) {
         localShown = nil
         userPaused = false
+        playsPastTrim = false
         loading = true
         loadingSince = Date()
         if tapAt == nil { tapAt = Date() }
@@ -925,7 +943,8 @@ final class AppModel: ObservableObject {
             startKind = .reopen
             // This phone's own song, also while another device's is shown.
             let at = localShown?.positionMs ?? positionMs
-            startEngine(link: currentUri, from: SoundRest.start(atMs: at, durationMs: localShown?.durationMs ?? durationMs))
+            let from = SoundRest.start(atMs: at, durationMs: localShown?.durationMs ?? durationMs)
+            startEngine(link: currentUri, from: trims[currentUri]?.start(at: from) ?? from)
             return
         }
         try? audio.start()
@@ -936,6 +955,7 @@ final class AppModel: ObservableObject {
     func seek(toMs ms: Double, tell: Bool = true) {
         if controlsElsewhere { seekElsewhere(ms: ms); return }
         let clamped = max(0, min(ms, durationMs > 0 ? durationMs : ms))
+        playsPastTrim = false
         positionMs = clamped
         heardBaseMs = clamped
         audio.dropEcho(over: 0.12)
@@ -1426,22 +1446,41 @@ final class AppModel: ObservableObject {
                 self.startEngine(link: link, from: at)
                 return
             }
-            if self.sleepAtEnd {
-                self.sleepAtEnd = false
-                self.playing = false
-                self.needsLoad = true
-                self.positionMs = self.durationMs
-                self.updateLockScreen()
-                self.say("Sleep timer: stopped")
-            } else if self.repeatMode == 2, !self.queue.isEmpty {
-                self.playCurrent()
-            } else if self.canNext {
-                self.startKind = .follow
-                self.next()
-            } else {
-                self.playing = false; self.needsLoad = true; self.status = "Song ended"; self.positionMs = self.durationMs; self.updateLockScreen()
-            }
+            self.songIsOver()
         }
+    }
+
+    /// What comes after a song: the next one, itself again, or quiet.
+    private func songIsOver() {
+        if sleepAtEnd {
+            sleepAtEnd = false
+            playing = false
+            needsLoad = true
+            positionMs = durationMs
+            updateLockScreen()
+            say("Sleep timer: stopped")
+        } else if repeatMode == 2, !queue.isEmpty {
+            playCurrent()
+        } else if canNext {
+            startKind = .follow
+            next()
+        } else {
+            playing = false; needsLoad = true; status = "Song ended"; positionMs = durationMs; updateLockScreen()
+        }
+    }
+
+    /// The song reached the end you picked for it, before its own.
+    private func endEarly() {
+        endWait?.cancel()
+        // Its own end, if the player already read that far, must not move on again.
+        _ = endGuard.shouldMoveOn(after: uri)
+        if sleepAtEnd || (repeatMode != 2 && !canNext) || queue.isEmpty {
+            // Nothing follows: the rest of it must not be heard.
+            userPaused = true
+            engine?.pause()
+            audio.pause()
+        }
+        songIsOver()
     }
 
     /// The position being heard: where iOS started plus frames it has played.
@@ -1477,6 +1516,11 @@ final class AppModel: ObservableObject {
                 let now = self.heardNow()
                 ticks += 1
                 if ticks % 40 == 0 { self.savePosition() }
+                // Only as it's passed: move beyond it yourself and the song plays on.
+                if self.part == nil, !self.playsPastTrim, !self.loading, !self.mirroring, let trim = self.trim, trim.passed(from: self.positionMs, to: now) {
+                    self.endEarly()
+                    continue
+                }
                 // Another song is waiting for the connection: not its time.
                 if self.pendingPlay == nil || !self.loading { self.positionMs = now }
                 self.repeatPart(at: now)

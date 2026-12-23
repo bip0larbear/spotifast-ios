@@ -30,6 +30,35 @@ final class SongPartTests: XCTestCase {
         }
     }
 
+    /// Start and end: never too short, never past the song, and the song's own end means none.
+    func testAPickedStartAndEnd() {
+        var trim = SongTrim()
+        XCTAssertTrue(trim.isWhole)
+        trim.set(from: 12_000, total: total); trim.set(to: 150_000, total: total)
+        XCTAssertEqual(trim, SongTrim(from: 12_000, to: 150_000))
+        trim.set(from: 149_000, total: total)
+        XCTAssertEqual(trim.from, 145_000)
+        trim.set(to: 10_000, total: total)
+        XCTAssertEqual(trim.to, 150_000)
+        trim.set(to: 199_500, total: total)
+        XCTAssertNil(trim.to)
+        trim.set(from: -5, total: total)
+        XCTAssertTrue(trim.isWhole)
+    }
+
+    /// It ends when played to, not when you move past it; Play after it starts over.
+    func testAPickedEndIsPassedOnce() {
+        let trim = SongTrim(from: 12_000, to: 150_000)
+        XCTAssertTrue(trim.passed(from: 149_900, to: 150_020))
+        XCTAssertFalse(trim.passed(from: 150_020, to: 150_140))
+        XCTAssertFalse(trim.passed(from: 170_000, to: 170_120))
+        XCTAssertFalse(SongTrim(from: 12_000, to: nil).passed(from: 0, to: 200_000))
+        XCTAssertEqual(trim.start(at: 0), 12_000)
+        XCTAssertEqual(trim.start(at: 150_100), 12_000)
+        XCTAssertEqual(trim.start(at: 70_000), 70_000)
+        XCTAssertEqual(trim.start(at: 170_000), 170_000)
+    }
+
     @MainActor func testLinesPickedStayTogether() {
         func tap(_ n: Int, _ r: ClosedRange<Int>) -> ClosedRange<Int> { LyricsShareView.tap(n, in: r) }
         XCTAssertEqual(tap(4, 3...3), 3...4)

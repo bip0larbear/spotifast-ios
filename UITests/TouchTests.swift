@@ -527,6 +527,31 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(pill.waitForNonExistence(timeout: 5), "still repeating")
     }
 
+    /// A song can start and end where you pick; the Speed sheet says so and one tap undoes it.
+    func testASongStartsAndEndsWhereYouPick() {
+        app.text(miniTitle).firstMatch.tapMini(in: app)
+        XCTAssertTrue(app.buttons["speedButton"].waitForExistence(timeout: 5))
+        app.buttons["speedButton"].tap()
+        let row = app.buttons["songTrim"]
+        for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.staticTexts["trimFrom"].waitForExistence(timeout: 5), "nothing to set")
+        XCTAssertFalse(app.buttons["trimOff"].exists)
+        app.buttons["Starts at, one second later"].tap()
+        XCTAssertEqual(app.staticTexts["trimFrom"].label, "0:01")
+        app.buttons["Ends at, one second earlier"].tap()
+        app.buttons["Ends at, one second earlier"].tap()
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "start-and-end"; shot.lifetime = .keepAlways; add(shot)
+        app.navigationBars["Start and end"].buttons.firstMatch.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("0:01"), "the sheet doesn't say the song is cut: \(row.label)")
+        row.tap()
+        app.buttons["trimOff"].tap()
+        XCTAssertEqual(app.staticTexts["trimFrom"].label, "0:00")
+        XCTAssertTrue(app.buttons["trimOff"].waitForNonExistence(timeout: 5))
+    }
+
     /// Lyrics share as a picture of the lines picked.
     func testLyricsShareAsAPicture() {
         app.terminate()

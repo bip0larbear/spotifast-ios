@@ -1110,6 +1110,7 @@ Status column right.
 - `ThemeColors.swift`: colour sets for the editor's Start tray, and
   `color.ini` files. Data only, like `ThemeFile`: nothing is fetched or run.
 - `PartSheet.swift`: Repeat a part. The jump back isn't told to other devices.
+  `SongTrim` in the same file: Start and end. The end counts only as it is passed by playing (`passed`), so seeking beyond it plays on.
 - `LyricsShare.swift`: up to five lines next to each other, as a picture.
 - **Jumping back near a song's end.** The player reads about 10 seconds ahead,
   so by then the song is over for it and a plain seek does nothing. `seek`

@@ -89,6 +89,17 @@ struct SpeedSheet: View {
                     if !model.mirroring, SongPart.fits(model.durationMs) {
                         NavigationLink { PartPage(clock: model.clock).cleanBack() } label: { Label("Repeat a part", systemImage: "repeat").foregroundStyle(theme.text) }
                             .accessibilityIdentifier("repeatPart")
+                        NavigationLink { TrimPage(clock: model.clock).cleanBack() } label: {
+                            HStack {
+                                Label("Start and end", systemImage: "timer").foregroundStyle(theme.text)
+                                Spacer()
+                                // Says why a song starts late or stops early.
+                                if let trim = model.trim {
+                                    Text("\(Int(trim.from).clock) – \(Int(trim.to ?? model.durationMs).clock)").monospacedDigit().foregroundStyle(theme.dim)
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("songTrim")
                     }
                 } footer: {
                     Text(model.perSongSpeed ? "Every song remembers its own speed (Remember speed for each song is on in Settings)."

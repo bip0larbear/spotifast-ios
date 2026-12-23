@@ -77,6 +77,20 @@ struct PartPage: View {
     }
 
     private func end(_ title: String, _ ms: Double, id: String, set: @escaping (Double) -> Void) -> some View {
+        SpotRow(title: title, ms: ms, id: id, now: clock.ms, set: set)
+    }
+}
+
+/// A time in the song, moved by a second or to where the song is now.
+struct SpotRow: View {
+    @Environment(\.theme) private var theme
+    let title: String
+    let ms: Double
+    let id: String
+    let now: Double
+    let set: (Double) -> Void
+
+    var body: some View {
         VStack(spacing: 10) {
             HStack {
                 Text(title).foregroundStyle(theme.text)
@@ -88,7 +102,7 @@ struct PartPage: View {
                 small("−1 s", "\(title), one second earlier") { set(ms - 1000) }
                 small("+1 s", "\(title), one second later") { set(ms + 1000) }
                 Spacer()
-                small("Use now", "\(title), where the song is now") { set(clock.ms) }
+                small("Use now", "\(title), where the song is now") { set(now) }
             }
         }
         .padding(.vertical, 4)
@@ -121,6 +135,87 @@ struct PartSheet: View {
         .presentationDragIndicator(.visible)
         .tint(theme.text)
         .preferredColorScheme(.dark)
+    }
+}
+
+/// Where a song starts and ends each time it plays: past a long intro, or
+/// before a skit at the end. Kept on this phone only.
+struct SongTrim: Codable, Equatable {
+    var from: Double = 0
+    /// Nil: the song's own end.
+    var to: Double?
+
+    /// At least this much is left to play.
+    static let shortest = 5000.0
+    /// Closer to the song's own end than this is the end.
+    static let tail = 1000.0
+    var isWhole: Bool { from <= 0 && to == nil }
+
+    mutating func set(from new: Double, total: Double) {
+        from = min(max(0, new), max(0, (to ?? total) - Self.shortest))
+    }
+
+    mutating func set(to new: Double, total: Double) {
+        let new = max(new, from + Self.shortest)
+        to = new > total - Self.tail ? nil : new
+    }
+
+    /// Where Play goes on from: the picked start when at the very start, or
+    /// when it stopped at the picked end.
+    func start(at ms: Double) -> Double {
+        if ms <= 0 { return from }
+        if let to, ms > to - 1000, ms < to + 1500 { return from }
+        return ms
+    }
+
+    /// The picked end was reached by playing, between these two moments.
+    func passed(from before: Double, to now: Double) -> Bool {
+        guard let to else { return false }
+        return before < to && now >= to
+    }
+
+    private static let key = "songTrims"
+    static func saved() -> [String: SongTrim] {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: SongTrim].self, from: $0) } ?? [:]
+    }
+    static func save(_ all: [String: SongTrim]) {
+        if all.isEmpty { UserDefaults.standard.removeObject(forKey: key) } else { UserDefaults.standard.set(try? JSONEncoder().encode(all), forKey: key) }
+    }
+}
+
+/// "Start and end", from the Speed sheet.
+struct TrimPage: View {
+    @Environment(\.theme) private var theme
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var clock: PlaybackClock
+
+    var body: some View {
+        let trim = model.trim ?? SongTrim()
+        List {
+            Section {
+                SpotRow(title: "Starts at", ms: trim.from, id: "trimFrom", now: clock.ms) { ms in change { $0.set(from: ms, total: model.durationMs) } }
+                SpotRow(title: "Ends at", ms: trim.to ?? model.durationMs, id: "trimTo", now: clock.ms) { ms in change { $0.set(to: ms, total: model.durationMs) } }
+            } footer: {
+                Text("Now at \(Int(clock.ms).clock). \(model.title) starts and ends here every time it plays on this phone.").monospacedDigit()
+            }
+            if !trim.isWhole {
+                Section {
+                    Button("Play the whole song") { model.setTrim(nil) }
+                        .foregroundStyle(theme.link).accessibilityIdentifier("trimOff")
+                }
+            }
+        }
+        .navigationTitle("Start and end")
+        .navigationBarTitleDisplayMode(.inline)
+        .scrollContentBackground(.hidden)
+        .background(Color.sheetDark)
+    }
+
+    private func change(_ edit: (inout SongTrim) -> Void) {
+        var trim = model.trim ?? SongTrim()
+        edit(&trim)
+        Haptics.tick()
+        model.setTrim(trim)
     }
 }
 

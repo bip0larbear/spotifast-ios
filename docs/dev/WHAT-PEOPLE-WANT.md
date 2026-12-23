@@ -29,7 +29,7 @@ app: **built** means the code and its tests are written; the release notes say w
 | 15 | Sleep timer that fades out | spotifast-mobile | some | small | built |
 | 16 | Hide or skip explicit songs | Spotify, Apple Music | some (families) | small | built |
 | 17 | Repeat one part of a song (A to B) | browser add-ons; asked for on Spotify's forum for years | some (musicians) | small | built |
-| 18 | Start or end a song at a time you pick | asked for on Spotify's forum for over ten years | some | small | next |
+| 18 | Start or end a song at a time you pick | asked for on Spotify's forum for over ten years | some | small | built: Start and end, in the Speed sheet; kept on this phone |
 | 19 | Who wrote and made the song | Spotify, Apple Music | some | medium | later |
 | 20 | About the artist: picture and words | Spotify, Apple Music | some | medium | Spotify's app access has no text for it |
 | 21 | Send plays to Last.fm | Marvis Pro and most enthusiast players | some, strongly | medium | needs a yes: a second account |
