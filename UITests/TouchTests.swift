@@ -868,7 +868,7 @@ final class ThemeEdgeTests: XCTestCase {
         continueAfterFailure = true
         for theme in themes {
             let app = XCUIApplication()
-            app.launchArguments = ["-demo", "-demoCanvas", "-canvasShown", "YES", "-theme", theme]
+            app.launchArguments = ["-demo", "-demoCanvas", "-demoLyrics", "-canvasShown", "YES", "-theme", theme]
             app.launch()
             let mini = app.text("Queue song 1 with a fairly long title").firstMatch
             guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
@@ -904,6 +904,7 @@ final class ThemeEdgeTests: XCTestCase {
                 XCTAssertTrue(app.buttons["closeNowPlaying"].isHittable, "\(theme): the top bar went too")
                 XCTAssertTrue(app.descendants(matching: .any)["canvasIdle"].firstMatch.exists, "\(theme): nothing left at the bottom")
                 XCTAssertTrue(app.buttons["likeButton"].isHittable, "\(theme): the saved mark went too")
+                XCTAssertTrue(app.descendants(matching: .any)["liveLyric"].firstMatch.isHittable, "\(theme): the line being sung went away")
                 let idle = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                 idle.name = "canvas-idle-\(theme)"; idle.lifetime = .keepAlways
                 add(idle)

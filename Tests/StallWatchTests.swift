@@ -85,6 +85,17 @@ final class SoundRestTests: XCTestCase {
     }
 }
 
+/// The owner follows the words in bed: the buttons waited 5 seconds to go.
+final class CanvasRestTests: XCTestCase {
+    func testTheButtonsWaitAsLongAsChosen() {
+        XCTAssertFalse(CanvasRest.isDue(alone: 29, after: CanvasRest.usual))
+        XCTAssertTrue(CanvasRest.isDue(alone: 31, after: CanvasRest.usual))
+        XCTAssertFalse(CanvasRest.isDue(alone: 86_400, after: 0), "never means never")
+        XCTAssertEqual(Set(CanvasRest.choices.map(CanvasRest.name)).count, CanvasRest.choices.count)
+        XCTAssertTrue(CanvasRest.choices.contains(CanvasRest.usual))
+    }
+}
+
 /// Calls, Siri and alarms: paused while they last, back on only when iOS says so.
 final class InterruptionRuleTests: XCTestCase {
     func testNeverResumesDuringACall() {

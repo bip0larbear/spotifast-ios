@@ -71,6 +71,9 @@ struct ArtViewer: View {
 struct LiveLyricLine: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var clock: PlaybackClock
+    var centered = false
+    /// On the theme's black strips.
+    var strips = false
     @ObservedObject private var lyrics = LyricsStore.shared
 
     private var line: String? {
@@ -87,8 +90,9 @@ struct LiveLyricLine: View {
                 Text(line)
                     .font(.title2.weight(.heavy))
                     .lineLimit(2).minimumScaleFactor(0.8)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(centered ? .center : .leading)
+                    .tagged(strips)
+                    .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
                     .id(line)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
                     .accessibilityIdentifier("liveLyric")

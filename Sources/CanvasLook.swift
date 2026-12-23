@@ -113,22 +113,44 @@ struct CanvasSlab: View {
     }
 }
 
+/// How long Now Playing is left alone before its buttons make room for the Canvas.
+enum CanvasRest {
+    static let key = "canvasIdleAfter"
+    /// Seconds; 0 is never.
+    static let choices = [8, 30, 60, 0]
+    static let usual = 30
+
+    static func name(_ seconds: Int) -> String {
+        seconds == 0 ? "Never" : seconds == 60 ? "After 1 minute" : "After \(seconds) seconds"
+    }
+
+    static func isDue(alone: TimeInterval, after seconds: Int) -> Bool { seconds > 0 && alone > Double(seconds) }
+}
+
 /// All that stays over a Canvas left alone, besides the top bar.
 struct CanvasIdle<Like: View>: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
     @ViewBuilder let like: Like
 
+    /// The line being sung stays, for following along without a touch.
+    private func lyric(centered: Bool = false, strips: Bool = false) -> some View {
+        LiveLyricLine(clock: model.clock, centered: centered, strips: strips)
+            .shadow(color: .black.opacity(strips ? 0 : 0.5), radius: 5, y: 1)
+    }
+
     var body: some View {
         switch theme.canvasLook {
         case .spotify:
             VStack(spacing: 12) {
+                lyric()
                 HStack(spacing: 12) { cover(4); names(); Spacer(minLength: 8); like }
                 IdleSeek(clock: model.clock)
             }
             .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 16)
         case .card:
             VStack(alignment: .leading, spacing: 6) {
+                lyric(strips: true)
                 // On its strips, unless they are already at the top.
                 if theme.titleSpot != .top {
                     Text(model.title).font(.title3.weight(.bold)).lineLimit(1).tagged(true)
@@ -140,6 +162,7 @@ struct CanvasIdle<Like: View>: View {
         case .melt:
             let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
             VStack(spacing: 8) {
+                lyric()
                 HStack(spacing: 12) {
                     cover(10); names(); Spacer(minLength: 4); like
                     Button { model.togglePause() } label: {
@@ -157,6 +180,7 @@ struct CanvasIdle<Like: View>: View {
         case .panel:
             let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
             VStack(spacing: 5) {
+                lyric(centered: true).padding(.horizontal, -24).padding(.bottom, 4)
                 Text(model.title).font(.headline).lineLimit(1)
                 Text(model.artist).font(.subheadline).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
                 IdleTimes(clock: model.clock)
@@ -171,6 +195,7 @@ struct CanvasIdle<Like: View>: View {
             .padding(.horizontal, 16).padding(.bottom, 10)
         case .slab:
             VStack(spacing: 10) {
+                lyric()
                 HStack(spacing: 12) { names(upper: true); Spacer(minLength: 8); like }
                 IdleSeek(clock: model.clock)
             }
@@ -178,6 +203,7 @@ struct CanvasIdle<Like: View>: View {
             .background { CanvasSlab(ruleOnTop: true).ignoresSafeArea(edges: .bottom) }
         case .stage:
             VStack(spacing: 6) {
+                lyric(centered: true).padding(.bottom, 8)
                 Text(model.title).font(.title.weight(.bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
                 Text(model.artist).font(.body).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
                 HStack(spacing: 12) { IdleSeek(clock: model.clock); like }.padding(.top, 8)

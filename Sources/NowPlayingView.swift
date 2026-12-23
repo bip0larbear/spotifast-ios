@@ -42,6 +42,7 @@ struct NowPlayingView: View {
     @AppStorage("canvasShown") private var canvasShown = true
     /// Tapping the video hides the controls; tapping again brings them back.
     @State private var bare = false
+    @AppStorage(CanvasRest.key) private var restAfter = CanvasRest.usual
     /// On a wide screen the video stands beside the controls: they stay.
     @State private var wideNow = false
 
@@ -144,13 +145,13 @@ struct NowPlayingView: View {
             // Left alone, only the top bar and one row at the bottom stay, as in
             // Spotify; the next song keeps it that way when it has a video too.
             .onChange(of: video) { _, now in if now == nil { bare = false } }
-            .task(id: video) {
+            .task(id: "\(video?.path ?? "") \(restAfter)") {
                 guard video != nil, !previewing, theme.layout != .disc else { return }
                 let since = Date()
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(0.5))
                     guard !Task.isCancelled else { return }
-                    let quiet = Date().timeIntervalSince(max(since, TouchWatch.shared.lastTouch)) > 5
+                    let quiet = CanvasRest.isDue(alone: Date().timeIntervalSince(max(since, TouchWatch.shared.lastTouch)), after: restAfter)
                     if quiet, !bare, !wideNow, model.playing, !scrolledDown, !showSpeed, !showQueue, !showDevices, !showActions, !showLyrics, !showArt,
                        savingTrack == nil, !UIAccessibility.isVoiceOverRunning {
                         withAnimation(.easeInOut(duration: 0.5)) { bare = true }

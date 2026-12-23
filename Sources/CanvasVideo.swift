@@ -204,12 +204,19 @@ extension CanvasStore {
 struct CanvasSection: View {
     @AppStorage(CanvasStore.onKey) private var on = true
     @AppStorage(CanvasStore.wifiKey) private var wifiOnly = false
+    @AppStorage(CanvasRest.key) private var rest = CanvasRest.usual
     var body: some View {
         Section {
             Toggle("Canvas videos", isOn: $on).accessibilityIdentifier("canvasOn")
-            if on { Toggle("Download only on Wi-Fi", isOn: $wifiOnly).accessibilityIdentifier("canvasWifiOnly") }
+            if on {
+                Toggle("Download only on Wi-Fi", isOn: $wifiOnly).accessibilityIdentifier("canvasWifiOnly")
+                Picker("Hide the buttons", selection: $rest) {
+                    ForEach(CanvasRest.choices, id: \.self) { Text(CanvasRest.name($0)).tag($0) }
+                }
+                .accessibilityIdentifier("canvasIdleAfter")
+            }
         } header: { Text("Canvas") } footer: {
-            Text("Some songs have a short looping video behind Now Playing. Tap the small cover by the title for the album cover instead. The buttons fade away when you leave the screen alone; tap to bring them back. Each video is a few MB the first time, then it's kept on this device.")
+            Text("Some songs have a short looping video behind Now Playing. Tap the small cover by the title for the album cover instead. Left alone, the buttons make room for it and the line being sung stays; tap the video to do either yourself. Each video is a few MB the first time, then it's kept on this device.")
         }
     }
 }
