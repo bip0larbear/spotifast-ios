@@ -1120,6 +1120,38 @@ final class TouchTests: XCTestCase {
     /// The editor shows the theme on other screens too (Library, an album,
     /// Home); touching a part there picks it, and the scrolling waveform,
     /// lyric lane and live lyric are there to switch on.
+    /// A picture of every tray, for the people in tools/judge-editor.md.
+    func testEditorTrays() {
+        app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 8))
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8))
+        func shoot(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        shoot("theme-list")
+        app.buttons["newTheme"].tap()
+        XCTAssertTrue(app.buttons["tool-start"].waitForExistence(timeout: 8))
+        sleep(2)
+        shoot("editor-0-opened")
+        let floor = app.buttons["tool-start"].frame.maxY
+        for (i, tool) in ["start", "pages", "background", "cover", "title", "seek", "buttons", "more"].enumerated() {
+            app.buttons["tool-\(tool)"].tap()
+            sleep(1)
+            shoot("editor-\(i + 1)-\(tool)")
+            if tool == "start" { app.buttons["start-colours"].tap(); sleep(1); shoot("editor-\(i + 1)-start-colours") }
+            // What lies further down the tray.
+            if tool != "start", tool != "more" {
+                for page in 1...(tool == "pages" ? 4 : 1) {
+                    let low = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 8, dy: app.frame.maxY - 20))
+                    low.press(forDuration: 0.05, thenDragTo: low.withOffset(CGVector(dx: 0, dy: -(app.frame.maxY - floor - 40))), withVelocity: 400, thenHoldForDuration: 0.3)
+                    shoot("editor-\(i + 1)-\(tool)-down\(page)")
+                }
+            }
+        }
+    }
+
     func testEditorShowsOtherScreensAndEveryOption() {
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()

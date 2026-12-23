@@ -1,0 +1,66 @@
+"""The judges' kit for the theme editor (see judge-editor.md).
+
+    python tools/judge-editor.py OUT PICTURES
+
+Copies the editor's pictures and writes options.txt: every option by tray, in
+the words the app uses, read from the source so it can't go stale.
+"""
+import pathlib, re, shutil, sys
+
+SOURCE = "\n".join(p.read_text(encoding="utf-8") for p in sorted(pathlib.Path("Sources").glob("*.swift")))
+
+
+def names(enum):
+    """The choices of a Swift enum, as shown."""
+    start = SOURCE.index(f"enum {enum}:")
+    body = SOURCE[start:start + 2500]
+    body = body[:body.find("\n}") if "\n}" in body else None]
+    body = body.split("var icon")[0]
+    found = re.findall(r'case (?:\.\w+(?:, )?)+: (?:return )?"([^"]+)"', body)
+    # A one-line switch also names the symbols: those aren't shown as words.
+    return found or [n for n in re.findall(r'"([^"]+)"', body) if n[0].isupper()]
+
+
+def options(block):
+    out = []
+    pattern = (r'choices\("([^"]+)", (\w+)\.self|extras\("([^"]+)"\)|(?:toggle|pageToggle)\("([^"]+)"|SwatchRow\(label: "([^"]+)"'
+               r'|label: "([^"]+)", id:|ForEach\((\w+)\.allCases\)|Label\("([^"]+)"|accessibilityLabel\("([^"]+)"\)|Button\("([^"]+)", role')
+    for m in re.finditer(pattern, block):
+        title, enum, group, toggle, swatch, chip, every, label, spoken, button = m.groups()
+        if title: out.append(f"{title}, one of: {', '.join(names(enum))}")
+        elif group: out.append(f"({group}:)")
+        elif toggle: out.append(f"{toggle} (on or off)")
+        elif swatch: out.append(f"{swatch}: a row of ready colours and a colour picker")
+        elif every: out.append(f"One of: {', '.join(names(every))}")
+        elif chip or label or button: out.append(f"{chip or label or button} (on or off)" if chip else (label or button))
+        elif spoken and spoken not in ("More",): out.append(f"{spoken} (a control of its own)")
+    return list(dict.fromkeys(out))
+
+
+def main():
+    out, pictures = map(pathlib.Path, sys.argv[1:3])
+    out.mkdir(parents=True, exist_ok=True)
+    text = pathlib.Path("Sources/ThemeEditor.swift").read_text(encoding="utf-8")
+    titles = dict(re.findall(r'case \.(\w+): "([^"]+)"', text[text.index("enum EditorTool"):].split("var icon")[0]))
+    tray = text[text.index("private var tray:"):text.index("private var moreSheet")]
+    more = text[text.index("private var moreSheet"):text.index("private func paletteChip")]
+    lines = ["Every option in the theme editor, by tray (the row of icons under the picture).", ""]
+    for part in re.split(r"\n        case \.", tray)[1:]:
+        tool = part.split(":")[0]
+        body = more if tool == "more" else part
+        found = options(body)
+        if tool == "start": found = ["Themes: start from any ready theme", "Colours: ready sets of five colours"]
+        if tool == "title": found.insert(0, "Font, one of: Default, Rounded, Serif, Monospaced")
+        lines += [titles[tool].upper()] + [f"  - {o}" for o in found] + [""]
+    (out / "options.txt").write_text("\n".join(lines), encoding="utf-8")
+    copied = 0
+    for picture in sorted(pictures.rglob("*.png")):
+        name = re.search(r"(editor-\w[\w-]*|theme-list|full-size|copy-to-edit)\.png$", picture.name)
+        if name:
+            shutil.copyfile(picture, out / f"{name.group(1)}.png")
+            copied += 1
+    print(f"{copied} pictures, {sum(l.startswith('  -') for l in lines)} options in {out}")
+
+
+if __name__ == "__main__":
+    main()
