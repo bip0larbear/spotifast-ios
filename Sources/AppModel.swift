@@ -684,9 +684,13 @@ final class AppModel: ObservableObject {
         durationMs = Double(track.durationMs)
         positionMs = 0
         if track.cover != coverUrl { setCover(track.cover) }
+        positionMs = startAtMs ?? 0
         startEngine(link: track.uri, from: startAtMs ?? 0)
         startAtMs = nil
         saveSession()
+        // The new song at once, not when the engine gets round to it (while
+        // signing in again that can take a while).
+        updateLockScreen()
     }
 
     /// The song that should be playing: the queue's, or the pasted link's.
@@ -814,6 +818,7 @@ final class AppModel: ObservableObject {
         loadingSince = nil
         engine?.pause()
         audio.pause()
+        updateLockScreen()
     }
 
     func resume() {
@@ -837,7 +842,8 @@ final class AppModel: ObservableObject {
         }
         if needsLoad {
             // Reopened: load the song where it was left.
-            startEngine(link: uri, from: positionMs)
+            // This phone's own song, also while another device's is shown.
+            startEngine(link: currentUri, from: localShown?.positionMs ?? positionMs)
             return
         }
         try? audio.start()
@@ -1337,6 +1343,7 @@ final class AppModel: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 120_000_000)
                 self?.watchForStalls()
+                self?.keepSystemPlayerRight()
                 if let self { LastRun.mark(playing: self.playing, canvas: CanvasStore.shared.file(for: self.uri) != nil) }
                 if let self, self.mirroring, let e = self.elsewhere { self.positionMs = e.nowMs }
                 guard let self, self.playing else { continue }
@@ -1655,8 +1662,16 @@ final class AppModel: ObservableObject {
         guard let link, URL(string: link) != nil else { tint = nil; return }
         Task { [weak self] in
             // Shared with the covers on screen, so it is usually already there.
-            guard let image = await CoverCache.image(link, pixels: 768) else { return }
-            guard let self, self.coverUrl == link else { return }
+            // A weak signal: tried again, or the lock screen and the Dynamic
+            // Island stay without a cover for the whole song.
+            var found: UIImage?
+            for wait in [0.0, 3, 10, 30] {
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                guard self?.coverUrl == link else { return }
+                found = await CoverCache.image(link, pixels: 768)
+                if found != nil { break }
+            }
+            guard let image = found, let self, self.coverUrl == link else { return }
             self.artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
             let color = image.averageColor.map { Color(uiColor: $0.darkened()) }
             withAnimation(.easeInOut(duration: 0.6)) {
@@ -1675,7 +1690,33 @@ final class AppModel: ObservableObject {
         center.changeRepeatModeCommand.currentRepeatType = RemoteRules.repeatType(repeatMode)
     }
 
+    /// What iOS was last told: it moves the bar by itself from there.
+    private var told = SystemClock()
+    private var checkedSystem = Date.distantPast
+
+    /// The speed iOS moves its bar at: still while a song loads, except for a
+    /// moment between songs, where stopping would flash the play button.
+    private var systemRate: Double {
+        guard playing else { return 0 }
+        return loading && Date().timeIntervalSince(loadingSince ?? Date()) > 1 ? 0 : speed
+    }
+
+    /// Once a second: when Apple's player (lock screen, Dynamic Island,
+    /// Control Center, car, watch) shows another song, speed or spot than what
+    /// is really heard, it's told again.
+    private func keepSystemPlayerRight() {
+        let now = Date()
+        guard now.timeIntervalSince(checkedSystem) > 1 else { return }
+        checkedSystem = now
+        guard hasTrack, !controlsElsewhere else { return }
+        let next = MPRemoteCommandCenter.shared().nextTrackCommand
+        if next.isEnabled != canNext { next.isEnabled = canNext }
+        if told.isOff(uri: currentUri, ms: playing && !loading ? heardNow() : positionMs, rate: systemRate, now: now) { updateLockScreen() }
+    }
+
     private func updateLockScreen() {
+        // Speed is this phone's own: no button for it over another device.
+        MPRemoteCommandCenter.shared().changePlaybackRateCommand.isEnabled = !controlsElsewhere
         if controlsElsewhere, let e = elsewhere {
             // Like Spotify: the lock screen shows and works the other device.
             var info: [String: Any] = [
@@ -1688,21 +1729,28 @@ final class AppModel: ObservableObject {
             ]
             if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
             MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+            told = SystemClock()
             MPRemoteCommandCenter.shared().nextTrackCommand.isEnabled = true
             return
         }
+        let rate = systemRate
+        told = SystemClock(uri: currentUri, ms: positionMs, rate: rate, at: Date())
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: lockTitle,
             MPMediaItemPropertyArtist: artist,
             MPMediaItemPropertyAlbumTitle: reverb ? "\(albumName) · reverb" : albumName,
             MPMediaItemPropertyPlaybackDuration: durationMs / 1000,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: positionMs / 1000,
-            MPNowPlayingInfoPropertyPlaybackRate: playing ? speed : 0.0,
+            MPNowPlayingInfoPropertyPlaybackRate: rate,
             // CarPlay and the lock screen: this is music, and 1x is normal
             // speed, so the car's speed button shows the real speed.
             MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
+        if queue.indices.contains(index) {
+            info[MPNowPlayingInfoPropertyPlaybackQueueIndex] = index
+            info[MPNowPlayingInfoPropertyPlaybackQueueCount] = queue.count
+        }
         if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         let center = MPRemoteCommandCenter.shared()
@@ -2024,6 +2072,8 @@ extension AppModel {
 
         // No like command: on the iPhone it takes the place of the Previous
         // button on the lock screen. Liking stays in the app and the menus.
+        // No Live Activity either (the owner's rule): it would push other apps'
+        // timers out of the Dynamic Island.
     }
 }
 
@@ -2128,6 +2178,7 @@ extension AppModel {
         needsLoad = true
         positionMs = heardNow()
         engine?.pause()
+        updateLockScreen()
     }
 
     /// `afresh`: over a new connection, for a song that won't load on this one.
@@ -2248,6 +2299,21 @@ enum RemoteRules {
         let wanted = (requested * 100).rounded() / 100
         guard abs(wanted - current) < 0.005 else { return wanted }
         return rates.first { $0 > current + 0.005 } ?? rates.first ?? 1
+    }
+}
+
+/// What Apple's player was told, and so what it shows by now.
+struct SystemClock: Equatable {
+    var uri = ""
+    var ms: Double = 0
+    var rate: Double = 0
+    var at = Date.distantPast
+
+    func shown(_ now: Date) -> Double { rate == 0 ? ms : ms + now.timeIntervalSince(at) * 1000 * rate }
+
+    /// More than a second out, or the wrong song or speed.
+    func isOff(uri: String, ms: Double, rate: Double, now: Date) -> Bool {
+        uri != self.uri || abs(rate - self.rate) > 0.001 || abs(shown(now) - ms) > 1000
     }
 }
 

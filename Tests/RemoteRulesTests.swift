@@ -19,6 +19,25 @@ final class RemoteRulesTests: XCTestCase {
         XCTAssertFalse(RemoteRules.shuffle(requested: nil, isOn: true))
     }
 
+    /// iOS moves its bar by itself from what it was told: right at any speed,
+    /// and told again as soon as it's wrong.
+    func testAppleBarKeepsTheSongsTimeAtAnySpeed() {
+        let start = Date(), later = start.addingTimeInterval(60)
+        for speed in [0.5, 0.85, 1, 1.25, 2] {
+            let told = SystemClock(uri: "a", ms: 10_000, rate: speed, at: start)
+            let heard = 10_000 + 60_000 * speed
+            XCTAssertEqual(told.shown(later), heard, accuracy: 1)
+            XCTAssertFalse(told.isOff(uri: "a", ms: heard, rate: speed, now: later), "told again for nothing at \(speed)")
+            XCTAssertTrue(told.isOff(uri: "a", ms: heard - 1500, rate: speed, now: later), "a stall left the bar ahead at \(speed)")
+            XCTAssertTrue(told.isOff(uri: "b", ms: heard, rate: speed, now: later), "still the song before")
+        }
+        let playing = SystemClock(uri: "a", ms: 0, rate: 1, at: start)
+        XCTAssertTrue(playing.isOff(uri: "a", ms: 0, rate: 0, now: start), "a song still loading must not run on")
+        XCTAssertTrue(playing.isOff(uri: "a", ms: 0, rate: 1.5, now: start), "the bar kept the old speed")
+        let paused = SystemClock(uri: "a", ms: 5000, rate: 0, at: start)
+        XCTAssertFalse(paused.isOff(uri: "a", ms: 5000, rate: 0, now: later))
+    }
+
     func testRepeatFollowsTheRequestAndCycles() {
         XCTAssertEqual(RemoteRules.repeatMode(requested: .all, current: 0), 1)
         XCTAssertEqual(RemoteRules.repeatMode(requested: .one, current: 1), 2)

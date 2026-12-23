@@ -1012,6 +1012,11 @@ theme's parts, so custom themes get one): card (Ember), melt (Glass), panel
 (Studio), slab (Photocopy), stage (Red and black). Same fade and tap for all;
 the Disc keeps its disc. Pictures: `canvas-*` and `canvas-idle-*` in the tests.
 
+Dynamic Island, lock screen, Control Center: Apple's own player only, never a
+Live Activity (the owner's rule, 22 Dec: it would push a gym timer out of the
+Island). `keepSystemPlayerRight` checks once a second that Apple shows the song,
+speed and spot really heard. A like button there replaces Previous: left out.
+
 Open: the editor's Home, Library and Album previews lack the page's top bar
 (gear, search), so `testThePreviewIsTheRealScreen` fails at 14 to 16 against a
 limit of 14. Forcing the bar on (`showBars`) and hosting the screen without a
