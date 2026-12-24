@@ -83,8 +83,10 @@ final class WidgetTests: XCTestCase {
         var cards: [FakeCard] = []
         var open = true
         var refuses = false
+        var asked = 0
         var at = Date()
         lazy var lyrics = LyricsActivity(request: { [unowned self] state, _ in
+            asked += 1
             guard !refuses else { return nil }
             cards.append(FakeCard(state))
             return cards.last
@@ -99,49 +101,44 @@ final class WidgetTests: XCTestCase {
         func comeBack() { lyrics.cameBack(); open = true }
     }
 
-    /// The lines worked the first time and stood still once the app had been
-    /// opened: iOS stops taking updates for that card.
-    @MainActor func testOpeningTheAppPutsUpANewCardAndTheLinesGoOn() async {
+    /// Opening the app asked iOS for a new card each time: it froze the screen for
+    /// three seconds and was refused.
+    @MainActor func testOpeningTheAppKeepsTheCardAndItsLines() async {
         let phone = Phone()
         await phone.sing("1")
-        phone.leave()
-        await phone.sing("2")
-        XCTAssertEqual(phone.cards.map(\.got), [["1", "2"]])
         for round in 1...3 {
-            phone.comeBack()
-            await phone.sing("open \(round)")
-            XCTAssertEqual(phone.cards.count, round + 1, "still the card from before")
-            XCTAssertEqual(phone.cards.filter(\.alive).count, 1, "the old card stayed up beside it")
-            await phone.sing("still open")
-            XCTAssertEqual(phone.cards.count, round + 1, "one new card for each time it's opened")
             phone.leave()
             await phone.sing("away \(round)")
-            XCTAssertEqual(phone.cards.last?.got, ["open \(round)", "still open", "away \(round)"])
+            phone.comeBack()
+            await phone.sing("open \(round)")
         }
+        XCTAssertEqual(phone.asked, 1)
+        XCTAssertEqual(phone.cards.map(\.got), [["1", "away 1", "open 1", "away 2", "open 2", "away 3", "open 3"]])
     }
 
-    @MainActor func testOpenedWhilePausedItGoesOnToo() async {
+    /// Asked eight times a second, a "no" would come eight times a second.
+    @MainActor func testRefusedItIsNotAskedAgainAtOnce() async {
         let phone = Phone()
-        await phone.sing("1")
-        phone.leave()
-        await phone.sing("1", playing: false)
-        phone.comeBack()
-        await phone.sing("1", playing: false)
-        XCTAssertEqual(phone.cards.count, 2)
-        phone.leave()
-        await phone.sing("2")
-        XCTAssertEqual(phone.cards.last?.got, ["1", "2"])
-    }
-
-    /// Refused a new one, the old one is kept and still told.
-    @MainActor func testWithoutANewCardTheOldOneStays() async {
-        let phone = Phone()
-        await phone.sing("1")
-        phone.leave(); phone.comeBack()
         phone.refuses = true
+        for _ in 0..<5 { await phone.sing("1") }
+        XCTAssertEqual(phone.asked, 1)
+        phone.refuses = false
+        for _ in 0..<5 { await phone.sing("2") }
+        XCTAssertEqual(phone.asked, 2)
+        XCTAssertEqual(phone.cards.count, 1)
+    }
+
+    /// Swiped away: a new one once the app is open, never from the background.
+    @MainActor func testACardThatIsGoneComesBackWhenTheAppIsOpen() async {
+        let phone = Phone()
+        await phone.sing("1")
+        phone.leave()
+        phone.cards[0].alive = false
         await phone.sing("2")
-        XCTAssertEqual(phone.cards.map(\.got), [["1", "2"]])
-        XCTAssertTrue(phone.cards[0].alive)
+        XCTAssertEqual(phone.asked, 1)
+        phone.comeBack()
+        await phone.sing("3")
+        XCTAssertEqual(phone.cards.last?.got, ["3"])
     }
 
     /// One update iOS never answered held back every line after it.
@@ -202,7 +199,11 @@ final class WidgetTests: XCTestCase {
         XCTAssertTrue(lyrics.isFor(model.uri) && lyrics.synced)
         let timed = lyrics.lines.filter { !$0.text.isEmpty }
         func shown() -> String? { center.nowPlayingInfo?[MPMediaItemPropertyTitle] as? String }
-        model.tellSystemAgain()
+        for n in 1...3 {
+            let start = Date()
+            model.tellSystemAgain()
+            print("Apple's player, told \(n): \(Date().timeIntervalSince(start) * 1000) ms")
+        }
         let song = shown()
 
         model.followLine(at: timed[1].ms! + 1)

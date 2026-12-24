@@ -1223,9 +1223,10 @@ fixes in order. Run them again after a change that people would notice.
   again up to four times.
 - iOS can quietly refuse a card's updates from an app that only plays music in
   the background (the log of `liveactivitiesd` says so; the Simulator never does
-  it). On the owner's phone a new card was let through and stood still once the
-  app had been opened again. So `LyricsActivity` puts up a new card at every
-  return to the app, gives up on an update after 5 s, and the day log says 30 s
+  it). Putting up a new card at every return to the app (build 204) was wrong: it
+  froze the screen for 3 s and iOS refused it ("visibility"). A card is asked for
+  only when there is none, off the main thread, and not again for 15 s after a
+  no. `LyricsActivity` gives up on an update after 5 s, and the day log says 30 s
   after leaving, and on opening, whether iOS shows the newest line ("Lyrics
   card"). It worked on the Lock Screen and still stopped while another app was
   open, so a card takes its line down 5 s after the next is due (`lasts`), and

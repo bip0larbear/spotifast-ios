@@ -9,16 +9,15 @@ import UIKit
 /// the background: they came through on the Lock Screen and stopped while
 /// another app was open. A line has an end, so a card left alone takes it down
 /// instead of showing an old one. `PlayerLine` is the way that always works.
-/// Every return to the app puts up a new card, in case the old one is stuck.
 @MainActor
 final class LyricsActivity {
     static let shared = LyricsActivity()
     typealias Shown = LyricsAttributes.ContentState
 
-    private let request: @MainActor (Shown, Date) -> LyricsPanel?
+    private let request: @MainActor (Shown, Date) async -> LyricsPanel?
     private let inFront: @MainActor () -> Bool
 
-    init(request: @escaping @MainActor (Shown, Date) -> LyricsPanel? = { SystemCard.request($0, stale: $1) },
+    init(request: @escaping @MainActor (Shown, Date) async -> LyricsPanel? = { await SystemCard.request($0, stale: $1) },
          inFront: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }) {
         self.request = request
         self.inFront = inFront
@@ -33,8 +32,11 @@ final class LyricsActivity {
     private var on = UserDefaults.standard.bool(forKey: LyricsActivity.key)
     private var card: LyricsPanel?
     private var shown: Shown?
-    /// The app was opened again: the card is due to be a new one.
-    private var renew = false
+    /// Asking iOS for a card takes seconds at times: one question at a time,
+    /// and a while until the next when it said no.
+    private var asking = false
+    private var askAgain = Date.distantPast
+    nonisolated static let refusedFor: TimeInterval = 15
     /// When the log says whether iOS shows what was sent.
     private var checkAt: Date?
     private var sent = 0
@@ -76,7 +78,6 @@ final class LyricsActivity {
     func cameBack() {
         guard card != nil else { return }
         note("when opened")
-        renew = true
     }
 
     func left(now: Date = Date()) {
@@ -114,7 +115,7 @@ final class LyricsActivity {
              lasts: Self.lasts(nextIn: playing ? next.map { ($0 - ms) / 1000 / max(0.25, model.speed) } : nil), now: now)
     }
 
-    /// Puts it on the card: a new one when there is none, or when the app was opened again.
+    /// Puts it on the card: a new one when there is none.
     /// `lasts`: how long it's right for without news.
     func show(_ state: Shown, lasts: TimeInterval = LyricsActivity.stale, now: Date = Date()) {
         let playing = state.playing
@@ -125,18 +126,10 @@ final class LyricsActivity {
 
         let old = card?.alive == true ? card : nil
         // iOS lets an app put one up only while it is open.
-        if old == nil ? playing : renew, inFront() {
-            renew = false
-            if let new = request(state, now.addingTimeInterval(lasts)) {
-                // The new one is up before the old one goes: no empty moment.
-                if let gone = card { Task { await gone.end() } }
-                card = new
-                delivery += 1; sendingSince = nil; waiting = nil
-                shown = state; sentAt = now
-                return
-            }
+        guard let old else {
+            if playing, !asking, now >= askAgain, inFront() { ask(state, lasts: lasts, now: now) }
+            return
         }
-        guard let old else { return }
         if let since = sendingSince, now.timeIntervalSince(since) > Self.stuck { delivery += 1; sendingSince = nil }
         // It can leave an update out.
         let lost = sendingSince == nil && old.shows != shown
@@ -146,6 +139,22 @@ final class LyricsActivity {
         sentAt = now
         sent += 1
         deliver(to: old, now: now)
+    }
+
+    private func ask(_ state: Shown, lasts: TimeInterval, now: Date) {
+        asking = true
+        if let gone = card { Task { await gone.end() } }
+        card = nil; sendingSince = nil; waiting = nil
+        delivery += 1
+        let mine = delivery
+        Task {
+            let new = await request(state, now.addingTimeInterval(lasts))
+            asking = false
+            guard let new else { askAgain = now.addingTimeInterval(Self.refusedFor); return }
+            // Switched off, or the music ended, while iOS thought about it.
+            guard mine == delivery else { await new.end(); return }
+            card = new; shown = state; sentAt = now
+        }
     }
 
     private func deliver(to card: LyricsPanel, now: Date) {
@@ -163,9 +172,10 @@ final class LyricsActivity {
     }
 
     private func end() {
+        delivery += 1
         guard let old = card else { return }
-        card = nil; shown = nil; pausedAt = nil; waiting = nil; renew = false; checkAt = nil
-        delivery += 1; sendingSince = nil; lookup = Lookup()
+        card = nil; shown = nil; pausedAt = nil; waiting = nil; checkAt = nil
+        sendingSince = nil; lookup = Lookup()
         Task { await old.end() }
     }
 
@@ -266,11 +276,15 @@ private final class SystemCard: LyricsPanel {
 
     private init(_ activity: Activity<LyricsAttributes>) { self.activity = activity }
 
-    static func request(_ state: LyricsActivity.Shown, stale: Date) -> LyricsPanel? {
-        do { return SystemCard(try Activity.request(attributes: LyricsAttributes(), content: ActivityContent(state: state, staleDate: stale))) }
-        catch {
-            refused(error)
-            return nil
+    /// Never on the main thread: iOS took 3 seconds over it once, and the screen stood still.
+    static func request(_ state: LyricsActivity.Shown, stale: Date) async -> LyricsPanel? {
+        let start = Date()
+        let answer = await Task.detached { Result { try Activity.request(attributes: LyricsAttributes(), content: ActivityContent(state: state, staleDate: stale)) } }.value
+        let took = Date().timeIntervalSince(start)
+        if took > 0.5 { DayLog.note("Lyrics card", String(format: "iOS took %.1f s over it", took)) }
+        switch answer {
+        case .success(let activity): return SystemCard(activity)
+        case .failure(let error): refused(error); return nil
         }
     }
 

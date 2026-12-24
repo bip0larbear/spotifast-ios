@@ -1966,13 +1966,7 @@ final class AppModel: ObservableObject {
     func followLine(at ms: Double, now: Date = Date()) {
         guard PlayerLine.on || playerLine.text != nil else { return }
         let inCar = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .carAudio }
-        if playerLine.follows(self, at: ms, inCar: inCar, now: now) {
-            let start = Date()
-            tellSystemAgain()
-            // Every few seconds now: iOS must take it at once.
-            let took = Date().timeIntervalSince(start)
-            if took > 0.05 { DayLog.note("Slow", String(format: "Apple's player took %.0f ms", took * 1000)) }
-        }
+        if playerLine.follows(self, at: ms, inCar: inCar, now: now) { tellSystemAgain() }
     }
 
     /// The title iOS holds isn't the one it was told: something cleared it.
@@ -1986,7 +1980,10 @@ final class AppModel: ObservableObject {
     func tellSystemAgain() {
         guard hasTrack || controlsElsewhere else { return }
         if playing, !loading { positionMs = heardNow() }
+        let start = Date()
         updateLockScreen()
+        let took = Date().timeIntervalSince(start)
+        if took > 0.05 { DayLog.note("Slow", String(format: "Apple's player took %.0f ms", took * 1000)) }
     }
 
     private func updateLockScreen() {
