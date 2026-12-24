@@ -68,6 +68,9 @@ struct Theme: Identifiable, Equatable {
     /// over more lines instead of rolling past.
     var titleSide: TitleSide = .left
     var titleWraps: Bool = false
+    /// Now Playing as light as the pages, on a light theme; dark otherwise.
+    var lightPlayer: Bool = false
+    var lightPlaying: Bool { lightPlayer && scheme == .light && layout != .fullArt && !artBlur && chrome != .uploadPage }
     /// How "…" and the sleep timer open: iOS's own menus, or the app's own
     /// sheets with big rows, as Spotify does.
     var menus: MenuStyle = .native
@@ -353,6 +356,7 @@ struct ThemeSpec: Codable, Equatable {
     /// "left", "middle" or "right".
     var titleSide: String? = nil
     var titleWraps: Bool? = nil
+    var lightPlayer: Bool? = nil
     /// Small tags (Explicit, the year) beside the title.
     var titleTags: Bool? = nil
     /// A long title scrolls sideways instead of being cut off.
@@ -468,6 +472,7 @@ struct ThemeSpec: Codable, Equatable {
                 t.pictureLook = PictureLook(rawValue: pictureLook ?? "") ?? .natural
                 t.titleSide = TitleSide(rawValue: titleSide ?? "") ?? .left
                 t.titleWraps = titleWraps ?? false
+                t.lightPlayer = lightPlayer ?? false
                 t.titleTags = titleTags ?? false
                 t.titleTicker = titleTicker ?? false
                 t.menus = MenuStyle(rawValue: menus ?? "") ?? .native

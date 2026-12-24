@@ -116,7 +116,7 @@ enum ThemeFile {
         ("tapToPlay", \.tapToPlay), ("pillMini", \.pillMini), ("songLengths", \.songLengths), ("outlineIcons", \.outlineIcons),
         ("coverBars", \.coverBars), ("stripes", \.stripes), ("reflection", \.reflection), ("display", \.display), ("volumeBar", \.volumeBar), ("rowLines", \.rowLines),
         ("titleCaps", \.titleCaps), ("grain", \.grain), ("smallCover", \.smallCover),
-        ("noCover", \.noCover), ("titleWraps", \.titleWraps),
+        ("noCover", \.noCover), ("titleWraps", \.titleWraps), ("lightPlayer", \.lightPlayer),
     ]
 
     /// The cover's size and place, each from 0 to 1.

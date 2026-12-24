@@ -11,6 +11,7 @@ struct Palette: Identifiable {
     func paint(_ spec: inout ThemeSpec) {
         spec.background = background; spec.tile = tile; spec.text = text; spec.dim = dim; spec.accent = accent
         spec.dark = dark
+        spec.lightPlayer = !dark
         // The cover's colour would hide the palette on Now Playing.
         spec.coverTint = false
     }

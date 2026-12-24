@@ -59,7 +59,7 @@ final class ThemeFileTests: XCTestCase {
     func testSharingKeepsEveryOption() {
         for look in Theme.builtIn + [Theme.disc.with { $0.discStyle = .vinyl }, Theme.midnight.with { $0.titleFace = .poster; $0.titleSize = .huge; $0.titleCaps = true; $0.grain = true; $0.smallCover = true },
                                        Theme.midnight.with { $0.coverOwn = CoverPlace(scale: 0.5, x: 0.25, y: 1); $0.titleSpot = .onCover; $0.titleSide = .right; $0.titleWraps = true },
-                                       Theme.midnight.with { $0.noCover = true }] {
+                                       Theme.midnight.with { $0.noCover = true; $0.lightPlayer = true }] {
             var spec = ThemeSpec(from: look, id: "own-same", name: "Shared")
             // As round as the editor goes.
             if look.coverOwn != nil { spec.radius = 24 }
@@ -200,7 +200,7 @@ final class ThemeFileTests: XCTestCase {
     }
 
     func testNumbersAndFlagsAreChecked() {
-        XCTAssertEqual(spec(good.replacingOccurrences(of: "\"radius\": 12", with: "\"radius\": 1e308"))?.radius, 20)
+        XCTAssertEqual(spec(good.replacingOccurrences(of: "\"radius\": 12", with: "\"radius\": 1e308"))?.radius, 24)
         XCTAssertEqual(spec(good.replacingOccurrences(of: "\"radius\": 12", with: "\"radius\": -50"))?.radius, 0)
         XCTAssertNil(spec(good.replacingOccurrences(of: "\"radius\": 12", with: "\"radius\": \"big\""))?.radius)
         XCTAssertNil(spec(good.replacingOccurrences(of: "\"dark\": true", with: "\"dark\": 1"))?.dark)

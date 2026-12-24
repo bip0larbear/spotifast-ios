@@ -71,6 +71,13 @@ struct NowPlayingView: View {
     @EnvironmentObject private var api: SpotifyAPI
     @EnvironmentObject private var auth: SpotifyAuth
 
+    /// White on the dark player; a theme's own words where the player is as
+    /// light as its pages (never over a Canvas).
+    private var light: Bool { theme.lightPlaying && video == nil }
+    private var ink: Color { light ? theme.text : .white }
+    /// The title's: white over the cover and on the black strips.
+    private var titleInk: Color { theme.titleTags || theme.titleSpot == .onCover && !theme.noCover ? .white : ink }
+
     /// The direction of this touch, fixed by its first clear movement.
     private func axis(for value: DragGesture.Value) -> Axis? {
         if blocked == value.startLocation { return nil }
@@ -82,7 +89,7 @@ struct NowPlayingView: View {
     }
 
     var body: some View {
-        let base = (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase
+        let base = light ? theme.background.under(theme.tile, 0.6) : (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase
         GeometryReader { geo in
             // Sideways or on a wide screen (iPad, an unfolded phone), the cover
             // sits beside the controls instead of above them. AnyLayout keeps
@@ -146,7 +153,8 @@ struct NowPlayingView: View {
                 .onChange(of: wide, initial: true) { wideNow = wide; if wide { bare = false } }
                 .onChange(of: geo.size.height < 680, initial: true) { _, small in short = small }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(ink)
+        .environment(\.playerInk, ink)
         .overlay { if theme.grain { Grain() } }
         .background {
             ZStack {
@@ -198,7 +206,6 @@ struct NowPlayingView: View {
                     .offset(x: drag)
                     .ignoresSafeArea()
             } else if let image = theme.ownPicture {
-                // Always dark here, whatever the theme: the words are white.
                 PictureFill(image: image, spot: theme.pictureSpot).overlay(floor.opacity(theme.pictureFade)).ignoresSafeArea()
             } else {
                 LinearGradient(colors: [base, floor], startPoint: .top, endPoint: .init(x: 0.5, y: 0.8))
@@ -206,9 +213,9 @@ struct NowPlayingView: View {
             }
         }
         .background(floor.ignoresSafeArea())
-        // Now Playing is always dark like Spotify's (white text, light status
-        // bar), whatever the theme or the phone's light/dark setting.
-        .preferredColorScheme(previewing ? nil : .dark)
+        // Now Playing is dark like Spotify's (white text, light status bar),
+        // whatever the phone's setting; light only on a theme that asks for it.
+        .preferredColorScheme(previewing ? nil : light ? .light : .dark)
         // The rounded corners while pulling down; the mask reaches the top edge so
         // the background stays behind the status bar and Dynamic Island.
         .mask { RoundedRectangle(cornerRadius: pull > 0 ? 28 : 0, style: .continuous).ignoresSafeArea() }
@@ -356,7 +363,7 @@ struct NowPlayingView: View {
         } else if handset {
             // A handle: pull it down, or tap it.
             Button { dismiss() } label: {
-                Capsule().fill(.white.opacity(0.45)).frame(width: 40, height: 5)
+                Capsule().fill(ink.opacity(0.45)).frame(width: 40, height: 5)
                     .frame(maxWidth: .infinity).frame(height: 36).contentShape(Rectangle())
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
@@ -374,7 +381,7 @@ struct NowPlayingView: View {
             VStack(spacing: 1) {
                 // Over a Canvas only the name, as in Spotify.
                 if video == nil || model.playingFrom.isEmpty {
-                    Text(model.playingFrom.isEmpty ? "NOW PLAYING" : "PLAYING FROM").font(.caption2).foregroundStyle(.white.opacity(0.7))
+                    Text(model.playingFrom.isEmpty ? "NOW PLAYING" : "PLAYING FROM").font(.caption2).foregroundStyle(ink.opacity(0.7))
                 }
                 if !model.playingFrom.isEmpty { Text(model.playingFrom).font(.footnote.weight(.bold)).lineLimit(1) }
             }
@@ -409,9 +416,9 @@ struct NowPlayingView: View {
                     if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } }
                 } label: {
                     HStack(spacing: 6) {
-                        if currentTrack?.explicit == true { ExplicitMark(ink: .white.opacity(0.72), ground: .black) }
+                        if currentTrack?.explicit == true { ExplicitMark(ink: titleInk.opacity(0.72), ground: titleInk == .white ? .black : theme.background) }
                         Text(model.artist).font(theme.titleTags ? .subheadline : .body)
-                            .foregroundStyle(.white.opacity(theme.titleTags ? 0.85 : 0.72)).lineLimit(1)
+                            .foregroundStyle(titleInk.opacity(theme.titleTags ? 0.85 : 0.72)).lineLimit(1)
                     }
                     .tagged(theme.titleTags)
                     .fixedSize(horizontal: theme.titleTags, vertical: false)
@@ -433,9 +440,10 @@ struct NowPlayingView: View {
             .frame(maxWidth: theme.titleWraps || theme.titleSide != .left ? .infinity : nil, alignment: theme.titleSide.frame)
             Spacer(minLength: 8)
             if video == nil || theme.layout == .disc { canvasSwitch }
-            if theme.chrome != .uploadPage { likeButton }
-            if handset { moreMenu.background { Circle().fill(.white.opacity(0.14)).frame(width: 32, height: 32) } }
+            if theme.chrome != .uploadPage { likeButton(theme.titleSpot == .onCover ? titleInk : ink) }
+            if handset { moreMenu.background { Circle().fill(ink.opacity(0.14)).frame(width: 32, height: 32) } }
         }
+        .foregroundStyle(titleInk)
         .editorPart(.title, "canvas-title")
         .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : short ? 10 : 18)
         // Room for the device button under the round close button.
@@ -488,7 +496,7 @@ struct NowPlayingView: View {
         .accessibilityIdentifier("songDisplay")
     }
 
-    private var likeButton: some View { likeButton(.white) }
+    private var likeButton: some View { likeButton(ink) }
 
     private func likeButton(_ ink: Color) -> some View {
             Button { Task { await toggleLike() } } label: {
@@ -808,7 +816,7 @@ struct NowPlayingView: View {
             // The phone-player frame has these two in the queue.
             if !handset {
                 Button { model.toggleShuffle() } label: {
-                    ModeIcon(symbol: "shuffle", on: model.shuffle, color: theme.switchOn)
+                    ModeIcon(symbol: "shuffle", on: model.shuffle, color: theme.switchOn, off: ink)
                 }
                 .accessibilityIdentifier("shuffleButton")
                 .accessibilityLabel("Shuffle")
@@ -824,7 +832,7 @@ struct NowPlayingView: View {
             Spacer()
             if !handset {
                 Button { model.cycleRepeat() } label: {
-                    ModeIcon(symbol: model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, color: theme.switchOn)
+                    ModeIcon(symbol: model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, color: theme.switchOn, off: ink)
                 }
                 .accessibilityIdentifier("repeatButton")
                 .accessibilityLabel("Repeat")
@@ -869,7 +877,7 @@ struct NowPlayingView: View {
         let plainFits = canvasLook?.hasOwnGround ?? true
         let bare = theme.playButton == .bare && plainFits
         let glass = theme.glass && plainFits && !metal
-        let symbol = metal ? MetalFace.ink : big ? theme.switchOn.ink(preferring: .white) : bare || glass ? Color.white : Color.black
+        let symbol = metal ? MetalFace.ink : big ? theme.switchOn.ink(preferring: .white) : bare || glass ? ink : light ? theme.background : Color.black
         Group {
             if model.loading { ProgressView().tint(symbol).scaleEffect(1.3) }
             else { Image(systemName: model.audible ? "pause.fill" : "play.fill") }
@@ -880,7 +888,7 @@ struct NowPlayingView: View {
         .contentShape(Circle())
         // The round style's own colour is the fill; a white layer on top of it
         // hid the icon on every round-button theme.
-        .surface(glass && !big && !bare, big ? theme.switchOn : bare || metal ? .clear : .white, in: Circle())
+        .surface(glass && !big && !bare, big ? theme.switchOn : bare || metal ? .clear : ink, in: Circle())
         .background { if metal { MetalFace() } }
         .background { if big { Circle().fill(theme.switchOn).shadow(color: theme.switchOn.opacity(0.45), radius: 14, y: 4) } }
         .accessibilityLabel(model.audible ? "Pause" : "Play")
@@ -920,8 +928,8 @@ struct NowPlayingView: View {
                 }
                 .font(.footnote.weight(.semibold))
                 .padding(.vertical, 6).padding(.horizontal, 11)
-                .background(abs(model.speed - 1) > 0.001 ? theme.switchOn : Color.white.opacity(0.15), in: Capsule())
-                .foregroundStyle(abs(model.speed - 1) > 0.001 ? theme.switchOn.ink(preferring: .black) : Color.white)
+                .background(abs(model.speed - 1) > 0.001 ? theme.switchOn : ink.opacity(0.15), in: Capsule())
+                .foregroundStyle(abs(model.speed - 1) > 0.001 ? theme.switchOn.ink(preferring: .black) : ink)
                 .hitTarget()
             }
             .accessibilityIdentifier("speedButton") }
@@ -981,7 +989,7 @@ struct NowPlayingView: View {
     /// near-black on light ones so the white text and buttons stay readable.
     private var darkTheme: Theme { theme.onDark }
 
-    private var floor: Color { theme.scheme == .dark ? theme.background : Color(white: 0.07) }
+    private var floor: Color { theme.scheme == .dark || light ? theme.background : Color(white: 0.07) }
 }
 
 /// The bar under the cover: drag to seek.
@@ -1082,6 +1090,7 @@ struct LyricsPreview: View {
     @Environment(\.theme) private var theme
     @ObservedObject var clock: PlaybackClock
     @ObservedObject private var lyrics = LyricsStore.shared
+    @Environment(\.playerInk) private var ink
     let open: () -> Void
 
     var body: some View {
@@ -1089,10 +1098,10 @@ struct LyricsPreview: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Lyrics").font(.footnote.weight(.bold))
                 if lyrics.loading {
-                    Text("Looking for lyrics…").font(.title3.weight(.bold)).foregroundStyle(.white.opacity(0.7))
+                    Text("Looking for lyrics…").font(.title3.weight(.bold)).foregroundStyle(ink.opacity(0.7))
                         .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
                 } else if lyrics.lines.isEmpty {
-                    Text("No lyrics found").font(.title3.weight(.bold)).foregroundStyle(.white.opacity(0.7))
+                    Text("No lyrics found").font(.title3.weight(.bold)).foregroundStyle(ink.opacity(0.7))
                         .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
                 } else if lyrics.synced {
                     // The line being sung at the top, as everywhere else (it
@@ -1108,7 +1117,7 @@ struct LyricsPreview: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .background(.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(ink == .white ? .black.opacity(0.28) : ink.opacity(0.09), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         // Not every line of the song in one breath.
@@ -1127,13 +1136,14 @@ struct RoutePicker: View {
     @EnvironmentObject private var model: AppModel
     /// Kept by the page: a button that moves would take an open sheet with it.
     @Binding var showDevices: Bool
+    @Environment(\.playerInk) private var ink
 
     var body: some View {
         let device = model.outputDevice
         Button { Haptics.tick(); showDevices = true } label: {
             Image(systemName: device?.icon ?? "iphone")
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(device == nil ? Color.white : theme.switchOn)
+                .foregroundStyle(device == nil ? ink : theme.switchOn)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
@@ -1284,6 +1294,7 @@ struct RemoteStrip: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
     @State private var volume: Double?
+    @Environment(\.playerInk) private var ink
 
     var body: some View {
         if let e = model.elsewhere {
@@ -1294,13 +1305,13 @@ struct RemoteStrip: View {
                         Slider(value: Binding(get: { volume ?? Double(level) }, set: { volume = $0 }), in: 0...100) { editing in
                             if !editing { volume = nil }
                         }
-                        .tint(.white)
+                        .tint(ink)
                         .onChange(of: volume) { _, v in if let v { model.setVolumeElsewhere(Int(v)) } }
                         .accessibilityLabel("Volume on \(e.device)")
                         .accessibilityIdentifier("remoteVolume")
                         Image(systemName: "speaker.wave.3.fill").font(.caption)
                     }
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(ink.opacity(0.8))
                 }
                 Button { Task { await model.takeOverElsewhere() } } label: {
                     HStack(spacing: 8) {

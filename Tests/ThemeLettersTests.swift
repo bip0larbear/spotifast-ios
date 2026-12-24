@@ -111,6 +111,18 @@ final class ThemeLettersTests: XCTestCase {
         XCTAssertEqual(half.moved(by: CGSize(width: 40, height: 0), in: room).frame(in: room).minX - half.frame(in: room).minX, 40, accuracy: 0.5)
     }
 
+    /// The player turns light only where everything on it can be read.
+    func testALightPlayerNeedsALightPage() throws {
+        for look in Theme.builtIn { XCTAssertFalse(look.lightPlaying, "\(look.name) changed") }
+        var spec = ThemeSpec(from: .midnight, id: "custom-test", name: "Test")
+        for palette in Palette.all {
+            palette.paint(&spec)
+            XCTAssertEqual(try XCTUnwrap(spec.theme()).lightPlaying, !palette.dark, palette.name)
+        }
+        spec.layout = "fullArt"
+        XCTAssertFalse(try XCTUnwrap(spec.theme()).lightPlaying, "white words lie on the cover there")
+    }
+
     func testEveryMoodCanBeRead() throws {
         func light(_ colour: Color) -> CGFloat { var w: CGFloat = 0; UIColor(colour).getWhite(&w, alpha: nil); return w }
         for colours in [[UIColor.orange, .black], [.white], [.gray], [.blue, .systemPink]] {

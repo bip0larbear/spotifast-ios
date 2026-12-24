@@ -114,6 +114,7 @@ extension ThemeSpec {
         pictureLook = look.picture == nil ? nil : look.pictureLook.rawValue
         titleSide = look.titleSide.rawValue
         titleWraps = look.titleWraps
+        lightPlayer = look.lightPlayer
         waveBubbles = look.waveBubbles
         tapToPlay = look.tapToPlay
         pillMini = look.pillMini
@@ -286,7 +287,7 @@ struct ThemeEditor: View {
                          moveCover: { place in change { $0.coverScale = place.scale; $0.coverX = place.x; $0.coverY = place.y; $0.smallCover = false } })
             VStack(spacing: 14) {
                 icon(spec.dark == false ? "sun.max.fill" : "moon.fill", spec.dark == false ? "Light" : "Dark",
-                     id: "editorLightDark", enabled: true) { change { $0.dark = !($0.dark ?? true) } }
+                     id: "editorLightDark", enabled: true) { change { $0.dark = !($0.dark ?? true); $0.lightPlayer = $0.dark == false } }
                 icon("arrow.up.left.and.arrow.down.right", "Full size", id: "editorFullSize", enabled: true) { showFull = true }
             }
             }
@@ -302,6 +303,8 @@ struct ThemeEditor: View {
                 .frame(maxWidth: .infinity)
                 .background(theme.tile.opacity(0.5))
         }
+        // Typing the name must not push the top bar off the screen.
+        .ignoresSafeArea(.keyboard)
         .background(theme.background.ignoresSafeArea())
         .tint(theme.text)
         .preferredColorScheme(theme.scheme)
@@ -457,7 +460,7 @@ struct ThemeEditor: View {
                     Text(note).font(.caption).foregroundStyle(theme.dim).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 8)
-                Toggle("", isOn: .constant(on)).labelsHidden().tint(look.switchOn).allowsHitTesting(false)
+                Toggle("", isOn: .constant(on)).labelsHidden().fixedSize().tint(look.switchOn).allowsHitTesting(false)
             }
             .frame(minHeight: 50).contentShape(Rectangle())
         }
@@ -606,6 +609,9 @@ struct ThemeEditor: View {
                     toggle("Frosted glass", "Bars and boxes you can see through", "square.on.square.dashed", id: "bg-glass", \.glass)
                 }
                 switches("Behind the song playing") {
+                    if spec.dark == false {
+                        toggle("Light player", "Now Playing as light as your pages", "sun.max", id: "bg-light", \.lightPlayer, on: .nowPlaying)
+                    }
                     toggle("Cover's colour", "The page takes the album's colour", "photo.fill", id: "bg-cover", \.coverTint, on: .nowPlaying)
                     toggle("Blurred cover", "The album cover, big and out of focus", "drop.halffull", id: "bg-blur", \.artBlur, on: .nowPlaying)
                 }
@@ -1018,7 +1024,7 @@ struct EditorCanvas: View {
     let moveTitle: (TitleSpot, TitleSide) -> Void
     let moveCover: (CoverPlace) -> Void
     @State private var parts: [PreviewPart] = []
-    @State private var dragged: String?
+    @State private var held: PreviewPart?
     @State private var drag: CGSize = .zero
 
     var body: some View {
@@ -1032,9 +1038,25 @@ struct EditorCanvas: View {
                         Color.clear.contentShape(Rectangle()).onTapGesture { pick(.background, "") }
                         let shown = parts.filter { $0.id != PreviewPart.coverRoom }
                         ForEach(Array(shown.enumerated()), id: \.offset) { i, part in
-                            touchable(part, first: shown.firstIndex { $0.id == part.id } == i, size: geo.size)
+                            touchable(part, first: shown.firstIndex { $0.id == part.id } == i)
                         }
                     }
+                    .coordinateSpace(name: "canvas")
+                    // One for the whole picture, so it lives on while parts are redrawn.
+                    .simultaneousGesture(DragGesture(minimumDistance: 8, coordinateSpace: .named("canvas"))
+                        .onChanged { g in
+                            if held == nil {
+                                // The smallest part under the finger, if it can go anywhere.
+                                guard let part = shown.last(where: { $0.frame.contains(g.startLocation) }), moves(part) else { return }
+                                held = part
+                                pick(part.tool, part.id)
+                            }
+                            drag = g.translation
+                        }
+                        .onEnded { g in
+                            if let held { drop(held, by: g.translation, in: geo.size) }
+                            held = nil; drag = .zero
+                        })
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -1053,7 +1075,8 @@ struct EditorCanvas: View {
     /// cover, and to a side; a cover made smaller goes anywhere in its space.
     private func drop(_ part: PreviewPart, by move: CGSize, in size: CGSize) {
         if part.id == "canvas-cover" {
-            guard let place = look.coverPlace, let room = parts.first(where: { $0.id == PreviewPart.coverRoom })?.frame else { return }
+            guard let place = look.coverPlace else { return }
+            let room = parts.first { $0.id == PreviewPart.coverRoom }?.frame ?? CGRect(origin: .zero, size: CGSize(width: size.width * 0.87, height: size.height * 0.5))
             return moveCover(place.moved(by: move, in: room.size))
         }
         var spot = look.titleSpot, side = look.titleSide
@@ -1072,28 +1095,22 @@ struct EditorCanvas: View {
         if spot != look.titleSpot || side != look.titleSide { moveTitle(spot, side) }
     }
 
-    private func touchable(_ part: PreviewPart, first: Bool, size: CGSize) -> some View {
-        let moves = part.id == "canvas-title" || part.id == "canvas-cover" && look.coverPlace != nil
-        let shift = dragged == part.id ? drag : .zero
+    private func moves(_ part: PreviewPart) -> Bool {
+        part.id == "canvas-title" || part.id == "canvas-cover" && look.coverPlace != nil
+    }
+
+    private func touchable(_ part: PreviewPart, first: Bool) -> some View {
+        let shift = held?.id == part.id ? drag : .zero
         return RoundedRectangle(cornerRadius: 6, style: .continuous)
             .strokeBorder(look.switchOn, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
             .opacity(selected == part.tool && part.tool != .background ? 1 : 0)
             .contentShape(Rectangle())
             .frame(width: part.frame.width, height: part.frame.height)
             .onTapGesture { pick(part.tool, part.id) }
-            .gesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
-                .onChanged { g in
-                    if dragged == nil { pick(part.tool, part.id) }
-                    dragged = part.id; drag = g.translation
-                }
-                .onEnded { g in
-                    drop(part, by: g.translation, in: size)
-                    dragged = nil; drag = .zero
-                }, including: moves ? .all : .subviews)
             .accessibilityElement()
             .accessibilityLabel(part.tool.partName)
             .accessibilityAddTraits(.isButton)
-            .accessibilityHint(moves ? "Drag to move it" : "")
+            .accessibilityHint(moves(part) ? "Drag to move it" : "")
             .accessibilityIdentifier(part.id)
             // One of each is enough to hear; every row can still be touched.
             .accessibilityHidden(!first)
@@ -1296,7 +1313,7 @@ struct SeekPreview: View {
                 }
             }
         case .blocks: Segments(count: 16, fraction: 0.4, accent: look.switchOn, round: false, loading: false).frame(height: 7)
-        case .dots: Segments(count: 14, fraction: 0.4, accent: look.switchOn, round: true, loading: false).frame(height: 7)
+        case .dots: Segments(count: 6, fraction: 0.4, accent: look.switchOn, round: true, loading: false).frame(height: 7)
         }
     }
 }

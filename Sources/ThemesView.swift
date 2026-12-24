@@ -343,6 +343,8 @@ struct PagePicture: View {
 /// seek bar and play button, drawn by the same options as the real screen.
 struct ThemePreview: View {
     let look: Theme
+    private var ink: Color { look.lightPlaying ? look.text : .white }
+    private var titleInk: Color { look.titleTags ? .white : ink }
 
     /// A stand-in cover: the theme's own colours, so every tile differs.
     private var art: some View {
@@ -358,14 +360,14 @@ struct ThemePreview: View {
 
     /// Bars standing for words, in the theme's type.
     private func words(_ width: CGFloat, _ height: CGFloat, _ opacity: Double) -> some View {
-        Capsule().fill(Color.white.opacity(opacity)).frame(width: width, height: height)
+        Capsule().fill(ink.opacity(opacity)).frame(width: width, height: height)
     }
 
     private var title: some View {
         VStack(alignment: .leading, spacing: look.titleTags ? 3 : 3) {
-            Text("Song title").font(small(11)).textCase(look.titleCase).foregroundStyle(.white)
+            Text("Song title").font(small(11)).textCase(look.titleCase).foregroundStyle(titleInk)
                 .lineLimit(1).fixedSize().tagged(look.titleTags)
-            Text("Artist").font(.system(size: 9, design: look.fontDesign)).foregroundStyle(.white.opacity(0.75))
+            Text("Artist").font(.system(size: 9, design: look.fontDesign)).foregroundStyle(titleInk.opacity(0.75))
                 .lineLimit(1).fixedSize().tagged(look.titleTags)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -376,9 +378,9 @@ struct ThemePreview: View {
         let bare = look.playButton == .bare, metal = look.playButton == .metal
         return Image(systemName: "play.fill")
             .font(.system(size: big ? 11 : bare ? 15 : 9))
-            .foregroundStyle(metal ? MetalFace.ink : big ? look.switchOn.ink(preferring: .white) : bare || look.glass ? .white : .black)
+            .foregroundStyle(metal ? MetalFace.ink : big ? look.switchOn.ink(preferring: .white) : bare || look.glass ? ink : look.lightPlaying ? look.background : .black)
             .frame(width: big ? 30 : 24, height: big ? 30 : 24)
-            .background { if metal { MetalFace() } else { Circle().fill(big ? look.switchOn : bare ? .clear : look.glass ? Color.white.opacity(0.25) : .white) } }
+            .background { if metal { MetalFace() } else { Circle().fill(big ? look.switchOn : bare ? .clear : look.glass ? ink.opacity(0.25) : ink) } }
             .shadow(color: big ? look.switchOn.opacity(0.5) : .clear, radius: 5)
     }
 
@@ -395,7 +397,7 @@ struct ThemePreview: View {
                     Spacer(); words(18, 3, 0.45); Spacer()
                 }
             }
-            .font(.system(size: 8, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+            .font(.system(size: 8, weight: .semibold)).foregroundStyle(ink.opacity(0.9))
             .padding(.top, 10)
             if look.titleSpot == .top { title }
             switch look.layout {
@@ -423,7 +425,7 @@ struct ThemePreview: View {
                     .overlay {
                         if look.seekBar == .arc {
                             ZStack {
-                                ArcShape(start: 150, sweep: 240).stroke(Color.white.opacity(0.25), lineWidth: 2)
+                                ArcShape(start: 150, sweep: 240).stroke(ink.opacity(0.25), lineWidth: 2)
                                 ArcShape(start: 150, sweep: 96).stroke(look.switchOn, lineWidth: 2)
                             }
                             .padding(-5)
@@ -444,7 +446,7 @@ struct ThemePreview: View {
             } else if look.titleSpot != .top {
                 HStack {
                     title
-                    Image(systemName: "heart").font(.system(size: 9)).foregroundStyle(.white)
+                    Image(systemName: "heart").font(.system(size: 9)).foregroundStyle(ink)
                 }
             }
             if !look.display, look.seekBar != .arc || look.layout != .disc {
@@ -466,7 +468,7 @@ struct ThemePreview: View {
                 if look.chrome != .handset { Image(systemName: "repeat") }
                 }
             }
-            .font(.system(size: 8, weight: .semibold)).foregroundStyle(.white)
+            .font(.system(size: 8, weight: .semibold)).foregroundStyle(ink)
             .padding(.bottom, 10)
         }
         .padding(.horizontal, 10)
@@ -479,14 +481,15 @@ struct ThemePreview: View {
             } else if look.layout == .fullArt {
                 art.overlay(LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.7)], startPoint: .center, endPoint: .bottom))
             } else if let image = look.ownPicture {
-                PictureFill(image: image, spot: look.pictureSpot).overlay(Color.black.opacity(look.pictureFade))
+                PictureFill(image: image, spot: look.pictureSpot).overlay((look.lightPlaying ? look.background : .black).opacity(look.pictureFade))
             } else {
-                LinearGradient(colors: [look.playerBase, look.scheme == .dark ? look.background : Color(white: 0.07)],
+                LinearGradient(colors: look.lightPlaying ? [look.tile, look.background] : [look.playerBase, look.scheme == .dark ? look.background : Color(white: 0.07)],
                                startPoint: .top, endPoint: .init(x: 0.5, y: 0.8))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, look.lightPlaying ? .light : .dark)
+        .environment(\.playerInk, ink)
         .accessibilityHidden(true)
     }
 }

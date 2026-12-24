@@ -32,33 +32,39 @@ extension Color {
 /// The phone's own volume, as its side buttons change it. Apple's slider:
 /// apps can't set the volume any other way. The Simulator shows none.
 struct SystemVolume: View {
+    @Environment(\.playerInk) private var ink
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "speaker.fill").font(.caption)
-            Slider().frame(height: 30)
+            Slider(ink: UIColor(ink)).frame(height: 30)
             Image(systemName: "speaker.wave.3.fill").font(.caption)
         }
-        .foregroundStyle(.white.opacity(0.7))
+        .foregroundStyle(ink.opacity(0.7))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("systemVolume")
     }
 
     private struct Slider: UIViewRepresentable {
+        let ink: UIColor
         func makeUIView(context: Context) -> MPVolumeView {
             let view = MPVolumeView()
-            view.tintColor = .white
-            view.setVolumeThumbImage(Self.thumb, for: .normal)
             return view
         }
-        func updateUIView(_ view: MPVolumeView, context: Context) {}
+        func updateUIView(_ view: MPVolumeView, context: Context) {
+            guard view.tintColor != ink || view.volumeThumbImage(for: .normal) == nil else { return }
+            view.tintColor = ink
+            view.setVolumeThumbImage(Self.thumb(ink), for: .normal)
+        }
         func sizeThatFits(_ proposal: ProposedViewSize, uiView: MPVolumeView, context: Context) -> CGSize? {
             CGSize(width: proposal.width ?? 200, height: 30)
         }
 
-        /// A small white dot, as on the song position.
-        private static let thumb: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 14, height: 14)).image { context in
-            UIColor.white.setFill()
-            context.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: 14, height: 14))
+        /// A small dot, as on the song position.
+        private static func thumb(_ ink: UIColor) -> UIImage {
+            UIGraphicsImageRenderer(size: CGSize(width: 14, height: 14)).image { context in
+                ink.setFill()
+                context.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: 14, height: 14))
+            }
         }
     }
 }

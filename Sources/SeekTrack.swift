@@ -47,7 +47,7 @@ struct SeekTrack: View {
                 WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading)
                     .frame(height: dragging ? 40 : 34)
                 if dragging {
-                    Capsule().fill(.white).frame(width: 2, height: 42).offset(x: x - 1)
+                    Capsule().fill(ink).frame(width: 2, height: 42).offset(x: x - 1)
                 }
             case .mirror where scroll:
                 // The waveform is three screens long; its played point sits
@@ -61,9 +61,9 @@ struct SeekTrack: View {
                 }
                 ZStack(alignment: .leading) {
                     VStack(spacing: 2) {
-                        WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .bottom, count: 160, rest: .white)
+                        WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .bottom, count: 160, rest: ink)
                         // Its reflection, fading out.
-                        WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .top, count: 160, rest: .white)
+                        WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .top, count: 160, rest: ink)
                             .frame(height: 24).opacity(0.45)
                     }
                     .frame(width: long)
@@ -119,7 +119,8 @@ struct WaveBars: View {
     var anchor: VerticalAlignment = .center
     var count = 64
     /// What is still to play.
-    var rest = Color.white.opacity(0.32)
+    var rest: Color?
+    @Environment(\.playerInk) private var ink
 
     var body: some View {
         GeometryReader { geo in
@@ -133,7 +134,7 @@ struct WaveBars: View {
             }
             .frame(width: geo.size.width, height: geo.size.height)
             ZStack(alignment: .leading) {
-                rest
+                (rest ?? ink.opacity(0.32))
                 accent.frame(width: geo.size.width * fraction)
                 // The glow only lights the bars, not the gaps between them.
                 LoadingSweep(active: loading)
@@ -160,6 +161,7 @@ struct Segments: View {
     let accent: Color
     let round: Bool
     let loading: Bool
+    @Environment(\.playerInk) private var ink
 
     var body: some View {
         GeometryReader { geo in
@@ -168,7 +170,7 @@ struct Segments: View {
             HStack(spacing: gap) {
                 ForEach(0..<count, id: \.self) { i in
                     let on = (Double(i) + 0.5) / Double(count) <= fraction
-                    let fill = on ? accent : Color.white.opacity(0.22)
+                    let fill = on ? accent : ink.opacity(0.22)
                     if round {
                         Circle().fill(fill).frame(width: min(size, geo.size.height), height: min(size, geo.size.height))
                             .frame(width: size)
@@ -187,6 +189,7 @@ struct Segments: View {
 /// over and over, for as long as the song loads. A slow pulse with Reduce Motion.
 struct LoadingSweep: View {
     let active: Bool
+    @Environment(\.playerInk) private var ink
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -195,18 +198,18 @@ struct LoadingSweep: View {
                 let t = context.date.timeIntervalSinceReferenceDate
                 GeometryReader { geo in
                     if reduceMotion {
-                        Color.white.opacity(0.15 + 0.15 * sin(t * 3))
+                        ink.opacity(0.15 + 0.15 * sin(t * 3))
                     } else {
                         let phase = (t.truncatingRemainder(dividingBy: 1.1)) / 1.1
                         let band = max(60, geo.size.width * 0.35)
-                        LinearGradient(colors: [.white.opacity(0), .white.opacity(0.85), .white.opacity(0)],
+                        LinearGradient(colors: [ink.opacity(0), ink.opacity(0.85), ink.opacity(0)],
                                        startPoint: .leading, endPoint: .trailing)
                             .frame(width: band)
                             .offset(x: -band + (geo.size.width + band) * phase)
                     }
                 }
             }
-            .blendMode(.plusLighter)
+            .blendMode(ink == .white ? .plusLighter : .normal)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .transition(.opacity)
@@ -257,12 +260,12 @@ struct DiscCover: View {
                 .shadow(color: .black.opacity(0.4), radius: 16, y: 8)
                 if arc {
                     let r = side / 2 - ring / 2
-                    ArcShape(start: start, sweep: sweep).stroke(.white.opacity(0.22), style: .init(lineWidth: 5, lineCap: .round))
+                    ArcShape(start: start, sweep: sweep).stroke(ink.opacity(0.22), style: .init(lineWidth: 5, lineCap: .round))
                         .padding(ring / 2)
                     ArcShape(start: start, sweep: sweep * fraction).stroke(theme.switchOn, style: .init(lineWidth: 5, lineCap: .round))
                         .padding(ring / 2)
                     let a = (start + sweep * fraction) * .pi / 180
-                    Circle().fill(.white).frame(width: dragFraction == nil ? 14 : 20)
+                    Circle().fill(ink).frame(width: dragFraction == nil ? 14 : 20)
                         .position(x: side / 2 + r * cos(a), y: side / 2 + r * sin(a))
                     if model.loading {
                         LoadingSweep(active: true)
@@ -460,6 +463,7 @@ struct LyricLane: View {
     let width: CGFloat
     let long: CGFloat
     let shift: CGFloat
+    @Environment(\.playerInk) private var ink
 
     var body: some View {
         let current = spans.last { $0.start <= fraction && fraction < $0.end }
@@ -471,7 +475,7 @@ struct LyricLane: View {
                     // Played part lit, the rest pale, split at the playhead.
                     let head = min(max(width / 2, x0), x1)
                     ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.3))
+                        Capsule().fill(ink.opacity(0.3))
                         Capsule().fill(accent).frame(width: head - x0)
                     }
                     .frame(width: x1 - x0, height: span == current ? 5 : 3)
@@ -482,8 +486,8 @@ struct LyricLane: View {
             if let current {
                 Text(current.text)
                     .font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.6), radius: 3)
+                    .foregroundStyle(ink)
+                    .shadow(color: .black.opacity(ink == .white ? 0.6 : 0), radius: 3)
                     .frame(width: width - 32)
                     .offset(x: 16, y: 6)
                     .id(current.text + "\(current.start)")

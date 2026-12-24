@@ -324,7 +324,7 @@ struct FullPreview: View {
             .accessibilityHint("Goes back to the editor")
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("fullPreview")
-            .preferredColorScheme(screen == .nowPlaying ? .dark : look.scheme)
+            .preferredColorScheme(screen == .nowPlaying && !look.lightPlaying ? .dark : look.scheme)
             .task {
                 try? await Task.sleep(for: .seconds(2))
                 withAnimation(.easeOut(duration: 0.4)) { hint = false }
