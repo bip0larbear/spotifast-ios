@@ -174,7 +174,7 @@ struct ItemView: View {
         .sheet(isPresented: $ordering) {
             PlaylistOrderSheet(item: item) { pickedSort = .own; ListSort.save(.own, for: key) }.cleanTaps()
         }
-        .confirmationDialog("Delete “\(newName ?? item.name)”?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .asks("Delete “\(newName ?? item.name)”?", isPresented: $confirmDelete) {
             Button("Delete playlist", role: .destructive) { Task { await deleteList() } }
         } message: {
             Text("It goes from your Spotify account, on every device. The songs stay in your other playlists.")

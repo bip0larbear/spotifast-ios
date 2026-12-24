@@ -414,7 +414,7 @@ struct ClassicThemeEditor: View {
                     Section {
                         Button("Delete theme", role: .destructive) { confirmDelete = true }
                             .accessibilityIdentifier("deleteTheme")
-                            .confirmationDialog("Delete \(spec.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                            .asks("Delete \(spec.name)?", isPresented: $confirmDelete) {
                                 Button("Delete theme", role: .destructive) { showMore = false; delete() }
                             } message: {
                                 Text("You can undo this on the Themes page.")

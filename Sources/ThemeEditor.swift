@@ -394,7 +394,7 @@ struct ThemeEditor: View {
         }
         .padding(.horizontal, 8)
         .frame(height: 44)
-        .confirmationDialog("Delete \(spec.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .asks("Delete \(spec.name)?", isPresented: $confirmDelete) {
             Button("Delete theme", role: .destructive) { delete() }
         } message: {
             Text("You can undo this on the Themes page.")

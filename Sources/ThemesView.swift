@@ -69,10 +69,9 @@ struct ThemesView: View {
                 if !Task.isCancelled { withAnimation { custom.forgetRemoved() } }
             }
         }
-        .confirmationDialog("Delete \(deleting?.name ?? "theme")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                            titleVisibility: .visible, presenting: deleting) { item in
-            Button("Delete theme", role: .destructive) { delete(item) }
-        } message: { _ in
+        .asks("Delete \(deleting?.name ?? "theme")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            if let item = deleting { Button("Delete theme", role: .destructive) { delete(item) } }
+        } message: {
             Text("You can undo this for a few seconds.")
         }
         .alert("Rename theme", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { item in

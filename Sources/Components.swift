@@ -674,6 +674,24 @@ struct TrackRow: View {
     }
 }
 
+extension View {
+    /// A question before something goes, or a short choice: iOS's sheet at the
+    /// foot of an iPhone. An iPad hangs that sheet on the view that asks, and
+    /// for a whole page squashed it to a line at the top: there it's a box in
+    /// the middle. Used in place of `confirmationDialog`, everywhere.
+    @ViewBuilder func asks<Actions: View, Message: View>(_ title: String, isPresented: Binding<Bool>, @ViewBuilder actions: () -> Actions,
+                                                         @ViewBuilder message: () -> Message = { EmptyView() }) -> some View {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            alert(title, isPresented: isPresented) {
+                actions()
+                Button("Cancel", role: .cancel) {}
+            } message: { message() }
+        } else {
+            confirmationDialog(title, isPresented: isPresented, titleVisibility: .visible, actions: actions, message: message)
+        }
+    }
+}
+
 /// Any other colour, in iOS's own colour page. Not `ColorPicker`: its wheel
 /// opens on a swipe that only starts there.
 struct ColourWheel: View {

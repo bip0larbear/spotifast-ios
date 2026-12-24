@@ -87,7 +87,7 @@ struct QueueView: View {
         } message: {
             Text("This song and what plays next\(upNext.count == Self.most ? ", the first \(Self.most) songs" : ""), in a private playlist of yours.")
         }
-        .confirmationDialog("Remove every song after this one?", isPresented: $confirmClear, titleVisibility: .visible) {
+        .asks("Remove every song after this one?", isPresented: $confirmClear) {
             Button("Clear \(max(0, model.queue.count - model.index - 1)) songs", role: .destructive) {
                 Haptics.thump()
                 model.clearUpcoming()

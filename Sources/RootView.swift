@@ -80,8 +80,7 @@ struct RootView: View {
         // The idle look is Now Playing's.
         .onChange(of: test.idle) { _, idle in if testing, idle { showNow = true } }
         .sheet(item: Binding(get: { inFront ? model.addTarget : nil }, set: { model.addTarget = $0 })) { track in SaveInSheet(track: track).cleanTaps() }
-        .confirmationDialog("Go to artist", isPresented: Binding(get: { inFront && model.artistChoice != nil }, set: { if !$0 { model.artistChoice = nil } }),
-                            titleVisibility: .visible) {
+        .asks("Go to artist", isPresented: Binding(get: { inFront && model.artistChoice != nil }, set: { if !$0 { model.artistChoice = nil } })) {
             ForEach(model.artistChoice ?? []) { artist in
                 Button(artist.name) { model.artistChoice = nil; model.openItem = artist.item }
             }

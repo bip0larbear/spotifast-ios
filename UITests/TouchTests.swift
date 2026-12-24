@@ -944,8 +944,10 @@ final class TouchTests: XCTestCase {
     /// What you play most, at the foot of Home: songs, then artists, whose pages open.
     func testWhatYouPlayMost() {
         let row = app.buttons["topMusic"]
-        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
-        XCTAssertTrue(row.isHittable, "no way to it on Home")
+        // Above the mini player: behind the bars a tap lands on them.
+        let bars = app.buttons["miniSave"].frame.minY - 12
+        for _ in 0..<6 where !row.isHittable || row.frame.maxY > bars { app.swipeUp() }
+        XCTAssertTrue(row.isHittable && row.frame.maxY <= bars, "no way to it on Home")
         row.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Top song 1 with'")).firstMatch.waitForExistence(timeout: 5), "no songs")
         app.buttons["1 year"].tap()
