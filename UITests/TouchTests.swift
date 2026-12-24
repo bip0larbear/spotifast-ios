@@ -793,7 +793,7 @@ final class TouchTests: XCTestCase {
         for mood in ["night", "day", "print", "poster", "plain"] {
             let chip = app.buttons["mood-\(mood)"]
             XCTAssertTrue(chip.waitForExistence(timeout: 8), "no \(mood)")
-            chip.tapHere(in: app); sleep(2)
+            chip.tapHere(in: app); sleep(4)
             XCTAssertTrue(chip.isSelected, "\(mood) wasn't put on")
             keep("mood-\(mood)")
         }

@@ -450,17 +450,10 @@ struct NowPlayingView: View {
         .padding(.trailing, theme.chrome == .uploadPage ? 44 : 0)
     }
 
-    /// Over the cover's foot, on a shade as wide as the cover.
+    /// Over the cover's foot; a big cover is shaded there.
     private var titleOnCover: some View {
         titleRow.padding(.horizontal, theme.layout == .fullArt || theme.noCover ? 0 : 12).padding(.bottom, 12)
             .shadow(color: .black.opacity(0.7), radius: 6)
-            .background {
-                if theme.layout == .classic, theme.coverPlace == nil, !theme.noCover, video == nil {
-                    LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom)
-                        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: theme.coverRadius, bottomTrailingRadius: theme.coverRadius))
-                        .padding(.horizontal, 24)
-                }
-            }
             .modifier(Faded(on: $bare))
     }
 
@@ -771,6 +764,12 @@ struct NowPlayingView: View {
         case .classic:
             Cover(url: model.coverUrl, radius: theme.coverRadius)
                 .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    if theme.titleSpot == .onCover, !wideNow {
+                        LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .init(x: 0.5, y: 0.25), endPoint: .bottom)
+                            .clipShape(RoundedRectangle(cornerRadius: theme.coverRadius, style: .continuous))
+                    }
+                }
                 .editorPart(.cover, "canvas-cover")
                 .modifier(Reflected(on: theme.reflection, url: model.coverUrl, radius: theme.coverRadius))
                 .neighborCover(drag: drag, gap: 48, radius: theme.coverRadius)

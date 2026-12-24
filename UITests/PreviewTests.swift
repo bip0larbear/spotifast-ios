@@ -149,7 +149,7 @@ final class PreviewTests: XCTestCase {
         for id in ["play-bigRound", "play-bare", "chrome-handset"] { shows(id) }
         app.buttons["tool-cover"].tap(); sleep(1)
         before = preview("themePreview")
-        for id in ["disc-cd", "disc-vinyl", "layout-small", "layout-none", "layout-fullArt"] { shows(id) }
+        for id in ["disc-cd", "disc-vinyl", "layout-fullArt", "layout-small", "layout-none"] { shows(id) }
     }
 
     /// Test mode: the real app in the theme being made, its idle look at a

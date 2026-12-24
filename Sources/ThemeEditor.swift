@@ -235,6 +235,8 @@ struct ThemeEditor: View {
     @State private var photoLeads = false
     @State private var photoColours: (dark: Palette, bright: Palette)?
     @State private var movePicture = false
+    /// The mood just touched, lit while its picture is being printed.
+    @State private var moodComing: String?
     @State private var showFull = false
     @State private var pickPicture = false
     @State private var picked: PhotosPickerItem?
@@ -303,7 +305,9 @@ struct ThemeEditor: View {
                 .frame(maxWidth: .infinity)
                 .background(theme.tile.opacity(0.5))
         }
-        // Typing the name must not push the top bar off the screen.
+        // Typing the name must not push the top bar off the screen: the
+        // keyboard lies over the tray, and whatever doesn't fit goes under it.
+        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea(.keyboard)
         .background(theme.background.ignoresSafeArea())
         .tint(theme.text)
@@ -782,12 +786,16 @@ struct ThemeEditor: View {
     private func moodChip(_ mood: PhotoMood) -> some View {
         var own = spec
         mood.paint(&own, photo: photoColours?.dark, day: photoColours?.bright)
-        let chosen = own == spec
+        let chosen = moodComing.map { $0 == mood.id } ?? (own == spec)
         return Button {
             let after = own.theme()
+            moodComing = mood.id
             Task {
                 // Printed first, off the main thread, so the picture changes at once.
                 _ = await Task.detached(priority: .userInitiated) { after?.ownPicture }.value
+                // Another was touched meanwhile: that one counts.
+                guard moodComing == mood.id else { return }
+                moodComing = nil
                 change { mood.paint(&$0, photo: photoColours?.dark, day: photoColours?.bright) }
             }
         } label: {
