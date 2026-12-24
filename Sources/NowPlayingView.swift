@@ -284,7 +284,8 @@ struct NowPlayingView: View {
     }
 
     /// The Canvas over the theme's own background, in the same frame as its art.
-    @ViewBuilder private var videoBackdrop: some View {
+    private var videoBackdrop: some View { Boxed { videoBackdropParts } }
+    @ViewBuilder private var videoBackdropParts: some View {
         if let video {
             let card = theme.layout == .fullArt && theme.chrome == .uploadPage
             let backdrop = CanvasBackdrop(file: video, rate: videoRate, clock: model.clock, drifts: theme.artDrift, durationMs: model.durationMs, idle: bare,
@@ -306,7 +307,8 @@ struct NowPlayingView: View {
     }
 
     /// All that stays over a Canvas left alone, in the theme's manner.
-    private var idleRow: some View {
+    private var idleRow: some View { Boxed { idleRowParts } }
+    @ViewBuilder private var idleRowParts: some View {
         CanvasIdle { likeButton.buttonStyle(CleanTapStyle(pressedOpacity: 1)) }
         .contentShape(Rectangle())
         .onTapGesture {
@@ -318,7 +320,8 @@ struct NowPlayingView: View {
     }
 
     /// Switches between a song's Canvas and its cover.
-    @ViewBuilder private var canvasSwitch: some View {
+    private var canvasSwitch: some View { Boxed { canvasSwitchParts } }
+    @ViewBuilder private var canvasSwitchParts: some View {
         if canvasFile != nil {
             Button {
                 Haptics.tick()
@@ -336,7 +339,8 @@ struct NowPlayingView: View {
         }
     }
 
-    @ViewBuilder private var topBar: some View {
+    private var topBar: some View { Boxed { topBarParts } }
+    @ViewBuilder private var topBarParts: some View {
         if theme.chrome == .uploadPage {
             // Just a round close button at the top right; the title sits
             // under it, over the art.
@@ -373,7 +377,8 @@ struct NowPlayingView: View {
         }
     }
 
-    private var standardTopBar: some View {
+    private var standardTopBar: some View { Boxed { standardTopBarParts } }
+    @ViewBuilder private var standardTopBarParts: some View {
         HStack {
             Button { dismiss() } label: { Image(systemName: "chevron.down").font(.title3.weight(.semibold)).frame(width: 44, height: 44) }
                 .accessibilityLabel("Close").accessibilityIdentifier("closeNowPlaying")
@@ -396,7 +401,8 @@ struct NowPlayingView: View {
         .padding(.horizontal, 12).padding(.top, 4)
     }
 
-    private var titleRow: some View {
+    private var titleRow: some View { Boxed { titleRowParts } }
+    @ViewBuilder private var titleRowParts: some View {
         HStack(alignment: .center) {
             if video != nil, theme.layout != .disc { canvasSwitch.padding(.trailing, 4) }
             VStack(alignment: theme.titleSide.stack, spacing: theme.titleTags ? 4 : 2) {
@@ -451,7 +457,8 @@ struct NowPlayingView: View {
     }
 
     /// Over the cover's foot; a big cover is shaded there.
-    private var titleOnCover: some View {
+    private var titleOnCover: some View { Boxed { titleOnCoverParts } }
+    @ViewBuilder private var titleOnCoverParts: some View {
         titleRow.padding(.horizontal, theme.layout == .fullArt || theme.noCover ? 0 : 12).padding(.bottom, 12)
             .shadow(color: .black.opacity(0.7), radius: 6)
             .modifier(Faded(on: $bare))
@@ -461,7 +468,8 @@ struct NowPlayingView: View {
     private var handset: Bool { theme.chrome == .handset }
 
     /// The song in a pale display: names in the middle, the position under them.
-    private var displayPanel: some View {
+    private var displayPanel: some View { Boxed { displayPanelParts } }
+    @ViewBuilder private var displayPanelParts: some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
                 Group { if canvasFile != nil { canvasSwitch } else { Color.clear } }.frame(width: 46, height: 46)
@@ -508,7 +516,8 @@ struct NowPlayingView: View {
         model.nowTrack
     }
 
-    @ViewBuilder private var moreMenu: some View {
+    private var moreMenu: some View { Boxed { moreMenuParts } }
+    @ViewBuilder private var moreMenuParts: some View {
         if theme.menus == .sheet {
             Button { showActions = true } label: {
                 Image(systemName: "ellipsis").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
@@ -633,7 +642,8 @@ struct NowPlayingView: View {
 
     /// The cover, in the theme's layout. Full-art draws its cover behind
     /// everything instead, and leaves this space for swiping.
-    @ViewBuilder private func coverArea(wide: Bool) -> some View {
+    private func coverArea(wide: Bool) -> some View { Boxed { coverAreaParts(wide: wide) } }
+    @ViewBuilder private func coverAreaParts(wide: Bool) -> some View {
         if theme.tapsArt, !wide { tapArea }
         else if let video, theme.layout != .disc { videoArea(video, wide: wide) } else { coverPicture }
     }
@@ -665,7 +675,8 @@ struct NowPlayingView: View {
     }
 
     /// Like, lyrics, share, queue and "…" under the card.
-    private var uploadRow: some View {
+    private var uploadRow: some View { Boxed { uploadRowParts } }
+    @ViewBuilder private var uploadRowParts: some View {
         HStack(spacing: 0) {
             Group {
                 likeButton
@@ -701,7 +712,8 @@ struct NowPlayingView: View {
 
     /// Where the cover was, over the Canvas: a tap hides the controls to
     /// watch it, a swipe still skips.
-    private func videoArea(_ file: URL, wide: Bool) -> some View {
+    private func videoArea(_ file: URL, wide: Bool) -> some View { Boxed { videoAreaParts(file, wide: wide) } }
+    @ViewBuilder private func videoAreaParts(_ file: URL, wide: Bool) -> some View {
         Group {
             if wide {
                 LoopingVideo(file: file, rate: videoRate)
@@ -727,7 +739,8 @@ struct NowPlayingView: View {
         .accessibilityIdentifier("canvasArea")
     }
 
-    @ViewBuilder private var coverPicture: some View {
+    private var coverPicture: some View { Boxed { coverPictureParts } }
+    @ViewBuilder private var coverPictureParts: some View {
         switch theme.layout {
         case .classic where theme.noCover:
             // A swipe still skips, and a tap still shows the cover.
@@ -810,7 +823,8 @@ struct NowPlayingView: View {
         if let track = currentTrack, track.albumId != nil { showGo { model.goToAlbum(track) } }
     }
 
-    private var controls: some View {
+    private var controls: some View { Boxed { controlsParts } }
+    @ViewBuilder private var controlsParts: some View {
         HStack {
             // The phone-player frame has these two in the queue.
             if !handset {
@@ -853,7 +867,8 @@ struct NowPlayingView: View {
     }
 
     /// The phone player's bottom row: speed, lyrics, where it plays, queue.
-    private var handsetRow: some View {
+    private var handsetRow: some View { Boxed { handsetRowParts } }
+    @ViewBuilder private var handsetRowParts: some View {
         HStack(spacing: 0) {
             Group {
                 if !model.mirroring { roundSpeed }
@@ -870,7 +885,8 @@ struct NowPlayingView: View {
     }
 
     /// The play button in the theme's style.
-    @ViewBuilder private var playButton: some View {
+    private var playButton: some View { Boxed { playButtonParts } }
+    @ViewBuilder private var playButtonParts: some View {
         let big = theme.playButton == .bigRound, metal = theme.playButton == .metal
         // Right on a Canvas a plain icon gets lost: Spotify's white circle.
         let plainFits = canvasLook?.hasOwnGround ?? true
@@ -906,7 +922,8 @@ struct NowPlayingView: View {
 
     /// The device's name sits beside the speed when it fits whole, else on a
     /// line of its own: "…" says nothing.
-    private var footer: some View {
+    private var footer: some View { Boxed { footerParts } }
+    @ViewBuilder private var footerParts: some View {
         ViewThatFits(in: .horizontal) {
             footerRow(named: true)
             VStack(alignment: .leading, spacing: 4) {
@@ -918,7 +935,8 @@ struct NowPlayingView: View {
         .padding(.horizontal, 24).padding(.top, short ? 8 : 18)
     }
 
-    private func footerRow(named: Bool) -> some View {
+    private func footerRow(named: Bool) -> some View { Boxed { footerRowParts(named: named) } }
+    @ViewBuilder private func footerRowParts(named: Bool) -> some View {
         HStack {
             if !model.mirroring { Button { showSpeed = true } label: {
                 HStack(spacing: 6) {
@@ -951,7 +969,8 @@ struct NowPlayingView: View {
     }
 
     /// The live lyric line, title, seek bar, controls and footer.
-    private func lowerStack(wide: Bool) -> some View {
+    private func lowerStack(wide: Bool) -> some View { Boxed { lowerStackParts(wide: wide) } }
+    @ViewBuilder private func lowerStackParts(wide: Bool) -> some View {
         VStack(spacing: 0) {
             // Not over a Canvas, as in Spotify: the Lyrics card has the words.
             if theme.liveLyric, video == nil {

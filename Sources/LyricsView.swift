@@ -23,6 +23,9 @@ final class LyricsStore: ObservableObject {
     /// LRCLIB's, a line or two apart.)
     static let shared = LyricsStore()
 
+    /// Whether the lines here are this song's, not the one's before it.
+    func isFor(_ uri: String) -> Bool { !uri.isEmpty && loadedFor == uri && !loading }
+
     private static var cache: [String: Fetched] = [:]
 
     struct Fetched: Codable {

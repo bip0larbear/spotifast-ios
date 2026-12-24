@@ -705,6 +705,17 @@ struct PressRowStyle: ButtonStyle {
     }
 }
 
+/// Seals a part of a big screen off from the rest. Without it the whole
+/// screen is one type inside another inside another, and working that out
+/// takes more than the 1 MB of stack an iPhone gives its main thread: the app
+/// closed as Now Playing opened (build 200). A Simulator gives 8 MB and shows
+/// nothing, so the tests run with less (see screens.yml).
+struct Boxed: View {
+    private let inside: AnyView
+    init<Part: View>(@ViewBuilder _ part: () -> Part) { inside = AnyView(part()) }
+    var body: some View { inside }
+}
+
 /// A one-line title that, when it doesn't fit, waits, slides left to show the
 /// rest, waits again and starts over, like Spotify's song titles. Short
 /// titles just sit still. Off when Reduce Motion is on (then it truncates).

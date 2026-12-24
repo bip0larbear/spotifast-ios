@@ -15,7 +15,8 @@ struct QueueView: View {
         if model.mirroring { RemoteQueue() } else { localQueue }
     }
 
-    private var localQueue: some View {
+    private var localQueue: some View { Boxed { localQueueParts } }
+    @ViewBuilder private var localQueueParts: some View {
         NavigationStack {
             List {
                 if model.queue.isEmpty {

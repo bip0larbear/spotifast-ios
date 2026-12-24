@@ -1075,6 +1075,7 @@ final class AppModel: ObservableObject {
         Task { @MainActor in
             guard let track = await SpotifyAPI.current?.track(uri: uri), self.elsewhere?.uri == uri else { return }
             self.elsewhere?.track = track
+            self.updateLockScreen()
         }
     }
 
@@ -1547,7 +1548,7 @@ final class AppModel: ObservableObject {
                 self?.keepSystemPlayerRight()
                 if let self { LastRun.mark(playing: self.playing, canvas: CanvasStore.shared.file(for: self.uri) != nil) }
                 if let self, self.mirroring, let e = self.elsewhere { self.positionMs = e.nowMs }
-                if let self { LyricsActivity.shared.tick(self) }
+                if let self { LyricsActivity.shared.tick(self, at: self.playing && !self.loading ? self.heardNow() : self.positionMs) }
                 guard let self, self.playing else { continue }
                 self.audio.sleepLevel = SleepFade.level(until: self.sleepAt)
                 if let at = self.sleepAt, Date() >= at {
@@ -1946,7 +1947,12 @@ final class AppModel: ObservableObject {
         let now = Date()
         guard now.timeIntervalSince(checkedSystem) > 1 else { return }
         checkedSystem = now
-        guard hasTrack, !controlsElsewhere else { return }
+        if controlsElsewhere, let e = elsewhere {
+            // Another device's song too: it could stay on the wrong spot.
+            if told.isOff(uri: e.uri, ms: e.nowMs, rate: e.playing ? 1 : 0, now: now) { updateLockScreen() }
+            return
+        }
+        guard hasTrack else { return }
         let next = MPRemoteCommandCenter.shared().nextTrackCommand
         if next.isEnabled != canNext { next.isEnabled = canNext }
         if told.isOff(uri: currentUri, ms: playing && !loading ? heardNow() : positionMs, rate: systemRate, now: now) { updateLockScreen() }
@@ -1967,7 +1973,7 @@ final class AppModel: ObservableObject {
             ]
             if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
             MPNowPlayingInfoCenter.default().nowPlayingInfo = info
-            told = SystemClock()
+            told = SystemClock(uri: e.uri, ms: e.nowMs, rate: e.playing ? 1 : 0, at: Date())
             MPRemoteCommandCenter.shared().nextTrackCommand.isEnabled = true
             return
         }

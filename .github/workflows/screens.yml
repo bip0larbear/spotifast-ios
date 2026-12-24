@@ -21,7 +21,7 @@ on:
         required: false
         default: small
       phonelike:
-        description: "The optimised app with a phone's 1 MB stack (for only)"
+        description: "The optimised app with a phone's small stack, as in full runs (for only)"
         type: boolean
         required: false
         default: false
@@ -97,11 +97,12 @@ jobs:
           brew install xcodegen
           xcodegen generate
 
-      # As on a phone: the optimised app, with the 1 MB of stack an iPhone gives
-      # the main thread. A Simulator gives 8 MB, so what overflows it passed here.
+      # As on a phone: the optimised app. An iPhone gives the main thread 1 MB
+      # of stack, a Simulator 8 MB, so a screen too deep for a phone passed here
+      # and closed the app on one (build 200). 768 KB leaves room to spare.
       - name: Build for testing
         env:
-          PHONE_LIKE: ${{ inputs.phonelike && '-configuration Release ENABLE_TESTABILITY=YES PHONE_STACK=-Wl,-stack_size,0x100000' || '' }}
+          PHONE_LIKE: ${{ (inputs.only == '' || inputs.only == null || inputs.phonelike) && '-configuration Release ENABLE_TESTABILITY=YES PHONE_STACK=-Wl,-stack_size,0xC0000' || '' }}
         run: |
           xcodebuild build-for-testing \
             -project Spotifast.xcodeproj -scheme Spotifast \
@@ -119,7 +120,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           ONLY: ${{ inputs.only }}
-          CONFIG: ${{ inputs.phonelike && 'Release' || 'Debug' }}
+          CONFIG: ${{ (inputs.only == '' || inputs.only == null || inputs.phonelike) && 'Release' || 'Debug' }}
           PHONE: ${{ inputs.phone }}
         run: bash tools/ci-test.sh
 
@@ -154,6 +155,7 @@ jobs:
                       shutil.copy(src, os.path.join("screens", f"{which}-{name}"))
           print("\n".join(sorted(os.listdir("screens"))))
           PY
+          xcrun simctl spawn booted log show --last 40m --style compact --predicate 'eventMessage CONTAINS "unrecognized selector"' 2>/dev/null | cut -c1-400 | sort -u | head -5 || true
           mkdir -p screens; cp ~/Library/Logs/DiagnosticReports/Spotifast*.ips screens/ 2>/dev/null || true
           for report in screens/*.ips; do [ -e "$report" ] && python3 tools/crash-summary.py "$report"; done; true
 

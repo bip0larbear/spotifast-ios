@@ -110,7 +110,8 @@ struct ClassicThemeEditor: View {
     // MARK: Top: name, undo, redo, light or dark
 
     /// As the top bar of any other page.
-    private var titleBar: some View {
+    private var titleBar: some View { Boxed { titleBarParts } }
+    @ViewBuilder private var titleBarParts: some View {
         ZStack {
             Text(isNew ? "New theme" : "Edit theme").font(.headline).foregroundStyle(theme.text)
                 .accessibilityAddTraits(.isHeader)
@@ -127,7 +128,8 @@ struct ClassicThemeEditor: View {
         .frame(height: 44)
     }
 
-    private var topRow: some View {
+    private var topRow: some View { Boxed { topRowParts } }
+    @ViewBuilder private var topRowParts: some View {
         HStack(spacing: 10) {
             TextField("Name", text: $spec.name)
                 .font(.headline)
@@ -192,7 +194,8 @@ struct ClassicThemeEditor: View {
 
     // MARK: Tools
 
-    private var toolBar: some View {
+    private var toolBar: some View { Boxed { toolBarParts } }
+    @ViewBuilder private var toolBarParts: some View {
         HStack(spacing: 0) {
             ForEach(ClassicTool.allCases) { item in
                 Button {
@@ -214,7 +217,8 @@ struct ClassicThemeEditor: View {
         .background(theme.background)
     }
 
-    @ViewBuilder private var tray: some View {
+    private var tray: some View { Boxed { trayParts } }
+    @ViewBuilder private var trayParts: some View {
         switch tool {
         case .start:
             VStack(alignment: .leading, spacing: 6) {
@@ -390,7 +394,8 @@ struct ClassicThemeEditor: View {
         }
     }
 
-    private var moreSheet: some View {
+    private var moreSheet: some View { Boxed { moreSheetParts } }
+    @ViewBuilder private var moreSheetParts: some View {
         NavigationStack {
             Form {
                 Section("Tiles and rows") {

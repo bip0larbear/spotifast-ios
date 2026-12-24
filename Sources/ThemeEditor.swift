@@ -375,7 +375,8 @@ struct ThemeEditor: View {
     // MARK: Top: name, undo, redo, light or dark
 
     /// As the top bar of any other page.
-    private var titleBar: some View {
+    private var titleBar: some View { Boxed { titleBarParts } }
+    @ViewBuilder private var titleBarParts: some View {
         HStack(spacing: 8) {
             BarIcon(systemName: "chevron.left", label: "Back") { dismiss() }
                 .fontWeight(.semibold).accessibilityIdentifier("BackButton")
@@ -520,7 +521,8 @@ struct ThemeEditor: View {
 
     // MARK: Tools
 
-    private var toolBar: some View {
+    private var toolBar: some View { Boxed { toolBarParts } }
+    @ViewBuilder private var toolBarParts: some View {
         HStack(spacing: 0) {
             ForEach(EditorTool.allCases) { item in
                 Button {
@@ -572,7 +574,8 @@ struct ThemeEditor: View {
         .frame(height: 40)
     }
 
-    @ViewBuilder private var tray: some View {
+    private var tray: some View { Boxed { trayParts } }
+    @ViewBuilder private var trayParts: some View {
         switch tool {
         case .start:
             VStack(alignment: .leading, spacing: 14) {
@@ -860,7 +863,8 @@ struct ThemeEditor: View {
 
     /// Your photo as the whole idea of the theme: behind it, with colours to
     /// match and the cover out of its way.
-    private var photoCard: some View {
+    private var photoCard: some View { Boxed { photoCardParts } }
+    @ViewBuilder private var photoCardParts: some View {
         Button { pick(leading: true) } label: {
             VStack(spacing: 6) {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -881,7 +885,8 @@ struct ThemeEditor: View {
         .accessibilityIdentifier("start-photo")
     }
 
-    private var pictureTools: some View {
+    private var pictureTools: some View { Boxed { pictureToolsParts } }
+    @ViewBuilder private var pictureToolsParts: some View {
         VStack(alignment: .leading, spacing: 4) {
             slider(look.scheme == .dark ? "Darker" : "Paler", "Clear photo", look.scheme == .dark ? "Dark" : "Pale", id: "pictureFade", OwnPicture.fades,
                    get: spec.pictureFade ?? OwnPicture.usualFade) { $1.pictureFade = $0 }

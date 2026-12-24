@@ -40,6 +40,27 @@ final class WidgetTests: XCTestCase {
         XCTAssertFalse(sends(b, a, 0.3), "too soon")
         XCTAssertTrue(sends(a, a, 70), "a long gap in the words: still alive")
         XCTAssertFalse(sends(paused, paused, 70))
+        XCTAssertTrue(LyricsActivity.sends(a, after: a, sentAt: now.addingTimeInterval(-4), lost: true, now: now), "iOS left it out")
+        XCTAssertFalse(LyricsActivity.sends(a, after: a, sentAt: now.addingTimeInterval(-1), lost: true, now: now), "still on its way")
+    }
+
+    /// Drawn half a second after it's sent, so it's sent half a second early.
+    func testALineIsSentAheadOfTheSinging() {
+        XCTAssertEqual(LyricsActivity.aim(10_000, speed: 1, playing: true), 10_500)
+        XCTAssertEqual(LyricsActivity.aim(10_000, speed: 0.5, playing: true), 10_250, "a slowed song")
+        XCTAssertEqual(LyricsActivity.aim(10_000, speed: 1, playing: false), 10_000)
+    }
+
+    func testWordsAreAskedForAgainWhenNoneCame() {
+        let now = Date()
+        var lookup = LyricsActivity.Lookup()
+        XCTAssertTrue(lookup.asks(for: "a", known: false, now: now))
+        XCTAssertFalse(lookup.asks(for: "a", known: false, now: now.addingTimeInterval(5)))
+        XCTAssertTrue(lookup.asks(for: "a", known: false, now: now.addingTimeInterval(25)))
+        XCTAssertFalse(lookup.asks(for: "a", known: true, now: now.addingTimeInterval(60)))
+        XCTAssertTrue(lookup.asks(for: "b", known: false, now: now.addingTimeInterval(61)), "the next song, at once")
+        for i in 1...6 { _ = lookup.asks(for: "b", known: false, now: now.addingTimeInterval(61 + Double(i) * 30)) }
+        XCTAssertFalse(lookup.asks(for: "b", known: false, now: now.addingTimeInterval(900)), "not for ever")
     }
 
     /// The Island stays free until someone asks for this.

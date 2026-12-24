@@ -217,7 +217,8 @@ struct ItemView: View {
     }
 
     /// Under an album's songs, as Spotify: when it came out and whose it is.
-    @ViewBuilder private var albumFoot: some View {
+    private var albumFoot: some View { Boxed { albumFootParts } }
+    @ViewBuilder private var albumFootParts: some View {
         if info.released != nil || !info.rights.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 if let released = info.released { Text(released).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text) }
@@ -254,7 +255,8 @@ struct ItemView: View {
         return tracks.first?.artistList ?? []
     }
 
-    @ViewBuilder private var header: some View {
+    private var header: some View { Boxed { headerParts } }
+    @ViewBuilder private var headerParts: some View {
         if item.kind == .artist { artistHeader } else {
             switch theme.header {
             case .wash: listHeader
@@ -294,7 +296,8 @@ struct ItemView: View {
     }
 
     /// Everything in the middle, with wide Play and Shuffle buttons.
-    private var centredHeader: some View {
+    private var centredHeader: some View { Boxed { centredHeaderParts } }
+    @ViewBuilder private var centredHeaderParts: some View {
         VStack(spacing: 0) {
             ItemCover(item: headerItem, radius: min(theme.coverRadius, 12))
                 .aspectRatio(1, contentMode: .fit)
@@ -336,7 +339,8 @@ struct ItemView: View {
     }
 
     /// A small cover on its own picture, blurred, with the words beside it.
-    private var bannerHeader: some View {
+    private var bannerHeader: some View { Boxed { bannerHeaderParts } }
+    @ViewBuilder private var bannerHeaderParts: some View {
         VStack(spacing: 0) {
             HStack(alignment: .bottom, spacing: 14) {
                 pageCover(124).shadow(color: .black.opacity(0.35), radius: 8, y: 4)
@@ -362,7 +366,8 @@ struct ItemView: View {
     }
 
     /// Cover and words side by side on a plain panel, the actions under them.
-    private var splitHeader: some View {
+    private var splitHeader: some View { Boxed { splitHeaderParts } }
+    @ViewBuilder private var splitHeaderParts: some View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 14) {
                 pageCover(112)
@@ -384,7 +389,8 @@ struct ItemView: View {
 
     /// Album, playlist, Liked Songs: a big cover over the cover's colour,
     /// the title, who made it, then the actions.
-    private var listHeader: some View {
+    private var listHeader: some View { Boxed { listHeaderParts } }
+    @ViewBuilder private var listHeaderParts: some View {
         VStack(alignment: .leading, spacing: 0) {
             ItemCover(item: headerItem, radius: 6)
                 .aspectRatio(1, contentMode: .fit)
@@ -422,7 +428,8 @@ struct ItemView: View {
     }
 
     /// An artist: their picture across the top with the name over it.
-    private var artistHeader: some View {
+    private var artistHeader: some View { Boxed { artistHeaderParts } }
+    @ViewBuilder private var artistHeaderParts: some View {
         let photo = theme.header == .banner, tall: CGFloat = photo ? 250 : 340
         return VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomLeading) {
@@ -481,7 +488,8 @@ struct ItemView: View {
     }
 
     /// Who made it: a round photo and the name, each artist opening their page.
-    @ViewBuilder private var ownerRow: some View {
+    private var ownerRow: some View { Boxed { ownerRowParts } }
+    @ViewBuilder private var ownerRowParts: some View {
         let links = artistLinks
         if !links.isEmpty {
             HStack(spacing: 8) {
@@ -511,7 +519,8 @@ struct ItemView: View {
 
     /// Add to library (or Follow), share and more on the left; shuffle and
     /// the big play button on the right.
-    private var actionRow: some View {
+    private var actionRow: some View { Boxed { actionRowParts } }
+    @ViewBuilder private var actionRowParts: some View {
         HStack(spacing: 14) {
             listActions
             Spacer()
