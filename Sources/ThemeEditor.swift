@@ -1108,10 +1108,15 @@ struct EditorCanvas: View {
     private func partsLayer(_ size: CGSize) -> some View {
         let shown = self.shown
         return ZStack(alignment: .topLeading) {
-            Color.clear.contentShape(Rectangle()).onTapGesture { pick(.background, "") }
+            Color.clear
             ForEach(Array(shown.enumerated()), id: \.offset) { i, part in
                 touchable(part, first: shown.firstIndex { $0.id == part.id } == i)
             }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(coordinateSpace: .named("canvas")) { at in
+            let part = PreviewPart.at(at, in: shown)
+            pick(part?.tool ?? .background, part?.id ?? "")
         }
         .coordinateSpace(name: "canvas")
         // One for the whole picture, so it lives on while parts are redrawn.
@@ -1170,8 +1175,8 @@ struct EditorCanvas: View {
             .opacity(selected == part.tool && part.tool != .background ? 1 : 0)
             .contentShape(Rectangle())
             .frame(width: part.frame.width, height: part.frame.height)
-            .onTapGesture { pick(part.tool, part.id) }
             .accessibilityElement()
+            .accessibilityAction { pick(part.tool, part.id) }
             .accessibilityLabel(part.tool.partName)
             .accessibilityAddTraits(.isButton)
             .accessibilityHint(moves(part) ? "Drag to move it" : "")

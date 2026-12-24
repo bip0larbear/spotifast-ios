@@ -182,6 +182,17 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(title(), told, "not told again on opening or leaving")
     }
 
+    /// Looked at once a second while music plays: must cost nothing.
+    @MainActor func testLookingAtApplesPlayerIsQuick() {
+        let center = MPNowPlayingInfoCenter.default()
+        _ = center.nowPlayingInfo
+        let start = Date()
+        for _ in 0..<200 { _ = center.nowPlayingInfo }
+        let each = Date().timeIntervalSince(start) / 200 * 1000
+        print("Apple's player, one look: \(each) ms")
+        XCTAssertLessThan(each, 2)
+    }
+
     /// The Island stays free until someone asks for this.
     func testItIsOffUntilSwitchedOn() {
         XCTAssertNil(UserDefaults.standard.object(forKey: LyricsActivity.key))

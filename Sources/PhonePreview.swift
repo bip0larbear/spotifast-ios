@@ -91,6 +91,17 @@ struct PreviewPart: Equatable {
         .sorted { $0.frame.width * $0.frame.height > $1.frame.width * $1.frame.height }
     }
 
+    /// The part a touch means: the smallest under the finger, or the nearest one
+    /// close by, as a song's name is a few points high in the small picture.
+    static func at(_ point: CGPoint, in parts: [PreviewPart], slack: CGFloat = 14) -> PreviewPart? {
+        func size(_ part: PreviewPart) -> CGFloat { part.frame.width * part.frame.height }
+        if let hit = parts.filter({ $0.frame.contains(point) }).min(by: { size($0) < size($1) }) { return hit }
+        func away(_ part: PreviewPart) -> CGFloat {
+            hypot(max(part.frame.minX - point.x, 0, point.x - part.frame.maxX), max(part.frame.minY - point.y, 0, point.y - part.frame.maxY))
+        }
+        return parts.filter { away($0) <= slack }.min { away($0) < away($1) }
+    }
+
     static let miniId = "screen-mini", tabsId = "screen-tabs"
 }
 

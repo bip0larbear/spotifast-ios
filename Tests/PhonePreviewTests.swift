@@ -73,4 +73,19 @@ import XCTest
         XCTAssertFalse(Sample.lyrics(for: sample.uri)?.isEmpty ?? true)
         XCTAssertNil(Sample.lyrics(for: "spotify:track:other"))
     }
+
+    /// A name in the small picture is only a few points high: a touch just
+    /// beside it still means it, and an empty spot the backdrop.
+    func testATouchBesideASmallPartStillPicksIt() {
+        let name = PreviewPart(tool: .title, id: "name", frame: CGRect(x: 40, y: 100, width: 40, height: 7))
+        let cover = PreviewPart(tool: .cover, id: "cover", frame: CGRect(x: 0, y: 90, width: 30, height: 30))
+        let inside = PreviewPart(tool: .colours, id: "inside", frame: CGRect(x: 10, y: 100, width: 10, height: 10))
+        let parts = [cover, inside, name]
+        func at(_ x: CGFloat, _ y: CGFloat) -> String? { PreviewPart.at(CGPoint(x: x, y: y), in: parts)?.id }
+        XCTAssertEqual(at(60, 103), "name")
+        XCTAssertEqual(at(60, 112), "name", "just under it")
+        XCTAssertEqual(at(15, 105), "inside", "the smaller one lies on top")
+        XCTAssertEqual(at(33, 95), "cover", "the nearest")
+        XCTAssertNil(at(60, 140))
+    }
 }
