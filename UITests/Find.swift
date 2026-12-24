@@ -22,6 +22,17 @@ extension XCUIApplication {
 }
 
 extension XCUIElement {
+    /// Selected, or soon after: a slower phone draws it a moment later.
+    func turnsSelected(within seconds: TimeInterval = 3) -> Bool { turns("isSelected == true", seconds) }
+
+    /// Shows this value, now or soon after.
+    func turnsTo(_ value: String, within seconds: TimeInterval = 3) -> Bool { turns("value == '\(value)'", seconds) }
+
+    private func turns(_ what: String, _ seconds: TimeInterval) -> Bool {
+        let wait = XCTNSPredicateExpectation(predicate: NSPredicate(format: what), object: self)
+        return XCTWaiter().wait(for: [wait], timeout: seconds) == .completed
+    }
+
     /// Tap where it is, as a thumb would, when it's on screen (iOS's own
     /// "scroll it into view first" step fails on some views); otherwise let
     /// iOS scroll to it.

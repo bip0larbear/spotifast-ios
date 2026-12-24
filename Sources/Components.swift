@@ -674,6 +674,57 @@ struct TrackRow: View {
     }
 }
 
+/// Any other colour, in iOS's own colour page. Not `ColorPicker`: its wheel
+/// opens on a swipe that only starts there.
+struct ColourWheel: View {
+    let label: String
+    @Binding var hex: String
+    @State private var picking = false
+
+    var body: some View {
+        Button { picking = true } label: {
+            Circle().fill(ThemeSpec.color(hex) ?? .gray).padding(5)
+                .background { Circle().strokeBorder(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center), lineWidth: 3) }
+                .frame(width: 30, height: 30)
+                .padding(2)
+                .contentShape(Circle())
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 0.7))
+        .accessibilityLabel(label)
+        .accessibilityHint("Opens every colour")
+        .accessibilityIdentifier("wheel-\(label)")
+        .sheet(isPresented: $picking) {
+            ColourPage(title: label, hex: $hex).ignoresSafeArea().presentationDetents([.medium, .large])
+        }
+    }
+}
+
+private struct ColourPage: UIViewControllerRepresentable {
+    let title: String
+    @Binding var hex: String
+
+    func makeCoordinator() -> Coordinator { Coordinator(hex: $hex) }
+
+    func makeUIViewController(context: Context) -> UIColorPickerViewController {
+        let page = UIColorPickerViewController()
+        page.title = title
+        page.supportsAlpha = false
+        page.selectedColor = UIColor(ThemeSpec.color(hex) ?? .gray)
+        page.delegate = context.coordinator
+        return page
+    }
+
+    func updateUIViewController(_ page: UIColorPickerViewController, context: Context) { context.coordinator.hex = $hex }
+
+    final class Coordinator: NSObject, UIColorPickerViewControllerDelegate {
+        var hex: Binding<String>
+        init(hex: Binding<String>) { self.hex = hex }
+        func colorPickerViewController(_ page: UIColorPickerViewController, didSelect color: UIColor, continuously: Bool) {
+            hex.wrappedValue = Color(uiColor: color).hex
+        }
+    }
+}
+
 /// Runs once a press-and-hold menu has closed: a page opened while it closes
 /// is dropped, and a list that moves then jumps.
 @MainActor func afterMenu(_ action: @escaping @MainActor () -> Void) {

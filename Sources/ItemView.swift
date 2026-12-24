@@ -620,12 +620,12 @@ struct ItemView: View {
         }
         if isMine {
             Divider()
-            Button { typedName = newName ?? item.name; renaming = true } label: { Label("Rename", systemImage: "pencil") }
+            Button { afterMenu { typedName = newName ?? item.name; renaming = true } } label: { Label("Rename", systemImage: "pencil") }
                 .accessibilityIdentifier("renamePlaylist")
-            Button { ordering = true } label: { Label("Change order", systemImage: "line.3.horizontal") }
+            Button { afterMenu { ordering = true } } label: { Label("Change order", systemImage: "line.3.horizontal") }
                 .disabled(tracks.count < 2)
                 .accessibilityIdentifier("orderPlaylist")
-            Button(role: .destructive) { confirmDelete = true } label: { Label("Delete playlist", systemImage: "trash") }
+            Button(role: .destructive) { afterMenu { confirmDelete = true } } label: { Label("Delete playlist", systemImage: "trash") }
                 .accessibilityIdentifier("deletePlaylist")
         }
     }

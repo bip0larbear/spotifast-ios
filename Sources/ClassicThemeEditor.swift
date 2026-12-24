@@ -698,10 +698,7 @@ struct ClassicSwatches: View {
                 .accessibilityLabel("Album colour")
                 .accessibilityAddTraits(hex == CoverRole.album ? .isSelected : [])
                 .accessibilityIdentifier("album-\(label)")
-                ColorPicker(label, selection: Binding(get: { ThemeSpec.color(hex) ?? .gray }, set: { hex = $0.hex }), supportsOpacity: false)
-                    .labelsHidden()
-                    .frame(width: 34, height: 34)
-                    .accessibilityIdentifier("wheel-\(label)")
+                ColourWheel(label: label, hex: $hex)
                 ForEach(Self.swatches, id: \.self) { swatch in
                     let on = swatch.caseInsensitiveCompare(hex) == .orderedSame
                     Button { hex = swatch } label: {

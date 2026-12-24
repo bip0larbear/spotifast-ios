@@ -13,10 +13,10 @@ final class LyricsActivity {
     static let shared = LyricsActivity()
     typealias Shown = LyricsAttributes.ContentState
 
-    private let request: @MainActor (Shown, Date) -> LyricsCard?
+    private let request: @MainActor (Shown, Date) -> LyricsPanel?
     private let inFront: @MainActor () -> Bool
 
-    init(request: @escaping @MainActor (Shown, Date) -> LyricsCard? = { SystemCard.request($0, stale: $1) },
+    init(request: @escaping @MainActor (Shown, Date) -> LyricsPanel? = { SystemCard.request($0, stale: $1) },
          inFront: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }) {
         self.request = request
         self.inFront = inFront
@@ -29,7 +29,7 @@ final class LyricsActivity {
     nonisolated static let stale: TimeInterval = 90
 
     private var on = UserDefaults.standard.bool(forKey: LyricsActivity.key)
-    private var card: LyricsCard?
+    private var card: LyricsPanel?
     private var shown: Shown?
     /// The app was opened again: the card is due to be a new one.
     private var renew = false
@@ -143,7 +143,7 @@ final class LyricsActivity {
         deliver(to: old, now: now)
     }
 
-    private func deliver(to card: LyricsCard, now: Date) {
+    private func deliver(to card: LyricsPanel, now: Date) {
         guard sendingSince == nil else { return }
         sendingSince = now
         let mine = delivery
@@ -203,7 +203,7 @@ final class LyricsActivity {
 
 /// One card on the Lock Screen and in the Island. Tests use their own.
 @MainActor
-protocol LyricsCard: AnyObject {
+protocol LyricsPanel: AnyObject {
     /// Not swiped away, and not ended by iOS.
     var alive: Bool { get }
     /// What iOS says it shows.
@@ -214,12 +214,12 @@ protocol LyricsCard: AnyObject {
 
 /// The real one, drawn by the widgets.
 @MainActor
-private final class SystemCard: LyricsCard {
+private final class SystemCard: LyricsPanel {
     private let activity: Activity<LyricsAttributes>
 
     private init(_ activity: Activity<LyricsAttributes>) { self.activity = activity }
 
-    static func request(_ state: LyricsActivity.Shown, stale: Date) -> LyricsCard? {
+    static func request(_ state: LyricsActivity.Shown, stale: Date) -> LyricsPanel? {
         do { return SystemCard(try Activity.request(attributes: LyricsAttributes(), content: ActivityContent(state: state, staleDate: stale))) }
         catch {
             refused(error)

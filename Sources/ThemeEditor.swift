@@ -1223,10 +1223,7 @@ struct SwatchRow: View {
                 .accessibilityAddTraits(hex == CoverRole.album ? .isSelected : [])
                 .accessibilityIdentifier("album-\(label)")
                 VStack(spacing: 5) {
-                ColorPicker(label, selection: Binding(get: { ThemeSpec.color(hex) ?? .gray }, set: { hex = $0.hex }), supportsOpacity: false)
-                    .labelsHidden()
-                    .frame(width: 34, height: 34)
-                    .accessibilityIdentifier("wheel-\(label)")
+                ColourWheel(label: label, hex: $hex)
                 Text("Any colour").font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.dim).fixedSize().accessibilityHidden(true)
                 }
                 ForEach(Self.swatches, id: \.self) { swatch in

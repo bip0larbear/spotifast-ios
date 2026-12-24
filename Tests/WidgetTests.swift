@@ -64,7 +64,7 @@ final class WidgetTests: XCTestCase {
         XCTAssertFalse(lookup.asks(for: "b", known: false, now: now.addingTimeInterval(900)), "not for ever")
     }
 
-    @MainActor private final class FakeCard: LyricsCard {
+    @MainActor private final class FakeCard: LyricsPanel {
         var alive = true
         var got: [String] = []
         var shows: LyricsActivity.Shown?

@@ -319,12 +319,14 @@ final class TouchTests: XCTestCase {
         // Clear of the top bar: a row under it counts as hittable, and the
         // tap lands on Done.
         let screen = app.frame
+        // On an iPad Settings is a card in the middle: drag on it, not beside it.
+        let edge = (app.navigationBars["Settings"].frame.minX + 19) / screen.width
         for _ in 0..<10 {
             let y = cellular.exists ? cellular.frame.midY : screen.maxY
             if y > screen.height * 0.25, y < screen.height * 0.8 { break }
             let up = y >= screen.height * 0.8
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: up ? 0.7 : 0.4))
-            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: up ? 0.4 : 0.7)),
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: edge, dy: up ? 0.7 : 0.4))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: edge, dy: up ? 0.4 : 0.7)),
                        withVelocity: .slow, thenHoldForDuration: 0.1)
         }
         XCTAssertTrue(cellular.waitForExistence(timeout: 3), "no quality to pick for cellular")
@@ -1315,12 +1317,12 @@ final class TouchTests: XCTestCase {
         let text = app.descendants(matching: .any)["screen-text"].firstMatch
         XCTAssertTrue(text.waitForExistence(timeout: 3), "the Library preview isn't shown")
         text.tap()
-        XCTAssertTrue(app.buttons["tool-title"].isSelected, "touching a row's title didn't pick Text")
+        XCTAssertTrue(app.buttons["tool-title"].turnsSelected(), "touching a row's title didn't pick Text")
         picker.buttons["Album"].tap()
         let play = app.descendants(matching: .any)["screen-play"].firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: 3), "the album preview isn't shown")
         play.tap()
-        XCTAssertTrue(app.buttons["tool-colours"].isSelected && app.buttons["colour-accent"].isSelected, "touching the play button didn't pick the main colour")
+        XCTAssertTrue(app.buttons["tool-colours"].turnsSelected() && app.buttons["colour-accent"].turnsSelected(), "touching the play button didn't pick the main colour")
         app.buttons["tool-seek"].tap()
         for id in ["seek-scroll", "seek-lane", "seek-mirror"] {
             XCTAssertTrue(app.buttons[id].exists, "no \(id) in the editor")
@@ -1444,6 +1446,9 @@ final class TouchTests: XCTestCase {
         let delete = app.buttons["deleteTheme"]
         XCTAssertTrue(delete.waitForExistence(timeout: 3), "no Delete under More")
         delete.tap()
+        // The question comes once the menu has closed.
+        XCTAssertTrue(app.buttons["Delete theme"].firstMatch.waitForExistence(timeout: 5), "deleted without asking")
+        sleep(1)
         let confirm = app.buttons.matching(identifier: "Delete theme").allElementsBoundByIndex.last { $0.isHittable }
         XCTAssertNotNil(confirm, "no confirm button")
         confirm?.tap()
@@ -1491,6 +1496,9 @@ final class TouchTests: XCTestCase {
         let delete = app.buttons["deleteTheme"]
         XCTAssertTrue(delete.waitForExistence(timeout: 3), "no Delete under More")
         delete.tap()
+        // The question comes once the menu has closed.
+        XCTAssertTrue(app.buttons["Delete theme"].firstMatch.waitForExistence(timeout: 5), "deleted without asking")
+        sleep(1)
         let confirm = app.buttons.matching(identifier: "Delete theme").allElementsBoundByIndex.last { $0.isHittable }
         XCTAssertNotNil(confirm, "no confirm button")
         confirm?.tap()
@@ -1509,7 +1517,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(row.isHittable, "no switch on Themes")
         XCTAssertEqual(row.value as? String, "0", "the new editor is on by itself")
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        XCTAssertEqual(row.value as? String, "1")
+        XCTAssertTrue(row.turnsTo("1"), "the switch stayed off")
         for _ in 0..<12 where !app.buttons["newTheme"].isHittable { app.swipeDown() }
         app.buttons["newTheme"].tap()
         XCTAssertTrue(app.buttons["tool-colours"].waitForExistence(timeout: 5), "the new editor didn't open")
