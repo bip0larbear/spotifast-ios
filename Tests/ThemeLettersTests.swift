@@ -99,6 +99,56 @@ final class ThemeLettersTests: XCTestCase {
         XCTAssertEqual(PictureSpot(x: .nan, y: 7, zoom: -1), PictureSpot(x: 0.5, y: 1, zoom: 1))
     }
 
+    func testACoverStaysInItsSpace() {
+        let room = CGSize(width: 300, height: 420)
+        for place in [CoverPlace.small, CoverPlace(scale: 0.5, x: nil, y: nil), CoverPlace(scale: 9, x: -4, y: .nan)] {
+            for drag in [CGSize.zero, CGSize(width: 900, height: -900), CGSize(width: -30, height: 40)] {
+                let there = place.moved(by: drag, in: room).frame(in: room)
+                XCTAssertTrue(CGRect(origin: .zero, size: room).insetBy(dx: -0.01, dy: -0.01).contains(there), "\(place) by \(drag)")
+            }
+        }
+        let half = CoverPlace(scale: 0.5, x: 0.5, y: 0.5)
+        XCTAssertEqual(half.moved(by: CGSize(width: 40, height: 0), in: room).frame(in: room).minX - half.frame(in: room).minX, 40, accuracy: 0.5)
+    }
+
+    func testEveryMoodCanBeRead() throws {
+        func light(_ colour: Color) -> CGFloat { var w: CGFloat = 0; UIColor(colour).getWhite(&w, alpha: nil); return w }
+        for colours in [[UIColor.orange, .black], [.white], [.gray], [.blue, .systemPink]] {
+            let found = try XCTUnwrap(PhotoColours.palettes(from: photo(colours)))
+            for start in [Theme.midnight, .emberNight, .disc] { for mood in PhotoMood.all {
+                var spec = ThemeSpec(from: start, id: "custom-test", name: "Test")
+                let before = spec
+                spec.picture = "x"
+                mood.paint(&spec, photo: found.dark, day: found.bright)
+                var settled = spec
+                settled.settle(from: before)
+                XCTAssertEqual(settled, spec, "\(mood.name) asks for things that can't go together")
+                let look = try XCTUnwrap(spec.theme())
+                XCTAssertGreaterThan(abs(light(look.text) - light(look.background)), 0.6, mood.name)
+                XCTAssertGreaterThan(abs(light(look.dim) - light(look.background)), 0.35, mood.name)
+                XCTAssertEqual(look.scheme == .light, mood.bright, mood.name)
+            } }
+        }
+    }
+
+    /// Every way to print a picture keeps its size and changes it.
+    func testPicturePrintsChangeThePicture() throws {
+        func corner(_ image: CGImage) throws -> [UInt8] {
+            var p = [UInt8](repeating: 0, count: 4)
+            let context = try XCTUnwrap(CGContext(data: &p, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return p
+        }
+        let plain = photo([.systemTeal, .orange, .white])
+        for look in PictureLook.allCases where look != .natural && look != .soft {
+            let made = look.treat(plain, dark: .black, light: .red)
+            XCTAssertEqual(made.width, plain.width); XCTAssertEqual(made.height, plain.height)
+            let change = zip(try corner(plain), try corner(made)).map { abs(Int($0) - Int($1)) }.max() ?? 0
+            XCTAssertGreaterThan(change, 8, look.name)
+        }
+        XCTAssertEqual(PictureLook.soft.treat(plain, dark: .black, light: .red).width, plain.width)
+    }
+
     func testASmallCoverNeedsTheCoverLayout() {
         var disc = ThemeSpec(from: .disc, id: "custom-test", name: "Test")
         let before = disc

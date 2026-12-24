@@ -16,7 +16,7 @@ enum OwnPicture {
 
     private static let memory: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
-        cache.countLimit = 2
+        cache.countLimit = 3
         return cache
     }()
 
@@ -29,6 +29,25 @@ enum OwnPicture {
         let ready = raw.preparingForDisplay() ?? raw
         memory.setObject(ready, forKey: id as NSString)
         return ready
+    }
+
+    /// The picture as the theme prints it. Made once, kept beside the photo.
+    static func image(_ id: String, look: PictureLook, dark: Color, light: Color) -> UIImage? {
+        guard look != .natural else { return image(id) }
+        let name = "\(id)~\(look.rawValue)" + (look == .twoColours ? "~\(dark.hex.dropFirst())\(light.hex.dropFirst())" : "")
+        if let kept = image(name) { return kept }
+        guard let photo = image(id)?.cgImage else { return nil }
+        let made = UIImage(cgImage: look.treat(photo, dark: UIColor(dark), light: UIColor(light)))
+        memory.setObject(made, forKey: name as NSString)
+        if look != .twoColours { try? made.jpegData(compressionQuality: 0.82)?.write(to: file(name), options: .atomic) }
+        return made
+    }
+
+    /// The same, thumbnail sized.
+    static func small(_ id: String, look: PictureLook, dark: Color, light: Color) -> UIImage? {
+        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 360] as CFDictionary
+        guard let source = CGImageSourceCreateWithURL(file(id) as CFURL, nil), let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
+        return UIImage(cgImage: look.treat(thumb, dark: UIColor(dark), light: UIColor(light)))
     }
 
     /// The picture's name for the theme, or nil if it can't be read.
@@ -50,7 +69,7 @@ enum OwnPicture {
     /// made isn't saved yet.
     static func tidy(keeping used: Set<String>, olderThan age: TimeInterval = 86_400, now: Date = Date()) {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        for file in files where !used.contains(file.deletingPathExtension().lastPathComponent) {
+        for file in files where !used.contains(String(file.deletingPathExtension().lastPathComponent.prefix { $0 != "~" })) {
             let made = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now
             if now.timeIntervalSince(made) >= age { try? FileManager.default.removeItem(at: file) }
         }
@@ -62,7 +81,7 @@ enum OwnPicture {
 struct PageBackground: View {
     @Environment(\.theme) private var theme
     var body: some View {
-        if let id = theme.picture, let image = OwnPicture.image(id) {
+        if let image = theme.ownPicture {
             PictureFill(image: image, spot: theme.pictureSpot).overlay(theme.background.opacity(theme.pictureFade))
         } else {
             theme.background

@@ -109,6 +109,11 @@ extension ThemeSpec {
         titleCaps = look.titleCaps
         grain = look.grain
         smallCover = look.smallCover
+        if let own = look.coverOwn { coverScale = own.scale; coverX = own.x; coverY = own.y }
+        noCover = look.noCover
+        pictureLook = look.picture == nil ? nil : look.pictureLook.rawValue
+        titleSide = look.titleSide.rawValue
+        titleWraps = look.titleWraps
         waveBubbles = look.waveBubbles
         tapToPlay = look.tapToPlay
         pillMini = look.pillMini
@@ -135,31 +140,37 @@ extension ThemeSpec {
         if artDrift == true, old.artDrift != true { layout = PlayerLayout.fullArt.rawValue }
         if tapToPlay == true, old.tapToPlay != true { layout = PlayerLayout.fullArt.rawValue; chrome = PlayerChrome.uploadPage.rawValue }
         if display == true, old.display != true { seekBar = SeekBarStyle.line.rawValue; titleSpot = TitleSpot.belowCover.rawValue }
-        if reflection == true, old.reflection != true { layout = PlayerLayout.classic.rawValue }
+        if reflection == true, old.reflection != true { layout = PlayerLayout.classic.rawValue; noCover = false; smallCover = false; coverScale = nil }
         if artBlur == true, old.artBlur != true, layout == PlayerLayout.fullArt.rawValue { layout = PlayerLayout.classic.rawValue }
-        if smallCover == true, old.smallCover != true { layout = PlayerLayout.classic.rawValue }
+        if smallCover == true, old.smallCover != true { layout = PlayerLayout.classic.rawValue; noCover = false }
+        if noCover == true, old.noCover != true { layout = PlayerLayout.classic.rawValue; smallCover = false; coverScale = nil }
+        // A long title rolls past or goes on over more lines, not both.
+        if titleWraps == true, old.titleWraps != true { titleTicker = false; display = false }
+        if titleTicker == true, old.titleTicker != true { titleWraps = false }
+        if display == true, old.display != true { titleWraps = false }
         // Now Playing shows one of them.
         if picture != nil, old.picture != picture { artBlur = false }
         dropHidden()
     }
 
     mutating func dropHidden() {
-        if smallCover == true, layout != PlayerLayout.classic.rawValue { smallCover = false }
+        if layout != PlayerLayout.classic.rawValue {
+            if smallCover == true { smallCover = false }
+            if noCover == true { noCover = false }
+            coverScale = nil
+        }
+        if coverScale == nil { coverX = nil; coverY = nil }
         if waveScroll == true, seekBar != SeekBarStyle.mirror.rawValue { waveScroll = false }
         if waveBubbles == true, waveScroll != true { waveBubbles = false }
         if artDrift == true, layout != PlayerLayout.fullArt.rawValue { artDrift = false }
         if artBlur == true, layout == PlayerLayout.fullArt.rawValue { artBlur = false }
-        if display == true, seekBar != SeekBarStyle.line.rawValue || titleSpot == TitleSpot.top.rawValue { display = false }
-        if reflection == true, layout != PlayerLayout.classic.rawValue { reflection = false }
+        if display == true, seekBar != SeekBarStyle.line.rawValue || titleSpot != TitleSpot.belowCover.rawValue { display = false }
+        if reflection == true, layout != PlayerLayout.classic.rawValue || noCover == true || smallCover == true || coverScale != nil { reflection = false }
         if tapToPlay == true, layout != PlayerLayout.fullArt.rawValue || chrome != PlayerChrome.uploadPage.rawValue { tapToPlay = false }
         if seekBar == SeekBarStyle.arc.rawValue, layout != PlayerLayout.disc.rawValue { seekBar = SeekBarStyle.line.rawValue }
     }
 
-    /// Two choices of a name, as an on and an off.
-    var titleOnTop: Bool? {
-        get { titleSpot == TitleSpot.top.rawValue }
-        set { titleSpot = (newValue == true ? TitleSpot.top : .belowCover).rawValue }
-    }
+    /// A choice of two, as an on and an off.
     var bigMenus: Bool? {
         get { menus == MenuStyle.sheet.rawValue }
         set { menus = (newValue == true ? MenuStyle.sheet : .native).rawValue }
@@ -202,8 +213,9 @@ struct ThemeEdit: Identifiable, Hashable {
 /// Settings > Themes > New theme (or Edit). Made to be looked at, like a
 /// paint program: a big live Now Playing is the canvas; touch a part of it
 /// (background, cover, title, seek bar, buttons) and its tools open below:
-/// named colours, pictures of each style, a slider. Drag the title up or
-/// down to move it. Start puts your own photo first, with colours to match.
+/// named colours, pictures of each style, switches that say what they do.
+/// Drag the title, or a smaller cover, to move it. Start puts your own photo
+/// first, as finished themes to pick from (PhotoMoods.swift).
 /// tools/judge-editor.md is how it's judged.
 struct ThemeEditor: View {
     @Environment(\.theme) private var theme
@@ -220,7 +232,7 @@ struct ThemeEditor: View {
     @State private var colour = ColourPart.accent
     /// The picture being picked also sets the colours and makes room for itself.
     @State private var photoLeads = false
-    @State private var photoPalette: Palette?
+    @State private var photoColours: (dark: Palette, bright: Palette)?
     @State private var movePicture = false
     @State private var showFull = false
     @State private var pickPicture = false
@@ -244,37 +256,47 @@ struct ThemeEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             titleBar
-            topRow
             HStack(spacing: 10) {
                 Picker("Screen", selection: $screen) {
                     ForEach(CanvasScreen.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("canvasScreen")
-                icon("arrow.up.left.and.arrow.down.right", "See it at full size", id: "editorFullSize", enabled: true) { showFull = true }
                 Button { test.start() } label: {
-                    Text("Test").font(.subheadline.weight(.bold)).fixedSize()
-                        .padding(.horizontal, 14).frame(height: 40)
+                    Text("Try it").font(.subheadline.weight(.bold)).fixedSize()
+                        .padding(.horizontal, 14).frame(height: 36)
                         .background(look.switchOn, in: Capsule())
                         .foregroundStyle(look.switchOn.ink(preferring: .white))
                 }
                 .accessibilityLabel("Test this theme in the app")
                 .accessibilityIdentifier("testTheme")
             }
-            .padding(.horizontal, 16).padding(.top, 8)
+            .padding(.horizontal, 16).padding(.top, 4)
+            HStack(spacing: 4) {
+            VStack(spacing: 14) {
+                icon("arrow.uturn.backward", "Undo", id: "editorUndo", enabled: !history.isEmpty) { undo() }
+                icon("arrow.uturn.forward", "Redo", id: "editorRedo", enabled: !redo.isEmpty) { redoLast() }
+            }
             EditorCanvas(look: look, screen: screen, selected: tool,
                          pick: { part, id in
                              if part == .colours { colour = ColourPart(part: id); readyColours = false }
                              withAnimation(.easeOut(duration: 0.15)) { tool = part }
                          },
-                         moveTitle: { spot in change { $0.titleSpot = spot.rawValue } })
-            .padding(.horizontal, 24).padding(.vertical, 8)
+                         moveTitle: { spot, side in change { $0.titleSpot = spot.rawValue; $0.titleSide = side.rawValue } },
+                         moveCover: { place in change { $0.coverScale = place.scale; $0.coverX = place.x; $0.coverY = place.y; $0.smallCover = false } })
+            VStack(spacing: 14) {
+                icon(spec.dark == false ? "sun.max.fill" : "moon.fill", spec.dark == false ? "Light" : "Dark",
+                     id: "editorLightDark", enabled: true) { change { $0.dark = !($0.dark ?? true) } }
+                icon("arrow.up.left.and.arrow.down.right", "Full size", id: "editorFullSize", enabled: true) { showFull = true }
+            }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 8)
             .layoutPriority(1)
             toolBar
             ScrollView(.vertical, showsIndicators: false) { tray }
                 // Each tray opens at its top.
                 .id(tool)
-                .frame(height: max(180, PhoneShape.size.height * 0.27))
+                .frame(height: max(230, PhoneShape.size.height * 0.36))
                 // Fades out at the foot: there's more below.
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .black.opacity(0.25), location: 1)], startPoint: .top, endPoint: .bottom))
                 .frame(maxWidth: .infinity)
@@ -284,8 +306,8 @@ struct ThemeEditor: View {
         .tint(theme.text)
         .preferredColorScheme(theme.scheme)
         .task(id: spec.picture) {
-            guard let id = spec.picture else { photoPalette = nil; return }
-            photoPalette = await Task.detached(priority: .userInitiated) { OwnPicture.image(id)?.cgImage.flatMap(PhotoColours.palette) }.value
+            guard let id = spec.picture else { photoColours = nil; return }
+            photoColours = await Self.colours(of: id)
         }
         .fullScreenCover(isPresented: $movePicture) {
             if let id = spec.picture, let image = OwnPicture.image(id) {
@@ -314,20 +336,20 @@ struct ThemeEditor: View {
             guard let id = await Task.detached(priority: .userInitiated, operation: { OwnPicture.keep(data) }).value else {
                 model.say("That picture couldn't be opened", icon: "exclamationmark.circle"); return
             }
-            let palette = leads ? await Task.detached(priority: .userInitiated) { OwnPicture.image(id)?.cgImage.flatMap(PhotoColours.palette) }.value : nil
+            let colours = leads ? await Self.colours(of: id) : nil
             change {
                 $0.picture = id
                 $0.pictureX = nil; $0.pictureY = nil; $0.pictureZoom = nil
                 guard leads else { return }
-                palette?.paint(&$0)
-                // Out of the photo's way, and the photo clear to see.
-                $0.layout = PlayerLayout.classic.rawValue
-                $0.smallCover = true
-                $0.pictureFade = OwnPicture.fades.lowerBound
+                PhotoMood.all[0].paint(&$0, photo: colours?.dark, day: colours?.bright)
             }
             // Full-screen art hides it on Now Playing: show a page that has it.
             if leads { screen = .nowPlaying } else if screen == .nowPlaying, look.layout == .fullArt { screen = .home }
         }
+    }
+
+    private static func colours(of id: String) async -> (dark: Palette, bright: Palette)? {
+        await Task.detached(priority: .userInitiated) { OwnPicture.image(id)?.cgImage.flatMap(PhotoColours.palettes) }.value
     }
 
     private var hasName: Bool { !spec.name.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -342,20 +364,22 @@ struct ThemeEditor: View {
 
     /// As the top bar of any other page.
     private var titleBar: some View {
-        ZStack {
-            Text(isNew ? "New theme" : "Edit theme").font(.headline).foregroundStyle(theme.text)
-                .accessibilityAddTraits(.isHeader)
-            HStack {
-                BarIcon(systemName: "chevron.left", label: "Back") { dismiss() }
-                    .fontWeight(.semibold).accessibilityIdentifier("BackButton")
-                Spacer()
-                if !isNew { moreMenu }
-                BarButton("Save", bold: true) { save() }
-                    .disabled(!hasName)
-                    .accessibilityIdentifier("saveTheme")
-            }
-            .padding(.horizontal, 8)
+        HStack(spacing: 8) {
+            BarIcon(systemName: "chevron.left", label: "Back") { dismiss() }
+                .fontWeight(.semibold).accessibilityIdentifier("BackButton")
+            TextField("Name", text: $spec.name)
+                .font(.headline).multilineTextAlignment(.center)
+                .padding(.horizontal, 10).frame(height: 36)
+                .background(theme.tile, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .submitLabel(.done)
+                .accessibilityLabel("Theme name")
+                .accessibilityIdentifier("themeName")
+            if !isNew { moreMenu }
+            BarButton("Save", bold: true) { save() }
+                .disabled(!hasName)
+                .accessibilityIdentifier("saveTheme")
         }
+        .padding(.horizontal, 8)
         .frame(height: 44)
         .confirmationDialog("Delete \(spec.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete theme", role: .destructive) { delete() }
@@ -384,20 +408,6 @@ struct ThemeEditor: View {
         .accessibilityIdentifier("editorMore")
     }
 
-    private var topRow: some View {
-        HStack(spacing: 10) {
-            TextField("Name", text: $spec.name)
-                .font(.headline)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityIdentifier("themeName")
-            icon("arrow.uturn.backward", "Undo", id: "editorUndo", enabled: !history.isEmpty) { undo() }
-            icon("arrow.uturn.forward", "Redo", id: "editorRedo", enabled: !redo.isEmpty) { redoLast() }
-            icon(spec.dark == false ? "sun.max.fill" : "moon.fill", spec.dark == false ? "Light look" : "Dark look",
-                 id: "editorLightDark", enabled: true) { change { $0.dark = !($0.dark ?? true) } }
-        }
-        .padding(.horizontal, 16).padding(.top, 8)
-    }
-
     private var discArt: some View {
         LinearGradient(colors: [look.switchOn, look.tile], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
@@ -409,37 +419,52 @@ struct ThemeEditor: View {
         extras(title) {
             ForEach(Choice.allCases, id: \.self) { choice in
                 PictureChip(on: (spec[keyPath: key] ?? Choice.allCases[0].rawValue) == choice.rawValue, label: choice.name, id: "\(id)-\(choice.rawValue)") {
-                    Image(systemName: choice.symbol).font(.title3)
+                    if let rows = choice as? RowStyle { RowsPicture(style: rows) } else { Image(systemName: choice.symbol).font(.title3) }
                 } action: { screen = page; change { $0[keyPath: key] = choice.rawValue } }
             }
         }
     }
 
-    private func extras<Row: View>(_ title: String, @ViewBuilder _ row: () -> Row) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(theme.dim).padding(.horizontal, 16)
-            ScrollView(.horizontal, showsIndicators: false) { HStack(alignment: .top, spacing: 8) { row() }.padding(.horizontal, 16).padding(.top, 5) }
+    /// A titled group of choices, wrapping so none hides past the edge.
+    private func extras<Row: View>(_ title: String, least: CGFloat = 62, @ViewBuilder _ row: () -> Row) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
+            WrapRow(least: least) { row() }
         }
+        .padding(.horizontal, 16)
     }
 
-    /// An on/off option: a chip with a tick to fill. `on`: the page it shows on.
-    private func toggle(_ label: String, _ symbol: String, id: String, _ key: WritableKeyPath<ThemeSpec, Bool?>, on page: CanvasScreen? = nil) -> some View {
-        PictureChip(on: spec[keyPath: key] == true, label: label, id: id, flips: true) {
-            Image(systemName: symbol).font(.title3)
-        } action: {
+    /// A titled group of on/off options, each with what it does.
+    private func switches<Row: View>(_ title: String, @ViewBuilder _ row: () -> Row) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(theme.dim).padding(.bottom, 2)
+            row()
+        }
+        .padding(.horizontal, 16)
+    }
+
+    /// An on/off option: the whole row flips it. `on`: the page it shows on.
+    private func toggle(_ label: String, _ note: String, _ symbol: String, id: String, _ key: WritableKeyPath<ThemeSpec, Bool?>, on page: CanvasScreen? = nil) -> some View {
+        let on = spec[keyPath: key] == true
+        return Button {
             if let page { screen = page }
             change { $0[keyPath: key] = !($0[keyPath: key] ?? false) }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).font(.body).frame(width: 26).foregroundStyle(theme.text)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text)
+                    Text(note).font(.caption).foregroundStyle(theme.dim).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 8)
+                Toggle("", isOn: .constant(on)).labelsHidden().tint(look.switchOn).allowsHitTesting(false)
+            }
+            .frame(minHeight: 50).contentShape(Rectangle())
         }
-    }
-
-    /// Opens the Colours tray at the colour this tray's parts are painted in.
-    private func colourLink(_ part: ColourPart) -> some View {
-        PictureChip(on: false, label: "\(part.name) colour", id: "to-colour-\(part.rawValue)") {
-            Circle().fill(shown(part)).overlay(Circle().strokeBorder(theme.dim.opacity(0.5), lineWidth: 1)).frame(width: 26, height: 26)
-        } action: {
-            colour = part; readyColours = false
-            withAnimation(.easeOut(duration: 0.15)) { tool = .colours }
-        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label).accessibilityHint(note).accessibilityValue(on ? "On" : "Off")
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier(id)
     }
 
     private func shown(_ part: ColourPart) -> Color {
@@ -462,12 +487,17 @@ struct ThemeEditor: View {
         }
     }
 
+    /// Beside the picture, with its name under it.
     private func icon(_ name: String, _ label: String, id: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: name).font(.body.weight(.semibold))
-                .frame(width: 40, height: 40)
-                .background(theme.tile, in: Circle())
-                .foregroundStyle(enabled ? theme.text : theme.dim.opacity(0.5))
+            VStack(spacing: 4) {
+                Image(systemName: name).font(.body.weight(.semibold))
+                    .frame(width: 40, height: 40)
+                    .background(theme.tile, in: Circle())
+                Text(label).font(.system(size: 10, weight: .semibold)).lineLimit(1)
+            }
+            .frame(width: 54)
+            .foregroundStyle(enabled ? theme.text : theme.dim.opacity(0.5))
         }
         .disabled(!enabled)
         .accessibilityLabel(label)
@@ -501,9 +531,16 @@ struct ThemeEditor: View {
     @ViewBuilder private var tray: some View {
         switch tool {
         case .start:
-            extras("Start from your photo, or from any theme") {
-                photoCard
-                ForEach(Theme.everything.filter { $0.id != spec.id }) { templateChip($0) }
+            VStack(alignment: .leading, spacing: 14) {
+                if spec.picture != nil {
+                    extras("Your photo, in a mood", least: 74) { ForEach(PhotoMood.all) { moodChip($0) } }
+                    pictureTools
+                }
+                extras("Start from a photo of yours, or from any theme", least: 74) {
+                    photoCard
+                    ForEach(Theme.everything.filter { $0.id != spec.id }) { templateChip($0) }
+                }
+                Text("Touch any part of the picture above to change that part.").font(.caption).foregroundStyle(theme.dim).padding(.horizontal, 16)
             }
             .padding(.vertical, 10)
         case .colours:
@@ -514,18 +551,16 @@ struct ThemeEditor: View {
                 }
                 .padding(.horizontal, 16)
                 if readyColours {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            if let photoPalette { paletteChip(photoPalette) }
-                            ForEach(Palette.all) { paletteChip($0) }
-                        }
-                        .padding(.horizontal, 16)
+                    WrapRow(least: 66) {
+                        if let photoColours { paletteChip(photoColours.dark); paletteChip(photoColours.bright) }
+                        ForEach(Palette.all) { paletteChip($0) }
                     }
+                    .padding(.horizontal, 16)
                 } else {
                     HStack(spacing: 0) { ForEach(ColourPart.allCases) { colourChip($0) } }.padding(.horizontal, 10)
                     Text(colour.paints).font(.caption).foregroundStyle(theme.dim).padding(.horizontal, 16)
                         .accessibilityIdentifier("colourPaints")
-                    SwatchRow(label: colour.name, hex: binding(colour.key)).padding(.leading, 16)
+                    SwatchRow(label: colour.name, hex: binding(colour.key)).padding(.horizontal, 16)
                         .id(colour)
                 }
             }
@@ -536,56 +571,66 @@ struct ThemeEditor: View {
                 choices("Library", LibraryStyle.self, \.library, "library", on: .library)
                 choices("Playlist and album pages", HeaderStyle.self, \.header, "header", on: .album)
                 choices("Rows", RowStyle.self, \.rows, "rows", on: .library)
-                extras("On rows") {
-                    toggle("Lines", "rectangle.split.1x2", id: "rows-lines", \.rowLines, on: .album)
-                    toggle("Stripes", "line.3.horizontal", id: "rows-stripes", \.stripes, on: .album)
-                    toggle("Song lengths", "clock", id: "rows-lengths", \.songLengths, on: .album)
-                    toggle("Playing mark on cover", "waveform", id: "rows-bars", \.coverBars, on: .home)
+                switches("On rows") {
+                    toggle("Lines", "A thin line between songs", "rectangle.split.1x2", id: "rows-lines", \.rowLines, on: .album)
+                    toggle("Stripes", "Every other row a little lighter", "line.3.horizontal", id: "rows-stripes", \.stripes, on: .album)
+                    toggle("Song lengths", "Minutes at the end of each row", "clock", id: "rows-lengths", \.songLengths, on: .album)
+                    toggle("Playing mark on cover", "Moving bars on what's playing", "waveform", id: "rows-bars", \.coverBars, on: .home)
                 }
                 choices("Section titles", HeadingStyle.self, \.headings, "headings", on: .home)
                 choices("Tabs over lists", TabsStyle.self, \.tabs, "tabs", on: .library)
                 choices("Bottom bar", BarStyle.self, \.bar, "bar", on: .library)
-                extras("Foot of the app") {
-                    toggle("Round mini player", "capsule", id: "bar-pill", \.pillMini, on: .library)
-                    toggle("Thin icons", "house", id: "bar-outline", \.outlineIcons, on: .library)
-                    colourLink(.tile)
+                switches("Foot of the app") {
+                    toggle("Round mini player", "The small player as a pill", "capsule", id: "bar-pill", \.pillMini, on: .library)
+                    toggle("Thin icons", "Outlined, not filled in", "house", id: "bar-outline", \.outlineIcons, on: .library)
                 }
             }
             .padding(.vertical, 12)
         case .background:
             VStack(alignment: .leading, spacing: 12) {
-                extras("Behind everything") {
-                    PictureChip(on: spec.picture != nil, label: "Your picture", id: "bg-picture") {
+                extras("Your picture, behind everything") {
+                    PictureChip(on: spec.picture != nil, label: spec.picture == nil ? "Add a picture" : "Another picture", id: "bg-picture") {
                         Image(systemName: "photo.on.rectangle.angled").font(.title3)
                     } action: { pick(leading: false) }
-                    colourLink(.background)
-                    toggle("Paper grain", "circle.dotted", id: "bg-grain", \.grain)
-                    toggle("Frosted glass", "square.on.square.dashed", id: "bg-glass", \.glass)
+                    if spec.picture != nil {
+                        ForEach(PictureLook.allCases) { style in
+                            PictureChip(on: look.pictureLook == style, label: style.name, id: "print-\(style.rawValue)") {
+                                PrintPicture(look: look, style: style)
+                            } action: { change { $0.pictureLook = style.rawValue } }
+                        }
+                    }
                 }
                 if spec.picture != nil { pictureTools }
-                extras("Behind the song playing") {
-                    toggle("Cover's colour", "photo.fill", id: "bg-cover", \.coverTint, on: .nowPlaying)
-                    toggle("Blurred cover", "drop.halffull", id: "bg-blur", \.artBlur, on: .nowPlaying)
+                switches("On top of it") {
+                    toggle("Paper grain", "Fine specks, like old paper", "circle.dotted", id: "bg-grain", \.grain)
+                    toggle("Frosted glass", "Bars and boxes you can see through", "square.on.square.dashed", id: "bg-glass", \.glass)
+                }
+                switches("Behind the song playing") {
+                    toggle("Cover's colour", "The page takes the album's colour", "photo.fill", id: "bg-cover", \.coverTint, on: .nowPlaying)
+                    toggle("Blurred cover", "The album cover, big and out of focus", "drop.halffull", id: "bg-blur", \.artBlur, on: .nowPlaying)
                 }
             }
             .padding(.vertical, 12)
         case .cover:
             VStack(alignment: .leading, spacing: 12) {
                 extras("Layout") {
-                    layoutChip("Big cover", "layout-classic", on: look.layout == .classic && !look.smallCover) {
+                    layoutChip("Big cover", "layout-classic", on: look.layout == .classic && !look.noCover && look.coverPlace == nil) {
                         LayoutPicture(layout: .classic, accent: look.switchOn)
-                    } _: { $0.layout = PlayerLayout.classic.rawValue; $0.smallCover = false }
-                    layoutChip("Small cover", "layout-small", on: look.layout == .classic && look.smallCover) {
+                    } _: { $0.layout = PlayerLayout.classic.rawValue; $0.smallCover = false; $0.noCover = false; $0.coverScale = nil }
+                    layoutChip("Small cover", "layout-small", on: look.layout == .classic && look.smallCover && look.coverOwn == nil) {
                         VStack(alignment: .leading, spacing: 3) {
                             Spacer(minLength: 0)
                             RoundedRectangle(cornerRadius: 2).fill(look.switchOn).frame(width: 12, height: 12)
                             Capsule().frame(width: 24, height: 3)
                         }
                         .padding(.bottom, 8)
-                    } _: { $0.smallCover = true }
+                    } _: { $0.smallCover = true; $0.coverScale = nil }
                     layoutChip("Full screen", "layout-fullArt", on: look.layout == .fullArt) {
                         LayoutPicture(layout: .fullArt, accent: look.switchOn)
                     } _: { $0.layout = PlayerLayout.fullArt.rawValue }
+                    layoutChip("No cover", "layout-none", on: look.layout == .classic && look.noCover) {
+                        VStack(spacing: 3) { Capsule().frame(width: 30, height: 4); Capsule().frame(width: 18, height: 3) }
+                    } _: { $0.noCover = true }
                     // Which disc spins; picking one shows the disc.
                     ForEach(DiscStyle.allCases) { style in
                         layoutChip(style.name, "disc-\(style.rawValue)", on: look.layout == .disc && look.discStyle == style) {
@@ -593,20 +638,22 @@ struct ThemeEditor: View {
                         } _: { $0.discStyle = style.rawValue; $0.layout = PlayerLayout.disc.rawValue }
                     }
                 }
-                extras("Corners") {
-                    HStack(spacing: 10) {
-                        Text("Square").font(.caption).foregroundStyle(theme.dim)
-                        Slider(value: Binding(get: { spec.radius ?? 6 }, set: { new in change(merging: true) { $0.radius = new.rounded() } }), in: 0...24)
-                            .tint(look.switchOn).frame(width: 210)
-                            .accessibilityLabel("Corners")
-                            .accessibilityIdentifier("cornerSlider")
-                        Text("Round").font(.caption).foregroundStyle(theme.dim)
+                if look.layout == .classic, !look.noCover {
+                    slider("Size", "Small", "Big", id: "coverSize", CoverPlace.scales, get: look.coverPlace?.scale ?? 1) { new, spec in
+                        let from = look.coverPlace ?? CoverPlace(scale: 1, x: 0.5, y: 0.5)
+                        // All the way up is the big cover again.
+                        if new > 0.98 { spec.coverScale = nil } else { spec.coverScale = new; spec.coverX = from.x; spec.coverY = from.y }
+                        spec.smallCover = false
+                    }
+                    if look.coverPlace != nil {
+                        Text("Drag the cover in the picture above to move it.").font(.caption).foregroundStyle(theme.dim).padding(.horizontal, 16)
                     }
                 }
-                extras("Extras") {
-                    toggle("Reflection", "square.bottomhalf.filled", id: "cover-reflection", \.reflection, on: .nowPlaying)
-                    toggle("Slow zoom", "arrow.up.left.and.arrow.down.right", id: "cover-drift", \.artDrift, on: .nowPlaying)
-                    toggle("Tap cover to play", "hand.tap", id: "cover-tap", \.tapToPlay, on: .nowPlaying)
+                slider("Corners", "Square", "Round", id: "cornerSlider", 0...24, get: spec.radius ?? 6) { $1.radius = $0.rounded() }
+                switches("Extras") {
+                    toggle("Reflection", "The cover mirrored under itself", "square.bottomhalf.filled", id: "cover-reflection", \.reflection, on: .nowPlaying)
+                    toggle("Slow zoom", "The full-screen cover drifts as it plays", "arrow.up.left.and.arrow.down.right", id: "cover-drift", \.artDrift, on: .nowPlaying)
+                    toggle("Tap cover to play", "The cover is the play button", "hand.tap", id: "cover-tap", \.tapToPlay, on: .nowPlaying)
                 }
             }
             .padding(.vertical, 12)
@@ -625,8 +672,10 @@ struct ThemeEditor: View {
                             Text("A").font(.system(size: 14 * size.scale, weight: .bold))
                         } action: { change { $0.titleSize = size.rawValue } }
                     }
-                    toggle("Capitals", "textformat", id: "title-caps", \.titleCaps)
-                    colourLink(.text)
+                }
+                switches("How they're written") {
+                    toggle("Capitals", "ALL IN BIG LETTERS", "textformat", id: "title-caps", \.titleCaps)
+                    toggle("On more lines", "A long title goes on below, up to three lines", "text.append", id: "title-wraps", \.titleWraps, on: .nowPlaying)
                 }
                 extras("Letters everywhere else") {
                     ForEach([("default", "Plain", Font.Design.default), ("rounded", "Rounded", .rounded), ("serif", "Book", .serif), ("monospaced", "Code", .monospaced)], id: \.0) { key, name, design in
@@ -635,12 +684,25 @@ struct ThemeEditor: View {
                         } action: { change { $0.font = key } }
                     }
                 }
-                extras("The song's title") {
-                    toggle("At the top", "arrow.up.to.line", id: "title-top", Self.titleOnTop, on: .nowPlaying)
-                    toggle("On black strips", "tag", id: "title-tags", \.titleTags, on: .nowPlaying)
-                    toggle("Long ones roll past", "arrow.left.and.right", id: "title-ticker", \.titleTicker, on: .nowPlaying)
-                    toggle("In a pale screen", "rectangle.inset.filled", id: "title-display", \.display, on: .nowPlaying)
-                    toggle("Line being sung", "quote.bubble", id: "title-lyric", \.liveLyric, on: .nowPlaying)
+                extras("Where the song's title goes") {
+                    ForEach(TitleSpot.allCases) { spot in
+                        PictureChip(on: look.titleSpot == spot, label: spot.name, id: "title-\(spot.rawValue)") {
+                            Image(systemName: spot.symbol).font(.title3)
+                        } action: { screen = .nowPlaying; change { $0.titleSpot = spot.rawValue } }
+                    }
+                }
+                extras("Which side") {
+                    ForEach(TitleSide.allCases) { side in
+                        PictureChip(on: look.titleSide == side, label: side.name, id: "side-\(side.rawValue)") {
+                            Image(systemName: side.symbol).font(.title3)
+                        } action: { screen = .nowPlaying; change { $0.titleSide = side.rawValue } }
+                    }
+                }
+                switches("Extras") {
+                    toggle("On black strips", "Title and artist on black labels", "tag", id: "title-tags", \.titleTags, on: .nowPlaying)
+                    toggle("Long ones roll past", "Without stopping, like a news ticker", "arrow.left.and.right", id: "title-ticker", \.titleTicker, on: .nowPlaying)
+                    toggle("In a pale screen", "Like an old music player's display", "rectangle.inset.filled", id: "title-display", \.display, on: .nowPlaying)
+                    toggle("Line being sung", "The words, as they're sung", "quote.bubble", id: "title-lyric", \.liveLyric, on: .nowPlaying)
                 }
                 if spec.liveLyric == true { LyricNote().padding(.horizontal, 16) }
             }
@@ -654,10 +716,9 @@ struct ThemeEditor: View {
                         } action: { screen = .nowPlaying; change { $0.seekBar = style.rawValue } }
                     }
                 }
-                extras("Waveform") {
-                    toggle("Slides past", "waveform.path", id: "seek-scroll", \.waveScroll, on: .nowPlaying)
-                    toggle("Lyrics over it", "text.bubble", id: "seek-lane", \.waveBubbles, on: .nowPlaying)
-                    colourLink(.accent)
+                switches("Waveform") {
+                    toggle("Slides past", "The waveform moves, not the mark", "waveform.path", id: "seek-scroll", \.waveScroll, on: .nowPlaying)
+                    toggle("Lyrics over it", "Words float over the waveform", "text.bubble", id: "seek-lane", \.waveBubbles, on: .nowPlaying)
                 }
                 if spec.waveBubbles == true { LyricNote().padding(.horizontal, 16) }
             }
@@ -670,7 +731,6 @@ struct ThemeEditor: View {
                             PlayPicture(style: style, accent: look.switchOn)
                         } action: { screen = .nowPlaying; change { $0.playButton = style.rawValue } }
                     }
-                    colourLink(.accent)
                 }
                 extras("Buttons round the song") {
                     ForEach(PlayerChrome.allCases) { chrome in
@@ -679,23 +739,62 @@ struct ThemeEditor: View {
                         } action: { screen = .nowPlaying; change { $0.chrome = chrome.rawValue } }
                     }
                 }
-                extras("Extras") {
-                    toggle("Volume", "speaker.wave.2", id: "buttons-volume", \.volumeBar, on: .nowPlaying)
-                    toggle("Big menus", "rectangle.bottomhalf.inset.filled", id: "buttons-sheet", Self.bigMenus)
+                switches("Extras") {
+                    toggle("Volume", "A volume slider under the buttons", "speaker.wave.2", id: "buttons-volume", \.volumeBar, on: .nowPlaying)
+                    toggle("Big menus", "“…” opens a sheet with big rows", "rectangle.bottomhalf.inset.filled", id: "buttons-sheet", Self.bigMenus)
                 }
             }
             .padding(.vertical, 12)
         }
     }
 
-    /// Two options kept as names, switched on and off like the others.
-    private static let titleOnTop: WritableKeyPath<ThemeSpec, Bool?> = \.titleOnTop
+    /// An option kept as a name, switched on and off like the others.
     private static let bigMenus: WritableKeyPath<ThemeSpec, Bool?> = \.bigMenus
 
     /// A choice of where the cover is, shown on Now Playing.
     private func layoutChip<Picture: View>(_ label: String, _ id: String, on: Bool, @ViewBuilder _ picture: @escaping () -> Picture,
                                            _ edit: @escaping (inout ThemeSpec) -> Void) -> some View {
         PictureChip(on: on, label: label, id: id, picture: picture) { screen = .nowPlaying; change(edit) }
+    }
+
+    /// A slider with its name and what each end means.
+    private func slider(_ title: String, _ low: String, _ high: String, id: String, _ range: ClosedRange<Double>, get: Double,
+                        _ set: @escaping (Double, inout ThemeSpec) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
+            HStack(spacing: 10) {
+                Text(low).font(.caption).foregroundStyle(theme.dim)
+                Slider(value: Binding(get: { get }, set: { new in change(merging: true) { set(new, &$0) } }), in: range)
+                    .tint(look.switchOn).accessibilityLabel(title).accessibilityIdentifier(id)
+                Text(high).font(.caption).foregroundStyle(theme.dim)
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    /// Your photo as a finished theme.
+    private func moodChip(_ mood: PhotoMood) -> some View {
+        var own = spec
+        mood.paint(&own, photo: photoColours?.dark, day: photoColours?.bright)
+        let chosen = own == spec
+        return Button {
+            let after = own.theme()
+            Task {
+                // Printed first, off the main thread, so the picture changes at once.
+                _ = await Task.detached(priority: .userInitiated) { after?.ownPicture }.value
+                change { mood.paint(&$0, photo: photoColours?.dark, day: photoColours?.bright) }
+            }
+        } label: {
+            VStack(spacing: 6) {
+                MoodPicture(look: own.theme() ?? look).frame(width: 72, height: 110)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(chosen ? look.switchOn : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1))
+                Text(mood.name).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(theme.text)
+            }
+        }
+        .accessibilityLabel(mood.name).accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityIdentifier("mood-\(mood.id)")
     }
 
     private func pick(leading: Bool) {
@@ -728,15 +827,12 @@ struct ThemeEditor: View {
 
     private var pictureTools: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
-                Text("Fade").font(.subheadline).foregroundStyle(theme.dim)
-                Slider(value: Binding(get: { spec.pictureFade ?? OwnPicture.usualFade }, set: { new in change(merging: true) { $0.pictureFade = new } }), in: OwnPicture.fades)
-                    .tint(look.switchOn)
-                    .accessibilityLabel("Fade the picture").accessibilityIdentifier("pictureFade")
-            }
+            slider(look.scheme == .dark ? "Darker" : "Paler", "Clear photo", look.scheme == .dark ? "Dark" : "Pale", id: "pictureFade", OwnPicture.fades,
+                   get: spec.pictureFade ?? OwnPicture.usualFade) { $1.pictureFade = $0 }
+                .padding(.horizontal, -16)
             HStack(spacing: 18) {
                 Button("Move and zoom") { movePicture = true }.accessibilityIdentifier("pictureMove")
-                Button("Remove") { change { $0.picture = nil; $0.pictureFade = nil; $0.pictureX = nil; $0.pictureY = nil; $0.pictureZoom = nil } }
+                Button("Remove") { change { $0.picture = nil; $0.pictureFade = nil; $0.pictureLook = nil; $0.pictureX = nil; $0.pictureY = nil; $0.pictureZoom = nil } }
                     .accessibilityLabel("Remove the picture").accessibilityIdentifier("pictureRemove")
             }
             .font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).frame(minHeight: 44)
@@ -919,9 +1015,11 @@ struct EditorCanvas: View {
     let screen: CanvasScreen
     let selected: EditorTool
     let pick: (EditorTool, String) -> Void
-    let moveTitle: (TitleSpot) -> Void
+    let moveTitle: (TitleSpot, TitleSide) -> Void
+    let moveCover: (CoverPlace) -> Void
     @State private var parts: [PreviewPart] = []
-    @State private var titleDrag: CGFloat = 0
+    @State private var dragged: String?
+    @State private var drag: CGSize = .zero
 
     var body: some View {
         let phone = PhoneShape.size
@@ -932,8 +1030,9 @@ struct EditorCanvas: View {
                 GeometryReader { geo in
                     ZStack(alignment: .topLeading) {
                         Color.clear.contentShape(Rectangle()).onTapGesture { pick(.background, "") }
-                        ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
-                            touchable(part, first: parts.firstIndex { $0.id == part.id } == i, height: geo.size.height)
+                        let shown = parts.filter { $0.id != PreviewPart.coverRoom }
+                        ForEach(Array(shown.enumerated()), id: \.offset) { i, part in
+                            touchable(part, first: shown.firstIndex { $0.id == part.id } == i, size: geo.size)
                         }
                     }
                 }
@@ -950,30 +1049,55 @@ struct EditorCanvas: View {
             .accessibilityIdentifier(screen == .nowPlaying ? "themePreview" : "screenPreview-\(screen.rawValue)")
     }
 
-    private func touchable(_ part: PreviewPart, first: Bool, height: CGFloat) -> some View {
-        let title = part.id == "canvas-title"
+    /// Where a part lies after a drag: the title goes over, on or under the
+    /// cover, and to a side; a cover made smaller goes anywhere in its space.
+    private func drop(_ part: PreviewPart, by move: CGSize, in size: CGSize) {
+        if part.id == "canvas-cover" {
+            guard let place = look.coverPlace, let room = parts.first(where: { $0.id == PreviewPart.coverRoom })?.frame else { return }
+            return moveCover(place.moved(by: move, in: room.size))
+        }
+        var spot = look.titleSpot, side = look.titleSide
+        let y = part.frame.midY + move.height
+        if abs(move.height) > size.height * 0.08 {
+            let cover = parts.first { $0.id == "canvas-cover" }?.frame
+            if y < size.height * 0.2 { spot = .top }
+            else if let cover, y > cover.minY, y < cover.maxY { spot = .onCover }
+            else { spot = .belowCover }
+        }
+        if abs(move.width) > size.width * 0.15 {
+            let all = TitleSide.allCases, now = all.firstIndex(of: side) ?? 0
+            let steps = abs(move.width) > size.width * 0.4 ? 2 : 1
+            side = all[min(max(now + (move.width > 0 ? steps : -steps), 0), all.count - 1)]
+        }
+        if spot != look.titleSpot || side != look.titleSide { moveTitle(spot, side) }
+    }
+
+    private func touchable(_ part: PreviewPart, first: Bool, size: CGSize) -> some View {
+        let moves = part.id == "canvas-title" || part.id == "canvas-cover" && look.coverPlace != nil
+        let shift = dragged == part.id ? drag : .zero
         return RoundedRectangle(cornerRadius: 6, style: .continuous)
             .strokeBorder(look.switchOn, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
             .opacity(selected == part.tool && part.tool != .background ? 1 : 0)
             .contentShape(Rectangle())
             .frame(width: part.frame.width, height: part.frame.height)
             .onTapGesture { pick(part.tool, part.id) }
-            .gesture(DragGesture(minimumDistance: 8)
-                .onChanged { titleDrag = $0.translation.height; pick(.title, part.id) }
+            .gesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                .onChanged { g in
+                    if dragged == nil { pick(part.tool, part.id) }
+                    dragged = part.id; drag = g.translation
+                }
                 .onEnded { g in
-                    // Drag far enough up or down to move the title there.
-                    if g.translation.height < -height * 0.2 { moveTitle(.top) }
-                    else if g.translation.height > height * 0.2 { moveTitle(.belowCover) }
-                    withAnimation(.spring(duration: 0.3)) { titleDrag = 0 }
-                }, including: title ? .all : .subviews)
+                    drop(part, by: g.translation, in: size)
+                    dragged = nil; drag = .zero
+                }, including: moves ? .all : .subviews)
             .accessibilityElement()
             .accessibilityLabel(part.tool.partName)
             .accessibilityAddTraits(.isButton)
-            .accessibilityHint(title ? "Drag up or down to move it" : "")
+            .accessibilityHint(moves ? "Drag to move it" : "")
             .accessibilityIdentifier(part.id)
             // One of each is enough to hear; every row can still be touched.
             .accessibilityHidden(!first)
-            .offset(x: part.frame.minX, y: part.frame.minY + (title ? titleDrag : 0))
+            .offset(x: part.frame.minX + shift.width, y: part.frame.minY + shift.height)
     }
 }
 
@@ -1000,8 +1124,7 @@ struct SwatchRow: View {
                            "#E91429", "#FF2D55", "#8B7CFF", "#0A84FF", "#FFD60A", "#30D158", "#8E8E93"]
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 8) {
+        WrapRow(least: 52) {
                 // "Album colour": this part follows the song's cover.
                 Button { hex = CoverRole.album } label: {
                     VStack(spacing: 5) {
@@ -1037,9 +1160,8 @@ struct SwatchRow: View {
                     .accessibilityLabel("\(label) \(swatch)")
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
-            }
-            .padding(.vertical, 4)
         }
+        .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
     }
@@ -1051,8 +1173,6 @@ struct PictureChip<Picture: View>: View {
     let on: Bool
     let label: String
     let id: String
-    /// On or off by itself, rather than one of a row: shown by a tick.
-    var flips = false
     @ViewBuilder let picture: () -> Picture
     let action: () -> Void
 
@@ -1063,22 +1183,45 @@ struct PictureChip<Picture: View>: View {
                     .frame(width: 56, height: 44)
                     .background(theme.tile, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(on && !flips ? theme.text : .clear, lineWidth: 2.5))
-                    .overlay(alignment: .topTrailing) {
-                        if flips {
-                            Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(on ? theme.text : theme.dim)
-                                .background(theme.tile, in: Circle()).offset(x: 4, y: -4)
-                        }
-                    }
+                        .strokeBorder(on ? theme.text : .clear, lineWidth: 2.5))
                 Text(label).font(.system(size: 10, weight: .semibold)).lineLimit(2).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true).frame(width: 66)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
             }
             .foregroundStyle(theme.text)
         }
         .accessibilityLabel(label)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier(id)
+    }
+}
+
+/// Three rows, as close together as the style puts them.
+private struct RowsPicture: View {
+    let style: RowStyle
+    var body: some View {
+        VStack(alignment: .leading, spacing: style == .roomy ? 6 : style == .compact ? 1.5 : 3) {
+            ForEach(0..<(style == .roomy ? 2 : style == .compact ? 5 : 3), id: \.self) { _ in
+                HStack(spacing: 3) {
+                    RoundedRectangle(cornerRadius: 1.5).frame(width: style == .roomy ? 13 : style == .compact ? 5 : 9, height: style == .roomy ? 13 : style == .compact ? 5 : 9)
+                    Capsule().frame(width: 20, height: style == .compact ? 2 : 3)
+                }
+            }
+        }
+    }
+}
+
+/// Your picture in one of the ways it can be printed.
+private struct PrintPicture: View {
+    let look: Theme
+    let style: PictureLook
+    @State private var image: UIImage?
+    var body: some View {
+        ZStack { if let image { PictureFill(image: image).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)) } }
+            .task(id: "\(look.picture ?? "") \(look.background.hex) \(look.switchOn.hex)") {
+                guard let id = look.picture else { return }
+                let style = self.style, dark = look.background, light = look.switchOn
+                image = await Task.detached(priority: .userInitiated) { OwnPicture.small(id, look: style, dark: dark, light: light) }.value
+            }
     }
 }
 

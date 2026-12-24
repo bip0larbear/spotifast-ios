@@ -67,6 +67,8 @@ enum ThemeFile {
         if let v = spec.discStyle { fields["discStyle"] = v }
         if let v = spec.titleFace { fields["titleFace"] = v }
         if let v = spec.titleSize { fields["titleSize"] = v }
+        if let v = spec.titleSide { fields["titleSide"] = v }
+        for (key, path) in places { if let v = spec[keyPath: path] { fields[key] = v } }
         for page in ThemeSpec.pages { if let v = spec[keyPath: page.spec] { fields[page.name] = v } }
         for (key, path) in flags { if let v = spec[keyPath: path] { fields[key] = v } }
         guard let data = try? JSONSerialization.data(withJSONObject: fields, options: [.prettyPrinted, .sortedKeys]),
@@ -114,9 +116,13 @@ enum ThemeFile {
         ("tapToPlay", \.tapToPlay), ("pillMini", \.pillMini), ("songLengths", \.songLengths), ("outlineIcons", \.outlineIcons),
         ("coverBars", \.coverBars), ("stripes", \.stripes), ("reflection", \.reflection), ("display", \.display), ("volumeBar", \.volumeBar), ("rowLines", \.rowLines),
         ("titleCaps", \.titleCaps), ("grain", \.grain), ("smallCover", \.smallCover),
+        ("noCover", \.noCover), ("titleWraps", \.titleWraps),
     ]
 
-    private static let known: Set<String> = Set(["titleSpot", "menus", "chrome", "discStyle", "titleFace", "titleSize"] + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
+    /// The cover's size and place, each from 0 to 1.
+    private static let places: [(String, WritableKeyPath<ThemeSpec, Double?>)] = [("coverScale", \.coverScale), ("coverX", \.coverX), ("coverY", \.coverY)]
+
+    private static let known: Set<String> = Set(["titleSpot", "menus", "chrome", "discStyle", "titleFace", "titleSize", "titleSide"] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
                                                  "seekBar", "layout", "playButton", "glass"] + colourKeys)
 
     private static func read(fields: [String: Any], id: String, needsMarker: Bool) -> Swift.Result<Result, Problem> {
@@ -145,14 +151,14 @@ enum ThemeFile {
             return nil
         }
 
-        var radius: Double?
-        if let value = fields["radius"] {
-            if let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite {
-                radius = min(20, max(0, n.doubleValue.rounded()))
-            } else {
-                ignored.append("radius (not a number)")
-            }
+        func number(_ key: String) -> Double? {
+            guard let value = fields[key] else { return nil }
+            if let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite { return n.doubleValue }
+            ignored.append("\(key) (not a number)")
+            return nil
         }
+        // As far as the editor's own slider goes.
+        let radius = number("radius").map { min(24, max(0, $0.rounded())) }
 
         let rawName = (fields["name"] as? String) ?? ""
         let name = clean(rawName, max: 30)
@@ -174,6 +180,8 @@ enum ThemeFile {
         spec.discStyle = pick("discStyle", from: DiscStyle.allCases.map(\.rawValue))
         spec.titleFace = pick("titleFace", from: TitleFace.allCases.map(\.rawValue))
         spec.titleSize = pick("titleSize", from: TitleSize.allCases.map(\.rawValue))
+        spec.titleSide = pick("titleSide", from: TitleSide.allCases.map(\.rawValue))
+        for (key, path) in places { spec[keyPath: path] = number(key).map { min(1, max(0, $0)) } }
         for page in ThemeSpec.pages { spec[keyPath: page.spec] = pick(page.name, from: page.all) }
         for (key, path) in flags { spec[keyPath: path] = flag(key) }
         return .success(Result(spec: spec, ignored: ignored))

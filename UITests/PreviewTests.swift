@@ -143,13 +143,13 @@ final class PreviewTests: XCTestCase {
         XCTAssertTrue(app.buttons["seek-scroll"].isSelected, "the lane needs the sliding waveform")
         app.buttons["tool-title"].tap(); sleep(1)
         before = preview("themePreview")
-        for id in ["face-poster", "size-huge", "title-caps", "font-serif", "title-tags", "title-top"] { shows(id) }
+        for id in ["face-poster", "size-huge", "title-caps", "font-serif", "title-tags", "title-top", "title-onCover", "side-right", "title-wraps"] { shows(id) }
         app.buttons["tool-buttons"].tap(); sleep(1)
         before = preview("themePreview")
         for id in ["play-bigRound", "play-bare", "chrome-handset"] { shows(id) }
         app.buttons["tool-cover"].tap(); sleep(1)
         before = preview("themePreview")
-        for id in ["disc-cd", "disc-vinyl", "layout-small", "layout-fullArt"] { shows(id) }
+        for id in ["disc-cd", "disc-vinyl", "layout-small", "layout-none", "layout-fullArt"] { shows(id) }
     }
 
     /// Test mode: the real app in the theme being made, its idle look at a

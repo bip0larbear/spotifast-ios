@@ -399,6 +399,15 @@ struct ThemePreview: View {
             .padding(.top, 10)
             if look.titleSpot == .top { title }
             switch look.layout {
+            case .classic where look.noCover:
+                Spacer(minLength: 0)
+            case .classic where look.coverPlace != nil:
+                GeometryReader { room in
+                    let place = (look.coverPlace ?? .small).frame(in: room.size)
+                    art.frame(width: place.width, height: place.height)
+                        .clipShape(RoundedRectangle(cornerRadius: min(look.coverRadius, 8), style: .continuous))
+                        .offset(x: place.minX, y: place.minY)
+                }
             case .classic:
                 art.aspectRatio(1, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: min(look.coverRadius, 8), style: .continuous))
@@ -407,9 +416,8 @@ struct ThemePreview: View {
                             LinearGradient(colors: [look.tile.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom).frame(height: 9).offset(y: 10)
                         }
                     }
-                    .frame(maxWidth: look.smallCover ? 44 : .infinity)
-                    .frame(maxWidth: .infinity, maxHeight: look.smallCover ? .infinity : nil, alignment: .bottomLeading)
-                    .padding(.horizontal, look.smallCover ? 0 : 10).padding(.bottom, look.reflection ? 8 : 0)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 10).padding(.bottom, look.reflection ? 8 : 0)
             case .disc:
                 DiscFace(style: look.discStyle) { art }
                     .overlay {
@@ -433,7 +441,7 @@ struct ThemePreview: View {
                         .overlay(alignment: .leading) { Capsule().fill(DisplayFace.ink).frame(width: 30) }
                 }
                 .lineLimit(1).padding(5).frame(maxWidth: .infinity).modifier(DisplayFace())
-            } else if look.titleSpot == .belowCover {
+            } else if look.titleSpot != .top {
                 HStack {
                     title
                     Image(systemName: "heart").font(.system(size: 9)).foregroundStyle(.white)
@@ -470,7 +478,7 @@ struct ThemePreview: View {
                 art.blur(radius: 14, opaque: true).overlay(Color.black.opacity(0.28))
             } else if look.layout == .fullArt {
                 art.overlay(LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.7)], startPoint: .center, endPoint: .bottom))
-            } else if let id = look.picture, let image = OwnPicture.image(id) {
+            } else if let image = look.ownPicture {
                 PictureFill(image: image, spot: look.pictureSpot).overlay(Color.black.opacity(look.pictureFade))
             } else {
                 LinearGradient(colors: [look.playerBase, look.scheme == .dark ? look.background : Color(white: 0.07)],

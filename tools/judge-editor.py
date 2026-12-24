@@ -23,13 +23,13 @@ def names(enum):
 
 def options(block):
     out = []
-    pattern = (r'choices\("([^"]+)", (\w+)\.self|extras\("([^"]+)"\)|(?:toggle|pageToggle)\("([^"]+)"|SwatchRow\(label: "([^"]+)"'
-               r'|(?:label: |layoutChip\()"([^"]+)", (?:id:|")|ForEach\((\w+)\.allCases\)|Label\("([^"]+)"|accessibilityLabel\("([^"]+)"\)|Button\("([^"]+)", role')
+    pattern = (r'choices\("([^"]+)", (\w+)\.self|(?:extras|switches)\("([^"]+)"|(?:toggle|pageToggle)\("([^"]+)", "([^"]+)"|SwatchRow\(label: "([^"]+)"'
+               r'|(?:label: |layoutChip\()"([^"]+)", (?:id:|")|ForEach\((\w+)\.allCases\)|Label\("([^"]+)"|slider\("([^"]+)", "[^"]+", "[^"]+"|Button\("([^"]+)", role')
     for m in re.finditer(pattern, block):
-        title, enum, group, toggle, swatch, chip, every, label, spoken, button = m.groups()
+        title, enum, group, toggle, note, swatch, chip, every, label, spoken, button = m.groups()
         if title: out.append(f"{title}, one of: {', '.join(names(enum))}")
         elif group: out.append(f"({group}:)")
-        elif toggle: out.append(f"{toggle} (on or off)")
+        elif toggle: out.append(f"{toggle}: {note} (on or off)")
         elif swatch: out.append(f"{swatch}: a row of ready colours and a colour picker")
         elif every: out.append(f"One of: {', '.join(names(every))}")
         elif chip or label or button: out.append(f"{chip or label or button} (on or off)" if chip else (label or button))
@@ -42,24 +42,28 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     text = pathlib.Path("Sources/ThemeEditor.swift").read_text(encoding="utf-8")
     titles = dict(re.findall(r'case \.(\w+): "([^"]+)"', text[text.index("enum EditorTool"):].split("var icon")[0]))
-    tray = text[text.index("private var tray:"):text.index("    /// Two options kept as names")]
+    tray = text[text.index("private var tray:"):text.index("    /// An option kept as a name")]
     lines = ["Every option in the theme editor, by tray (the row of icons under the picture).", ""]
     for part in re.split(r"\n        case \.", tray)[1:]:
         tool = part.split(":")[0]
         found = options(part)
-        if tool == "start": found = ["Your photo: a theme made from a photo of yours", "Any ready theme"]
+        if tool == "start": found = ["Your photo: a theme made from a photo of yours", "With a photo, moods made of it: " + ", ".join(re.findall(r'PhotoMood\(id: "\w+", name: "([^"]+)"', SOURCE)),
+                                       "With a photo: a Darker slider, Move and zoom, Remove", "Any ready theme"]
         if tool == "colours":
             start = SOURCE.index("enum ColourPart")
             named = [re.findall(r'case \.\w+: "([^"]+)"', half) for half in SOURCE[start:].split("var key:")[0].split("var paints")]
             found = [f"{n} ({p}): from the cover, any colour, or a row of ready ones" for n, p in zip(*named)]
             found.append("Ready sets: " + ", ".join(re.findall(r'Palette\(name: "([^"]+)", background: "', SOURCE)))
-        if tool == "background": found.insert(1, "With a picture: Fade, Move and zoom, Remove")
-        if tool == "title": found.insert(-6, "Letters everywhere else, one of: Plain, Rounded, Book, Code")
+        if tool == "background": found.insert(1, "Add a picture; then a Darker slider, Move and zoom, Remove")
+        if tool == "title":
+            at = next(i for i, f in enumerate(found) if "Letters everywhere else" in f)
+            found[at] = "Letters everywhere else, one of: Plain, Rounded, Book, Code"
+        if tool in ("title", "cover"): found.append("Drag the title, or a cover made smaller, in the picture to move it")
         lines += [titles[tool].upper()] + [f"  - {o}" for o in found] + [""]
     (out / "options.txt").write_text("\n".join(lines), encoding="utf-8")
     copied = 0
     for picture in sorted(pictures.rglob("*.png")):
-        name = re.search(r"(editor-\w[\w-]*|theme-list|full-size|copy-to-edit)\.png$", picture.name)
+        name = re.search(r"(editor-\w[\w-]*|theme-list|full-size|copy-to-edit|mood-\w+|photo-theme|photo-move|title-on-cover)\.png$", picture.name)
         if name:
             shutil.copyfile(picture, out / f"{name.group(1)}.png")
             copied += 1

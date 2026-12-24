@@ -717,6 +717,9 @@ struct Marquee: View {
     var hug = false
     /// In capitals, but read out as words.
     var caps = false
+    /// Where words that fit stand.
+    var side: Alignment = .leading
+    @Environment(\.previewing) private var previewing
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var textWidth: CGFloat = 0
     @State private var boxWidth: CGFloat = 0
@@ -742,7 +745,7 @@ struct Marquee: View {
                 }
                 .opacity(overflow > 1 && !reduceMotion ? 1 : 0)
             }
-            .overlay(alignment: .leading) {
+            .overlay(alignment: side) {
                 if overflow <= 1 || reduceMotion { Text(text).font(font).lineLimit(1) }
             }
             .mask(LinearGradient(stops: overflow > 1 && !reduceMotion
@@ -764,7 +767,8 @@ struct Marquee: View {
         runner?.cancel()
         shift = 0
         let distance = textWidth - boxWidth + 16
-        guard distance > 17, !reduceMotion else { return }
+        // In the theme editor it stands still: caught halfway it looks cut off.
+        guard distance > 17, !reduceMotion, ticker || !previewing else { return }
         if ticker {
             // One lap is the text and the gap; the copy after it then sits
             // exactly where the text started, so the jump back can't be seen.

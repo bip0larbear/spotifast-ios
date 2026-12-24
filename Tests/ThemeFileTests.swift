@@ -57,7 +57,9 @@ final class ThemeFileTests: XCTestCase {
     }
 
     func testSharingKeepsEveryOption() {
-        for look in Theme.builtIn + [Theme.disc.with { $0.discStyle = .vinyl }, Theme.midnight.with { $0.titleFace = .poster; $0.titleSize = .huge; $0.titleCaps = true; $0.grain = true; $0.smallCover = true }] {
+        for look in Theme.builtIn + [Theme.disc.with { $0.discStyle = .vinyl }, Theme.midnight.with { $0.titleFace = .poster; $0.titleSize = .huge; $0.titleCaps = true; $0.grain = true; $0.smallCover = true },
+                                       Theme.midnight.with { $0.coverOwn = CoverPlace(scale: 0.5, x: 0.25, y: 1); $0.titleSpot = .onCover; $0.titleSide = .right; $0.titleWraps = true; $0.tileRadius = 24; $0.coverRadius = 24 },
+                                       Theme.midnight.with { $0.noCover = true }] {
             let spec = ThemeSpec(from: look, id: "own-same", name: "Shared")
             guard case .success(let found) = ThemeFile.read(ThemeFile.text(for: spec), id: "own-same") else { XCTFail("\(look.id) didn't read back"); continue }
             XCTAssertEqual(found.spec, spec, look.id)

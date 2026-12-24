@@ -118,6 +118,7 @@ struct NowPlayingView: View {
                                 titleRow.modifier(Faded(on: canvasLook == .card ? .constant(false) : $bare))
                             }
                             coverArea(wide: false)
+                                .overlay(alignment: .bottom) { if theme.titleSpot == .onCover { titleOnCover } }
                                 // Sized first, from what the title and controls leave.
                                 .layoutPriority(1)
                             lowerStack(wide: false).modifier(CanvasGround(look: canvasLook)).modifier(Faded(on: $bare))
@@ -196,7 +197,7 @@ struct NowPlayingView: View {
                     .neighborCover(drag: drag, gap: 0, radius: 0, fill: true)
                     .offset(x: drag)
                     .ignoresSafeArea()
-            } else if let id = theme.picture, let image = OwnPicture.image(id) {
+            } else if let image = theme.ownPicture {
                 // Always dark here, whatever the theme: the words are white.
                 PictureFill(image: image, spot: theme.pictureSpot).overlay(floor.opacity(theme.pictureFade)).ignoresSafeArea()
             } else {
@@ -391,8 +392,17 @@ struct NowPlayingView: View {
     private var titleRow: some View {
         HStack(alignment: .center) {
             if video != nil, theme.layout != .disc { canvasSwitch.padding(.trailing, 4) }
-            VStack(alignment: .leading, spacing: theme.titleTags ? 4 : 2) {
-                Marquee(text: model.title, font: theme.title(.title2, .title2), ticker: theme.titleTicker, hug: theme.titleTags, caps: theme.titleCaps)
+            VStack(alignment: theme.titleSide.stack, spacing: theme.titleTags ? 4 : 2) {
+                Group {
+                    if theme.titleWraps {
+                        // Big letters over several lines, as on a poster.
+                        Text(model.title).font(theme.title(.title2, .title2)).textCase(theme.titleCase).lineLimit(3)
+                            .multilineTextAlignment(theme.titleSide.text).fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Marquee(text: model.title, font: theme.title(.title2, .title2), ticker: theme.titleTicker, hug: theme.titleTags,
+                                caps: theme.titleCaps, side: theme.titleSide.frame)
+                    }
+                }
                     .fontDesign(theme.titleDesign)
                     .tagged(theme.titleTags)
                 Button {
@@ -420,6 +430,7 @@ struct NowPlayingView: View {
                     .accessibilityIdentifier("playingFrom")
                 }
             }
+            .frame(maxWidth: theme.titleWraps || theme.titleSide != .left ? .infinity : nil, alignment: theme.titleSide.frame)
             Spacer(minLength: 8)
             if video == nil || theme.layout == .disc { canvasSwitch }
             if theme.chrome != .uploadPage { likeButton }
@@ -429,6 +440,20 @@ struct NowPlayingView: View {
         .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : short ? 10 : 18)
         // Room for the device button under the round close button.
         .padding(.trailing, theme.chrome == .uploadPage ? 44 : 0)
+    }
+
+    /// Over the cover's foot, on a shade as wide as the cover.
+    private var titleOnCover: some View {
+        titleRow.padding(.horizontal, theme.layout == .fullArt || theme.noCover ? 0 : 12).padding(.bottom, 12)
+            .shadow(color: .black.opacity(0.7), radius: 6)
+            .background {
+                if theme.layout == .classic, theme.coverPlace == nil, !theme.noCover, video == nil {
+                    LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom)
+                        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: theme.coverRadius, bottomTrailingRadius: theme.coverRadius))
+                        .padding(.horizontal, 24)
+                }
+            }
+            .modifier(Faded(on: $bare))
     }
 
     /// The phone-player frame.
@@ -703,29 +728,57 @@ struct NowPlayingView: View {
 
     @ViewBuilder private var coverPicture: some View {
         switch theme.layout {
+        case .classic where theme.noCover:
+            // A swipe still skips, and a tap still shows the cover.
+            Color.clear
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .editorPart(.cover, "canvas-cover")
+                .contentShape(Rectangle())
+                .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
+                .gesture(swipe)
+        case .classic where theme.coverPlace != nil:
+            GeometryReader { room in
+                let place = (theme.coverPlace ?? .small).frame(in: room.size)
+                Cover(url: model.coverUrl, radius: theme.coverRadius)
+                    .frame(width: place.width, height: place.height)
+                    .editorPart(.cover, "canvas-cover")
+                    // The next cover waits just past the edge, however small they are.
+                    .neighborCover(drag: drag, gap: 280, radius: theme.coverRadius)
+                    .accessibilityElement()
+                    .accessibilityLabel("Album cover")
+                    .accessibilityHint("Shows it full screen")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("nowPlayingCover")
+                    .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
+                    .scaleEffect(model.audible || model.loading ? 1 : 0.9)
+                    .animation(.spring(duration: 0.35), value: model.audible)
+                    .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
+                    .offset(x: place.minX + drag, y: place.minY)
+            }
+            .editorPart(.cover, PreviewPart.coverRoom)
+            .padding(.horizontal, 24).padding(.top, short ? 4 : 12)
+            // A swipe beside it skips too.
+            .contentShape(Rectangle())
+            .gesture(swipe)
         case .classic:
             Cover(url: model.coverUrl, radius: theme.coverRadius)
                 .aspectRatio(1, contentMode: .fit)
                 .editorPart(.cover, "canvas-cover")
                 .modifier(Reflected(on: theme.reflection, url: model.coverUrl, radius: theme.coverRadius))
-                // The next cover waits just past the edge, however small they are.
-                .neighborCover(drag: drag, gap: theme.smallCover ? 280 : 48, radius: theme.coverRadius)
+                .neighborCover(drag: drag, gap: 48, radius: theme.coverRadius)
                 .accessibilityElement()
                 .accessibilityLabel("Album cover")
                 .accessibilityHint("Shows it full screen")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("nowPlayingCover")
                 // Nearly full width, as Spotify (bounded on an iPad held upright).
-                .frame(maxWidth: theme.smallCover ? 120 : 560)
+                .frame(maxWidth: 560)
                 .padding(.horizontal, 24).padding(.top, short ? 4 : 20).padding(.bottom, theme.reflection ? (short ? 18 : 30) : 0)
                 .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
                 .scaleEffect(model.audible || model.loading ? 1 : 0.9)
                 .animation(.spring(duration: 0.35), value: model.audible)
                 .offset(x: drag)
                 .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
-                // A small one sits over the title; a swipe beside it skips too.
-                .frame(maxWidth: theme.smallCover ? .infinity : nil, maxHeight: theme.smallCover ? .infinity : nil, alignment: .bottomLeading)
-                .contentShape(Rectangle())
                 .gesture(swipe)
         case .disc:
             DiscCover(url: model.coverUrl, spinning: model.audible, arc: theme.seekBar == .arc, clock: model.clock)

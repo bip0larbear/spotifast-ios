@@ -58,6 +58,16 @@ struct Theme: Identifiable, Equatable {
     var grain: Bool = false
     /// Big cover, but small, above the title: for a picture behind it.
     var smallCover: Bool = false
+    /// The cover made smaller and moved by hand; and no cover at all.
+    var coverOwn: CoverPlace?
+    var noCover: Bool = false
+    var coverPlace: CoverPlace? { layout != .classic || noCover ? nil : coverOwn ?? (smallCover ? .small : nil) }
+    /// How your picture is printed (PhotoMoods.swift).
+    var pictureLook: PictureLook = .natural
+    /// The side the song's title stands on, and whether a long one goes on
+    /// over more lines instead of rolling past.
+    var titleSide: TitleSide = .left
+    var titleWraps: Bool = false
     /// How "…" and the sleep timer open: iOS's own menus, or the app's own
     /// sheets with big rows, as Spotify does.
     var menus: MenuStyle = .native
@@ -318,7 +328,7 @@ struct ThemeSpec: Codable, Equatable {
     /// "white", "bigRound", "bare" or "metal".
     var playButton: String?
     var glass: Bool?
-    /// "belowCover" or "top".
+    /// "belowCover", "onCover" or "top".
     var titleSpot: String?
     var artBlur: Bool?
     /// Only on this phone: ThemeFile neither writes nor reads the picture and its place.
@@ -333,6 +343,16 @@ struct ThemeSpec: Codable, Equatable {
     var titleCaps: Bool? = nil
     var grain: Bool? = nil
     var smallCover: Bool? = nil
+    /// The cover's size (0.25 to 1) and place (0 to 1 each way).
+    var coverScale: Double? = nil
+    var coverX: Double? = nil
+    var coverY: Double? = nil
+    var noCover: Bool? = nil
+    /// "natural", "cosy"… (PictureLook); on this phone only, like the picture.
+    var pictureLook: String? = nil
+    /// "left", "middle" or "right".
+    var titleSide: String? = nil
+    var titleWraps: Bool? = nil
     /// Small tags (Explicit, the year) beside the title.
     var titleTags: Bool? = nil
     /// A long title scrolls sideways instead of being cut off.
@@ -443,6 +463,11 @@ struct ThemeSpec: Codable, Equatable {
                 t.titleCaps = titleCaps ?? false
                 t.grain = grain ?? false
                 t.smallCover = smallCover ?? false
+                if let coverScale { t.coverOwn = CoverPlace(scale: coverScale, x: coverX, y: coverY) }
+                t.noCover = noCover ?? false
+                t.pictureLook = PictureLook(rawValue: pictureLook ?? "") ?? .natural
+                t.titleSide = TitleSide(rawValue: titleSide ?? "") ?? .left
+                t.titleWraps = titleWraps ?? false
                 t.titleTags = titleTags ?? false
                 t.titleTicker = titleTicker ?? false
                 t.menus = MenuStyle(rawValue: menus ?? "") ?? .native
@@ -534,8 +559,12 @@ enum TitleSpot: String, CaseIterable, Identifiable {
     case belowCover
     /// At the top left, over the art, under the close button.
     case top
+    /// Over the cover's foot.
+    case onCover
 
     var id: String { rawValue }
+    var name: String { switch self { case .belowCover: "Under the cover"; case .top: "At the top"; case .onCover: "On the cover" } }
+    var symbol: String { switch self { case .belowCover: "rectangle.bottomthird.inset.filled"; case .top: "rectangle.topthird.inset.filled"; case .onCover: "rectangle.center.inset.filled" } }
 }
 
 enum PlayerChrome: String, CaseIterable, Identifiable {

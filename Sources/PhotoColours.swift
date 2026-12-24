@@ -5,7 +5,10 @@ import UIKit
 /// colour and its liveliest colour for what's lit. The words always stay
 /// readable, whatever the photo.
 enum PhotoColours {
-    static func palette(from image: CGImage) -> Palette? {
+    static func palette(from image: CGImage) -> Palette? { palettes(from: image)?.dark }
+
+    /// A dark set, and a pale one with dark words.
+    static func palettes(from image: CGImage) -> (dark: Palette, bright: Palette)? {
         let side = 32
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
         guard let context = CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
@@ -29,8 +32,11 @@ enum PhotoColours {
         let main = amount.indices.max { amount[$0] < amount[$1] } ?? 0
         let bright = lively.indices.max { lively[$0] < lively[$1] } ?? 0
         let ground = hue(main), lit = hue(bright), tint = grey ? 0 : 1.0
-        return Palette(name: "Your photo", background: hex(ground, 0.45 * tint, 0.10), tile: hex(ground, 0.38 * tint, 0.21),
+        let dark = Palette(name: "Your photo", background: hex(ground, 0.45 * tint, 0.10), tile: hex(ground, 0.38 * tint, 0.21),
                        text: hex(ground, 0.05 * tint, 0.98), dim: hex(ground, 0.14 * tint, 0.74), accent: hex(lit, 0.55 * tint, 0.96))
+        let bright = Palette(name: "Your photo, bright", background: hex(ground, 0.05 * tint, 0.97), tile: hex(ground, 0.10 * tint, 0.90),
+                             text: hex(ground, 0.45 * tint, 0.13), dim: hex(ground, 0.30 * tint, 0.36), accent: hex(lit, 0.85 * tint, 0.55), dark: false)
+        return (dark, bright)
     }
 
     private static func hsb(_ r: Double, _ g: Double, _ b: Double) -> (Double, Double, Double) {

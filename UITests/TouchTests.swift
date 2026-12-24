@@ -789,6 +789,14 @@ final class TouchTests: XCTestCase {
         }
         app.buttons["start-photo"].tap()
         keep("photo-theme")
+        // Finished moods made of the photo, each a tap away.
+        for mood in ["night", "day", "print", "poster", "plain"] {
+            let chip = app.buttons["mood-\(mood)"]
+            XCTAssertTrue(chip.waitForExistence(timeout: 8), "no \(mood)")
+            chip.tapHere(in: app); sleep(2)
+            XCTAssertTrue(chip.isSelected, "\(mood) wasn't put on")
+            keep("mood-\(mood)")
+        }
         app.buttons["tool-cover"].tap()
         XCTAssertTrue(app.buttons["layout-small"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["layout-small"].isSelected, "the cover is still in the photo's way")
@@ -813,9 +821,47 @@ final class TouchTests: XCTestCase {
         app.descendants(matching: .any)["fullPreview"].firstMatch.tap()
         XCTAssertTrue(app.buttons["editorUndo"].waitForExistence(timeout: 8))
         // Undo takes back the whole photo in one step too.
-        for _ in 0..<12 where app.buttons["editorUndo"].isEnabled { app.buttons["editorUndo"].tap() }
+        for _ in 0..<20 where app.buttons["editorUndo"].isEnabled { app.buttons["editorUndo"].tap() }
         app.buttons["tool-cover"].tap()
         XCTAssertFalse(app.buttons["layout-small"].isSelected, "Undo kept the photo's layout")
+    }
+
+    /// The cover gets smaller by a slider and goes where a finger takes it;
+    /// the title goes onto it, and to a side. Undo puts them back.
+    func testCoverAndTitleGoWhereTheyArePut() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight"]
+        app.launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["tool-cover"].waitForExistence(timeout: 8))
+        app.buttons["tool-cover"].tap()
+        let size = app.sliders["coverSize"], cover = app.descendants(matching: .any)["canvas-cover"].firstMatch
+        XCTAssertTrue(size.waitForExistence(timeout: 5), "no slider for the cover's size")
+        let big = cover.frame
+        size.adjust(toNormalizedSliderPosition: 0.3); sleep(2)
+        let small = cover.frame
+        XCTAssertLessThan(small.width, big.width * 0.8, "the cover didn't get smaller")
+        func drag(_ part: XCUIElement, _ dx: CGFloat, _ dy: CGFloat) {
+            let from = part.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: dx, dy: dy)), withVelocity: 200, thenHoldForDuration: 0.3)
+            sleep(2)
+        }
+        drag(cover, -20, 0)
+        XCTAssertEqual(cover.frame.minX, small.minX - 20, accuracy: 6, "the cover didn't go along")
+        let title = app.descendants(matching: .any)["canvas-title"].firstMatch
+        let under = title.frame.minY
+        drag(title, 0, cover.frame.midY - title.frame.midY)
+        XCTAssertTrue(app.buttons["title-onCover"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["title-onCover"].isSelected, "the title didn't go onto the cover")
+        XCTAssertLessThanOrEqual(title.frame.minY, under)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "title-on-cover"; shot.lifetime = .keepAlways; add(shot)
+        for _ in 0..<12 where app.buttons["editorUndo"].isEnabled { app.buttons["editorUndo"].tap() }
+        sleep(1)
+        XCTAssertEqual(cover.frame.width, big.width, accuracy: 2, "Undo didn't bring the big cover back")
     }
 
     /// A record sleeve and a poster, as the artist wanted them.
@@ -851,7 +897,7 @@ final class TouchTests: XCTestCase {
         make("sleeve", [("colours", ["colours-ready", "palette-soul"]), ("background", ["bg-grain"]),
                         ("title", ["face-soul", "size-large"]), ("buttons", ["play-bigRound"]), ("pages", ["home-covers", "header-banner"])])
         make("poster", [("colours", ["colours-ready", "palette-bold-print"]),
-                        ("title", ["face-poster", "size-huge", "title-caps"]), ("buttons", ["play-bare"]), ("pages", ["home-list", "header-split"])])
+                        ("title", ["face-poster", "size-huge", "title-caps", "title-wraps", "title-onCover"]), ("buttons", ["play-bare"]), ("pages", ["home-list", "header-split"])])
     }
 
     /// Every icon color is there to see, and the app's own is the one in use.

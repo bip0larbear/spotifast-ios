@@ -71,6 +71,8 @@ final class PartMarkerView: UIView {
 
 /// A part and where it is in the preview.
 struct PreviewPart: Equatable {
+    /// The space the cover can be moved in; not a part to touch.
+    static let coverRoom = "cover-room"
     let tool: EditorTool
     let id: String
     let frame: CGRect

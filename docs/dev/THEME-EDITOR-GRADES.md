@@ -4,6 +4,37 @@ From the three people in `tools/judge-editor.md`. Newest first. They judge
 pictures of a small iPhone and the list of options; they can't tap, so what
 an option does is sometimes a guess. Passing is 7 or more, from everyone.
 
+## 2026-12-23, build 192 (new trays, title letters, photo themes)
+
+| | Artist | On the fence | First timer |
+|---|---|---|---|
+| First minute | 7 | 8 | 7 |
+| Finding things | 6 | 5 | 5 |
+| Words and pictures | 5 | 6 | 5 |
+| Creative reach | 6 | 6 | 6 |
+| Wanting to come back | 6 | 5 | 6 |
+
+Three of fifteen pass; the average went from 5.3 to 5.9. The start works now.
+These judges also saw the two photo screens, which the first round lacked.
+
+- **Artist**: "a nicely dressed player" on "a fixed skeleton". One wish: drag
+  and scale the title, cover and controls, type allowed over the picture.
+- **On the fence**: "yes, barely"; "a good recolour with a record on it". One
+  wish: tap a thing in the preview, get only its options, in a taller panel.
+- **First timer**: "my music app with a dog behind it". One wish: after the
+  photo, a few finished moods made from it, and one slider named Darker.
+
+### Fixes, in order
+
+1. **Place and size the parts of Now Playing.** (Artist, on the fence.)
+2. **Photo moods and Darker.** (All three wanted the photo dimmed.)
+3. **Colours only in Colours**; no copies in other trays. (All three.)
+4. **On/off that looks like on/off**, not an empty corner circle. (All three.)
+5. **More room**: a taller tray, nothing cut off sideways. (All three.)
+6. **The title stands still while editing**; mid-roll it reads as broken.
+   (Artist, first timer.)
+7. **Plainer pictures** for grain, glass, row sizes, strips, pale screen.
+
 ## 2026-12-23, the editor as of build 189
 
 | | Artist | On the fence | First timer |
