@@ -60,17 +60,54 @@ final class SoundQualityTests: XCTestCase {
         XCTAssertTrue(Refused.mayAsk("x", now: now.addingTimeInterval(8 * 86400), in: store))
     }
 
-    func testAWeakSignalIsForgottenInTime() {
+    /// One hold-up isn't a weak signal; two close together are.
+    func testAWeakSignalTakesTwoSignsAndIsForgotten() {
         let now = Date()
         var signal = SignalNote()
         signal.started(after: 1, now: now)
-        XCTAssertFalse(signal.isWeak(now: now))
         signal.started(after: 8, now: now)
-        XCTAssertTrue(signal.isWeak(now: now.addingTimeInterval(60)))
-        XCTAssertFalse(signal.isWeak(now: now.addingTimeInterval(3600)))
-        signal.ranDry(now: now)
-        XCTAssertTrue(signal.isWeak(now: now))
+        XCTAssertFalse(signal.isWeak(now: now), "one slow song halved the quality")
+        signal.ranDry(now: now.addingTimeInterval(1200))
+        XCTAssertFalse(signal.isWeak(now: now.addingTimeInterval(1200)), "two far apart")
+        let weak = now.addingTimeInterval(1300)
+        signal.ranDry(now: weak)
+        XCTAssertTrue(signal.isWeak(now: weak))
+        XCTAssertFalse(signal.recovered(now: weak.addingTimeInterval(60)))
+        XCTAssertTrue(signal.recovered(now: weak.addingTimeInterval(301)))
+        XCTAssertFalse(signal.recovered(now: weak.addingTimeInterval(302)), "told once")
+        signal.ranDry(now: weak.addingTimeInterval(400)); signal.ranDry(now: weak.addingTimeInterval(410))
         signal.connectionChanged()
-        XCTAssertFalse(signal.isWeak(now: now))
+        XCTAssertFalse(signal.isWeak(now: weak.addingTimeInterval(411)))
+    }
+
+    /// Going between Wi-Fi and cellular holds the sound up; that's the move.
+    func testAMoveBetweenNetworksIsNotAWeakSignal() {
+        let now = Date()
+        var signal = SignalNote()
+        for i in 0..<6 {
+            let at = now.addingTimeInterval(Double(i) * 20)
+            signal.connectionMoved(now: at)
+            signal.ranDry(now: at.addingTimeInterval(9))
+            XCTAssertFalse(signal.isWeak(now: at.addingTimeInterval(9)))
+        }
+        XCTAssertNotEqual(GapCause.name(now: now, outputChanged: nil, offlineSince: nil, reconnecting: false, movedAt: now), GapCause.tooSlow)
+        XCTAssertEqual(GapCause.name(now: now, outputChanged: nil, offlineSince: nil, reconnecting: false, movedAt: now.addingTimeInterval(-60)), GapCause.tooSlow)
+    }
+
+    func testOnePressCountsOnce() {
+        let now = Date()
+        var press = OnePress()
+        XCTAssertTrue(press.counts(now: now))
+        XCTAssertFalse(press.counts(now: now.addingTimeInterval(0.1)), "pause and play from one press")
+        XCTAssertFalse(press.counts(now: now.addingTimeInterval(0.6)))
+        XCTAssertTrue(press.counts(now: now.addingTimeInterval(1)), "a press of its own")
+    }
+
+    func testAPauseNobodyAskedForIsUndoneOnce() {
+        let now = Date()
+        XCTAssertTrue(OwnPause.playsOn(userPaused: false, playing: true, lastTime: .distantPast, now: now))
+        XCTAssertFalse(OwnPause.playsOn(userPaused: true, playing: true, lastTime: .distantPast, now: now), "you paused it")
+        XCTAssertFalse(OwnPause.playsOn(userPaused: false, playing: false, lastTime: .distantPast, now: now), "it wasn't playing")
+        XCTAssertFalse(OwnPause.playsOn(userPaused: false, playing: true, lastTime: now.addingTimeInterval(-3), now: now), "over and over")
     }
 }

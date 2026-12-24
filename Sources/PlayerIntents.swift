@@ -16,8 +16,10 @@ struct PlayPauseIntent: AppIntent {
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         withPlayer { model in
-            model.togglePause()
-            return model.playing ? "Pausing." : "Playing."
+            // What it was before the press: it said the opposite.
+            let wasPlaying = model.playing
+            model.togglePauseFromOutside()
+            return wasPlaying ? "Pausing." : "Playing."
         }
     }
 }

@@ -1180,3 +1180,18 @@ fixes in order. Run them again after a change that people would notice.
 - The editor ignores the keyboard, or its top bar slides off a small screen.
 - Next: layers (shapes, borders, stickers), a fade of two own colours, square
   buttons, wear with a slider.
+
+## Wi-Fi to cellular and back (from build 189's log, 24 Dec)
+
+- A phone that changes networks keeps dead connections. `librespot_core::network`
+  (`changed()`, called by `AppModel.watchNetwork` through `networkChanged()`)
+  drops them; downloads and GET requests start again. Without that call a
+  download gives up after 5, 10, then 20 s without data and asks again.
+- Song data is passed on in 32 kB pieces, so what came before a break is kept.
+- `LoadError::Network` is "couldn't be reached", never "not available". The
+  stall watch loads the song again. A failed preload never touches the song
+  that is playing.
+- Quality steps down after two hold-ups within ten minutes, not one, and never
+  for one within 30 s of a network change. Full quality returns after 5 minutes.
+- Play/pause from outside the app counts once per 0.8 s (`OnePress`).
+- A pause nobody asked for is undone once per 10 s (`OwnPause`).

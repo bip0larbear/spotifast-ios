@@ -1,5 +1,5 @@
 use std::{
-    sync::OnceLock,
+    sync::Mutex,
     time::{Duration, Instant},
 };
 
@@ -39,6 +39,8 @@ use crate::{
 pub const RATE_LIMIT_INTERVAL: Duration = Duration::from_secs(30);
 pub const RATE_LIMIT_MAX_WAIT: Duration = Duration::from_secs(10);
 pub const RATE_LIMIT_CALLS_PER_INTERVAL: u32 = 300;
+/// How long a request may take to be answered.
+const ANSWER_WITHIN: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Error)]
 pub enum HttpClientError {
@@ -98,7 +100,9 @@ type HyperClient = Client<ProxyConnector<HttpsConnector<HttpConnector>>, Full<by
 pub struct HttpClient {
     user_agent: HeaderValue,
     proxy_url: Option<Url>,
-    hyper_client: OnceLock<HyperClient>,
+    /// Spotifast: with the number of the connections it belongs to; after a
+    /// network change a new one is made (see `network`).
+    hyper_client: Mutex<Option<(u64, HyperClient)>>,
 
     rate_limiter:
         RateLimiter<String, DefaultKeyedStateStore<String>, MonotonicClock, NoOpMiddleware>,
@@ -140,7 +144,7 @@ impl HttpClient {
         Self {
             user_agent,
             proxy_url: proxy_url.cloned(),
-            hyper_client: OnceLock::new(),
+            hyper_client: Mutex::new(None),
             rate_limiter,
         }
     }
@@ -174,9 +178,17 @@ impl HttpClient {
         Ok(client)
     }
 
-    fn hyper_client(&self) -> &HyperClient {
-        self.hyper_client
-            .get_or_init(|| Self::try_create_hyper_client(self.proxy_url.as_ref()).unwrap())
+    fn hyper_client(&self) -> HyperClient {
+        let current = crate::network::connections();
+        let mut slot = self.hyper_client.lock().unwrap_or_else(|e| e.into_inner());
+        match slot.as_ref() {
+            Some((number, client)) if *number == current => client.clone(),
+            _ => {
+                let client = Self::try_create_hyper_client(self.proxy_url.as_ref()).unwrap();
+                *slot = Some((current, client.clone()));
+                client
+            }
+        }
     }
 
     pub async fn request(&self, req: Request<Bytes>) -> Result<Response<Incoming>, Error> {
@@ -186,6 +198,8 @@ impl HttpClient {
         // As correct as that may be technically, we now need all this boilerplate to clone it
         // ourselves, as any `Request` is moved in the loop.
         let (parts, body_as_bytes) = req.into_parts();
+        let mut network = crate::network::watch();
+        let mut again = parts.method == hyper::Method::GET;
 
         loop {
             let mut req = Request::builder()
@@ -196,7 +210,21 @@ impl HttpClient {
             *req.headers_mut() = parts.headers.clone();
 
             let request = self.request_fut(req)?;
-            let response = request.await;
+            // Spotifast: an answer that never comes (the network changed) is
+            // given up on; what only asks is asked once more.
+            let response = tokio::select! {
+                response = request => Some(response),
+                _ = tokio::time::sleep(ANSWER_WITHIN) => None,
+                _ = network.changed() => None,
+            };
+            let Some(response) = response else {
+                crate::network::drop_connections();
+                if again {
+                    again = false;
+                    continue;
+                }
+                return Err(Error::deadline_exceeded("no answer"));
+            };
 
             if let Ok(response) = &response {
                 let code = response.status();

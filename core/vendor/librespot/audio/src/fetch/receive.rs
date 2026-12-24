@@ -1,18 +1,18 @@
 use std::{
     cmp::{max, min},
     io::{Seek, SeekFrom, Write},
-    sync::Arc,
+    sync::{Arc, atomic::Ordering},
     time::{Duration, Instant},
 };
 
-use bytes::Bytes;
+use bytes::{Bytes, BytesMut};
 use futures_util::StreamExt;
 use http_body_util::BodyExt;
 use hyper::StatusCode;
 use tempfile::NamedTempFile;
 use tokio::sync::{mpsc, oneshot};
 
-use librespot_core::{Error, http_client::HttpClient, session::Session};
+use librespot_core::{Error, error::ErrorKind, http_client::HttpClient, session::Session};
 
 use crate::range_set::{Range, RangeSet};
 
@@ -30,10 +30,47 @@ enum ReceivedData {
     Throughput(usize),
     ResponseTime(Duration),
     Data(PartialFileData),
+    /// Spotifast: a request ended without all of its data. Wakes the loop, so
+    /// the rest is asked for again.
+    Failed,
 }
 
 const ONE_SECOND: Duration = Duration::from_secs(1);
 const DOWNLOAD_STATUS_POISON_MSG: &str = "audio download status mutex should not be poisoned";
+
+/// Spotifast: how long a request may bring nothing before it's asked again
+/// over a new connection. Longer each time, for a signal that is only slow.
+fn patience(failures: usize) -> Duration {
+    Duration::from_secs(5 * (1 << failures.min(2)) as u64)
+}
+
+/// The pause before asking again, so no internet doesn't mean asking nonstop.
+fn rest(failures: usize) -> Duration {
+    Duration::from_millis(250 * (1 << failures.min(4)) as u64)
+}
+
+/// Requests in a row that may fail by themselves; after that only a reader
+/// that needs the data asks again.
+const TRIES: usize = 8;
+/// Data is passed on in pieces of about this size. A whole request used to be
+/// kept back until its last byte, and all of it was lost when that never came.
+const PIECE: usize = 32 * 1024;
+
+/// `work`, unless nothing comes of it in time or the phone changes networks.
+async fn in_time<T>(
+    network: &mut tokio::sync::watch::Receiver<u64>,
+    wait: Duration,
+    work: impl Future<Output = T>,
+) -> Result<T, Error> {
+    tokio::select! {
+        done = work => Ok(done),
+        _ = tokio::time::sleep(wait) => {
+            librespot_core::network::drop_connections();
+            Err(AudioFileError::WaitTimeout.into())
+        }
+        _ = network.changed() => Err(Error::aborted("the network changed")),
+    }
+}
 
 async fn receive_data(
     shared: Arc<AudioFileShared>,
@@ -45,6 +82,8 @@ async fn receive_data(
 
     let permit = shared.download_slots.acquire().await?;
 
+    let mut network = librespot_core::network::watch();
+    let wait = patience(shared.failures.load(Ordering::Acquire));
     let request_time = Instant::now();
     let mut measure_ping_time = true;
     let mut measure_throughput = true;
@@ -58,10 +97,11 @@ async fn receive_data(
 
                 data
             }
-            None => match request.streamer.next().await {
-                Some(Ok(response)) => response,
-                Some(Err(e)) => break Err(e.into()),
-                None => {
+            None => match in_time(&mut network, wait, request.streamer.next()).await {
+                Err(e) => break Err(e),
+                Ok(Some(Ok(response))) => response,
+                Ok(Some(Err(e))) => break Err(e.into()),
+                Ok(None) => {
                     if actual_length != request.length {
                         let msg = format!("did not expect body to contain {actual_length} bytes");
                         break Err(Error::data_loss(msg));
@@ -98,21 +138,36 @@ async fn receive_data(
             break Err(AudioFileError::StatusCode(code).into());
         }
 
-        let body = response.into_body();
-        let data = match body
-            .collect()
-            .await
-            .map(http_body_util::Collected::to_bytes)
-        {
-            Ok(bytes) => bytes,
-            Err(e) => break Err(e.into()),
+        let mut body = response.into_body();
+        let mut piece = BytesMut::new();
+        let broken = loop {
+            let frame = in_time(&mut network, wait, body.frame()).await;
+            let (more, broken) = match frame {
+                Ok(Some(Ok(frame))) => {
+                    if let Ok(data) = frame.into_data() {
+                        piece.extend_from_slice(&data);
+                    }
+                    (true, None)
+                }
+                Ok(Some(Err(e))) => (false, Some(e.into())),
+                Ok(None) => (false, None),
+                Err(e) => (false, Some(e)),
+            };
+            if piece.len() >= PIECE || (!more && !piece.is_empty()) {
+                let data = piece.split().freeze();
+                let data_size = data.len();
+                shared.failures.store(0, Ordering::Release);
+                file_data_tx.send(ReceivedData::Data(PartialFileData { offset, data }))?;
+                actual_length += data_size;
+                offset += data_size;
+            }
+            if !more {
+                break broken;
+            }
         };
-
-        let data_size = data.len();
-        file_data_tx.send(ReceivedData::Data(PartialFileData { offset, data }))?;
-
-        actual_length += data_size;
-        offset += data_size;
+        if let Some(e) = broken {
+            break Err(e);
+        }
     };
 
     drop(request.streamer);
@@ -125,7 +180,7 @@ async fn receive_data(
         }
     }
 
-    let bytes_remaining = request.length - actual_length;
+    let bytes_remaining = request.length.saturating_sub(actual_length);
     if bytes_remaining > 0 {
         {
             let missing_range = Range::new(offset, bytes_remaining);
@@ -145,6 +200,14 @@ async fn receive_data(
             "Streamer error requesting range {} +{}: {:?}",
             request.offset, request.length, e
         );
+        let failures = shared.failures.fetch_add(1, Ordering::AcqRel);
+        if failures < TRIES {
+            // A new network is there now; anything else gets a moment.
+            if e.kind != ErrorKind::Aborted {
+                tokio::time::sleep(rest(failures)).await;
+            }
+            let _ = file_data_tx.send(ReceivedData::Failed);
+        }
         return Err(e);
     }
 
@@ -353,6 +416,7 @@ impl AudioFileFetch {
                 // store our new estimate for everyone to see
                 self.shared.set_ping_time(ping_time);
             }
+            ReceivedData::Failed => (),
             ReceivedData::Data(data) => {
                 match self.output.as_mut() {
                     Some(output) => {
@@ -515,4 +579,113 @@ pub(super) async fn audio_file_fetch(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Read;
+    use std::net::TcpListener;
+    use std::sync::atomic::AtomicUsize;
+
+    use librespot_core::config::SessionConfig;
+
+    use super::super::AudioFileStreaming;
+    use super::*;
+
+    const SIZE: usize = 200 * 1024;
+
+    fn byte(at: usize) -> u8 {
+        (at % 251) as u8
+    }
+
+    /// A server whose first `stuck` answers stop after 40 kB and stay open,
+    /// as a connection does when the phone has left its Wi-Fi.
+    fn server(stuck: usize) -> (String, Arc<AtomicUsize>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/song", listener.local_addr().unwrap());
+        let asked = Arc::new(AtomicUsize::new(0));
+        let count = asked.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let (mut stream, count) = (stream.unwrap(), count.clone());
+                std::thread::spawn(move || {
+                    let mut buffer = [0u8; 4096];
+                    while let Ok(n @ 1..) = stream.read(&mut buffer) {
+                        let text = String::from_utf8_lossy(&buffer[..n]).to_lowercase();
+                        let range = text.split("bytes=").nth(1).unwrap().split("\r\n").next().unwrap();
+                        let (from, to) = range.trim().split_once('-').unwrap();
+                        let from: usize = from.parse().unwrap();
+                        let to = to.parse::<usize>().unwrap().min(SIZE - 1);
+                        let number = count.fetch_add(1, Ordering::SeqCst);
+                        let body: Vec<u8> = (from..=to).map(byte).collect();
+                        let head = format!(
+                            "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {from}-{to}/{SIZE}\r\n\r\n",
+                            body.len()
+                        );
+                        stream.write_all(head.as_bytes()).unwrap();
+                        if number < stuck {
+                            let _ = stream.write_all(&body[..body.len().min(40 * 1024)]);
+                            std::thread::sleep(Duration::from_secs(60));
+                            return;
+                        }
+                        if stream.write_all(&body).is_err() {
+                            return;
+                        }
+                    }
+                });
+            }
+        });
+        (url, asked)
+    }
+
+    /// Reads the song from start to end, telling how long that took.
+    fn read_song(stuck: usize, leave_network: bool) -> Duration {
+        let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+        let (url, asked) = server(stuck);
+        let _inside = runtime.enter();
+        let session = Session::new(SessionConfig::default(), None);
+        let shared = Arc::new(AudioFileShared::new(url, SIZE, 40_000));
+        shared.set_download_streaming(true);
+        let request = StreamingRequest {
+            streamer: session.spclient().stream_from_cdn(&shared.cdn_url, 0, 64 * 1024).unwrap(),
+            initial_response: None,
+            offset: 0,
+            length: 64 * 1024,
+        };
+        let (done, _kept) = oneshot::channel();
+        let mut file = AudioFileStreaming::start(session, shared.clone(), request, NamedTempFile::new().unwrap(), done).unwrap();
+        let since = Instant::now();
+        if leave_network {
+            std::thread::spawn(|| {
+                std::thread::sleep(Duration::from_millis(700));
+                librespot_core::network::changed();
+            });
+        }
+        let mut song = Vec::new();
+        file.read_to_end(&mut song).expect("the song broke off");
+        assert_eq!(song.len(), SIZE);
+        assert!(song.iter().enumerate().all(|(i, b)| *b == byte(i)), "the pieces don't fit together");
+        assert!(asked.load(Ordering::SeqCst) > stuck);
+        runtime.shutdown_background();
+        since.elapsed()
+    }
+
+    /// One after the other: a network change is for the whole program.
+    #[test]
+    fn a_download_that_stops_goes_on_over_a_new_connection() {
+        assert!(read_song(0, false) < Duration::from_secs(2), "a good connection got slower");
+        // By itself within the ten seconds of sound already here.
+        let alone = read_song(1, false);
+        assert!(alone < Duration::from_secs(8), "took {alone:?}");
+        // Told that the network changed: at once.
+        let told = read_song(1, true);
+        assert!(told < Duration::from_secs(3), "took {told:?}");
+    }
+
+    #[test]
+    fn asking_again_slows_down() {
+        assert_eq!(patience(0), Duration::from_secs(5));
+        assert_eq!(patience(9), Duration::from_secs(20));
+        assert!(rest(0) < rest(3) && rest(4) == rest(50));
+    }
 }

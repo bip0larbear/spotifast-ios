@@ -881,7 +881,7 @@ final class AppModel: ObservableObject {
         guard let engine, kbps != asksKbps else { return }
         asksKbps = kbps
         engine.setQuality(kbps: kbps)
-        DayLog.note("Sound quality", connectionName)
+        DayLog.note("Sound quality", connectionName + (signal.isWeak() ? ", weak signal" : ""))
     }
 
     /// Enough sound is waiting that other downloads can't hold it up.
@@ -957,6 +957,11 @@ final class AppModel: ObservableObject {
         playing = true
         updateLockScreen()
     }
+
+    /// When a pause nobody asked for was last undone.
+    private var ownPauseAt = Date.distantPast
+    /// Play and pause from outside the app, once for each press.
+    private var outsideButton = OnePress()
 
     /// When play was last pressed, or iOS gave the sound back.
     private var playAskedAt = Date.distantPast
@@ -1377,6 +1382,15 @@ final class AppModel: ObservableObject {
                 DayLog.note("Paused", "earlier, told late: plays on")
                 return
             }
+            // Nobody asked for it (the sound had nowhere to go for a moment):
+            // it plays on. If it can't, the stall watch loads it again.
+            if OwnPause.playsOn(userPaused: userPaused, playing: playing, lastTime: ownPauseAt, now: Date()) {
+                ownPauseAt = Date()
+                DayLog.note("Paused", "by itself: plays on")
+                if !audio.isRunning { try? audio.start() }
+                engine?.resume()
+                return
+            }
             self.uri = uri
             engine?.connectPause(uri: uri)
             DayLog.note("Paused", userPaused ? "by hand or iOS" : "by itself")
@@ -1405,7 +1419,13 @@ final class AppModel: ObservableObject {
             // (seeking to the very end can send more than one) must not start
             // the next song again.
             if endGuard.shouldMoveOn(after: uri) { finishWhenHeard() }
-        case .unavailable:
+        case .unavailable(let gone):
+            // Another song's (the next one, being got ready) says nothing
+            // about this one, which was skipped for it.
+            guard gone == currentUri || gone == self.uri else {
+                DayLog.note("Another song isn't available", "this one plays on")
+                return
+            }
             status = "That song isn't available"
             DayLog.note("Song not available")
             loading = false
@@ -1838,19 +1858,32 @@ final class AppModel: ObservableObject {
 
     // MARK: Lock screen
 
+    /// Headphones and cars can send pause and play for one press; the second
+    /// undid the first.
+    private func countsAsPress() -> Bool {
+        if outsideButton.counts(now: Date()) { return true }
+        DayLog.note("Button outside the app", "the same press again: left out")
+        return false
+    }
+
+    /// Also for the widget, Siri and Shortcuts.
+    func togglePauseFromOutside() { if countsAsPress() { togglePause() } }
+
     private func setUpLockScreen() {
         let center = MPRemoteCommandCenter.shared()
         center.playCommand.addTarget { [weak self] _ in
             guard let self else { return .commandFailed }
+            guard self.countsAsPress() else { return .success }
             if self.controlsElsewhere { if self.elsewhere?.playing == false { self.playPauseElsewhere() } } else { self.resume() }
             return .success
         }
         center.pauseCommand.addTarget { [weak self] _ in
             guard let self else { return .commandFailed }
+            guard self.countsAsPress() else { return .success }
             if self.controlsElsewhere { if self.elsewhere?.playing == true { self.playPauseElsewhere() } } else { self.pause() }
             return .success
         }
-        center.togglePlayPauseCommand.addTarget { [weak self] _ in self?.togglePause(); return .success }
+        center.togglePlayPauseCommand.addTarget { [weak self] _ in self?.togglePauseFromOutside(); return .success }
         center.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let self, let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
             self.seek(toMs: max(0, event.positionTime * 1000))
@@ -2300,7 +2333,11 @@ extension AppModel {
                         if self.offline != still { self.offline = still }
                     }
                 } else {
-                    if let since = self.offlineSince { DayLog.note("Online again", "after \(Int(-since.timeIntervalSinceNow)) s") }
+                    if let since = self.offlineSince {
+                        DayLog.note("Online again", "after \(Int(-since.timeIntervalSinceNow)) s")
+                        self.signal.connectionMoved(now: Date())
+                        self.engine?.networkChanged()
+                    }
                     self.offlineSince = nil
                     if self.offline { self.offline = false }
                 }
@@ -2309,6 +2346,12 @@ extension AppModel {
             Task { @MainActor in
                 guard let self else { return }
                 let before = self.connectionName
+                if pays != self.paysForData {
+                    // Downloads under way move over at once; what stalls now
+                    // is the move, not a weak signal.
+                    self.signal.connectionMoved(now: Date())
+                    self.engine?.networkChanged()
+                }
                 self.savesData = saves; self.paysForData = pays
                 if self.connectionName != before { DayLog.note("Connection", self.connectionName) }
                 if self.settled.heard(pays: pays, saves: saves, now: Date()) { self.applyQuality() }
@@ -2331,6 +2374,8 @@ extension AppModel {
     func watchForStalls() {
         let now = Date()
         if settled.settle(now: now) { signal.connectionChanged(); applyQuality() }
+        // A signal that has been good for a while gets the full quality back.
+        if signal.recovered(now: now) { applyQuality() }
         noteGaps(now)
         syncConnect(now)
         let frames = engine?.playedFrames() ?? 0
@@ -2419,9 +2464,11 @@ extension AppModel {
         let new = gaps > gapsSeen ? gaps - gapsSeen : 1
         gapsSeen = gaps
         let cause = GapCause.name(now: now, outputChanged: audio.lastOutputChange, offlineSince: offlineSince,
-                                  reconnecting: reconnecting)
-        if cause == GapCause.tooSlow { signal.ranDry(now: now); applyQuality() }
+                                  reconnecting: reconnecting, movedAt: signal.movedAt)
+        // The gap first, then what it leads to: the log read the other way
+        // round, as if the lower quality had made the gap.
         log(gap: "\(new == 1 ? "Gap" : "\(new) gaps"): \(cause)", at: now)
+        if cause == GapCause.tooSlow { signal.ranDry(now: now); applyQuality() }
     }
 
     private func log(gap text: String, at now: Date) {
@@ -2624,12 +2671,33 @@ enum LatePause {
     }
 }
 
+/// A pause nobody asked for.
+enum OwnPause {
+    /// Undone, but not over and over: a second one soon after stays.
+    static func playsOn(userPaused: Bool, playing: Bool, lastTime: Date, now: Date) -> Bool {
+        !userPaused && playing && now.timeIntervalSince(lastTime) > 10
+    }
+}
+
+/// One press of a button counts once, however many commands come of it.
+struct OnePress {
+    static let window: TimeInterval = 0.8
+    private var last = Date.distantPast
+
+    mutating func counts(now: Date) -> Bool {
+        guard now.timeIntervalSince(last) > Self.window else { return false }
+        last = now
+        return true
+    }
+}
+
 /// Why the sound ran dry for a moment, in plain words.
 enum GapCause {
     static let tooSlow = "the song downloaded too slowly"
-    static func name(now: Date, outputChanged: Date?, offlineSince: Date?, reconnecting: Bool) -> String {
+    static func name(now: Date, outputChanged: Date?, offlineSince: Date?, reconnecting: Bool, movedAt: Date? = nil) -> String {
         if let changed = outputChanged, now.timeIntervalSince(changed) < 5 { return "headphones or audio output changed" }
         if offlineSince != nil || reconnecting { return "lost the connection" }
+        if let movedAt, now.timeIntervalSince(movedAt) < SignalNote.moving { return "the phone changed between Wi-Fi and cellular" }
         return tooSlow
     }
 }

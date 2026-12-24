@@ -33,6 +33,8 @@ use crate::range_set::{Range, RangeSet};
 
 pub type AudioFileResult = Result<(), librespot_core::Error>;
 
+/// Spotifast: how often a reader looks whether what it waits for is still coming.
+const ASK_AGAIN: Duration = Duration::from_secs(1);
 const DOWNLOAD_STATUS_POISON_MSG: &str = "audio download status mutex should not be poisoned";
 
 #[derive(Error, Debug)]
@@ -474,6 +476,8 @@ struct AudioFileShared {
     ping_time_ms: AtomicUsize,
     read_position: AtomicUsize,
     throughput: AtomicUsize,
+    /// Spotifast: requests in a row that brought nothing.
+    failures: AtomicUsize,
 }
 
 impl AudioFileShared {
@@ -492,6 +496,7 @@ impl AudioFileShared {
             ping_time_ms: AtomicUsize::new(0),
             read_position: AtomicUsize::new(0),
             throughput: AtomicUsize::new(0),
+            failures: AtomicUsize::new(0),
         }
     }
 
@@ -817,15 +822,31 @@ impl Read for AudioFileStreaming {
         }
 
         let download_timeout = AudioFetchParams::get().download_timeout;
+        let mut quiet = Duration::ZERO;
         while !download_status.downloaded.contains(offset) {
+            let had = download_status.downloaded.len();
             let (new_download_status, wait_result) = self
                 .shared
                 .cond
-                .wait_timeout(download_status, download_timeout)
+                .wait_timeout(download_status, ASK_AGAIN)
                 .expect(DOWNLOAD_STATUS_POISON_MSG);
 
             download_status = new_download_status;
-            if wait_result.timed_out() {
+            if download_status.downloaded.len() > had {
+                quiet = Duration::ZERO;
+            } else if wait_result.timed_out() {
+                quiet += ASK_AGAIN;
+                // Spotifast: its request failed. Nobody asked again, and the
+                // song broke off when the wait was over.
+                if !download_status.downloaded.contains(offset)
+                    && !download_status.requested.contains(offset)
+                {
+                    self.stream_loader_command_tx
+                        .send(StreamLoaderCommand::Fetch(Range::new(offset, length_to_request)))
+                        .map_err(|err| io::Error::new(io::ErrorKind::BrokenPipe, err))?;
+                }
+            }
+            if quiet >= download_timeout {
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,
                     Error::deadline_exceeded(AudioFileError::WaitTimeout),

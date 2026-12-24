@@ -868,6 +868,15 @@ struct PlayerLoadedTrackData {
 enum LoadError {
     Unavailable,
     AudioKeyUnavailable,
+    /// Spotifast: Spotify couldn't be reached, or not all of it came. The song
+    /// is fine; saying "unavailable" skipped it.
+    Network,
+}
+
+/// Whether Spotify itself says the song can't be played.
+fn is_final(error: &Error) -> bool {
+    error.kind == librespot_core::error::ErrorKind::NotFound
+        || error.error.downcast_ref::<librespot_metadata::MetadataError>().is_some()
 }
 
 impl LoadError {
@@ -875,7 +884,7 @@ impl LoadError {
         if audio_key_unavailable {
             Self::AudioKeyUnavailable
         } else {
-            Self::Unavailable
+            Self::Network
         }
     }
 }
@@ -1219,28 +1228,39 @@ impl PlayerTrackLoader {
         )
     }
 
-    async fn find_available_alternative(&self, audio_item: AudioItem) -> Option<AudioItem> {
+    async fn find_available_alternative(
+        &self,
+        audio_item: AudioItem,
+    ) -> Result<AudioItem, LoadError> {
         if let Err(e) = audio_item.availability {
             error!("Track is unavailable: {e}");
-            None
+            Err(LoadError::Unavailable)
         } else if !audio_item.files.is_empty() {
-            Some(audio_item)
+            Ok(audio_item)
         } else if let Some(alternatives) = audio_item.alternatives {
             let Tracks(alternatives_vec) = alternatives; // required to make `into_iter` able to move
 
-            let alternatives: FuturesUnordered<_> = alternatives_vec
+            let mut alternatives: FuturesUnordered<_> = alternatives_vec
                 .into_iter()
                 .map(|alt_id| AudioItem::get_file(&self.session, alt_id))
                 .collect();
 
-            alternatives
-                .filter_map(|x| future::ready(x.ok()))
-                .filter(|x| future::ready(x.availability.is_ok()))
-                .next()
-                .await
+            let mut unheard = false;
+            while let Some(found) = alternatives.next().await {
+                match found {
+                    Ok(item) if item.availability.is_ok() => return Ok(item),
+                    Ok(_) => (),
+                    Err(e) => unheard |= !is_final(&e),
+                }
+            }
+            Err(if unheard {
+                LoadError::Network
+            } else {
+                LoadError::Unavailable
+            })
         } else {
             error!("Track should be available, but no alternatives found.");
-            None
+            Err(LoadError::Unavailable)
         }
     }
 
@@ -1292,9 +1312,25 @@ impl PlayerTrackLoader {
         }
     }
 
+    /// [`Self::resolve_once`], asked again while Spotify can't be reached.
+    async fn resolve_remote_track(
+        &self,
+        track_uri: SpotifyUri,
+    ) -> Result<ResolvedTrack, LoadError> {
+        for pause in [500, 1500] {
+            match self.resolve_once(track_uri.clone()).await {
+                Err(LoadError::Network) => {
+                    tokio::time::sleep(Duration::from_millis(pause)).await;
+                }
+                done => return done,
+            }
+        }
+        self.resolve_once(track_uri).await
+    }
+
     /// Reads a track's metadata and picks the file to play in the configured
     /// bitrate.
-    async fn resolve_remote_track(
+    async fn resolve_once(
         &self,
         track_uri: SpotifyUri,
     ) -> Result<ResolvedTrack, LoadError> {
@@ -1308,15 +1344,19 @@ impl PlayerTrackLoader {
 
         let audio_item = match AudioItem::get_file(&self.session, track_uri).await {
             Ok(audio) => match self.find_available_alternative(audio).await {
-                Some(audio) => audio,
-                None => {
+                Ok(audio) => audio,
+                Err(e) => {
                     warn!("spotify:track:<{}> is not available", track_id.to_base62());
-                    return Err(LoadError::Unavailable);
+                    return Err(e);
                 }
             },
             Err(e) => {
                 error!("Unable to load audio item: {e:?}");
-                return Err(LoadError::Unavailable);
+                return Err(if is_final(&e) {
+                    LoadError::Unavailable
+                } else {
+                    LoadError::Network
+                });
             }
         };
 
@@ -1523,7 +1563,7 @@ impl PlayerTrackLoader {
                 Ok(encrypted_file) => encrypted_file,
                 Err(e) => {
                     error!("Unable to load encrypted file: {e:?}");
-                    return Err(LoadError::Unavailable);
+                    return Err(LoadError::Network);
                 }
             };
 
@@ -1556,7 +1596,7 @@ impl PlayerTrackLoader {
                 Ok(audio_file) => audio_file,
                 Err(e) => {
                     error!("PlayerTrackLoader::load_track error opening subfile: {e}");
-                    return Err(LoadError::Unavailable);
+                    return Err(LoadError::Network);
                 }
             };
 
@@ -1646,7 +1686,7 @@ impl PlayerTrackLoader {
                     error!(
                         "PlayerTrackLoader::load_track error seeking to starting position {position_ms}: {e}"
                     );
-                    return Err(LoadError::Unavailable);
+                    return Err(LoadError::Network);
                 }
             };
 
@@ -1841,7 +1881,12 @@ impl Future for PlayerInternal {
                                 self.state = PlayerState::Stopped;
                             }
                         }
-                        Poll::Ready(Err(LoadError::Unavailable)) => {
+                        // Still loading, as far as anyone knows: the app sees that
+                        // it takes too long and loads it again, on a new connection.
+                        Poll::Ready(Err(LoadError::Network)) if !self.config.silent => {
+                            error!("Spotify couldn't be reached for <{track_id:?}>");
+                        }
+                        Poll::Ready(Err(LoadError::Unavailable | LoadError::Network)) => {
                             error!("Skipping to next track, unable to load track <{track_id:?}>");
                             self.send_event(PlayerEvent::Unavailable {
                                 track_id,
@@ -1881,7 +1926,9 @@ impl Future for PlayerInternal {
                     Poll::Ready(Err(error)) => {
                         debug!("Unable to preload {track_id:?}");
                         self.preload = PlayerPreload::None;
-                        if error == LoadError::AudioKeyUnavailable {
+                        // Spotifast: said as "unavailable" during another song, this
+                        // skipped the one playing. It's told when its turn comes.
+                        if error == LoadError::AudioKeyUnavailable || !self.config.silent {
                             continue;
                         }
                         // Let Spirc know that the track was unavailable.
@@ -3289,6 +3336,18 @@ mod tests {
     use crate::config::{NormalisationMethod, PlayerConfig};
     use crate::core::{Error, SpotifyUri, audio_key::AudioKeyError};
 
+    /// A song is only "not available" when Spotify says so; no answer means
+    /// it's loaded again.
+    #[test]
+    fn no_answer_is_not_unavailable() {
+        use librespot_metadata::MetadataError;
+        assert!(super::is_final(&Error::not_found("404")));
+        assert!(super::is_final(&Error::unavailable(MetadataError::NonPlayable)));
+        assert!(!super::is_final(&Error::unavailable("no connection")));
+        assert!(!super::is_final(&Error::deadline_exceeded("no answer")));
+        assert!(LoadError::after_decoder_failure(false) == LoadError::Network);
+    }
+
     /// Loud songs come down to the common level; quiet ones are never pushed
     /// past full scale, so leveling can't distort.
     #[test]
@@ -3324,7 +3383,7 @@ mod tests {
         );
         assert_eq!(
             LoadError::after_decoder_failure(false),
-            LoadError::Unavailable
+            LoadError::Network
         );
     }
 

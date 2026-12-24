@@ -200,6 +200,12 @@ impl Engine {
         }
     }
 
+    /// The phone moved to another network. What is being downloaded goes on
+    /// over that one, instead of waiting for connections that are gone.
+    pub fn network_changed(&self) {
+        librespot_core::network::changed();
+    }
+
     /// Brings loud songs down to one level, by the loudness Spotify measured
     /// for each. On from the next song, off at once.
     pub fn set_leveling(&self, on: bool) {

@@ -39,16 +39,36 @@ enum SoundQuality: String, CaseIterable, Identifiable {
     }
 }
 
-/// Whether this connection keeps up with the music: a song slow to start or a
-/// gap says no, for a quarter of an hour or until the connection changes.
+/// Whether this connection keeps up with the music. One slow start or gap can
+/// be anything; two within ten minutes say no. Forgotten after five good
+/// minutes, or when the connection changes.
 struct SignalNote {
     private(set) var weakSince: Date?
-    static let slowStart = 5.0, lasts = 900.0
+    private var firstSign: Date?
+    /// When the phone last went from Wi-Fi to cellular or back, or online.
+    private(set) var movedAt: Date?
+    static let slowStart = 5.0, lasts = 300.0, together = 600.0
+    /// How long after a move a hold-up is put down to the move.
+    static let moving = 30.0
 
-    mutating func started(after seconds: TimeInterval, now: Date = Date()) { if seconds > Self.slowStart { weakSince = now } }
-    mutating func ranDry(now: Date = Date()) { weakSince = now }
-    mutating func connectionChanged() { weakSince = nil }
+    mutating func started(after seconds: TimeInterval, now: Date = Date()) { if seconds > Self.slowStart { sign(now) } }
+    mutating func ranDry(now: Date = Date()) { sign(now) }
+    mutating func connectionMoved(now: Date = Date()) { movedAt = now }
+    mutating func connectionChanged() { weakSince = nil; firstSign = nil }
     func isWeak(now: Date = Date()) -> Bool { weakSince.map { now.timeIntervalSince($0) < Self.lasts } ?? false }
+
+    /// Told once, when a weak signal has been good for long enough.
+    mutating func recovered(now: Date) -> Bool {
+        guard weakSince != nil, !isWeak(now: now) else { return false }
+        connectionChanged()
+        return true
+    }
+
+    private mutating func sign(_ now: Date) {
+        if let movedAt, now.timeIntervalSince(movedAt) < Self.moving { return }
+        if isWeak(now: now) { weakSince = now; return }
+        if let first = firstSign, now.timeIntervalSince(first) < Self.together { weakSince = now } else { firstSign = now }
+    }
 }
 
 /// The connection the quality goes by. A phone at the edge of its Wi-Fi goes

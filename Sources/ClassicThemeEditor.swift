@@ -339,7 +339,7 @@ struct ClassicThemeEditor: View {
                 HStack(spacing: 8) {
                     toggle("Live lyric", "quote.bubble", id: "title-lyric", \.liveLyric)
                     toggle("Tags", "tag", id: "title-tags", \.titleTags)
-                    toggle("Display", "text.rectangle", id: "title-display", \.display)
+                    toggle("Display", "rectangle.inset.filled", id: "title-display", \.display)
                     toggle("Scrolls", "arrow.left.and.right.text.vertical", id: "title-ticker", \.titleTicker)
                 }
                 if spec.liveLyric == true { LyricNote() }
