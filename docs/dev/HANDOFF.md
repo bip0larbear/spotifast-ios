@@ -1195,3 +1195,21 @@ fixes in order. Run them again after a change that people would notice.
   for one within 30 s of a network change. Full quality returns after 5 minutes.
 - Play/pause from outside the app counts once per 0.8 s (`OnePress`).
 - A pause nobody asked for is undone once per 10 s (`OwnPause`).
+
+## An iPhone has 1 MB of stack, a Simulator 8 (build 200, 24 Dec)
+
+- Build 200 closed with SIGSEGV and an empty stack as Now Playing opened: the
+  screen was one type nested so deep that Swift overflowed the main thread
+  working it out. Every Simulator test passed. Build 189 passes the same tests
+  with 1 MB, 200 fails each one that opens Now Playing.
+- Parts of a big screen are `Boxed { … }` (Components.swift). Box new ones too.
+- Full test runs use the optimised app with 768 KB of stack. Runs of named
+  tests do with `-f phonelike=true`. Crash reports are kept with the pictures,
+  and their crashing thread is printed in the log.
+- Don't call a build ready before Now Playing has opened in a phone-like run.
+
+## Lyrics in the Dynamic Island (24 Dec)
+
+- A line is sent half a second early (`LyricsActivity.lead`), one update at a
+  time, and again if iOS left it out. Words that didn't come are asked for
+  again up to four times.
