@@ -63,7 +63,7 @@ group() {
       alarm $limit; 1 while waitpid($pid, 0) < 0;
       exit($late ? 142 : $? & 127 ? 1 : $? >> 8)' $((minutes * 60)) \
     xcodebuild test-without-building \
-      -project Spotifast.xcodeproj -scheme Spotifast \
+      -project Spotifast.xcodeproj -scheme Spotifast -configuration "${CONFIG:-Debug}" \
       -destination "id=$udid" -derivedDataPath dd \
       -test-timeouts-enabled YES \
       -default-test-execution-time-allowance 240 \

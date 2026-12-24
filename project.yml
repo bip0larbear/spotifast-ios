@@ -25,6 +25,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.spotifast.remote
+        # Empty, but for tests with a phone's stack size (see screens.yml).
+        OTHER_LDFLAGS: "$(inherited) $(PHONE_STACK)"
         # iPhone and iPad (iPhone first; see docs/dev/HANDOFF.md).
         TARGETED_DEVICE_FAMILY: "1,2"
         # The Spotifast logo (Sources/Assets.xcassets).

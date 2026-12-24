@@ -20,6 +20,16 @@ on:
         description: "small, large or light (for only)"
         required: false
         default: small
+      phonelike:
+        description: "The optimised app with a phone's 1 MB stack (for only)"
+        type: boolean
+        required: false
+        default: false
+      new:
+        description: "On the newest iPhone software (for only)"
+        type: boolean
+        required: false
+        default: false
   push:
     branches: [screens]
 
@@ -33,7 +43,7 @@ jobs:
     name: ${{ matrix.shard }}
     # The scroll check also runs on the newest iPhone software (macos-26),
     # closest to a real phone.
-    runs-on: ${{ matrix.shard == 'scroll-new-ios' && 'macos-26' || 'macos-15' }}
+    runs-on: ${{ (matrix.shard == 'scroll-new-ios' || inputs.new) && 'macos-26' || 'macos-15' }}
     timeout-minutes: 100
     strategy:
       # One share failing doesn't stop the others: each one's pictures matter.
@@ -87,14 +97,19 @@ jobs:
           brew install xcodegen
           xcodegen generate
 
+      # As on a phone: the optimised app, with the 1 MB of stack an iPhone gives
+      # the main thread. A Simulator gives 8 MB, so what overflows it passed here.
       - name: Build for testing
+        env:
+          PHONE_LIKE: ${{ inputs.phonelike && '-configuration Release ENABLE_TESTABILITY=YES PHONE_STACK=-Wl,-stack_size,0x100000' || '' }}
         run: |
           xcodebuild build-for-testing \
             -project Spotifast.xcodeproj -scheme Spotifast \
             -destination "generic/platform=iOS Simulator" \
             -derivedDataPath dd \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
-            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO $PHONE_LIKE
+          app=$(find dd/Build/Products -name "Spotifast.app" | head -1); echo "$app"; otool -l "$app/Spotifast" | grep -A4 LC_MAIN
 
       # Each group of tests inside a share has its own time limit, and every
       # single test has one too (-default-test-execution-time-allowance): one
@@ -104,6 +119,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           ONLY: ${{ inputs.only }}
+          CONFIG: ${{ inputs.phonelike && 'Release' || 'Debug' }}
           PHONE: ${{ inputs.phone }}
         run: bash tools/ci-test.sh
 
@@ -132,11 +148,14 @@ jobs:
                       name = a.get("suggestedHumanReadableName") or a["exportedFileName"]
                       name = re.sub(r"_\d+_[0-9A-F-]{36}", "", name)
                       # Only the pictures and the checks list, with names an upload accepts.
-                      if not (name.endswith(".png") or "checks" in name): continue
+                      # A crash report too, by the way the app broke.
+                      if not (name.endswith((".png", ".ips")) or "checks" in name): continue
                       name = re.sub(r'[^A-Za-z0-9._ ()-]', "_", name)
                       shutil.copy(src, os.path.join("screens", f"{which}-{name}"))
           print("\n".join(sorted(os.listdir("screens"))))
           PY
+          mkdir -p screens; cp ~/Library/Logs/DiagnosticReports/Spotifast*.ips screens/ 2>/dev/null || true
+          for report in screens/*.ips; do [ -e "$report" ] && python3 tools/crash-summary.py "$report"; done; true
 
       - uses: actions/upload-artifact@v4
         if: always()
