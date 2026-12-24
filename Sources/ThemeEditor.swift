@@ -1033,31 +1033,7 @@ struct EditorCanvas: View {
             // Each screen is a new picture, not the last one changed.
             .id(screen)
             .overlay {
-                GeometryReader { geo in
-                    ZStack(alignment: .topLeading) {
-                        Color.clear.contentShape(Rectangle()).onTapGesture { pick(.background, "") }
-                        let shown = parts.filter { $0.id != PreviewPart.coverRoom }
-                        ForEach(Array(shown.enumerated()), id: \.offset) { i, part in
-                            touchable(part, first: shown.firstIndex { $0.id == part.id } == i)
-                        }
-                    }
-                    .coordinateSpace(name: "canvas")
-                    // One for the whole picture, so it lives on while parts are redrawn.
-                    .simultaneousGesture(DragGesture(minimumDistance: 8, coordinateSpace: .named("canvas"))
-                        .onChanged { g in
-                            if held == nil {
-                                // The smallest part under the finger, if it can go anywhere.
-                                guard let part = shown.last(where: { $0.frame.contains(g.startLocation) }), moves(part) else { return }
-                                held = part
-                                pick(part.tool, part.id)
-                            }
-                            drag = g.translation
-                        }
-                        .onEnded { g in
-                            if let held { drop(held, by: g.translation, in: geo.size) }
-                            held = nil; drag = .zero
-                        })
-                }
+                GeometryReader { geo in partsLayer(geo.size) }
             }
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -1069,6 +1045,38 @@ struct EditorCanvas: View {
             .onChange(of: screen) { parts = [] }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(screen == .nowPlaying ? "themePreview" : "screenPreview-\(screen.rawValue)")
+    }
+
+    private var shown: [PreviewPart] { parts.filter { $0.id != PreviewPart.coverRoom } }
+
+    private func partsLayer(_ size: CGSize) -> some View {
+        let shown = self.shown
+        return ZStack(alignment: .topLeading) {
+            Color.clear.contentShape(Rectangle()).onTapGesture { pick(.background, "") }
+            ForEach(Array(shown.enumerated()), id: \.offset) { i, part in
+                touchable(part, first: shown.firstIndex { $0.id == part.id } == i)
+            }
+        }
+        .coordinateSpace(name: "canvas")
+        // One for the whole picture, so it lives on while parts are redrawn.
+        .simultaneousGesture(moving(in: size))
+    }
+
+    private func moving(in size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .named("canvas"))
+            .onChanged { g in
+                if held == nil {
+                    // The smallest part under the finger, if it can go anywhere.
+                    guard let part = shown.last(where: { $0.frame.contains(g.startLocation) }), moves(part) else { return }
+                    held = part
+                    pick(part.tool, part.id)
+                }
+                drag = g.translation
+            }
+            .onEnded { g in
+                if let held { drop(held, by: g.translation, in: size) }
+                held = nil; drag = .zero
+            }
     }
 
     /// Where a part lies after a drag: the title goes over, on or under the

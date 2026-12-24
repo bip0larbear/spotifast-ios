@@ -220,6 +220,7 @@ struct LoadingSweep: View {
 /// The Disc layout: a round cover that turns while it plays, with the arc
 /// seek bar around it when the theme uses one. Drag along the ring to seek.
 struct DiscCover: View {
+    @Environment(\.playerInk) private var ink
     @EnvironmentObject private var model: AppModel
     @Environment(\.theme) private var theme
     let url: String?
