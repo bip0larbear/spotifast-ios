@@ -74,7 +74,10 @@ final class ScreensTests: XCTestCase {
         }
 
         tap(app.buttons["tab-Home"], "Home tab")
-        tap(app.text("Queue song 1 with a fairly long title").firstMatch, "mini player")
+        let mini = app.text("Queue song 1 with a fairly long title").firstMatch
+        XCTAssertTrue(mini.waitForExistence(timeout: 4), "no mini player")
+        // Its middle may sit under the heart while the title slides along.
+        mini.tapMini(in: app)
         sleep(1)
         shot("nowplaying")
 

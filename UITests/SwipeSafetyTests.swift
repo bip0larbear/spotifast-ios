@@ -278,7 +278,9 @@ final class SwipeSafetyTests: XCTestCase {
                 // A drag may have scrolled the page: put it back where it was
                 // (not from on the mini player, where dragging up opens Now Playing).
                 let end = CGPoint(x: target.point.x + dx, y: target.point.y + dy)
-                if dy != 0, target.mini.isNull || end.y < target.mini.minY - 8 {
+                // Nor from the search field's X: iOS counts a short drag off it as a tap.
+                let onClear = all.contains { $0.label == "Clear text" && $0.frame.insetBy(dx: -12, dy: -12).contains(end) }
+                if dy != 0, !onClear, target.mini.isNull || end.y < target.mini.minY - 8 {
                     start.withOffset(CGVector(dx: dx, dy: dy)).press(forDuration: 0.05, thenDragTo: start,
                                                                        withVelocity: 300, thenHoldForDuration: 0.2)
                 }

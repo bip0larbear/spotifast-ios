@@ -182,11 +182,12 @@ final class ScrollFromButtonTests: XCTestCase {
             return visible.contains(CGPoint(x: b.frame.midX, y: b.frame.midY))
         }
         func runsPast(_ b: XCUIElementSnapshot) -> Bool {
-            let holder = holderOf(b)
+            // Not in a page that scrolls at all (the theme editor's tools).
+            guard let holder = holderOf(b) else { return false }
             var pool: [XCUIElementSnapshot] = []
-            if let holder { var st = holder.children; while let n = st.popLast() { pool.append(n); st.append(contentsOf: n.children) } }
-            else { pool = all }
-            let edge = min(holder?.frame.maxY ?? screenFrame.maxY, screenFrame.maxY)
+            var st = holder.children
+            while let n = st.popLast() { pool.append(n); st.append(contentsOf: n.children) }
+            let edge = min(holder.frame.maxY, screenFrame.maxY)
             return pool.contains { !$0.frame.isEmpty && $0.frame.minY > edge - 5 && $0.frame.minY < screenFrame.maxY * 4
                 && !$0.frame.intersects(mini) && !$0.identifier.hasPrefix("tab-") }
         }
