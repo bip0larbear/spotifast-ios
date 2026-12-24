@@ -1602,7 +1602,7 @@ final class TouchTests: XCTestCase {
         for id in ["newPlaylist", "saveInSort", "saveInDone"] {
             XCTAssertTrue(app.buttons[id].exists || app.descendants(matching: .any)[id].exists, "Save in has no \(id)")
         }
-        XCTAssertTrue(app.searchFields.firstMatch.exists, "Save in has no search field")
+        XCTAssertTrue(saveInSearch.exists, "Save in has no search field")
         // Song counts under the names.
         XCTAssertTrue(app.text("7 songs").exists, "no song count under a playlist")
 
@@ -1622,11 +1622,51 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["saveIn-demolist2"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["saveIn-demolist2"].isSelected, "saved playlist not ticked next time")
         XCTAssertTrue(app.buttons["saveIn-recent-demolist1"].exists, "no Recently added to section")
-        let search = app.searchFields.firstMatch
-        search.tap()
-        search.typeText("Playlist 12")
+        saveInSearch.tap()
+        app.typeText("Playlist 12")
         XCTAssertTrue(app.buttons["saveIn-demolist12"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["saveIn-demolist3"].exists, "search didn't narrow the list")
+        app.buttons["Clear search"].tap()
+        XCTAssertTrue(app.buttons["saveIn-demolist3"].waitForExistence(timeout: 3), "the X didn't clear the search")
+    }
+
+    private var saveInSearch: XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(
+            format: "(elementType == %d OR elementType == %d) AND (label == 'Find playlist' OR placeholderValue == 'Find playlist')",
+            XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.searchField.rawValue)).firstMatch
+    }
+
+    /// Search boxes open again and again without closing the app: the one in
+    /// Save in did so now and then on iOS 26 (build 201).
+    func testSearchBoxesOpenAgainAndAgain() {
+        func again(_ place: String, times: Int = 6) {
+            for time in 1...times {
+                let field = app.searchFields.firstMatch
+                if !field.waitForExistence(timeout: 3) || !field.isHittable { app.swipeDown(velocity: .slow) }
+                XCTAssertTrue(field.waitForExistence(timeout: 5), "\(place): no search box, time \(time)")
+                field.tap()
+                app.typeText("a")
+                XCTAssertEqual(app.state, .runningForeground, "\(place): the app closed, time \(time)")
+                let close = app.buttons.matching(NSPredicate(format: "label IN {'Cancel', 'Close', 'close'}")).firstMatch
+                XCTAssertTrue(close.waitForExistence(timeout: 3), "\(place): no way out of the search box")
+                close.tap()
+            }
+        }
+        app.buttons["tab-Search"].tap()
+        again("Search")
+        app.buttons["tab-Library"].tap()
+        again("Library")
+        app.text("Playlist 2").firstMatch.tapHere(in: app)
+        again("A playlist")
+    }
+
+    // What the screen showed as a test failed.
+    override func record(_ issue: XCTIssue) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "failed-" + name.filter { $0.isLetter || $0.isNumber }
+        shot.lifetime = .keepAlways
+        add(shot)
+        super.record(issue)
     }
 
     /// Tapping the cover shows it full screen on black, where a drag tilts

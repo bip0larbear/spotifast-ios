@@ -228,7 +228,8 @@ final class ScrollFromButtonTests: XCTestCase {
             drag(from: CGPoint(x: before.midX, y: before.midY), by: CGVector(dx: -160, dy: 0))
             let after = frame(of: name)
             let moved = after.map { before.midX - $0.midX } ?? .infinity
-            if moved < 50 {
+            // A row with little left to show can't move further than that.
+            if moved < min(50, last - screenFrame.maxX) {
                 picture("scroll-stuck-\(screen)-row-\(name)")
                 XCTFail("\(screen): dragging left from \"\(name)\" didn't scroll its row (moved \(Int(moved)) pt)")
             } else {

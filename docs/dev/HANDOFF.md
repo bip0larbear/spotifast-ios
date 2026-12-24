@@ -1208,6 +1208,14 @@ fixes in order. Run them again after a change that people would notice.
   and their crashing thread is printed in the log.
 - Don't call a build ready before Now Playing has opened in a phone-like run.
 
+## Save in's search box (24 Dec)
+
+- On iOS 26 `.searchable` in the Save in sheet closed the app now and then
+  (SIGABRT, unrecognized selector in `UIViewKeyframeAnimationState pop` from
+  `_UISearchControllerInPlaceSearchBarAnimator`). It's `FindField` now; use
+  that in sheets. Search, Library and playlists still use `.searchable`:
+  `testSearchBoxesOpenAgainAndAgain` opens each six times.
+
 ## Lyrics in the Dynamic Island (24 Dec)
 
 - A line is sent half a second early (`LyricsActivity.lead`), one update at a

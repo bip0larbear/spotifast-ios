@@ -705,6 +705,40 @@ struct PressRowStyle: ButtonStyle {
     }
 }
 
+/// A search box of the app's own, for sheets: the text is cleared with its X,
+/// and Search or a scroll puts the keyboard away.
+struct FindField: View {
+    @Environment(\.theme) private var theme
+    let prompt: String
+    @Binding var text: String
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(theme.dim).accessibilityHidden(true)
+            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(theme.dim))
+                .foregroundStyle(theme.text)
+                .focused($typing)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .accessibilityAddTraits(.isSearchField)
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(theme.dim).frame(width: 32, height: 40).contentShape(Rectangle())
+                }
+                .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.leading, 12).padding(.trailing, text.isEmpty ? 12 : 4)
+        .frame(minHeight: 40)
+        .background(theme.tile, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(Rectangle())
+        .onTapGesture { typing = true }
+    }
+}
+
 /// Seals a part of a big screen off from the rest. Without it the whole
 /// screen is one type inside another inside another, and working that out
 /// takes more than the 1 MB of stack an iPhone gives its main thread: the app

@@ -111,7 +111,14 @@ struct SaveInSheet: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(theme.background.ignoresSafeArea())
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find playlist")
+            // Not `.searchable`: in a sheet on iOS 26 its opening animation
+            // closed the app now and then (an error inside UIKit).
+            .safeAreaInset(edge: .top, spacing: 0) {
+                FindField(prompt: "Find playlist", text: $query)
+                    .accessibilityIdentifier("saveInSearch")
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .background(theme.background)
+            }
             .navigationTitle("Save in")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
