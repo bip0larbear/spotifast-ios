@@ -440,6 +440,8 @@ struct BarButton: View {
             .foregroundStyle(role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(.tint))
             .opacity(enabled ? 1 : 0.4)
             .frame(minWidth: 44, minHeight: 44)
+            // Again: iOS 26 drew "Cancel" in a pill too narrow for it.
+            .fixedSize()
             .modifier(CleanTap(pressedOpacity: 0.4) { if enabled { action() } })
     }
 }

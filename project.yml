@@ -52,6 +52,8 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIBackgroundModes: [audio]
         NSSupportsLiveActivities: true
+        # A line of a song lasts a few seconds.
+        NSSupportsLiveActivitiesFrequentUpdates: true
         # The set-up link comes from Spotifast on the PC over Tailscale (http).
         NSAppTransportSecurity:
           NSExceptionDomains:

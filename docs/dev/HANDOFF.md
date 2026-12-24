@@ -1221,3 +1221,14 @@ fixes in order. Run them again after a change that people would notice.
 - A line is sent half a second early (`LyricsActivity.lead`), one update at a
   time, and again if iOS left it out. Words that didn't come are asked for
   again up to four times.
+- iOS can quietly refuse a card's updates from an app that only plays music in
+  the background (the log of `liveactivitiesd` says so; the Simulator never does
+  it). On the owner's phone a new card was let through and stood still once the
+  app had been opened again. So `LyricsActivity` puts up a new card at every
+  return to the app, gives up on an update after 5 s, and the day log says 30 s
+  after leaving, and on opening, whether iOS shows the newest line ("Lyrics
+  card"). If it still stops: the only sure way left without a push server is the
+  line in Apple's own player (`MPNowPlayingInfoCenter`).
+- Apple's player (Lock Screen, Control Center, CarPlay, watch) is told everything
+  again when the app is opened or left, and within a second when what it holds
+  isn't what it was told. The Home Screen widgets show no song, only links.

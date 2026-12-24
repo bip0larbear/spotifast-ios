@@ -1209,7 +1209,10 @@ final class TouchTests: XCTestCase {
         before.name = "tick-\(Int(mark.frame.midX))-\(Int(mark.frame.midY))"
         before.lifetime = .keepAlways
         add(before)
-        mark.tapHere(in: app)
+        // iOS 26 gives the tick the whole row's frame: its middle is the song.
+        if mark.frame.width > 100 {
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.maxX - 80, dy: mark.frame.midY)).tap()
+        } else { mark.tapHere(in: app) }
         XCTAssertTrue(app.buttons["saveIn-liked"].waitForExistence(timeout: 5), "the tick didn't open Save in")
         XCTAssertTrue(app.buttons["saveIn-liked"].isSelected, "Liked Songs isn't ticked in Save in")
         app.navigationBars.buttons["Cancel"].tap()
@@ -1626,8 +1629,13 @@ final class TouchTests: XCTestCase {
         app.typeText("Playlist 12")
         XCTAssertTrue(app.buttons["saveIn-demolist12"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["saveIn-demolist3"].exists, "search didn't narrow the list")
+        let narrowed = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        narrowed.name = "save-in-search"; narrowed.lifetime = .keepAlways
+        add(narrowed)
         app.buttons["Clear search"].tap()
-        XCTAssertTrue(app.buttons["saveIn-demolist3"].waitForExistence(timeout: 3), "the X didn't clear the search")
+        XCTAssertTrue(app.buttons["newPlaylist"].waitForExistence(timeout: 3), "the list went away")
+        XCTAssertTrue(app.buttons["saveIn-recent-demolist1"].waitForExistence(timeout: 3) || app.buttons["saveIn-recent-demolist2"].exists,
+                      "the X didn't clear the search")
     }
 
     private var saveInSearch: XCUIElement {

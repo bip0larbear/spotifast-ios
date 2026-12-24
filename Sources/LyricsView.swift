@@ -75,6 +75,9 @@ final class LyricsStore: ObservableObject {
         // Show "loading" at once, not the old song's lyrics or "No lyrics found".
         loading = true
         lines = []
+        // No longer the last song's: going back to it before this one's details
+        // came found it "loaded" and stayed on "Looking for lyrics".
+        loadedFor = ""
         // The song's details arrive a moment after its link: wait up to 3 seconds.
         for _ in 0..<12 {
             try? await Task.sleep(nanoseconds: 250_000_000)

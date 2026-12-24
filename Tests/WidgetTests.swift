@@ -1,3 +1,4 @@
+import MediaPlayer
 import XCTest
 @testable import Spotifast
 
@@ -61,6 +62,124 @@ final class WidgetTests: XCTestCase {
         XCTAssertTrue(lookup.asks(for: "b", known: false, now: now.addingTimeInterval(61)), "the next song, at once")
         for i in 1...6 { _ = lookup.asks(for: "b", known: false, now: now.addingTimeInterval(61 + Double(i) * 30)) }
         XCTAssertFalse(lookup.asks(for: "b", known: false, now: now.addingTimeInterval(900)), "not for ever")
+    }
+
+    @MainActor private final class FakeCard: LyricsCard {
+        var alive = true
+        var got: [String] = []
+        var shows: LyricsActivity.Shown?
+        /// iOS never answers.
+        var hangs = false
+        init(_ state: LyricsActivity.Shown) { shows = state; got = [state.line] }
+        func update(_ state: LyricsActivity.Shown, stale: Date) async {
+            if hangs { try? await Task.sleep(for: .seconds(600)); return }
+            guard alive else { return }
+            shows = state; got.append(state.line)
+        }
+        func end() async { alive = false }
+    }
+
+    @MainActor private final class Phone {
+        var cards: [FakeCard] = []
+        var open = true
+        var refuses = false
+        var at = Date()
+        lazy var lyrics = LyricsActivity(request: { [unowned self] state, _ in
+            guard !refuses else { return nil }
+            cards.append(FakeCard(state))
+            return cards.last
+        }, inFront: { [unowned self] in open })
+
+        func sing(_ line: String, playing: Bool = true) async {
+            at += 2
+            lyrics.show(.init(title: "T", artist: "A", line: line, next: "", playing: playing), now: at)
+            for _ in 0..<20 { await Task.yield() }
+        }
+        func leave() { open = false; lyrics.left(now: at) }
+        func comeBack() { lyrics.cameBack(); open = true }
+    }
+
+    /// The lines worked the first time and stood still once the app had been
+    /// opened: iOS stops taking updates for that card.
+    @MainActor func testOpeningTheAppPutsUpANewCardAndTheLinesGoOn() async {
+        let phone = Phone()
+        await phone.sing("1")
+        phone.leave()
+        await phone.sing("2")
+        XCTAssertEqual(phone.cards.map(\.got), [["1", "2"]])
+        for round in 1...3 {
+            phone.comeBack()
+            await phone.sing("open \(round)")
+            XCTAssertEqual(phone.cards.count, round + 1, "still the card from before")
+            XCTAssertEqual(phone.cards.filter(\.alive).count, 1, "the old card stayed up beside it")
+            await phone.sing("still open")
+            XCTAssertEqual(phone.cards.count, round + 1, "one new card for each time it's opened")
+            phone.leave()
+            await phone.sing("away \(round)")
+            XCTAssertEqual(phone.cards.last?.got, ["open \(round)", "still open", "away \(round)"])
+        }
+    }
+
+    @MainActor func testOpenedWhilePausedItGoesOnToo() async {
+        let phone = Phone()
+        await phone.sing("1")
+        phone.leave()
+        await phone.sing("1", playing: false)
+        phone.comeBack()
+        await phone.sing("1", playing: false)
+        XCTAssertEqual(phone.cards.count, 2)
+        phone.leave()
+        await phone.sing("2")
+        XCTAssertEqual(phone.cards.last?.got, ["1", "2"])
+    }
+
+    /// Refused a new one, the old one is kept and still told.
+    @MainActor func testWithoutANewCardTheOldOneStays() async {
+        let phone = Phone()
+        await phone.sing("1")
+        phone.leave(); phone.comeBack()
+        phone.refuses = true
+        await phone.sing("2")
+        XCTAssertEqual(phone.cards.map(\.got), [["1", "2"]])
+        XCTAssertTrue(phone.cards[0].alive)
+    }
+
+    /// One update iOS never answered held back every line after it.
+    @MainActor func testAnUpdateThatNeverComesBackDoesNotStopTheRest() async {
+        let phone = Phone()
+        await phone.sing("1")
+        phone.leave()
+        phone.cards[0].hangs = true
+        await phone.sing("2")
+        phone.cards[0].hangs = false
+        for line in ["3", "4", "5", "6"] { await phone.sing(line) }
+        XCTAssertEqual(phone.cards[0].got.last, "6")
+    }
+
+    /// Never put up from the background, where iOS refuses it.
+    @MainActor func testNoCardIsPutUpWhileTheAppIsAway() async {
+        let phone = Phone()
+        phone.open = false
+        await phone.sing("1")
+        XCTAssertTrue(phone.cards.isEmpty)
+    }
+
+    /// Apple's player (Lock Screen, Control Center, CarPlay, the watch) gets the
+    /// song back when it was lost, by itself and when the app is opened or left.
+    @MainActor func testApplesPlayerIsToldAgain() {
+        let center = MPNowPlayingInfoCenter.default(), before = center.nowPlayingInfo
+        defer { center.nowPlayingInfo = before }
+        let model = AppModel(sample: ())
+        func title() -> String? { center.nowPlayingInfo?[MPMediaItemPropertyTitle] as? String }
+        model.tellSystemAgain()
+        let told = title()
+        XCTAssertNotNil(told)
+        center.nowPlayingInfo = nil
+        model.keepSystemPlayerRight(now: Date().addingTimeInterval(5))
+        XCTAssertEqual(title(), told, "cleared, and left empty")
+        center.nowPlayingInfo = [MPMediaItemPropertyTitle: "another"]
+        model.tellSystemAgain()
+        XCTAssertEqual(title(), told, "not told again on opening or leaving")
     }
 
     /// The Island stays free until someone asks for this.

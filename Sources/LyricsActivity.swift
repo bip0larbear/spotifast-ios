@@ -4,9 +4,24 @@ import UIKit
 /// The line being sung on the Lock Screen and in the Dynamic Island, for
 /// those who switch it on. Off by default: the Island has room for little,
 /// and a timer there matters more to most people.
+///
+/// iOS can quietly refuse a card's updates from an app that only plays music in
+/// the background, and does so once the app has been opened again. A card put up
+/// anew is let through, so every return to the app puts up a new one.
 @MainActor
 final class LyricsActivity {
     static let shared = LyricsActivity()
+    typealias Shown = LyricsAttributes.ContentState
+
+    private let request: @MainActor (Shown, Date) -> LyricsCard?
+    private let inFront: @MainActor () -> Bool
+
+    init(request: @escaping @MainActor (Shown, Date) -> LyricsCard? = { SystemCard.request($0, stale: $1) },
+         inFront: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }) {
+        self.request = request
+        self.inFront = inFront
+    }
+
     nonisolated static let key = "lyricsActivity"
     /// Paused this long, it goes away by itself.
     nonisolated static let idle: TimeInterval = 600
@@ -14,15 +29,24 @@ final class LyricsActivity {
     nonisolated static let stale: TimeInterval = 90
 
     private var on = UserDefaults.standard.bool(forKey: LyricsActivity.key)
-    private var activity: Activity<LyricsAttributes>?
-    private var shown: LyricsAttributes.ContentState?
+    private var card: LyricsCard?
+    private var shown: Shown?
+    /// The app was opened again: the card is due to be a new one.
+    private var renew = false
+    /// When the log says whether iOS shows what was sent.
+    private var checkAt: Date?
+    private var sent = 0
     private var sentAt = Date.distantPast
     private var pausedAt: Date?
     private var lookup = Lookup()
     /// Sent one at a time, only the newest waiting: two on their way at once
     /// could arrive the wrong way round, and the older line stayed.
-    private var waiting: ActivityContent<LyricsAttributes.ContentState>?
-    private var sending = false
+    private var waiting: Shown?
+    private var sendingSince: Date?
+    /// Goes up with every new card or delivery given up on: what's left of the old one stops.
+    private var delivery = 0
+    /// An update iOS hasn't answered by then never will be.
+    nonisolated static let stuck: TimeInterval = 5
     /// iOS takes about this long to draw an update; a line sent when it's sung
     /// is late.
     nonisolated static let lead: TimeInterval = 0.5
@@ -38,6 +62,31 @@ final class LyricsActivity {
     func start() {
         guard Self.built else { return }
         for old in Activity<LyricsAttributes>.activities { Task { await old.end(nil, dismissalPolicy: .immediate) } }
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { LyricsActivity.shared.cameBack() }
+        }
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { LyricsActivity.shared.left() }
+        }
+    }
+
+    func cameBack() {
+        guard card != nil else { return }
+        note("when opened")
+        renew = true
+    }
+
+    func left(now: Date = Date()) {
+        guard card != nil else { return }
+        sent = 0
+        checkAt = now.addingTimeInterval(30)
+    }
+
+    /// Never the words: only whether iOS took them.
+    private func note(_ when: String) {
+        checkAt = nil
+        DayLog.note("Lyrics card", "\(when): \(sent) sent, \(card?.alive == true ? "up" : "gone"), iOS shows \(card?.shows == shown ? "the newest" : "an old one")")
     }
 
     func set(_ value: Bool) {
@@ -56,41 +105,63 @@ final class LyricsActivity {
         let known = lyrics.isFor(model.uri)
         if lookup.asks(for: model.uri, known: known, now: now) { Task { await lyrics.load(model: model) } }
         let playing = model.playing || (model.mirroring && model.elsewhere?.playing == true)
+        let timed = known && lyrics.synced
+        show(Self.state(title: model.title, artist: model.artist, lines: timed ? lyrics.lines : [],
+                        at: timed ? lyrics.current(at: Self.aim(ms, speed: model.speed, playing: playing)) : nil, playing: playing), now: now)
+    }
+
+    /// Puts it on the card: a new one when there is none, or when the app was opened again.
+    func show(_ state: Shown, now: Date = Date()) {
+        let playing = state.playing
         pausedAt = playing ? nil : pausedAt ?? now
         if let pausedAt, now.timeIntervalSince(pausedAt) > Self.idle { end(); return }
 
-        let state = Self.state(title: model.title, artist: model.artist, lines: known && lyrics.synced ? lyrics.lines : [],
-                               at: known && lyrics.synced ? lyrics.current(at: Self.aim(ms, speed: model.speed, playing: playing)) : nil, playing: playing)
-        // What iOS says it shows; it can leave an update out.
-        let lost = !sending && activity != nil && activity?.content.state != shown
-        guard Self.sends(state, after: shown, sentAt: sentAt, lost: lost, now: now) else { return }
-        let content = ActivityContent(state: state, staleDate: now.addingTimeInterval(Self.stale))
-        if let activity, activity.activityState == .active || activity.activityState == .stale {
-            waiting = content
-            deliver(to: activity)
-        } else {
-            // iOS lets an app start one only while it is open.
-            guard playing, UIApplication.shared.applicationState == .active,
-                  let new = try? Activity.request(attributes: LyricsAttributes(), content: content) else { return }
-            activity = new
+        if let checkAt, now >= checkAt { note("after 30 s away") }
+
+        let old = card?.alive == true ? card : nil
+        // iOS lets an app put one up only while it is open.
+        if old == nil ? playing : renew, inFront() {
+            renew = false
+            if let new = request(state, now.addingTimeInterval(Self.stale)) {
+                // The new one is up before the old one goes: no empty moment.
+                if let gone = card { Task { await gone.end() } }
+                card = new
+                delivery += 1; sendingSince = nil; waiting = nil
+                shown = state; sentAt = now
+                return
+            }
         }
+        guard let old else { return }
+        if let since = sendingSince, now.timeIntervalSince(since) > Self.stuck { delivery += 1; sendingSince = nil }
+        // It can leave an update out.
+        let lost = sendingSince == nil && old.shows != shown
+        guard Self.sends(state, after: shown, sentAt: sentAt, lost: lost, now: now) else { return }
+        waiting = state
         shown = state
         sentAt = now
+        sent += 1
+        deliver(to: old, now: now)
     }
 
-    private func deliver(to activity: Activity<LyricsAttributes>) {
-        guard !sending else { return }
-        sending = true
+    private func deliver(to card: LyricsCard, now: Date) {
+        guard sendingSince == nil else { return }
+        sendingSince = now
+        let mine = delivery
         Task {
-            while let next = waiting { waiting = nil; await activity.update(next) }
-            sending = false
+            while mine == delivery, let next = waiting {
+                waiting = nil
+                sendingSince = Date()
+                await card.update(next, stale: Date().addingTimeInterval(Self.stale))
+            }
+            if mine == delivery { sendingSince = nil }
         }
     }
 
     private func end() {
-        guard let old = activity else { return }
-        activity = nil; shown = nil; pausedAt = nil; waiting = nil; lookup = Lookup()
-        Task { await old.end(nil, dismissalPolicy: .immediate) }
+        guard let old = card else { return }
+        card = nil; shown = nil; pausedAt = nil; waiting = nil; renew = false; checkAt = nil
+        delivery += 1; sendingSince = nil; lookup = Lookup()
+        Task { await old.end() }
     }
 
     nonisolated static func state(title: String, artist: String, lines: [LyricLine], at line: Int?, playing: Bool) -> LyricsAttributes.ContentState {
@@ -128,4 +199,44 @@ final class LyricsActivity {
         if lost, since > 3 { return true }
         return state.playing && since > stale * 0.66
     }
+}
+
+/// One card on the Lock Screen and in the Island. Tests use their own.
+@MainActor
+protocol LyricsCard: AnyObject {
+    /// Not swiped away, and not ended by iOS.
+    var alive: Bool { get }
+    /// What iOS says it shows.
+    var shows: LyricsActivity.Shown? { get }
+    func update(_ state: LyricsActivity.Shown, stale: Date) async
+    func end() async
+}
+
+/// The real one, drawn by the widgets.
+@MainActor
+private final class SystemCard: LyricsCard {
+    private let activity: Activity<LyricsAttributes>
+
+    private init(_ activity: Activity<LyricsAttributes>) { self.activity = activity }
+
+    static func request(_ state: LyricsActivity.Shown, stale: Date) -> LyricsCard? {
+        do { return SystemCard(try Activity.request(attributes: LyricsAttributes(), content: ActivityContent(state: state, staleDate: stale))) }
+        catch {
+            refused(error)
+            return nil
+        }
+    }
+
+    /// Once a minute at most: it's asked for again several times a second.
+    private static var refusedAt = Date.distantPast
+    private static func refused(_ error: Error) {
+        guard Date().timeIntervalSince(refusedAt) > 60 else { return }
+        refusedAt = Date()
+        DayLog.note("Lyrics card", "iOS refused it: \((error as? ActivityAuthorizationError).map { "\($0)" } ?? "\(type(of: error))")")
+    }
+
+    var alive: Bool { activity.activityState == .active || activity.activityState == .stale }
+    var shows: LyricsActivity.Shown? { activity.content.state }
+    func update(_ state: LyricsActivity.Shown, stale: Date) async { await activity.update(ActivityContent(state: state, staleDate: stale)) }
+    func end() async { await activity.end(nil, dismissalPolicy: .immediate) }
 }

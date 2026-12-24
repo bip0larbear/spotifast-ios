@@ -1943,19 +1943,32 @@ final class AppModel: ObservableObject {
     /// Once a second: when Apple's player (lock screen, Dynamic Island,
     /// Control Center, car, watch) shows another song, speed or spot than what
     /// is really heard, it's told again.
-    private func keepSystemPlayerRight() {
-        let now = Date()
+    func keepSystemPlayerRight(now: Date = Date()) {
         guard now.timeIntervalSince(checkedSystem) > 1 else { return }
         checkedSystem = now
         if controlsElsewhere, let e = elsewhere {
             // Another device's song too: it could stay on the wrong spot.
-            if told.isOff(uri: e.uri, ms: e.nowMs, rate: e.playing ? 1 : 0, now: now) { updateLockScreen() }
+            if systemLostIt || told.isOff(uri: e.uri, ms: e.nowMs, rate: e.playing ? 1 : 0, now: now) { updateLockScreen() }
             return
         }
         guard hasTrack else { return }
         let next = MPRemoteCommandCenter.shared().nextTrackCommand
         if next.isEnabled != canNext { next.isEnabled = canNext }
-        if told.isOff(uri: currentUri, ms: playing && !loading ? heardNow() : positionMs, rate: systemRate, now: now) { updateLockScreen() }
+        if systemLostIt || told.isOff(uri: currentUri, ms: playing && !loading ? heardNow() : positionMs, rate: systemRate, now: now) { updateLockScreen() }
+    }
+
+    /// The title iOS holds isn't the one it was told: something cleared it.
+    private var toldTitle: String?
+    private var systemLostIt: Bool {
+        toldTitle != nil && MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyTitle] as? String != toldTitle
+    }
+
+    /// The app was opened or left: the lock screen, Control Center, the car and
+    /// the watch are told everything again, whatever they showed.
+    func tellSystemAgain() {
+        guard hasTrack || controlsElsewhere else { return }
+        if playing, !loading { positionMs = heardNow() }
+        updateLockScreen()
     }
 
     private func updateLockScreen() {
@@ -1973,6 +1986,7 @@ final class AppModel: ObservableObject {
             ]
             if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
             MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+            toldTitle = info[MPMediaItemPropertyTitle] as? String
             told = SystemClock(uri: e.uri, ms: e.nowMs, rate: e.playing ? 1 : 0, at: Date())
             MPRemoteCommandCenter.shared().nextTrackCommand.isEnabled = true
             return
@@ -1997,6 +2011,7 @@ final class AppModel: ObservableObject {
         }
         if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        toldTitle = info[MPMediaItemPropertyTitle] as? String
         let center = MPRemoteCommandCenter.shared()
         center.nextTrackCommand.isEnabled = canNext
         // Tell the lock screen and CarPlay which modes are on.
@@ -2261,6 +2276,11 @@ extension AppModel {
                      UIApplication.didBecomeActiveNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.stopHold() }
+            }
+        }
+        for name in [UIApplication.didEnterBackgroundNotification, UIApplication.didBecomeActiveNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.tellSystemAgain() }
             }
         }
 
