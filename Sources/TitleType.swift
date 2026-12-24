@@ -15,7 +15,7 @@ enum TitleFace: String, CaseIterable, Identifiable {
         case .same: "Same as text"
         case .poster: "Poster"
         case .wide: "Wide"
-        case .soul: "Soul"
+        case .soul: "Seventies"
         case .slab: "Slab"
         case .modern: "Modern"
         case .fashion: "Fashion"

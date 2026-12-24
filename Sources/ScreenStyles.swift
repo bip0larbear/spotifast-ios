@@ -115,7 +115,7 @@ enum BarStyle: String, ScreenChoice {
     case words
 
     var name: String {
-        switch self { case .labels: "Icons"; case .floating: "Floating"; case .metal: "Metal"; case .words: "Words" }
+        switch self { case .labels: "Icons"; case .floating: "Floating"; case .metal: "Chrome"; case .words: "Words" }
     }
     var symbol: String {
         switch self { case .labels: "dock.rectangle"; case .floating: "capsule"; case .metal: "rectangle.bottomthird.inset.filled"; case .words: "textformat.abc" }

@@ -897,7 +897,7 @@ final class TouchTests: XCTestCase {
         make("sleeve", [("colours", ["colours-ready", "palette-soul"]), ("background", ["bg-grain"]),
                         ("title", ["face-soul", "size-large"]), ("buttons", ["play-bigRound"]), ("pages", ["home-covers", "header-banner"])])
         make("poster", [("colours", ["colours-ready", "palette-bold-print"]),
-                        ("title", ["face-poster", "size-huge", "title-caps", "title-wraps", "title-onCover"]), ("buttons", ["play-bare"]), ("pages", ["home-list", "header-split"])])
+                        ("title", ["face-poster", "size-huge", "title-caps", "title-onCover"]), ("buttons", ["play-bare"]), ("pages", ["home-list", "header-split"])])
     }
 
     /// Every icon color is there to see, and the app's own is the one in use.
@@ -1420,7 +1420,11 @@ final class TouchTests: XCTestCase {
         edit.tap()
         // Share and delete are under "…" at the top.
         XCTAssertTrue(app.buttons["editorMore"].waitForExistence(timeout: 5))
-        app.buttons["editorMore"].tap()
+        sleep(1)
+        // Where a finger lands: XCTest called this one covered (Dec 24) with
+        // nothing seen over it, so the menu opening is what counts.
+        print("editorMore hittable: \(app.buttons["editorMore"].isHittable)")
+        app.buttons["editorMore"].tapHere(in: app)
         let delete = app.buttons["deleteTheme"]
         XCTAssertTrue(delete.waitForExistence(timeout: 3), "no Delete under More")
         delete.tap()

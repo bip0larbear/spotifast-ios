@@ -97,11 +97,12 @@ struct PhotoMood: Identifiable {
 
     static let all = [
         PhotoMood(id: "plain", name: "As it is", look: .natural),
+        PhotoMood(id: "photo", name: "Just the photo", look: .natural, noCover: true),
         PhotoMood(id: "night", name: "Cosy night", look: .cosy, fade: 0.55, palette: "Lamplight", font: "rounded"),
         PhotoMood(id: "day", name: "Bright day", look: .natural, fade: 0.6, bright: true, font: "rounded"),
         PhotoMood(id: "soft", name: "Soft", look: .soft, font: "rounded"),
         PhotoMood(id: "print", name: "Old print", look: .print, palette: "Soul", face: .soul, size: .large, wraps: true, grain: true),
-        PhotoMood(id: "poster", name: "Poster", look: .twoColours, face: .poster, size: .huge, caps: true, wraps: true, noCover: true),
+        PhotoMood(id: "poster", name: "Gig poster", look: .twoColours, face: .poster, size: .huge, caps: true, wraps: true, noCover: true),
     ]
 
     func paint(_ spec: inout ThemeSpec, photo: Palette?, day: Palette?) {

@@ -4,6 +4,37 @@ From the three people in `tools/judge-editor.md`. Newest first. They judge
 pictures of a small iPhone and the list of options; they can't tap, so what
 an option does is sometimes a guess. Passing is 7 or more, from everyone.
 
+## 2026-12-23, build 197 (moods, movable cover and title, light player)
+
+| | Artist | On the fence | First timer |
+|---|---|---|---|
+| First minute | 7 | 8 | 8 |
+| Finding things | 5 | 5 | 5 |
+| Words and pictures | 7 | 6 | 6 |
+| Creative reach | 5 | 8 | 6 |
+| Wanting to come back | 5 | 6 | 6 |
+
+Five of fifteen pass; the average went from 5.9 to 6.2.
+
+- **Artist**: the poster "is recognisable at a glance"; the sleeve is still
+  "brown theme with a nice font". One wish: a Layers tray, with shapes and
+  cut-outs to drag, turn and colour.
+- **On the fence**: "a cautious yes". One wish: trays that are easy to scan,
+  with a way straight to a part.
+- **First timer**: "music controls on top of my dog". One wish: one tap that
+  keeps the photo bright and the cover out of the way.
+
+### Fixes, in order
+
+1. **Go straight to a part** of the long trays. (All three.) Done after this.
+2. **Just the photo**, a mood without a cover. (First timer.) Done after this.
+3. **Huge titles go on below** instead of being cut off. (All three.) Done.
+4. **One name, one thing**: Soul, Poster and Metal each meant two. Done.
+5. **Cover's colour belongs in Colours.** (On the fence.) Done.
+6. **Layers**: shapes, stripes, borders, stickers. (Artist, first timer.)
+7. **A glow or fade of two own colours**, no photo needed. (On the fence.)
+8. Square buttons; the artist's name in its own letters; wear with a slider.
+
 ## 2026-12-23, build 192 (new trays, title letters, photo themes)
 
 | | Artist | On the fence | First timer |

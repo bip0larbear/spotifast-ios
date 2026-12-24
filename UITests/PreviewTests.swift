@@ -143,6 +143,12 @@ final class PreviewTests: XCTestCase {
         XCTAssertTrue(app.buttons["seek-scroll"].isSelected, "the lane needs the sliding waveform")
         app.buttons["tool-title"].tap(); sleep(1)
         before = preview("themePreview")
+        // Straight to a part further down, and back up.
+        XCTAssertFalse(app.buttons["title-top"].isHittable)
+        app.buttons["jump-Place"].tap(); sleep(1)
+        XCTAssertTrue(app.buttons["title-top"].isHittable, "Place didn't open")
+        app.buttons["jump-Letters"].tap(); sleep(1)
+        before = preview("themePreview")
         for id in ["face-poster", "size-huge", "title-caps", "title-wraps", "font-serif", "title-top", "title-onCover", "side-right", "title-tags"] { shows(id) }
         app.buttons["tool-buttons"].tap(); sleep(1)
         before = preview("themePreview")

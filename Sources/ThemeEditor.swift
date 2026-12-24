@@ -296,9 +296,14 @@ struct ThemeEditor: View {
             .padding(.horizontal, 10).padding(.vertical, 8)
             .layoutPriority(1)
             toolBar
-            ScrollView(.vertical, showsIndicators: false) { tray }
-                // Each tray opens at its top.
-                .id(tool)
+            ScrollViewReader { reader in
+                VStack(spacing: 0) {
+                    if !jumps.isEmpty { jumpRow(reader) }
+                    ScrollView(.vertical, showsIndicators: false) { tray }
+                        // Each tray opens at its top.
+                        .id(tool)
+                }
+            }
                 .frame(height: max(230, PhoneShape.size.height * 0.36))
                 // Fades out at the foot: there's more below.
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .black.opacity(0.25), location: 1)], startPoint: .top, endPoint: .bottom))
@@ -439,6 +444,7 @@ struct ThemeEditor: View {
             WrapRow(least: least) { row() }
         }
         .padding(.horizontal, 16)
+        .id("part-" + title)
     }
 
     /// A titled group of on/off options, each with what it does.
@@ -448,6 +454,7 @@ struct ThemeEditor: View {
             row()
         }
         .padding(.horizontal, 16)
+        .id("part-" + title)
     }
 
     /// An on/off option: the whole row flips it. `on`: the page it shows on.
@@ -535,6 +542,36 @@ struct ThemeEditor: View {
         .background(theme.background)
     }
 
+    /// The long trays' parts by a short name, to go straight to one.
+    private var jumps: [(name: String, part: String)] {
+        switch tool {
+        case .title: [("Letters", "Letters of titles"), ("Size", "Size of titles"), ("Everywhere else", "Letters everywhere else"),
+                      ("Place", "Where the song's title goes"), ("Extras", "Extras")]
+        case .pages: [("Home", "Home"), ("Library", "Library"), ("Albums", "Playlist and album pages"), ("Rows", "Rows"),
+                      ("Titles", "Section titles"), ("Tabs", "Tabs over lists"), ("Bottom bar", "Bottom bar")]
+        default: []
+        }
+    }
+
+    private func jumpRow(_ reader: ScrollViewProxy) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(jumps, id: \.part) { jump in
+                    Button { withAnimation(.easeInOut(duration: 0.25)) { reader.scrollTo("part-" + jump.part, anchor: .top) } } label: {
+                        Text(jump.name).font(.caption.weight(.semibold)).foregroundStyle(theme.text)
+                            .padding(.horizontal, 11).frame(height: 28)
+                            .background(theme.tile, in: Capsule())
+                            .frame(height: 40).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Go to \(jump.name)")
+                    .accessibilityIdentifier("jump-\(jump.name)")
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .frame(height: 40)
+    }
+
     @ViewBuilder private var tray: some View {
         switch tool {
         case .start:
@@ -569,6 +606,9 @@ struct ThemeEditor: View {
                         .accessibilityIdentifier("colourPaints")
                     SwatchRow(label: colour.name, hex: binding(colour.key)).padding(.horizontal, 16)
                         .id(colour)
+                    switches("From the music") {
+                        toggle("Cover's colour", "Now Playing takes the album's colour", "photo.fill", id: "bg-cover", \.coverTint, on: .nowPlaying)
+                    }
                 }
             }
             .padding(.vertical, 8)
@@ -616,7 +656,6 @@ struct ThemeEditor: View {
                     if spec.dark == false {
                         toggle("Light player", "Now Playing as light as your pages", "sun.max", id: "bg-light", \.lightPlayer, on: .nowPlaying)
                     }
-                    toggle("Cover's colour", "The page takes the album's colour", "photo.fill", id: "bg-cover", \.coverTint, on: .nowPlaying)
                     toggle("Blurred cover", "The album cover, big and out of focus", "drop.halffull", id: "bg-blur", \.artBlur, on: .nowPlaying)
                 }
             }
@@ -680,7 +719,10 @@ struct ThemeEditor: View {
                     ForEach(TitleSize.allCases) { size in
                         PictureChip(on: look.titleSize == size, label: size.name, id: "size-\(size.rawValue)") {
                             Text("A").font(.system(size: 14 * size.scale, weight: .bold))
-                        } action: { change { $0.titleSize = size.rawValue } }
+                        } action: {
+                            // Few long titles fit on one line that big.
+                            change { $0.titleSize = size.rawValue; if size == .huge, $0.titleTicker != true, $0.display != true { $0.titleWraps = true } }
+                        }
                     }
                 }
                 switches("How they're written") {
