@@ -18,6 +18,14 @@ final class TouchTests: XCTestCase {
 
     // MARK: Helpers
 
+    /// The new theme editor is off for everyone else.
+    private func useNewEditor() {
+        app.terminate()
+        app.launchArguments += ["-newThemeEditor", "YES"]
+        app.launch()
+        XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 10))
+    }
+
     private func openNowPlaying() {
         let mini = app.text(miniTitle).firstMatch
         XCTAssertTrue(mini.waitForExistence(timeout: 5), "mini player missing")
@@ -715,7 +723,7 @@ final class TouchTests: XCTestCase {
     /// The editor lays out the pages, and shows the page it changes.
     func testTheEditorLaysOutThePages() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-theme", "midnight"]
+        app.launchArguments = ["-demo", "-demoArt", "-theme", "midnight", "-newThemeEditor", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -744,7 +752,7 @@ final class TouchTests: XCTestCase {
     /// Your own picture behind a theme: on every page once saved, fades, and comes off.
     func testYourPictureBehindATheme() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-theme", "midnight"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-theme", "midnight", "-newThemeEditor", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -775,7 +783,7 @@ final class TouchTests: XCTestCase {
     /// small and out of the way; then it can be moved and zoomed.
     func testAPhotoMakesATheme() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-demoPlaying", "-theme", "midnight"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-demoPlaying", "-theme", "midnight", "-newThemeEditor", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -830,7 +838,7 @@ final class TouchTests: XCTestCase {
     /// the title goes onto it, and to a side. Undo puts them back.
     func testCoverAndTitleGoWhereTheyArePut() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -867,7 +875,7 @@ final class TouchTests: XCTestCase {
     /// A record sleeve and a poster, as the artist wanted them.
     func testThemesWithCharacter() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "midnight"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "midnight", "-newThemeEditor", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -993,6 +1001,7 @@ final class TouchTests: XCTestCase {
 
     /// Colours alone can be picked for a theme; Undo brings the old ones back.
     func testAPaletteColoursATheme() {
+        useNewEditor()
         app.buttons["settingsButton"].tap()
         XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 5))
         app.buttons["themesRow"].tap()
@@ -1233,6 +1242,7 @@ final class TouchTests: XCTestCase {
     /// The theme editor is visual: touch a part of the big preview to get
     /// its tools, pick a style from pictures, and Undo puts it back.
     func testEditorPartsOpenTheirToolsAndUndoWorks() {
+        useNewEditor()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
@@ -1256,6 +1266,7 @@ final class TouchTests: XCTestCase {
 
     /// A picture of every tray, for the people in tools/judge-editor.md.
     func testEditorTrays() {
+        useNewEditor()
         app.buttons["settingsButton"].tap()
         XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 8))
         app.buttons["themesRow"].tap()
@@ -1290,6 +1301,7 @@ final class TouchTests: XCTestCase {
     /// Home); touching a part there picks it, and the scrolling waveform,
     /// lyric lane and live lyric are there to switch on.
     func testEditorShowsOtherScreensAndEveryOption() {
+        useNewEditor()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
@@ -1393,6 +1405,7 @@ final class TouchTests: XCTestCase {
     // MARK: Theme editor: make a theme from a template, use it, edit it, delete it
 
     func testMakeEditAndDeleteATheme() {
+        useNewEditor()
         app.buttons["settingsButton"].tap()
         XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 5))
         app.buttons["themesRow"].tap()
@@ -1434,6 +1447,69 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
         XCTAssertFalse(mine.exists, "deleted theme still listed")
         XCTAssertTrue(app.buttons["theme-midnight"].isSelected, "didn't fall back to Midnight")
+    }
+
+    func testTheUsualEditorIsTheDefault() {
+        app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 5))
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].tap()
+
+        let name = app.textFields["themeName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "editor didn't open")
+        XCTAssertFalse(app.buttons["tool-colours"].exists, "the new editor opened unasked")
+        for tool in ["pages", "background", "cover", "title", "seek", "buttons", "start"] {
+            app.buttons["tool-\(tool)"].tap(); sleep(1)
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "usual-editor-\(tool)"; shot.lifetime = .keepAlways
+            add(shot)
+        }
+        app.buttons["template-ember-night"].tap()
+        name.tap()
+        name.press(forDuration: 1.0)
+        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
+        name.typeText(XCUIKeyboardKey.delete.rawValue + "Test mix")
+        app.buttons["saveTheme"].tap()
+
+        // Back on Themes, the new one is there and chosen.
+        let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-'")).firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 5), "saved theme not listed")
+        XCTAssertTrue(mine.label.hasPrefix("Test mix"), "name not saved: \(mine.label)")
+        XCTAssertTrue(mine.isSelected, "saved theme isn't the one in use")
+
+        // Edit it, then delete it.
+        let edit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'edit-custom-'")).firstMatch
+        XCTAssertTrue(edit.exists)
+        edit.tap()
+        // Rarely used things (share, delete) are under More.
+        XCTAssertTrue(app.buttons["tool-more"].waitForExistence(timeout: 5))
+        app.buttons["tool-more"].tap()
+        let delete = app.buttons["deleteTheme"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 3), "no Delete under More")
+        delete.tap()
+        let confirm = app.buttons.matching(identifier: "Delete theme").allElementsBoundByIndex.last { $0.isHittable }
+        XCTAssertNotNil(confirm, "no confirm button")
+        confirm?.tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        XCTAssertFalse(mine.exists, "deleted theme still listed")
+        XCTAssertTrue(app.buttons["theme-midnight"].isSelected, "didn't fall back to Midnight")
+    }
+
+    /// The switch at the foot of Themes opens the new editor instead.
+    func testTheNewEditorIsASwitch() {
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        let row = app.switches["newThemeEditor"].firstMatch
+        for _ in 0..<12 where !(row.exists && row.isHittable) { app.swipeUp() }
+        XCTAssertTrue(row.isHittable, "no switch on Themes")
+        XCTAssertEqual(row.value as? String, "0", "the new editor is on by itself")
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertEqual(row.value as? String, "1")
+        for _ in 0..<12 where !app.buttons["newTheme"].isHittable { app.swipeDown() }
+        app.buttons["newTheme"].tap()
+        XCTAssertTrue(app.buttons["tool-colours"].waitForExistence(timeout: 5), "the new editor didn't open")
     }
 
     /// Own themes can be renamed, copied and deleted from a long press and

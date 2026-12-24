@@ -2,7 +2,10 @@
 
 From the three people in `tools/judge-editor.md`. Newest first. They judge
 pictures of a small iPhone and the list of options; they can't tap, so what
-an option does is sometimes a guess. Passing is 7 or more, from everyone.
+an option does is sometimes a guess. Since 23 Dec passing is above 8.5 on
+average from each of them; until then the new editor stays a switch, off, at
+the foot of Themes (`newThemeEditor`), and `ClassicThemeEditor` is what
+everyone gets. (The rounds below counted 7 as a pass.)
 
 ## 2026-12-23, build 197 (moods, movable cover and title, light player)
 

@@ -117,9 +117,12 @@ final class ThemeLettersTests: XCTestCase {
         var spec = ThemeSpec(from: .midnight, id: "custom-test", name: "Test")
         for palette in Palette.all {
             palette.paint(&spec)
-            XCTAssertEqual(try XCTUnwrap(spec.theme()).lightPlaying, !palette.dark, palette.name)
+            XCTAssertFalse(try XCTUnwrap(spec.theme()).lightPlaying, "\(palette.name) turned the player light unasked")
+            var asked = spec
+            asked.lightPlayer = true
+            XCTAssertEqual(try XCTUnwrap(asked.theme()).lightPlaying, !palette.dark, palette.name)
         }
-        spec.layout = "fullArt"
+        spec.lightPlayer = true; spec.layout = "fullArt"
         XCTAssertFalse(try XCTUnwrap(spec.theme()).lightPlaying, "white words lie on the cover there")
     }
 

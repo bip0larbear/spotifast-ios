@@ -8,10 +8,12 @@ struct Palette: Identifiable {
     var dark = true
     var id: String { name.lowercased().replacingOccurrences(of: " ", with: "-") }
 
+    /// Sets only the new theme editor offers, until it passes its judges.
+    static let unproven: Set = ["Lamplight", "Soul", "Bold print"]
+
     func paint(_ spec: inout ThemeSpec) {
         spec.background = background; spec.tile = tile; spec.text = text; spec.dim = dim; spec.accent = accent
         spec.dark = dark
-        spec.lightPlayer = !dark
         // The cover's colour would hide the palette on Now Playing.
         spec.coverTint = false
     }

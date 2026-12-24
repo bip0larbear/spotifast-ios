@@ -7,6 +7,8 @@ struct ThemesView: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
     @AppStorage("theme") private var themeId = Theme.midnight.id
+    /// Off until the new editor's judges grade it above 8.5.
+    @AppStorage("newThemeEditor") private var newEditor = false
     @AppStorage("appearance") private var appearance = Theme.Appearance.auto.rawValue
     @ObservedObject private var custom = CustomThemes.shared
     @State private var editing: ThemeEdit?
@@ -30,6 +32,18 @@ struct ThemesView: View {
                 }
             }
             .padding(16)
+            Toggle(isOn: $newEditor) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Try the new theme editor").font(.subheadline.weight(.semibold)).foregroundStyle(theme.text)
+                    Text("Themes from a photo, more letters, and a cover you can move. Still being worked on.")
+                        .font(.caption).foregroundStyle(theme.dim)
+                }
+            }
+            .tint(theme.switchOn)
+            .padding(14)
+            .background(theme.tile, in: RoundedRectangle(cornerRadius: theme.tileRadius, style: .continuous))
+            .padding(.horizontal, 16).padding(.bottom, 20)
+            .accessibilityIdentifier("newThemeEditor")
         }
         .background(theme.background.ignoresSafeArea())
         .navigationTitle("Themes")
@@ -37,7 +51,9 @@ struct ThemesView: View {
         .navigationBarTitleDisplayMode(.inline)
         // A screen of its own, not a page in here: iOS would join the top
         // bars of the small screens it shows into this one's.
-        .fullScreenCover(item: $editing) { ThemeEditor(edit: $0).cleanTaps() }
+        .fullScreenCover(item: $editing) { edit in
+            if newEditor { ThemeEditor(edit: edit).cleanTaps() } else { ClassicThemeEditor(edit: edit).cleanTaps() }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 BarIcon(systemName: "square.and.arrow.down", label: "Add a shared theme") { adding = true }

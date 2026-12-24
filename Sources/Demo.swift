@@ -19,7 +19,7 @@ enum Demo {
     /// before this one left on.
     static func startFresh() {
         guard on, ProcessInfo.processInfo.arguments.contains("-demoFresh") else { return }
-        for key in ["theme", "appearance", "customThemes"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["theme", "appearance", "customThemes", "newThemeEditor"] { UserDefaults.standard.removeObject(forKey: key) }
     }
 
     /// A bright picture for an artist's page, with `-demoPhoto`.

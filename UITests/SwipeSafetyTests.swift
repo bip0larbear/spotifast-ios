@@ -125,6 +125,7 @@ final class SwipeSafetyTests: XCTestCase {
 
     /// The colour tools: swatches, the colour wheel, the album's colour.
     func testThemeEditorColours() {
+        app.launchArguments += ["-newThemeEditor", "YES"]
         executionTimeAllowance = 600
         launch()
         app.buttons["settingsButton"].tap()

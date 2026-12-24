@@ -36,5 +36,6 @@ editor. It asks one thing: is it worth someone's evening?
 
 ## Passing
 
-No grade under 7, from anyone. The default stays simple: nobody who only
+Above 8.5 on average from each of the three (owner, 23 Dec). A change to themes
+or the editor that scores less, or has no grades yet, stays off or optional. The default stays simple: nobody who only
 listens to music ever meets the editor.

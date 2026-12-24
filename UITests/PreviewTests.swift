@@ -13,7 +13,7 @@ final class PreviewTests: XCTestCase {
 
     private func launch(_ theme: String) {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoLyrics", "-theme", theme]
+        app.launchArguments = ["-demo", "-demoLyrics", "-newThemeEditor", "YES", "-theme", theme]
         app.launch()
         XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 10))
     }
@@ -143,13 +143,15 @@ final class PreviewTests: XCTestCase {
         XCTAssertTrue(app.buttons["seek-scroll"].isSelected, "the lane needs the sliding waveform")
         app.buttons["tool-title"].tap(); sleep(1)
         before = preview("themePreview")
+        // Huge titles go on below by themselves.
         // Straight to a part further down, and back up.
         XCTAssertFalse(app.buttons["title-top"].isHittable)
         app.buttons["jump-Place"].tap(); sleep(1)
         XCTAssertTrue(app.buttons["title-top"].isHittable, "Place didn't open")
         app.buttons["jump-Letters"].tap(); sleep(1)
         before = preview("themePreview")
-        for id in ["face-poster", "size-huge", "title-caps", "title-wraps", "font-serif", "title-top", "title-onCover", "side-right", "title-tags"] { shows(id) }
+        for id in ["face-poster", "size-huge", "title-caps", "font-serif", "title-top", "title-onCover", "side-right", "title-tags"] { shows(id) }
+        XCTAssertTrue(app.buttons["title-wraps"].isSelected, "a huge title is still cut off")
         app.buttons["tool-buttons"].tap(); sleep(1)
         before = preview("themePreview")
         for id in ["play-bigRound", "play-bare", "chrome-handset"] { shows(id) }

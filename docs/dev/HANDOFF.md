@@ -1157,6 +1157,11 @@ stopped there. Ice, Lava and Marble failed too.
 
 ## Theme editor, round three (23 Dec)
 
+**The new editor is off by default** (owner, 23 Dec): a theme or editor change that
+scores 8.5 or less with the judges, or has no grades, stays off or optional. The
+switch is at the foot of Themes (`newThemeEditor`); `ClassicThemeEditor` is build
+189's editor. Tests of the new one launch with `-newThemeEditor YES`.
+
 Three helpers with a part to play (artist, on the fence, first timer) grade the
 editor from pictures: `tools/judge-editor.md` and `judge-editor.py` make their
 kit, `docs/dev/THEME-EDITOR-GRADES.md` keeps the grades, what they said and the

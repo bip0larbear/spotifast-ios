@@ -108,6 +108,7 @@ struct PhotoMood: Identifiable {
     func paint(_ spec: inout ThemeSpec, photo: Palette?, day: Palette?) {
         let colours = palette.flatMap { name in Palette.all.first { $0.name == name } } ?? (bright ? day : photo)
         colours?.paint(&spec)
+        spec.lightPlayer = colours?.dark == false
         spec.pictureLook = look.rawValue
         spec.pictureFade = fade
         spec.font = font

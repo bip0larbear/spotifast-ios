@@ -917,9 +917,10 @@ struct ThemeEditor: View {
     private func paletteChip(_ palette: Palette) -> some View {
         var own = spec
         palette.paint(&own)
+        own.lightPlayer = !palette.dark
         let chosen = own == spec
         func paint(_ hex: String) -> Color { ThemeSpec.color(hex) ?? .gray }
-        return Button { change { palette.paint(&$0) } } label: {
+        return Button { change { palette.paint(&$0); $0.lightPlayer = !palette.dark } } label: {
             VStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 6) {
                     RoundedRectangle(cornerRadius: 6).fill(paint(palette.tile)).frame(height: 34)
