@@ -1028,12 +1028,6 @@ wears the theme through the environment. The theme is never set, so there is
 nothing to undo. `inFront` keeps the app underneath from answering sheets.
 Not there yet: long titles and a loading song on demand.
 
-Open: the editor's Home, Library and Album previews lack the page's top bar
-(gear, search), so `testThePreviewIsTheRealScreen` fails at 14 to 16 against a
-limit of 14. Forcing the bar on (`showBars`) and hosting the screen without a
-parent controller both changed nothing. Next: print the controllers inside the
-preview on a Simulator instead of guessing.
-
 From the 24-hour log (23 Dec): a "gap" after every hand-picked song was the old
 song's last packet, decoded after the ring was emptied; the sink drops sound
 until the player has taken up the load or seek (`move_asked`/`move_waiting`).
@@ -1160,3 +1154,24 @@ an uneven cloud were dropped for that. Before adding or changing one, run
 by the rules written there. He asked to stop adding once new ideas mostly fail:
 the last batch lost four of nine (Pizza, Beach ball, Jupiter, Speaker), so it
 stopped there. Ice, Lava and Marble failed too.
+
+## Theme editor, round three (23 Dec)
+
+Three helpers with a part to play (artist, on the fence, first timer) grade the
+editor from pictures: `tools/judge-editor.md` and `judge-editor.py` make their
+kit, `docs/dev/THEME-EDITOR-GRADES.md` keeps the grades, what they said and the
+fixes in order. Run them again after a change that people would notice.
+
+- `PhotoMoods.swift`: a photo becomes finished themes (`PhotoMood`). Every mood
+  sets the same options, so changing your mind leaves nothing behind.
+- `CoverPlace`, `TitleSpot.onCover`, `TitleSide`: a cover made smaller and the
+  title are dragged in the picture. One gesture on the whole canvas; a gesture
+  on each part died whenever the parts were redrawn.
+- `Theme.lightPlaying`: Now Playing in light colours, only for own light themes
+  and never over a Canvas, a blurred cover or full-screen art. Everything on
+  the player draws in `playerInk`, never `.white`.
+- `View.titled` gives titles their own letters. Without its `.fontDesign(nil)`
+  the app-wide design wins and every face looks the same.
+- The editor ignores the keyboard, or its top bar slides off a small screen.
+- Next: layers (shapes, borders, stickers), a fade of two own colours, square
+  buttons, wear with a slider.
