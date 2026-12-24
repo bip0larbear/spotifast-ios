@@ -1,9 +1,10 @@
 # Downloads the newest green build of Spotifast iPhone and opens Sideloadly.
-# With -Widgets: the file with Home Screen widgets and lyrics on the Lock Screen,
-# which takes one more App ID of a free Apple ID.
-param([switch]$Widgets)
+# It gets the file with Home Screen widgets and lyrics on the Lock Screen, which
+# takes one more App ID of a free Apple ID. With -NoWidgets: the file without them.
+# (-Widgets still works, and changes nothing: it is the default now.)
+param([switch]$Widgets, [switch]$NoWidgets)
 $ErrorActionPreference = 'Stop'
-$artifact = if ($Widgets) { 'Spotifast-with-widgets-ipa' } else { 'Spotifast-ipa' }
+$artifact = if ($NoWidgets) { 'Spotifast-ipa' } else { 'Spotifast-with-widgets-ipa' }
 $repo = 'bip0larbear/spotifast-ios'
 $root = Split-Path -Parent $PSScriptRoot
 $out = Join-Path $root 'latest'

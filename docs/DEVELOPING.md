@@ -32,7 +32,7 @@ SwiftUI app (Sources/)  ──UniFFI──>  Rust engine (core/)  ──>  libre
   screen; `TouchTests` taps, swipes and drags like a thumb and fails on
   regressions; `ThemeEdgeTests` checks every theme.
 - **`tools/get-latest-ipa.ps1`** — Windows helper: downloads the newest green
-  build and opens Sideloadly (with `-Widgets`: the file with widgets). If `%USERPROFILE%\.spotifast-app-name` exists,
+  build and opens Sideloadly (the file with widgets; `-NoWidgets` gets the one without). If `%USERPROFILE%\.spotifast-app-name` exists,
   it renames the app on the PC before installing (a private name never stored
   online).
 
