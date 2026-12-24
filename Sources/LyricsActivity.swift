@@ -6,8 +6,10 @@ import UIKit
 /// and a timer there matters more to most people.
 ///
 /// iOS can quietly refuse a card's updates from an app that only plays music in
-/// the background, and does so once the app has been opened again. A card put up
-/// anew is let through, so every return to the app puts up a new one.
+/// the background: they came through on the Lock Screen and stopped while
+/// another app was open. A line has an end, so a card left alone takes it down
+/// instead of showing an old one. `PlayerLine` is the way that always works.
+/// Every return to the app puts up a new card, in case the old one is stuck.
 @MainActor
 final class LyricsActivity {
     static let shared = LyricsActivity()
@@ -41,7 +43,7 @@ final class LyricsActivity {
     private var lookup = Lookup()
     /// Sent one at a time, only the newest waiting: two on their way at once
     /// could arrive the wrong way round, and the older line stayed.
-    private var waiting: Shown?
+    private var waiting: (state: Shown, lasts: TimeInterval)?
     private var sendingSince: Date?
     /// Goes up with every new card or delivery given up on: what's left of the old one stops.
     private var delivery = 0
@@ -106,12 +108,15 @@ final class LyricsActivity {
         if lookup.asks(for: model.uri, known: known, now: now) { Task { await lyrics.load(model: model) } }
         let playing = model.playing || (model.mirroring && model.elsewhere?.playing == true)
         let timed = known && lyrics.synced
+        let next = timed ? lyrics.lines.first { ($0.ms ?? 0) > ms }?.ms : nil
         show(Self.state(title: model.title, artist: model.artist, lines: timed ? lyrics.lines : [],
-                        at: timed ? lyrics.current(at: Self.aim(ms, speed: model.speed, playing: playing)) : nil, playing: playing), now: now)
+                        at: timed ? lyrics.current(at: Self.aim(ms, speed: model.speed, playing: playing)) : nil, playing: playing),
+             lasts: Self.lasts(nextIn: playing ? next.map { ($0 - ms) / 1000 / max(0.25, model.speed) } : nil), now: now)
     }
 
     /// Puts it on the card: a new one when there is none, or when the app was opened again.
-    func show(_ state: Shown, now: Date = Date()) {
+    /// `lasts`: how long it's right for without news.
+    func show(_ state: Shown, lasts: TimeInterval = LyricsActivity.stale, now: Date = Date()) {
         let playing = state.playing
         pausedAt = playing ? nil : pausedAt ?? now
         if let pausedAt, now.timeIntervalSince(pausedAt) > Self.idle { end(); return }
@@ -122,7 +127,7 @@ final class LyricsActivity {
         // iOS lets an app put one up only while it is open.
         if old == nil ? playing : renew, inFront() {
             renew = false
-            if let new = request(state, now.addingTimeInterval(Self.stale)) {
+            if let new = request(state, now.addingTimeInterval(lasts)) {
                 // The new one is up before the old one goes: no empty moment.
                 if let gone = card { Task { await gone.end() } }
                 card = new
@@ -136,7 +141,7 @@ final class LyricsActivity {
         // It can leave an update out.
         let lost = sendingSince == nil && old.shows != shown
         guard Self.sends(state, after: shown, sentAt: sentAt, lost: lost, now: now) else { return }
-        waiting = state
+        waiting = (state, lasts)
         shown = state
         sentAt = now
         sent += 1
@@ -151,7 +156,7 @@ final class LyricsActivity {
             while mine == delivery, let next = waiting {
                 waiting = nil
                 sendingSince = Date()
-                await card.update(next, stale: Date().addingTimeInterval(Self.stale))
+                await card.update(next.state, stale: Date().addingTimeInterval(next.lasts))
             }
             if mine == delivery { sendingSince = nil }
         }
@@ -176,6 +181,12 @@ final class LyricsActivity {
     /// The spot whose line is sent: where the song will be once it's drawn.
     nonisolated static func aim(_ ms: Double, speed: Double, playing: Bool) -> Double { playing ? ms + lead * 1000 * speed : ms }
 
+    /// Until a little after the next line is due: past that, this one is old.
+    nonisolated static func lasts(nextIn seconds: TimeInterval?) -> TimeInterval {
+        guard let seconds else { return stale }
+        return min(stale, max(0, seconds) + 5)
+    }
+
     /// Asks for a song's words, and again a few times when none came: a lookup
     /// that failed while the phone was locked left the song without any.
     struct Lookup {
@@ -198,6 +209,42 @@ final class LyricsActivity {
         if state != shown { return since >= 0.5 }
         if lost, since > 3 { return true }
         return state.playing && since > stale * 0.66
+    }
+}
+
+/// The line being sung as the title in Apple's own player, for those who switch
+/// it on: the Lock Screen, Control Center and the Island show it whatever app is
+/// open, as iOS always takes news for that player. Not in a car: words that
+/// change while you drive.
+@MainActor
+struct PlayerLine {
+    nonisolated static let key = "lyricsInPlayer"
+    static var on: Bool { UserDefaults.standard.bool(forKey: key) }
+    private(set) var text: String?
+    private var lookup = LyricsActivity.Lookup()
+
+    /// Looks where the song is; true when Apple's player should be told.
+    mutating func follows(_ model: AppModel, at ms: Double, inCar: Bool, now: Date = Date()) -> Bool {
+        var line: String?
+        if Self.on, model.playing, !inCar, !model.uri.isEmpty {
+            let lyrics = LyricsStore.shared, known = lyrics.isFor(model.uri)
+            if lookup.asks(for: model.uri, known: known, now: now) { Task { await lyrics.load(model: model) } }
+            if known, lyrics.synced { line = Self.line(lyrics.lines, at: lyrics.current(at: LyricsActivity.aim(ms, speed: model.speed, playing: true))) }
+        }
+        defer { text = line }
+        return line != text
+    }
+
+    /// Nothing between lines: the song's own name then.
+    nonisolated static func line(_ lines: [LyricLine], at index: Int?) -> String? {
+        guard let index, lines.indices.contains(index), !lines[index].text.isEmpty else { return nil }
+        return String(lines[index].text.prefix(200))
+    }
+
+    /// Title and artist as Apple's player shows them.
+    nonisolated static func labels(title: String, artist: String, line: String?) -> (title: String, artist: String) {
+        guard let line else { return (title, artist) }
+        return (line, artist.isEmpty ? title : "\(title) · \(artist)")
     }
 }
 

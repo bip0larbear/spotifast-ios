@@ -1548,7 +1548,11 @@ final class AppModel: ObservableObject {
                 self?.keepSystemPlayerRight()
                 if let self { LastRun.mark(playing: self.playing, canvas: CanvasStore.shared.file(for: self.uri) != nil) }
                 if let self, self.mirroring, let e = self.elsewhere { self.positionMs = e.nowMs }
-                if let self { LyricsActivity.shared.tick(self, at: self.playing && !self.loading ? self.heardNow() : self.positionMs) }
+                if let self {
+                    let heard = self.playing && !self.loading ? self.heardNow() : self.positionMs
+                    LyricsActivity.shared.tick(self, at: heard)
+                    self.followLine(at: heard)
+                }
                 guard let self, self.playing else { continue }
                 self.audio.sleepLevel = SleepFade.level(until: self.sleepAt)
                 if let at = self.sleepAt, Date() >= at {
@@ -1957,6 +1961,20 @@ final class AppModel: ObservableObject {
         if systemLostIt || told.isOff(uri: currentUri, ms: playing && !loading ? heardNow() : positionMs, rate: systemRate, now: now) { updateLockScreen() }
     }
 
+    private var playerLine = PlayerLine()
+    /// The line being sung, in Apple's player, when that's switched on.
+    func followLine(at ms: Double, now: Date = Date()) {
+        guard PlayerLine.on || playerLine.text != nil else { return }
+        let inCar = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .carAudio }
+        if playerLine.follows(self, at: ms, inCar: inCar, now: now) {
+            let start = Date()
+            tellSystemAgain()
+            // Every few seconds now: iOS must take it at once.
+            let took = Date().timeIntervalSince(start)
+            if took > 0.05 { DayLog.note("Slow", String(format: "Apple's player took %.0f ms", took * 1000)) }
+        }
+    }
+
     /// The title iOS holds isn't the one it was told: something cleared it.
     private var toldTitle: String?
     private var systemLostIt: Bool {
@@ -1993,9 +2011,10 @@ final class AppModel: ObservableObject {
         }
         let rate = systemRate
         told = SystemClock(uri: currentUri, ms: positionMs, rate: rate, at: Date())
+        let labels = PlayerLine.labels(title: lockTitle, artist: artist, line: playerLine.text)
         var info: [String: Any] = [
-            MPMediaItemPropertyTitle: lockTitle,
-            MPMediaItemPropertyArtist: artist,
+            MPMediaItemPropertyTitle: labels.title,
+            MPMediaItemPropertyArtist: labels.artist,
             MPMediaItemPropertyAlbumTitle: reverb ? "\(albumName) · reverb" : albumName,
             MPMediaItemPropertyPlaybackDuration: durationMs / 1000,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: positionMs / 1000,

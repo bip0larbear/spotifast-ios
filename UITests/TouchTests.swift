@@ -977,6 +977,15 @@ final class TouchTests: XCTestCase {
     /// Lyrics on the Lock Screen is there to switch on, and off by itself.
     func testLyricsOnTheLockScreenAreOffByDefault() throws {
         app.buttons["settingsButton"].tap()
+        let inPlayer = app.switches["lyricsInPlayer"]
+        for _ in 0..<8 where !inPlayer.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertEqual(inPlayer.value as? String, "0", "words in Apple's player without being asked for")
+        inPlayer.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertTrue(inPlayer.turnsTo("1"), "the switch stayed off")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "lyrics-outside"; shot.lifetime = .keepAlways; add(shot)
+        inPlayer.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertTrue(inPlayer.turnsTo("0"), "it can't be switched off")
         let toggle = app.switches["lyricsActivity"]
         for _ in 0..<5 where !toggle.isHittable { app.swipeUp() }
         // Only the app file with widgets has it.

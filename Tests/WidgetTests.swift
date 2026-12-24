@@ -182,6 +182,48 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(title(), told, "not told again on opening or leaving")
     }
 
+    /// iOS left the card alone while another app was open, and an old line stayed.
+    func testALineTheCardIsLeftWithGoesAfterTheNextIsDue() {
+        XCTAssertEqual(LyricsActivity.lasts(nextIn: 4), 9)
+        XCTAssertEqual(LyricsActivity.lasts(nextIn: 300), LyricsActivity.stale)
+        XCTAssertEqual(LyricsActivity.lasts(nextIn: nil), LyricsActivity.stale, "the last line, or paused")
+        XCTAssertEqual(LyricsActivity.lasts(nextIn: -3), 5)
+    }
+
+    /// Whatever app is open, iOS takes news for its own player.
+    @MainActor func testTheLineInApplesPlayer() async {
+        let center = MPNowPlayingInfoCenter.default(), before = center.nowPlayingInfo
+        let lyrics = LyricsStore.shared
+        defer { center.nowPlayingInfo = before; UserDefaults.standard.removeObject(forKey: PlayerLine.key) }
+        XCTAssertFalse(PlayerLine.on, "off until someone wants it")
+        let model = AppModel(sample: ())
+        model.playing = true
+        await lyrics.load(model: model)
+        XCTAssertTrue(lyrics.isFor(model.uri) && lyrics.synced)
+        let timed = lyrics.lines.filter { !$0.text.isEmpty }
+        func shown() -> String? { center.nowPlayingInfo?[MPMediaItemPropertyTitle] as? String }
+        model.tellSystemAgain()
+        let song = shown()
+
+        model.followLine(at: timed[1].ms! + 1)
+        XCTAssertEqual(shown(), song, "switched off")
+        UserDefaults.standard.set(true, forKey: PlayerLine.key)
+        for line in timed.prefix(3) {
+            model.followLine(at: line.ms! + 1)
+            XCTAssertEqual(shown(), line.text)
+            XCTAssertTrue((center.nowPlayingInfo?[MPMediaItemPropertyArtist] as? String)?.contains(model.title) == true, "the song's name is gone")
+        }
+        model.playing = false
+        model.followLine(at: timed[1].ms! + 1)
+        XCTAssertEqual(shown(), song, "paused: the song's own name")
+        model.playing = true
+        model.followLine(at: timed[1].ms! + 1)
+        UserDefaults.standard.set(false, forKey: PlayerLine.key)
+        model.followLine(at: timed[1].ms! + 1)
+        XCTAssertEqual(shown(), song, "switched off again, the line stayed")
+        lyrics.reload(model: model)
+    }
+
     /// Looked at once a second while music plays: must cost nothing.
     @MainActor func testLookingAtApplesPlayerIsQuick() {
         let center = MPNowPlayingInfoCenter.default()

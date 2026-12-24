@@ -60,7 +60,7 @@ struct SettingsView: View {
                 } footer: {
                     Text(model.playsExplicit ? "Turn off to skip songs Spotify marks as explicit." : "Songs Spotify marks as explicit are greyed out and skipped. Music you bring over from another device plays as it is.")
                 }
-                if LyricsActivity.built { LyricsActivitySection() }
+                LyricsOutsideSection()
                 SoundQualitySection()
                 CanvasSection()
                 Section {
@@ -96,16 +96,22 @@ struct SettingsView: View {
     }
 }
 
-/// Only in the app file with widgets.
-struct LyricsActivitySection: View {
+/// The line being sung, outside the app. The card is only in the app file with widgets.
+struct LyricsOutsideSection: View {
     @AppStorage(LyricsActivity.key) private var on = false
+    @AppStorage(PlayerLine.key) private var inPlayer = false
 
     var body: some View {
         Section {
-            Toggle("Lyrics on the Lock Screen", isOn: Binding(get: { on }, set: { LyricsActivity.shared.set($0) }))
-                .accessibilityIdentifier("lyricsActivity")
-        } footer: {
-            Text("Shows the line being sung on the Lock Screen and in the Dynamic Island, beside Apple’s player. It takes room there from timers of other apps, so it is off until you want it.")
+            Toggle("Lyrics in Apple’s player", isOn: $inPlayer)
+                .accessibilityIdentifier("lyricsInPlayer")
+            if LyricsActivity.built {
+                Toggle("Lyrics on their own card", isOn: Binding(get: { on }, set: { LyricsActivity.shared.set($0) }))
+                    .accessibilityIdentifier("lyricsActivity")
+            }
+        } header: { Text("Lyrics outside the app") } footer: {
+            Text("In Apple’s player, the line being sung takes the place of the song’s name, on the Lock Screen, in Control Center and in the Dynamic Island when you hold it. It’s left out in CarPlay."
+                 + (LyricsActivity.built ? "\n\nThe card sits beside Apple’s player and takes room from other apps’ timers. iOS can stop it while another app is open." : ""))
         }
     }
 }
