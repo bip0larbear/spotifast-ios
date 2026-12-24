@@ -1318,27 +1318,14 @@ final class TouchTests: XCTestCase {
         picker.buttons["Library"].tap()
         let text = app.descendants(matching: .any)["screen-text"].firstMatch
         XCTAssertTrue(text.waitForExistence(timeout: 3), "the Library preview isn't shown")
-        func picked() -> String { app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tool-'")).allElementsBoundByIndex.first { $0.isSelected }?.identifier ?? "none" }
-        let canvas = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'screenPreview-'")).firstMatch
-        print("CANVAS \(canvas.frame) text \(text.frame) hittable \(text.isHittable) picked \(picked())")
-        for e in app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'screen-'")).allElementsBoundByIndex { print("CANVAS part \(e.identifier) \(e.frame)") }
+        // A slow test phone is still busy with the new screen, and drops a tap.
+        sleep(2)
         text.tap()
-        sleep(1)
-        print("CANVAS after tap \(picked()), text \(text.exists ? "\(text.frame)" : "gone")")
-        if !app.buttons["tool-title"].isSelected {
-            let spot = CGPoint(x: text.frame.midX, y: text.frame.midY)
-            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: spot.x, dy: spot.y)).press(forDuration: 0.12)
-            sleep(1)
-            print("CANVAS after a longer press at \(spot) \(picked())")
-            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: canvas.frame.midX, dy: canvas.frame.midY)).tap()
-            sleep(1)
-            print("CANVAS after a tap in the middle \(picked())")
-            text.tap()
-        }
         XCTAssertTrue(app.buttons["tool-title"].turnsSelected(), "touching a row's title didn't pick Text")
         picker.buttons["Album"].tap()
         let play = app.descendants(matching: .any)["screen-play"].firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: 3), "the album preview isn't shown")
+        sleep(2)
         play.tap()
         XCTAssertTrue(app.buttons["tool-colours"].turnsSelected() && app.buttons["colour-accent"].turnsSelected(), "touching the play button didn't pick the main colour")
         app.buttons["tool-seek"].tap()
