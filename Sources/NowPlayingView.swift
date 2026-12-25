@@ -974,7 +974,15 @@ struct NowPlayingView: View {
     }
 
     /// A Canvas moves enough by itself.
-    @ViewBuilder private var visualizer: some View { if video == nil { PlayerVisualizer() } }
+    @ViewBuilder private var visualizer: some View {
+        if video == nil {
+            // Up to the seek bar and no further: the title and times stay clear.
+            GeometryReader { geo in
+                PlayerVisualizer().frame(height: geo.size.height * (theme.tapsArt && !wideNow ? 1 : 0.56))
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            }
+        }
+    }
 
     /// The live lyric line, title, seek bar, controls and footer.
     private func lowerStack(wide: Bool) -> some View { Boxed { lowerStackParts(wide: wide) } }

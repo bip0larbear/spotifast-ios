@@ -251,7 +251,9 @@ extension EnvironmentValues {
 struct VisualizerView: View {
     let style: VisualizerStyle
     /// Behind words, so held back.
-    var strength = 0.5
+    var strength = 0.42
+    /// Dimmer towards its foot, where small words stand on it.
+    var footed = true
     @EnvironmentObject private var model: AppModel
     @Environment(\.theme) private var theme
     @Environment(\.scenePhase) private var phase
@@ -277,6 +279,7 @@ struct VisualizerView: View {
                 VisualizerInk.draw(style, meter, in: &context, size: size, colours: colours)
             }
         }
+        .mask { LinearGradient(stops: [.init(color: .black, location: 0.45), .init(color: .black.opacity(footed ? 0.4 : 1), location: 0.85)], startPoint: .top, endPoint: .bottom) }
         .opacity(strength)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -307,7 +310,7 @@ struct PlayerVisualizer: View {
         // The theme editor shows the theme's own.
         let own = previewing ? nil : choice
         let style = onMini ? VisualizerStyle.onMini(own, mini: mini, theme: theme) : VisualizerStyle.chosen(own, theme: theme)
-        if style != .none { VisualizerView(style: style, strength: onMini ? 0.4 : 0.5) }
+        if style != .none { VisualizerView(style: style, strength: onMini ? 0.26 : 0.42, footed: !onMini) }
     }
 }
 
