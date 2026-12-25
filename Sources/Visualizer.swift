@@ -84,13 +84,19 @@ final class VisualizerMeter {
     static func madeUp(_ at: Double, _ levels: inout [Float], _ wave: inout [Float]) {
         for i in levels.indices {
             let x = Double(i) / Double(levels.count)
-            let beat = pow(max(0, sin(at * 6.3)), 3) * exp(-x * 5) * 0.35
-            let body = 0.62 - x * 0.34 + 0.16 * sin(x * 21 + at * 2.1) + 0.12 * sin(x * 47 - at * 3.7)
+            let pulse: Double = max(0, sin(at * 6.3))
+            let beat: Double = pulse * pulse * pulse * exp(-x * 5) * 0.35
+            let slow: Double = 0.16 * sin(x * 21 + at * 2.1)
+            let quick: Double = 0.12 * sin(x * 47 - at * 3.7)
+            let body: Double = 0.62 - x * 0.34 + slow + quick
             levels[i] = Float(min(1, max(0.03, body + beat)))
         }
         for i in wave.indices {
             let x = Double(i) / Double(wave.count)
-            wave[i] = Float((0.55 * sin(x * 19 + at * 3) + 0.28 * sin(x * 43 - at * 5)) * (0.75 + 0.25 * sin(at * 2)))
+            let low: Double = 0.55 * sin(x * 19 + at * 3)
+            let high: Double = 0.28 * sin(x * 43 - at * 5)
+            let swell: Double = 0.75 + 0.25 * sin(at * 2)
+            wave[i] = Float((low + high) * swell)
         }
     }
 
@@ -142,7 +148,11 @@ enum VisualizerInk {
         if let cover { let own = parts(cover); if own.s > 0.15 { from = own } }
         guard from.s > 0.08 else { return [accent, accent] }
         let s = max(0.6, from.s), b: CGFloat = dark ? 0.95 : 0.7
-        return [0, 1.0 / 12, 1.0 / 6].map { Color(hue: Double((from.h + $0).truncatingRemainder(dividingBy: 1)), saturation: Double(s), brightness: Double(b)) }
+        let turns: [CGFloat] = [0, 1.0 / 12, 1.0 / 6]
+        return turns.map { (turn: CGFloat) -> Color in
+            let hue: CGFloat = (from.h + turn).truncatingRemainder(dividingBy: 1)
+            return Color(hue: Double(hue), saturation: Double(s), brightness: Double(b))
+        }
     }
 
     static func draw(_ style: VisualizerStyle, _ meter: VisualizerMeter, in c: inout GraphicsContext, size: CGSize, colours: [Color]) {
@@ -153,7 +163,8 @@ enum VisualizerInk {
         case .none: break
         case .bars:
             let levels = fitted(meter.levels, to: w), caps = fitted(meter.caps, to: w)
-            let gap: CGFloat = w < 90 ? 1 : 2, each = (w - gap * CGFloat(levels.count - 1)) / CGFloat(levels.count), reach = h - 5
+            let gap: CGFloat = w < 90 ? 1 : 2, reach: CGFloat = h - 5
+            let count = CGFloat(levels.count), each: CGFloat = (w - gap * (count - 1)) / count
             var bars = Path(), tops = Path()
             for (i, level) in levels.enumerated() {
                 let x = CGFloat(i) * (each + gap), tall = CGFloat(level) * reach
@@ -170,7 +181,9 @@ enum VisualizerInk {
             func line(_ scale: CGFloat) -> Path {
                 Path { p in
                     for (i, y) in meter.wave.enumerated() {
-                        let point = CGPoint(x: w * CGFloat(i) / CGFloat(meter.wave.count - 1), y: h / 2 - CGFloat(y) * h * 0.46 * scale)
+                        let x: CGFloat = w * CGFloat(i) / CGFloat(meter.wave.count - 1)
+                        let up: CGFloat = CGFloat(y) * h * 0.46 * scale
+                        let point = CGPoint(x: x, y: h / 2 - up)
                         if i == 0 { p.move(to: point) } else { p.addLine(to: point) }
                     }
                 }
@@ -185,7 +198,7 @@ enum VisualizerInk {
             stroke(main, 14, 0.12); stroke(main, 7, 0.25); stroke(main, 2.5, 1)
         case .twin:
             let half = fitted(meter.levels, to: w / 2), gap: CGFloat = w < 90 ? 1 : 3
-            let each = (w / 2 - gap * CGFloat(half.count)) / CGFloat(half.count)
+            let each: CGFloat = (w / 2 - gap * CGFloat(half.count)) / CGFloat(half.count)
             var bars = Path()
             for (i, level) in half.enumerated() {
                 let tall = max(each, CGFloat(level) * h), away = gap / 2 + CGFloat(i) * (each + gap)
@@ -197,12 +210,15 @@ enum VisualizerInk {
         case .blocks:
             let count = max(8, min(24, Int(w / 14))), rows = max(4, min(16, Int(h / 9))), gap: CGFloat = 2
             let levels = resampled(meter.levels, count), caps = resampled(meter.caps, count)
-            let each = (w - gap * CGFloat(count - 1)) / CGFloat(count), tall = (h - gap * CGFloat(rows - 1)) / CGFloat(rows)
+            let each: CGFloat = (w - gap * CGFloat(count - 1)) / CGFloat(count)
+            let tall: CGFloat = (h - gap * CGFloat(rows - 1)) / CGFloat(rows)
             var lit = Path()
             for i in 0..<count {
                 let on = Int((levels[i] * Float(rows)).rounded()), cap = Int((caps[i] * Float(rows)).rounded())
                 for row in 0..<rows where row < on || (cap > 0 && row == cap - 1) {
-                    lit.addRect(CGRect(x: CGFloat(i) * (each + gap), y: h - CGFloat(row + 1) * tall - CGFloat(row) * gap, width: each, height: tall))
+                    let x: CGFloat = CGFloat(i) * (each + gap)
+                    let up: CGFloat = CGFloat(row + 1) * tall + CGFloat(row) * gap
+                    lit.addRect(CGRect(x: x, y: h - up, width: each, height: tall))
                 }
             }
             c.fill(lit, with: .linearGradient(Gradient(colors: colours), startPoint: CGPoint(x: 0, y: h), endPoint: .zero))
@@ -229,12 +245,22 @@ enum VisualizerInk {
     }
 
     /// As many bars as there's room for, five points each.
-    private static func fitted(_ levels: [Float], to width: CGFloat) -> [Float] { resampled(levels, max(6, min(levels.count, Int(width / 5)))) }
+    private static func fitted(_ levels: [Float], to width: CGFloat) -> [Float] {
+        let room = Int(width / 5)
+        return resampled(levels, max(6, min(levels.count, room)))
+    }
 
     /// The loudest of the bands each new one covers.
     static func resampled(_ levels: [Float], _ count: Int) -> [Float] {
         guard count < levels.count, count > 0 else { return levels }
-        return (0..<count).map { i in levels[(i * levels.count / count)..<max(i * levels.count / count + 1, (i + 1) * levels.count / count)].max() ?? 0 }
+        var out: [Float] = []
+        out.reserveCapacity(count)
+        for i in 0..<count {
+            let from: Int = i * levels.count / count
+            let next: Int = (i + 1) * levels.count / count
+            out.append(levels[from..<max(from + 1, next)].max() ?? 0)
+        }
+        return out
     }
 }
 
