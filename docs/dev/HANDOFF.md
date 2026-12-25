@@ -1178,8 +1178,9 @@ fixes in order. Run them again after a change that people would notice.
 - `View.titled` gives titles their own letters. Without its `.fontDesign(nil)`
   the app-wide design wins and every face looks the same.
 - The editor ignores the keyboard, or its top bar slides off a small screen.
-- Next: layers (shapes, borders, stickers), a fade of two own colours, square
-  buttons, wear with a slider.
+- `Theme.fadeTo` (a second background colour: whatever lies at the foot of the
+  screen uses `theme.foot`), `Grain(wear:)`, `PlayButtonStyle.square`.
+- Next: layers (shapes, borders, stickers), the artist's own letters.
 
 ## Wi-Fi to cellular and back (from build 189's log, 24 Dec)
 

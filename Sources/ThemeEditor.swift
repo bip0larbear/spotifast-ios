@@ -108,6 +108,8 @@ extension ThemeSpec {
         titleSize = look.titleSize.rawValue
         titleCaps = look.titleCaps
         grain = look.grain
+        wear = look.wear
+        fadeTo = look.fadeTo?.hex
         smallCover = look.smallCover
         if let own = look.coverOwn { coverScale = own.scale; coverX = own.x; coverY = own.y }
         noCover = look.noCover
@@ -169,6 +171,19 @@ extension ThemeSpec {
         if reflection == true, layout != PlayerLayout.classic.rawValue || noCover == true || smallCover == true || coverScale != nil { reflection = false }
         if tapToPlay == true, layout != PlayerLayout.fullArt.rawValue || chrome != PlayerChrome.uploadPage.rawValue { tapToPlay = false }
         if seekBar == SeekBarStyle.arc.rawValue, layout != PlayerLayout.disc.rawValue { seekBar = SeekBarStyle.line.rawValue }
+    }
+
+    /// A second colour for the background, on and off. At first the main colour,
+    /// sunk into the background, so it goes with the rest.
+    var fades: Bool? {
+        get { fadeTo != nil }
+        set {
+            guard newValue == true else { fadeTo = nil; return }
+            let from = Self.color(background) ?? Color(white: 0.07), to = Self.color(accent) ?? .purple
+            fadeTo = from.under(to, 0.45).hex
+            // The cover's colour would hide it on Now Playing.
+            coverTint = false
+        }
     }
 
     /// A choice of two, as an on and an off.
@@ -609,6 +624,15 @@ struct ThemeEditor: View {
                         .accessibilityIdentifier("colourPaints")
                     SwatchRow(label: colour.name, hex: binding(colour.key)).padding(.horizontal, 16)
                         .id(colour)
+                    if colour == .background {
+                        switches("A second colour") {
+                            toggle("Fade into another colour", "From the top of the screen to its foot", "square.bottomhalf.filled", id: "bg-fade", Self.fades)
+                        }
+                        if spec.fadeTo != nil {
+                            SwatchRow(label: "Second colour", hex: Binding(get: { spec.fadeTo ?? "" }, set: { new in change { $0.fadeTo = new } }), fromCover: false)
+                                .padding(.horizontal, 16)
+                        }
+                    }
                     switches("From the music") {
                         toggle("Cover's colour", "Now Playing takes the album's colour", "photo.fill", id: "bg-cover", \.coverTint, on: .nowPlaying)
                     }
@@ -652,7 +676,12 @@ struct ThemeEditor: View {
                 }
                 if spec.picture != nil { pictureTools }
                 switches("On top of it") {
-                    toggle("Paper grain", "Fine specks, like old paper", "circle.dotted", id: "bg-grain", \.grain)
+                    toggle("Worn paper", "From fine specks to scratches and folds", "circle.dotted", id: "bg-grain", \.grain)
+                }
+                if spec.grain == true {
+                    slider("How worn", "New", "Old", id: "wearSlider", Grain.range, get: spec.wear ?? Grain.usual) { $1.wear = $0 }
+                }
+                switches("Bars and boxes") {
                     toggle("Frosted glass", "Bars and boxes you can see through", "square.on.square.dashed", id: "bg-glass", \.glass)
                 }
                 switches("Behind the song playing") {
@@ -783,7 +812,7 @@ struct ThemeEditor: View {
                 extras("Play button") {
                     ForEach(PlayButtonStyle.allCases) { style in
                         PictureChip(on: (spec.playButton ?? "white") == style.rawValue, label: style.name, id: "play-\(style.rawValue)") {
-                            PlayPicture(style: style, accent: look.switchOn)
+                            PlayPicture(style: style, accent: look.switchOn, radius: look.coverRadius)
                         } action: { screen = .nowPlaying; change { $0.playButton = style.rawValue } }
                     }
                 }
@@ -804,6 +833,7 @@ struct ThemeEditor: View {
     }
 
     /// An option kept as a name, switched on and off like the others.
+    private static let fades: WritableKeyPath<ThemeSpec, Bool?> = \.fades
     private static let bigMenus: WritableKeyPath<ThemeSpec, Bool?> = \.bigMenus
 
     /// A choice of where the cover is, shown on Now Playing.
@@ -1205,6 +1235,8 @@ struct SwatchRow: View {
     @Environment(\.theme) private var theme
     let label: String
     @Binding var hex: String
+    /// Whether it can follow the cover.
+    var fromCover = true
 
     static let swatches = ["#000000", "#121212", "#1E1E2A", "#FFFFFF", "#F2F2F2", "#F3E3C3", "#D9A066", "#B5532A", "#3B2418", "#1DB954", "#FF5500",
                            "#E91429", "#FF2D55", "#8B7CFF", "#0A84FF", "#FFD60A", "#30D158", "#8E8E93"]
@@ -1212,7 +1244,7 @@ struct SwatchRow: View {
     var body: some View {
         WrapRow(least: 52) {
                 // "Album colour": this part follows the song's cover.
-                Button { hex = CoverRole.album } label: {
+                if fromCover { Button { hex = CoverRole.album } label: {
                     VStack(spacing: 5) {
                     Circle()
                         .fill(AngularGradient(colors: [.red, .orange, .yellow, .green, .blue, .purple, .red], center: .center))
@@ -1226,7 +1258,7 @@ struct SwatchRow: View {
                 .buttonStyle(CleanTapStyle(pressedOpacity: 0.7))
                 .accessibilityLabel("Album colour")
                 .accessibilityAddTraits(hex == CoverRole.album ? .isSelected : [])
-                .accessibilityIdentifier("album-\(label)")
+                .accessibilityIdentifier("album-\(label)") }
                 VStack(spacing: 5) {
                 ColourWheel(label: label, hex: $hex)
                 Text("Any colour").font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.dim).fixedSize().accessibilityHidden(true)
@@ -1331,6 +1363,7 @@ struct LayoutPicture: View {
 struct PlayPicture: View {
     let style: PlayButtonStyle
     let accent: Color
+    var radius: CGFloat = 6
     var body: some View {
         switch style {
         case .white:
@@ -1344,6 +1377,9 @@ struct PlayPicture: View {
         case .metal:
             Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(MetalFace.ink)
                 .frame(width: 32, height: 32).background { MetalFace() }
+        case .square:
+            Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(accent.ink(preferring: .white))
+                .frame(width: 32, height: 32).background(accent, in: RoundedRectangle(cornerRadius: min(radius / 2, 10), style: .continuous))
         }
     }
 }

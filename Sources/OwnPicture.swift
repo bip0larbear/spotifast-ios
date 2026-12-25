@@ -83,6 +83,8 @@ struct PageBackground: View {
     var body: some View {
         if let image = theme.ownPicture {
             PictureFill(image: image, spot: theme.pictureSpot).overlay(theme.background.opacity(theme.pictureFade))
+        } else if let foot = theme.fadeTo {
+            LinearGradient(colors: [theme.background, foot], startPoint: .top, endPoint: .bottom)
         } else {
             theme.background
         }

@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Spotifast
 
@@ -59,7 +60,8 @@ final class ThemeFileTests: XCTestCase {
     func testSharingKeepsEveryOption() {
         for look in Theme.builtIn + [Theme.disc.with { $0.discStyle = .vinyl }, Theme.midnight.with { $0.titleFace = .poster; $0.titleSize = .huge; $0.titleCaps = true; $0.grain = true; $0.smallCover = true },
                                        Theme.midnight.with { $0.coverOwn = CoverPlace(scale: 0.5, x: 0.25, y: 1); $0.titleSpot = .onCover; $0.titleSide = .right; $0.titleWraps = true },
-                                       Theme.midnight.with { $0.noCover = true; $0.lightPlayer = true }] {
+                                       Theme.midnight.with { $0.noCover = true; $0.lightPlayer = true },
+                                       Theme.midnight.with { $0.fadeTo = Color(red: 1, green: 0, blue: 0); $0.tabBar = Color.red.opacity(0.94); $0.grain = true; $0.wear = 0.75; $0.playButton = .square }] {
             var spec = ThemeSpec(from: look, id: "own-same", name: "Shared")
             // As round as the editor goes.
             if look.coverOwn != nil { spec.radius = 24 }
@@ -67,6 +69,45 @@ final class ThemeFileTests: XCTestCase {
             XCTAssertEqual(found.spec, spec, look.id)
             XCTAssertTrue(found.ignored.isEmpty, "\(look.id): \(found.ignored)")
         }
+    }
+
+    func testASecondColourAndWearAreCheckedToo() throws {
+        func read(_ more: String) throws -> ThemeFile.Result {
+            try ThemeFile.read(good.replacingOccurrences(of: "\"name\"", with: more + ", \"name\""), id: "own-test").get()
+        }
+        XCTAssertEqual(try read("\"fadeTo\": \"ff0000\"").spec.fadeTo, "#FF0000")
+        for bad in ["\"album\"", "\"red\"", "7", "\"#12345\""] {
+            let found = try read("\"fadeTo\": \(bad)")
+            XCTAssertNil(found.spec.fadeTo, bad)
+            XCTAssertEqual(found.ignored, ["fadeTo (not a colour)"], bad)
+        }
+        XCTAssertEqual(try read("\"wear\": 40").spec.wear, 1)
+        XCTAssertEqual(try read("\"wear\": -1").spec.theme()?.wear, Grain.range.lowerBound)
+        // Off by themselves, and the bars go with the foot.
+        let plain = try XCTUnwrap(try read("\"rowLines\": false").spec.theme())
+        XCTAssertNil(plain.fadeTo)
+        XCTAssertEqual(plain.foot.hex, plain.background.hex)
+        XCTAssertEqual(try read("\"fadeTo\": \"#FF0000\"").spec.theme()?.foot.hex, "#FF0000")
+    }
+
+    func testMoreWearIsMoreMarksInTheSamePlaces() {
+        XCTAssertTrue(Grain.scratches(Grain.usual).isEmpty, "a theme made before the slider looks as it did")
+        let some = Grain.scratches(0.6), all = Grain.scratches(1)
+        XCTAssertGreaterThan(some.count, 5)
+        XCTAssertGreaterThan(all.count, some.count)
+        XCTAssertEqual(Array(all.prefix(some.count)), some, "marks jumped about under the slider")
+        XCTAssertEqual(Grain.folds(0.6), 0)
+        XCTAssertEqual(Grain.folds(1), 1, accuracy: 0.001)
+    }
+
+    func testAFadeStartsFromTheThemesOwnColours() {
+        var spec = ThemeSpec(from: .midnight, id: "own-same", name: "Fade")
+        spec.fades = true
+        XCTAssertNotNil(spec.fadeTo)
+        XCTAssertNotEqual(spec.fadeTo, spec.background)
+        XCTAssertEqual(spec.coverTint, false, "the cover's colour would hide it")
+        Palette.all[0].paint(&spec)
+        XCTAssertNil(spec.fadeTo, "a ready set of colours kept the old second one")
     }
 
     func testShareThenAddGivesTheSameTheme() {

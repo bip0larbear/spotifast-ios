@@ -33,7 +33,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            theme.background.ignoresSafeArea()
+            theme.foot.ignoresSafeArea()
             ResourceMeter().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             ForEach(RootTab.allCases, id: \.self) { item in
                 Group {
@@ -56,7 +56,7 @@ struct RootView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             RootBars(tab: $tab, height: $barHeight, open: { showNow = true }) { resets[$0, default: 0] += 1 }
         }
-        .overlay { if theme.grain { Grain() } }
+        .overlay { if theme.grain { Grain(wear: theme.wear) } }
         .overlay(alignment: .bottom) {
             if let text = model.toast ?? model.loadNote {
                 ToastLabel(text: text, icon: model.toast == nil ? "hourglass" : model.toastIcon)
@@ -144,7 +144,7 @@ struct RootBars: View {
         .animation(.easeInOut(duration: 0.25), value: model.offline)
         .background(alignment: .bottom) {
             // Lists fade out behind the mini player instead of showing through the gap.
-            LinearGradient(colors: [theme.background.opacity(0), theme.background.opacity(0.92), theme.background],
+            LinearGradient(colors: [theme.foot.opacity(0), theme.foot.opacity(0.92), theme.foot],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea(edges: .bottom)
         }
@@ -178,7 +178,7 @@ struct TabBar: View {
                 }
                 .overlay(alignment: .top) { theme.dim.opacity(0.5).frame(height: 0.5) }
         case .words:
-            row.background(theme.background.ignoresSafeArea(edges: .bottom))
+            row.background(theme.foot.ignoresSafeArea(edges: .bottom))
                 .overlay(alignment: .top) { theme.text.frame(height: 3) }
         }
     }

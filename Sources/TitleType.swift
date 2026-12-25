@@ -123,8 +123,55 @@ struct Grain: View {
         return UIImage(cgImage: made, scale: 2, orientation: .up)
     }()
 
+    nonisolated static let usual = 0.35
+    nonisolated static let range = 0.1...1.0
+    var wear = usual
+
+    /// Where the marks go, from 0 to 1 across the screen: always the same, and
+    /// more of them the more it is worn.
+    struct Mark: Equatable { let x, y, length, tilt, ink: Double }
+    nonisolated static func scratches(_ wear: Double) -> [Mark] {
+        var seed: UInt64 = 0xD1B5_4A32_D192_ED03
+        func next() -> Double {
+            seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17
+            return Double(seed >> 11) / 9_007_199_254_740_992
+        }
+        let many = Int((max(0, wear - usual) / (1 - usual) * 34).rounded())
+        return (0..<many).map { _ in Mark(x: next(), y: next(), length: 0.03 + next() * 0.16, tilt: (next() - 0.5) * 1.2, ink: 0.08 + next() * 0.2) }
+    }
+    /// How strongly the folds and the rubbed edges show.
+    nonisolated static func folds(_ wear: Double) -> Double { max(0, wear - 0.6) / 0.4 }
+
     var body: some View {
-        Image(uiImage: Self.picture).resizable(resizingMode: .tile)
-            .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+        ZStack {
+            Image(uiImage: Self.picture).resizable(resizingMode: .tile).opacity(min(1, wear / Self.usual))
+            if wear > Self.usual { marks }
+        }
+        .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+    private var marks: some View {
+        let lines = Self.scratches(wear), folds = Self.folds(wear)
+        return Canvas { page, size in
+            for m in lines {
+                let from = CGPoint(x: CGFloat(m.x) * size.width, y: CGFloat(m.y) * size.height), long = CGFloat(m.length) * size.height
+                var line = Path()
+                line.move(to: from)
+                line.addLine(to: CGPoint(x: from.x + CGFloat(sin(m.tilt)) * long, y: from.y + CGFloat(cos(m.tilt)) * long))
+                page.stroke(line, with: .color(.white.opacity(m.ink)), lineWidth: 0.7)
+                page.stroke(line.offsetBy(dx: 0.8, dy: 0.4), with: .color(.black.opacity(m.ink)), lineWidth: 0.7)
+            }
+            guard folds > 0 else { return }
+            // Folded once each way, and rubbed at the edges, like an old sleeve.
+            for upright in [true, false] {
+                var fold = Path()
+                fold.move(to: upright ? CGPoint(x: size.width * 0.52, y: 0) : CGPoint(x: 0, y: size.height * 0.47))
+                fold.addLine(to: upright ? CGPoint(x: size.width * 0.5, y: size.height) : CGPoint(x: size.width, y: size.height * 0.48))
+                page.stroke(fold, with: .color(.white.opacity(0.2 * folds)), lineWidth: 1)
+                page.stroke(fold.offsetBy(dx: 1.2, dy: 1.2), with: .color(.black.opacity(0.28 * folds)), lineWidth: 1.4)
+            }
+            let edge = Path(CGRect(origin: .zero, size: size))
+            for (wide, ink) in [(26.0, 0.05), (14.0, 0.07), (6.0, 0.1)] { page.stroke(edge, with: .color(.black.opacity(ink * folds)), lineWidth: wide) }
+        }
     }
 }

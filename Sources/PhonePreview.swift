@@ -169,11 +169,11 @@ private struct PreviewScreen: View {
 
     private func tab<Page: View>(_ tab: RootTab, @ViewBuilder _ page: () -> Page) -> some View {
         ZStack {
-            look.background.ignoresSafeArea()
+            look.foot.ignoresSafeArea()
             page().environment(\.barHeight, barHeight)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { RootBars(tab: .constant(tab), height: $barHeight) }
-        .overlay { if look.grain { Grain() } }
+        .overlay { if look.grain { Grain(wear: look.wear) } }
     }
 
     /// The album of the song playing.

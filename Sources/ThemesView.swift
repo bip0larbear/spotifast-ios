@@ -389,14 +389,14 @@ struct ThemePreview: View {
     }
 
     private var playButton: some View {
-        let big = look.playButton == .bigRound
+        let square = look.playButton == .square, big = look.playButton == .bigRound || square
         let bare = look.playButton == .bare, metal = look.playButton == .metal
         return Image(systemName: "play.fill")
             .font(.system(size: big ? 11 : bare ? 15 : 9))
             .foregroundStyle(metal ? MetalFace.ink : big ? look.switchOn.ink(preferring: .white) : bare || look.glass ? ink : look.lightPlaying ? look.background : .black)
             .frame(width: big ? 30 : 24, height: big ? 30 : 24)
-            .background { if metal { MetalFace() } else { Circle().fill(big ? look.switchOn : bare ? .clear : look.glass ? ink.opacity(0.25) : ink) } }
-            .shadow(color: big ? look.switchOn.opacity(0.5) : .clear, radius: 5)
+            .background { if metal { MetalFace() } else if square { RoundedRectangle(cornerRadius: min(look.coverRadius / 2, 9)).fill(look.switchOn) } else { Circle().fill(big ? look.switchOn : bare ? .clear : look.glass ? ink.opacity(0.25) : ink) } }
+            .shadow(color: big && !square ? look.switchOn.opacity(0.5) : .clear, radius: 5)
     }
 
     var body: some View {
@@ -498,7 +498,8 @@ struct ThemePreview: View {
             } else if let image = look.ownPicture {
                 PictureFill(image: image, spot: look.pictureSpot).overlay((look.lightPlaying ? look.background : .black).opacity(look.pictureFade))
             } else {
-                LinearGradient(colors: look.lightPlaying ? [look.tile, look.background] : [look.playerBase, look.scheme == .dark ? look.background : Color(white: 0.07)],
+                LinearGradient(colors: look.fadeTo != nil && !look.tintsFromCover && (look.lightPlaying || look.scheme == .dark) ? [look.background, look.foot]
+                               : look.lightPlaying ? [look.tile, look.foot] : [look.playerBase, look.scheme == .dark ? look.foot : Color(white: 0.07)],
                                startPoint: .top, endPoint: .init(x: 0.5, y: 0.8))
             }
         }

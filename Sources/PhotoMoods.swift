@@ -113,7 +113,7 @@ struct PhotoMood: Identifiable {
         spec.pictureFade = fade
         spec.font = font
         spec.titleFace = face.rawValue; spec.titleSize = size.rawValue
-        spec.titleCaps = caps; spec.titleWraps = wraps; spec.grain = grain
+        spec.titleCaps = caps; spec.titleWraps = wraps; spec.grain = grain; spec.wear = nil
         spec.titleTicker = false; spec.titleTags = false; spec.display = false
         // Out of the photo's way.
         spec.layout = PlayerLayout.classic.rawValue

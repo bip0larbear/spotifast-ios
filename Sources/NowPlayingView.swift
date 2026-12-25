@@ -89,7 +89,8 @@ struct NowPlayingView: View {
     }
 
     var body: some View {
-        let base = light ? theme.background.under(theme.tile, 0.6) : (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase
+        let faded = theme.fadeTo != nil && !theme.tintsFromCover && (light || theme.scheme == .dark)
+        let base = faded ? theme.background : light ? theme.background.under(theme.tile, 0.6) : (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase
         GeometryReader { geo in
             // Sideways or on a wide screen (iPad, an unfolded phone), the cover
             // sits beside the controls instead of above them. AnyLayout keeps
@@ -155,7 +156,7 @@ struct NowPlayingView: View {
         }
         .foregroundStyle(ink)
         .environment(\.playerInk, ink)
-        .overlay { if theme.grain { Grain() } }
+        .overlay { if theme.grain { Grain(wear: theme.wear) } }
         .background {
             ZStack {
                 Color.clear
@@ -208,7 +209,7 @@ struct NowPlayingView: View {
             } else if let image = theme.ownPicture {
                 PictureFill(image: image, spot: theme.pictureSpot).overlay(floor.opacity(theme.pictureFade)).ignoresSafeArea()
             } else {
-                LinearGradient(colors: [base, floor], startPoint: .top, endPoint: .init(x: 0.5, y: 0.8))
+                LinearGradient(colors: [base, floor], startPoint: .top, endPoint: .init(x: 0.5, y: faded ? 1 : 0.8))
                     .ignoresSafeArea()
             }
         }
@@ -861,6 +862,9 @@ struct NowPlayingView: View {
         if theme.playButton == .metal {
             Image(systemName: symbol).font(.body).foregroundStyle(MetalFace.ink)
                 .frame(width: 48, height: 48).background { MetalFace() }.hitTarget(56)
+        } else if theme.playButton == .square {
+            Image(systemName: symbol).font(.title3)
+                .frame(width: 52, height: 52).background(ink.opacity(0.14), in: theme.block(52)).hitTarget(56)
         } else {
             Image(systemName: symbol).font(handset ? .largeTitle : .title).hitTarget(56)
         }
@@ -887,7 +891,7 @@ struct NowPlayingView: View {
     /// The play button in the theme's style.
     private var playButton: some View { Boxed { playButtonParts } }
     @ViewBuilder private var playButtonParts: some View {
-        let big = theme.playButton == .bigRound, metal = theme.playButton == .metal
+        let square = theme.playButton == .square, big = theme.playButton == .bigRound || square, metal = theme.playButton == .metal
         // Right on a Canvas a plain icon gets lost: Spotify's white circle.
         let plainFits = canvasLook?.hasOwnGround ?? true
         let bare = theme.playButton == .bare && plainFits
@@ -899,13 +903,14 @@ struct NowPlayingView: View {
         }
         .font(.system(size: big ? 36 : bare ? 46 : 32))
         .foregroundStyle(symbol)
-        .frame(width: big ? 84 : 68, height: big ? 84 : 68)
+        .frame(width: square ? 76 : big ? 84 : 68, height: square ? 76 : big ? 84 : 68)
         .contentShape(Circle())
         // The round style's own colour is the fill; a white layer on top of it
         // hid the icon on every round-button theme.
-        .surface(glass && !big && !bare, big ? theme.switchOn : bare || metal ? .clear : ink, in: Circle())
+        .surface(glass && !big && !bare, big || bare || metal ? .clear : ink, in: Circle())
         .background { if metal { MetalFace() } }
-        .background { if big { Circle().fill(theme.switchOn).shadow(color: theme.switchOn.opacity(0.45), radius: 14, y: 4) } }
+        .background { if square { theme.block(76).fill(theme.switchOn) } }
+        .background { if big, !square { Circle().fill(theme.switchOn).shadow(color: theme.switchOn.opacity(0.45), radius: 14, y: 4) } }
         .accessibilityLabel(model.audible ? "Pause" : "Play")
     }
 
@@ -1007,7 +1012,7 @@ struct NowPlayingView: View {
     /// near-black on light ones so the white text and buttons stay readable.
     private var darkTheme: Theme { theme.onDark }
 
-    private var floor: Color { theme.scheme == .dark || light ? theme.background : Color(white: 0.07) }
+    private var floor: Color { theme.scheme == .dark || light ? theme.foot : Color(white: 0.07) }
 }
 
 /// The bar under the cover: drag to seek.

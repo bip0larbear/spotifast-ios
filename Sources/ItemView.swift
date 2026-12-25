@@ -419,7 +419,7 @@ struct ItemView: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
         .background(alignment: .top) {
-            LinearGradient(colors: [tint.opacity(0.95), tint.opacity(0.45), theme.background], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [tint.opacity(0.95), tint.opacity(0.45), theme.fadeTo == nil ? theme.background : theme.background.opacity(0)], startPoint: .top, endPoint: .bottom)
                 .frame(height: 620)
                 .offset(y: -220)
                 .animation(.easeInOut(duration: 0.5), value: headerTint)
@@ -437,7 +437,7 @@ struct ItemView: View {
                     .frame(height: tall)
                     .clipped()
                     .accessibilityHidden(true)
-                LinearGradient(colors: [.clear, .black.opacity(0.15), theme.background], startPoint: .center, endPoint: .bottom)
+                LinearGradient(colors: [.clear, .black.opacity(0.15), theme.background.under(theme.foot, 0.3)], startPoint: .center, endPoint: .bottom)
                 // Just enough for the clock and the back button to show on any picture.
                 LinearGradient(colors: [theme.background.opacity(0.4), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.35))
                 HStack(alignment: .bottom, spacing: 12) {
@@ -533,12 +533,12 @@ struct ItemView: View {
             .accessibilityValue(isThisPlaying && model.shuffle ? "On" : "Off")
             .disabled(tracks.isEmpty)
             Button(action: playOrPause) {
-                let metal = theme.playButton == .metal
+                let metal = theme.playButton == .metal, square = theme.playButton == .square
                 Image(systemName: isThisPlaying && model.playing ? "pause.fill" : "play.fill")
                     .font(.title2.weight(.bold))
                     .foregroundStyle(metal ? MetalFace.ink : theme.switchOn.ink(preferring: .black))
                     .frame(width: 56, height: 56)
-                    .background { if metal { MetalFace() } else { Circle().fill(theme.switchOn) } }
+                    .background { if metal { MetalFace() } else if square { theme.block(56).fill(theme.switchOn) } else { Circle().fill(theme.switchOn) } }
                     .editorPart(.colours, "screen-play")
                     .contentTransition(.symbolEffect(.replace))
             }

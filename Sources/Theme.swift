@@ -56,6 +56,11 @@ struct Theme: Identifiable, Equatable {
     var titleCaps: Bool = false
     /// Fine specks over everything, as on old paper.
     var grain: Bool = false
+    /// How worn the grain makes it: specks at first, then scratches and folds.
+    var wear: Double = Grain.usual
+    /// The background fades into this towards the foot of the screen.
+    var fadeTo: Color?
+    var foot: Color { fadeTo ?? background }
     /// Big cover, but small, above the title: for a picture behind it.
     var smallCover: Bool = false
     /// The cover made smaller and moved by hand; and no cover at all.
@@ -345,6 +350,9 @@ struct ThemeSpec: Codable, Equatable {
     var titleSize: String? = nil
     var titleCaps: Bool? = nil
     var grain: Bool? = nil
+    var wear: Double? = nil
+    /// "#RRGGBB", never "album".
+    var fadeTo: String? = nil
     var smallCover: Bool? = nil
     /// The cover's size (0.25 to 1) and place (0 to 1 each way).
     var coverScale: Double? = nil
@@ -466,6 +474,8 @@ struct ThemeSpec: Codable, Equatable {
                 t.titleSize = TitleSize(rawValue: titleSize ?? "") ?? .regular
                 t.titleCaps = titleCaps ?? false
                 t.grain = grain ?? false
+                t.wear = min(max(wear ?? Grain.usual, Grain.range.lowerBound), Grain.range.upperBound)
+                if let foot = fadeTo.flatMap(Self.color) { t.fadeTo = foot; t.tabBar = foot.opacity(0.94) }
                 t.smallCover = smallCover ?? false
                 if let coverScale { t.coverOwn = CoverPlace(scale: coverScale, x: coverX, y: coverY) }
                 t.noCover = noCover ?? false
@@ -617,6 +627,8 @@ enum PlayButtonStyle: String, CaseIterable, Identifiable {
     case bare
     /// Round brushed metal, like a desktop player's.
     case metal
+    /// A block in the theme's colour, its corners as round as the covers'.
+    case square
 
     var id: String { rawValue }
     var name: String {
@@ -625,7 +637,15 @@ enum PlayButtonStyle: String, CaseIterable, Identifiable {
         case .bigRound: "Big coloured circle"
         case .bare: "Symbol only"
         case .metal: "Metal"
+        case .square: "Square"
         }
+    }
+}
+
+extension Theme {
+    /// A square button's shape, `side` points wide: never so round it's a circle.
+    func block(_ side: CGFloat) -> RoundedRectangle {
+        RoundedRectangle(cornerRadius: min(coverRadius, side * 0.3), style: .continuous)
     }
 }
 
@@ -682,7 +702,7 @@ extension Theme {
             }
             if coverRoles.contains(.background) {
                 t.background = dark ? c(min(s, 0.55), 0.13) : c(min(s, 0.25), 0.96)
-                t.tabBar = t.background.opacity(0.94)
+                t.tabBar = t.foot.opacity(0.94)
             }
             if coverRoles.contains(.tile) {
                 t.tile = dark ? c(min(s, 0.5), 0.22) : c(min(s, 0.18), 0.99)

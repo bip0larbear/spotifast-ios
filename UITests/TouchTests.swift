@@ -901,6 +901,58 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(cover.frame.width, big.width, accuracy: 2, "Undo didn't bring the big cover back")
     }
 
+    /// A second colour, wear by a slider and square buttons, each in the picture
+    /// at once, and all of it gone again by Undo.
+    func testASecondColourWearAndSquareButtons() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["tool-colours"].waitForExistence(timeout: 8))
+        func keep(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        func reach(_ part: XCUIElement) {
+            for _ in 0..<6 where !(part.exists && part.isHittable) {
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.9))
+                from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.72)), withVelocity: .slow, thenHoldForDuration: 0.1)
+            }
+        }
+        app.buttons["tool-colours"].tap()
+        app.buttons["colour-background"].tap()
+        let fade = app.buttons["bg-fade"]
+        XCTAssertTrue(fade.waitForExistence(timeout: 5), "no second colour to pick")
+        reach(fade)
+        fade.tapHere(in: app); sleep(1)
+        XCTAssertTrue(app.buttons["bg-fade"].isSelected, "the fade didn't switch on")
+        keep("fade-colours")
+        app.buttons["tool-background"].tap()
+        reach(app.buttons["bg-grain"])
+        app.buttons["bg-grain"].tapHere(in: app); sleep(1)
+        let wear = app.sliders["wearSlider"]
+        XCTAssertTrue(wear.waitForExistence(timeout: 5), "no slider for the wear")
+        reach(wear)
+        wear.adjust(toNormalizedSliderPosition: 0.95); sleep(1)
+        app.buttons["tool-buttons"].tap()
+        app.buttons["play-square"].tapHere(in: app); sleep(1)
+        XCTAssertTrue(app.buttons["play-square"].isSelected)
+        keep("square-buttons")
+        for screen in ["Playing", "Home", "Album"] {
+            app.segmentedControls["canvasScreen"].buttons[screen].tap(); sleep(1)
+            app.buttons["editorFullSize"].tap(); sleep(3)
+            keep("fade-\(screen)")
+            app.descendants(matching: .any)["fullPreview"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["editorUndo"].waitForExistence(timeout: 8))
+        }
+        for _ in 0..<12 where app.buttons["editorUndo"].isEnabled { app.buttons["editorUndo"].tap() }
+        app.buttons["tool-buttons"].tap()
+        XCTAssertFalse(app.buttons["play-square"].isSelected, "Undo kept the square button")
+    }
+
     /// A record sleeve and a poster, as the artist wanted them.
     func testThemesWithCharacter() {
         app.terminate()
