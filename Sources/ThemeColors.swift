@@ -12,6 +12,8 @@ struct Palette: Identifiable {
     static let unproven: Set = ["Lamplight", "Soul", "Bold print"]
 
     func paint(_ spec: inout ThemeSpec) {
+        // A light set goes on the light look of a theme that has both.
+        if spec.other != nil, (spec.dark ?? true) != dark { spec.turn() }
         spec.background = background; spec.tile = tile; spec.text = text; spec.dim = dim; spec.accent = accent
         spec.dark = dark
         spec.fadeTo = nil

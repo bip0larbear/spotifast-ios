@@ -30,6 +30,88 @@ final class ThemeFamilyTests: XCTestCase {
     }
 }
 
+/// A theme of your own with a light and a dark look.
+final class TwoLooksTests: XCTestCase {
+    private func both() -> ThemeSpec {
+        var s = ThemeSpec(from: .spotifast, id: "custom-two", name: "Mine · too")
+        s.twoLooks = true
+        return s
+    }
+
+    func testOneThemeTwoLooks() {
+        let looks = both().looks()
+        XCTAssertEqual(looks.map(\.scheme), [.dark, .light])
+        XCTAssertEqual(looks.map(\.family), ["custom-two", "custom-two"])
+        XCTAssertEqual(looks.map(\.familyName), ["Mine · too", "Mine · too"], "the name lost a part")
+        XCTAssertEqual(looks.map { ThemeSpec.kept($0.id) }, ["custom-two", "custom-two"])
+        XCTAssertEqual(Set(looks.map(\.id)).count, 2)
+        XCTAssertEqual(looks[0].background, Theme.spotifast.background)
+        XCTAssertEqual(looks[1].seekBar, .wave, "only the colours differ")
+        XCTAssertEqual(ThemeSpec(from: .spotifast, id: "x", name: "X").looks().map(\.id), ["x"], "one look stays as it was")
+    }
+
+    func testTurningThereAndBackChangesNothing() {
+        let start = both()
+        var s = start
+        s.turn()
+        XCTAssertEqual(s.dark, false)
+        XCTAssertNotEqual(s.background, start.background)
+        // Either side up, the app gets the same two looks.
+        XCTAssertEqual(s.looks().map(\.background), start.looks().map(\.background))
+        s.turn()
+        XCTAssertEqual(s, start)
+    }
+
+    func testTheOtherLookCanBeRead() {
+        for theme in Theme.builtIn {
+            var s = ThemeSpec(from: theme, id: "t", name: "T")
+            s.twoLooks = true
+            for look in s.looks() where look.scheme != theme.scheme {
+                XCTAssertGreaterThan(look.text.contrast(with: look.background), 7, theme.id)
+                XCTAssertGreaterThan(look.dim.contrast(with: look.background), 4.5, theme.id)
+                XCTAssertGreaterThan(look.dim.contrast(with: look.tile), 4, theme.id)
+                XCTAssertGreaterThanOrEqual(look.switchOn.contrast(with: look.background), 3, theme.id)
+            }
+        }
+    }
+
+    func testALightSetPaintsTheLightLook() {
+        let start = both()
+        var s = start
+        Palette.all.first { $0.name == "Latte" }!.paint(&s)
+        XCTAssertEqual(s.looks().map(\.scheme), [.dark, .light])
+        XCTAssertEqual(s.looks()[0].background, start.looks()[0].background, "the dark look was painted over")
+    }
+
+    func testCopyingABuiltInFamilyKeepsBothLooks() {
+        let copy = ThemeSpec(from: .named("ember"), id: "c", name: "C", both: true)
+        XCTAssertEqual(copy.looks().map(\.background), [Theme.emberNight.background, Theme.emberDay.background])
+        XCTAssertNil(ThemeSpec(from: .named("ember"), id: "c", name: "C").other, "a look picked by itself stays one")
+    }
+
+    func testBothLooksAndTheTextSizeAreShared() throws {
+        var s = both()
+        s.textSize = "large"
+        s.font = "narrow"
+        let back = try ThemeFile.read(ThemeFile.text(for: s)).get()
+        XCTAssertEqual(back.ignored, [])
+        XCTAssertEqual(back.spec.other, s.other)
+        XCTAssertEqual(back.spec.theme()?.textSize, .large)
+        XCTAssertEqual(back.spec.theme()?.fontWidth, .condensed)
+        let bad = ThemeFile.text(for: s).replacingOccurrences(of: s.other!.background, with: "http://x")
+        XCTAssertNil(try ThemeFile.read(bad).get().spec.other, "a look with something that isn't a colour came in")
+    }
+
+    func testTextSizesStayWithinReason() {
+        XCTAssertEqual(TextSize.regular.category(on: .medium), .medium)
+        XCTAssertEqual(TextSize.large.category(on: .large), .extraExtraLarge)
+        XCTAssertEqual(TextSize.large.category(on: .extraExtraExtraLarge), .extraExtraExtraLarge)
+        XCTAssertEqual(TextSize.small.category(on: .extraSmall), .extraSmall)
+        // Somebody who needs very big words keeps them.
+        for size in TextSize.allCases { XCTAssertEqual(size.category(on: .accessibilityLarge), .accessibilityLarge) }
+    }
+}
+
 /// The editor can make every look a built-in theme has: writing a theme
 /// down (ThemeSpec) and reading it back keeps every option.
 final class EditorCoversEveryOptionTests: XCTestCase {

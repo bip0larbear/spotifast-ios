@@ -1181,6 +1181,12 @@ fixes in order. Run them again after a change that people would notice.
 - `Theme.fadeTo` (a second background colour: whatever lies at the foot of the
   screen uses `theme.foot`), `Grain(wear:)`, `PlayButtonStyle.square`.
 - Next: layers (shapes, borders, stickers), the artist's own letters.
+- **A light and a dark look in one own theme** (`ThemeLooks.swift`): `ThemeSpec.other` holds the
+  other look's five colours, everything else is shared. `turn()` swaps them, and is the only way to
+  change `dark` on such a theme. `looks()` gives the app two themes with ids `<id>~dark` and
+  `<id>~light` and the theme's id as their family; `ThemeSpec.kept` takes an id back to the theme's.
+- **Text size** (`TextSize`) is iOS's own setting moved two steps, put on the windows
+  (`TextSizer`), so sheets and top bars follow. Never on top of the very big accessibility sizes.
 
 ## Wi-Fi to cellular and back (from build 189's log, 24 Dec)
 

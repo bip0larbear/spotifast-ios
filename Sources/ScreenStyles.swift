@@ -237,6 +237,7 @@ struct PinMark: View {
 @MainActor enum BarTitles {
     /// Bars already on screen, and every one made from now on.
     static func use(_ type: BarType) {
+        TextSizer.use(type.size)
         set(type, on: UINavigationBar.appearance())
         func visit(_ view: UIView) {
             if let bar = view as? UINavigationBar { set(type, on: bar) } else { view.subviews.forEach(visit) }
@@ -259,12 +260,13 @@ struct PinMark: View {
         case .monospaced: shape = .monospaced
         default: break
         }
-        guard shape != nil || type.face != .same else { return nil }
+        guard shape != nil || type.face != .same || type.width != nil else { return nil }
         // Not past the size where the bar itself stops growing.
-        let chosen = UIApplication.shared.preferredContentSizeCategory
+        let chosen = type.size.category(on: UIApplication.shared.preferredContentSizeCategory)
         let limit = UITraitCollection(preferredContentSizeCategory: chosen.isAccessibilityCategory ? .extraExtraExtraLarge : chosen)
         let size = UIFontDescriptor.preferredFontDescriptor(withTextStyle: style, compatibleWith: limit).pointSize
         if let own = type.face.uiFont(size) { return own }
+        if let width = type.width { return UIFont.systemFont(ofSize: size, weight: weight, width: width == .condensed ? .condensed : .expanded) }
         return shape.flatMap { UIFont.systemFont(ofSize: size, weight: weight).fontDescriptor.withDesign($0) }.map { UIFont(descriptor: $0, size: size) }
     }
 }

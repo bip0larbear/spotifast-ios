@@ -26,9 +26,11 @@ struct ThemesView: View {
             appearancePicker.padding(.horizontal, 16).padding(.top, 12)
             LazyVGrid(columns: columns, spacing: 18) {
                 newTile
-                ForEach(custom.themes) { item in tile(item, own: true) }
+                ForEach(Theme.families(custom.themes), id: \.first!.id) { looks in
+                    if looks.count > 1 { familyTile(looks, own: true) } else { tile(looks[0], own: true) }
+                }
                 ForEach(Theme.families(Theme.all), id: \.first!.id) { looks in
-                    if looks.count > 1 { familyTile(looks) } else { tile(looks[0], own: false) }
+                    if looks.count > 1 { familyTile(looks, own: false) } else { tile(looks[0], own: false) }
                 }
             }
             .padding(16)
@@ -69,7 +71,7 @@ struct ThemesView: View {
                 if !Task.isCancelled { withAnimation { custom.forgetRemoved() } }
             }
         }
-        .asks("Delete \(deleting?.name ?? "theme")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+        .asks("Delete \(deleting?.familyName ?? "theme")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             if let item = deleting { Button("Delete theme", role: .destructive) { delete(item) } }
         } message: {
             Text("You can undo this for a few seconds.")
@@ -89,7 +91,7 @@ struct ThemesView: View {
 
     /// Opens the editor on a copy of the theme in use.
     private var newTile: some View {
-        Button { editing = .new(from: Theme.current(themeId)) } label: {
+        Button { editing = .new(from: Theme.current(themeId), both: Theme.named(themeId).family == themeId) } label: {
             VStack(alignment: .leading, spacing: 8) {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .strokeBorder(theme.dim.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
@@ -115,8 +117,8 @@ struct ThemesView: View {
     /// Long-press and "…" actions. Built-in themes can only be copied.
     @ViewBuilder private func actions(_ item: Theme, own: Bool) -> some View {
         if own, let spec = custom.spec(item.id) {
-            Button { afterMenu { editing = ThemeEdit(spec: spec, isNew: false) } } label: { Label("Edit", systemImage: "slider.horizontal.3") }
-            Button { newName = item.name; renaming = item } label: { Label("Rename", systemImage: "pencil") }
+            Button { afterMenu { editing = .own(spec) } } label: { Label("Edit", systemImage: "slider.horizontal.3") }
+            Button { newName = item.familyName; renaming = item } label: { Label("Rename", systemImage: "pencil") }
         }
         Button {
             // Once the menu has gone: a new tile in the list while it closes
@@ -124,7 +126,7 @@ struct ThemesView: View {
             // "Make a copy to edit" opens the copy; Duplicate stays on the list.
             afterMenu {
                 let copy = custom.duplicate(item)
-                if !own { editing = ThemeEdit(spec: copy, isNew: false) }
+                if !own { editing = .own(copy) }
                 else { model.say("Made \(copy.name)", icon: "plus.square.on.square") }
             }
         } label: { Label(own ? "Duplicate" : "Make a copy to edit", systemImage: "plus.square.on.square") }
@@ -136,7 +138,7 @@ struct ThemesView: View {
 
     private func delete(_ item: Theme) {
         custom.remove(item.id)
-        if themeId == item.id { themeId = Theme.midnight.id }
+        if themeId == ThemeSpec.kept(item.id) { themeId = Theme.midnight.id }
     }
 
     /// "Deleted X · Undo" for a few seconds after a theme is deleted, here or
@@ -180,37 +182,40 @@ struct ThemesView: View {
 
     /// One tile for a theme's light and dark looks: the picture split
     /// corner to corner, light on top, dark below.
-    private func familyTile(_ looks: [Theme]) -> some View {
+    private func familyTile(_ looks: [Theme], own: Bool) -> some View {
         let family = looks[0].family ?? looks[0].id
         let shown = Theme.current(family, appearance: Theme.Appearance(rawValue: appearance) ?? .auto)
         let chosen = Theme.named(themeId).family == family
         let light = looks.first { $0.scheme == .light } ?? looks[0]
         let dark = looks.first { $0.scheme == .dark } ?? looks[looks.count - 1]
-        return Button { withAnimation(.easeInOut(duration: 0.25)) { themeId = family } } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                ZStack {
-                    ThemePreview(look: dark)
-                    ThemePreview(look: light).mask(DiagonalHalf())
+        return VStack(alignment: .leading, spacing: 8) {
+            Button { withAnimation(.easeInOut(duration: 0.25)) { themeId = family } } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    ZStack {
+                        ThemePreview(look: dark)
+                        ThemePreview(look: light).mask(DiagonalHalf())
+                    }
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(chosen ? theme.switchOn : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1)
+                    )
+                    PagePicture(look: shown)
+                    HStack(spacing: 6) {
+                        Text(looks[0].familyName).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).lineLimit(1)
+                        Image(systemName: "circle.lefthalf.filled").font(.caption).foregroundStyle(theme.dim)
+                        if chosen { Image(systemName: "checkmark.circle.fill").accessibilityHidden(true).foregroundStyle(theme.switchOn) }
+                    }
+                    Text(shown.detail).font(.caption).foregroundStyle(theme.dim).lineLimit(2)
                 }
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(chosen ? theme.switchOn : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1)
-                )
-                PagePicture(look: shown)
-                HStack(spacing: 6) {
-                    Text(looks[0].familyName).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).lineLimit(1)
-                    Image(systemName: "circle.lefthalf.filled").font(.caption).foregroundStyle(theme.dim)
-                    if chosen { Image(systemName: "checkmark.circle.fill").accessibilityHidden(true).foregroundStyle(theme.switchOn) }
-                }
-                Text(shown.detail).font(.caption).foregroundStyle(theme.dim).lineLimit(2)
             }
+            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(looks[0].familyName), light and dark. \(shown.detail)")
+            .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
+            .accessibilityIdentifier("theme-\(family)")
+            .pressMenu { actions(shown, own: own) }
+            if own { ownButtons(shown) }
         }
-        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(looks[0].familyName), light and dark. \(shown.detail)")
-        .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier("theme-\(family)")
-        .pressMenu { actions(shown, own: false) }
     }
 
     private func tile(_ item: Theme, own: Bool) -> some View {
@@ -237,29 +242,34 @@ struct ThemesView: View {
             .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
             .accessibilityIdentifier("theme-\(item.id)")
             .pressMenu { actions(item, own: own) }
-            if own, let spec = custom.spec(item.id) {
-                HStack(spacing: 8) {
-                    Button { editing = ThemeEdit(spec: spec, isNew: false) } label: {
-                        Label("Edit", systemImage: "slider.horizontal.3")
-                            .font(.caption.weight(.semibold))
-                            .lineLimit(1).fixedSize()
-                            .padding(.horizontal, 10).padding(.vertical, 6)
-                            .frame(minHeight: 32)
-                            .background(theme.tile, in: Capsule())
-                            .foregroundStyle(theme.text)
-                    }
-                    .accessibilityLabel("Edit \(item.name)")
-                    .accessibilityIdentifier("edit-\(item.id)")
-                    Menu { actions(item, own: true) } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.caption.weight(.bold))
-                            .frame(width: 32, height: 32)
-                            .background(theme.tile, in: Circle())
-                            .foregroundStyle(theme.text)
-                    }
-                    .accessibilityLabel("More for \(item.name)")
-                    .accessibilityIdentifier("more-\(item.id)")
+            if own { ownButtons(item) }
+        }
+    }
+
+    /// Edit and "…" under one of the owner's own.
+    @ViewBuilder private func ownButtons(_ item: Theme) -> some View {
+        if let spec = custom.spec(item.id) {
+            HStack(spacing: 8) {
+                Button { editing = .own(spec) } label: {
+                    Label("Edit", systemImage: "slider.horizontal.3")
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1).fixedSize()
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .frame(minHeight: 32)
+                        .background(theme.tile, in: Capsule())
+                        .foregroundStyle(theme.text)
                 }
+                .accessibilityLabel("Edit \(item.familyName)")
+                .accessibilityIdentifier("edit-\(spec.id)")
+                Menu { actions(item, own: true) } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.caption.weight(.bold))
+                        .frame(width: 32, height: 32)
+                        .background(theme.tile, in: Circle())
+                        .foregroundStyle(theme.text)
+                }
+                .accessibilityLabel("More for \(item.familyName)")
+                .accessibilityIdentifier("more-\(spec.id)")
             }
         }
     }

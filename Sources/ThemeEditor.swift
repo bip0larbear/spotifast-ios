@@ -19,9 +19,10 @@ final class CustomThemes: ObservableObject {
         Task.detached(priority: .background) { OwnPicture.tidy(keeping: used) }
     }
 
-    var themes: [Theme] { specs.compactMap { $0.theme() } }
+    var themes: [Theme] { specs.flatMap { $0.looks() } }
 
-    func spec(_ id: String) -> ThemeSpec? { specs.first { $0.id == id } }
+    /// By the theme's id, or that of one of its two looks.
+    func spec(_ id: String) -> ThemeSpec? { specs.first { $0.id == ThemeSpec.kept(id) } }
 
     func save(_ new: ThemeSpec) {
         let spec = new.filled()
@@ -33,7 +34,7 @@ final class CustomThemes: ObservableObject {
     @Published private(set) var recentlyRemoved: (spec: ThemeSpec, index: Int)?
 
     func remove(_ id: String) {
-        guard let i = specs.firstIndex(where: { $0.id == id }) else { return }
+        guard let i = specs.firstIndex(where: { $0.id == ThemeSpec.kept(id) }) else { return }
         recentlyRemoved = (specs[i], i)
         specs.remove(at: i)
         store()
@@ -54,8 +55,8 @@ final class CustomThemes: ObservableObject {
     @discardableResult func duplicate(_ look: Theme) -> ThemeSpec {
         let id = "custom-" + UUID().uuidString.prefix(8).lowercased()
         var copy = spec(look.id).map { s -> ThemeSpec in var c = s; c.id = id; return c }
-            ?? ThemeSpec(from: look, id: id, name: look.name)
-        copy.name = String((look.name + " copy").prefix(40))
+            ?? ThemeSpec(from: look, id: id, name: look.name, both: true)
+        copy.name = String((look.familyName + " copy").prefix(40))
         save(copy)
         return copy
     }
@@ -74,13 +75,9 @@ final class CustomThemes: ObservableObject {
 
 extension ThemeSpec {
     /// A theme written down, to start a new one from it.
-    init(from look: Theme, id: String, name: String) {
-        let font: String = switch look.fontDesign {
-            case .rounded: "rounded"
-            case .serif: "serif"
-            case .monospaced: "monospaced"
-            default: "default"
-        }
+    /// `both`: with its light and its dark look, when it has two.
+    init(from look: Theme, id: String, name: String, both: Bool = false) {
+        let font = TextLetters.of(look).id
         self.init(id: id, name: name, detail: nil, background: look.background.hex, tile: look.tile.hex,
                   text: look.text.hex, dim: look.dim.hex, accent: look.switchOn.hex, dark: look.scheme == .dark,
                   coverTint: look.tintsFromCover, radius: Double(look.tileRadius), font: font,
@@ -132,6 +129,10 @@ extension ThemeSpec {
         rowLines = look.rowLines
         for page in Self.pages { self[keyPath: page.spec] = look[keyPath: page.theme] }
         discStyle = look.discStyle.rawValue
+        textSize = look.textSize.rawValue
+        if both, let family = look.family, let twin = Theme.everything.first(where: { $0.family == family && $0.scheme != look.scheme }) {
+            other = ThemeSpec(from: twin, id: id, name: name).look
+        }
     }
 
     /// Some options only show together with another: the lyric lane lies over
@@ -222,9 +223,16 @@ struct ThemeEdit: Identifiable, Hashable {
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
     /// A new theme, starting from the one in use.
-    static func new(from look: Theme) -> ThemeEdit {
+    static func new(from look: Theme, both: Bool = false) -> ThemeEdit {
         let id = "custom-" + UUID().uuidString.prefix(8).lowercased()
-        return ThemeEdit(spec: ThemeSpec(from: look, id: id, name: "My theme"), isNew: true)
+        return ThemeEdit(spec: ThemeSpec(from: look, id: id, name: "My theme", both: both), isNew: true)
+    }
+
+    /// One of the owner's own, opened on the look the app shows now.
+    static func own(_ spec: ThemeSpec) -> ThemeEdit {
+        var spec = spec
+        if spec.other != nil, (Theme.current(spec.id).scheme == .dark) != (spec.dark ?? true) { spec.turn() }
+        return ThemeEdit(spec: spec, isNew: false)
     }
 }
 
@@ -306,7 +314,7 @@ struct ThemeEditor: View {
                          moveCover: { place in change { $0.coverScale = place.scale; $0.coverX = place.x; $0.coverY = place.y; $0.smallCover = false } })
             VStack(spacing: 14) {
                 icon(spec.dark == false ? "sun.max.fill" : "moon.fill", spec.dark == false ? "Light" : "Dark",
-                     id: "editorLightDark", enabled: true) { change { $0.dark = !($0.dark ?? true); $0.lightPlayer = $0.dark == false } }
+                     id: "editorLightDark", enabled: true) { change { $0.turn(); if $0.dark == false { $0.lightPlayer = true } else if $0.other == nil { $0.lightPlayer = false } } }
                 icon("arrow.up.left.and.arrow.down.right", "Full size", id: "editorFullSize", enabled: true) { showFull = true }
             }
             }
@@ -602,7 +610,7 @@ struct ThemeEditor: View {
                 }
                 extras("Start from a photo of yours, or from any theme", least: 74) {
                     photoCard
-                    ForEach(Theme.everything.filter { $0.id != spec.id }) { templateChip($0) }
+                    ForEach(Theme.everything.filter { ThemeSpec.kept($0.id) != spec.id }) { templateChip($0) }
                 }
                 Text("Touch any part of the picture above to change that part.").font(.caption).foregroundStyle(theme.dim).padding(.horizontal, 16)
             }
@@ -637,6 +645,9 @@ struct ThemeEditor: View {
                     }
                     switches("From the music") {
                         toggle("Cover's colour", "Now Playing takes the album's colour", "photo.fill", id: "bg-cover", \.coverTint, on: .nowPlaying)
+                    }
+                    switches("Day and night") {
+                        toggle("Light and dark", "Two sets of colours; the sun and moon turn to the other", "circle.lefthalf.filled", id: "twoLooks", \.twoLooks)
                     }
                 }
             }
@@ -764,10 +775,17 @@ struct ThemeEditor: View {
                     toggle("On more lines", "A long title goes on below, up to three lines", "text.append", id: "title-wraps", \.titleWraps, on: .nowPlaying)
                 }
                 extras("Letters everywhere else") {
-                    ForEach([("default", "Plain", Font.Design.default), ("rounded", "Rounded", .rounded), ("serif", "Book", .serif), ("monospaced", "Code", .monospaced)], id: \.0) { key, name, design in
-                        PictureChip(on: (spec.font ?? "default") == key, label: name, id: "font-\(key)") {
-                            Text("Aa").font(.system(size: 22, weight: .bold, design: design)).fontDesign(nil)
-                        } action: { change { $0.font = key } }
+                    ForEach(TextLetters.all) { letters in
+                        PictureChip(on: TextLetters.of(look).id == letters.id, label: letters.name, id: "font-\(letters.id)") {
+                            Text("Aa").font(.system(size: 22, weight: .bold, design: letters.design)).fontDesign(nil).fontWidth(letters.width)
+                        } action: { change { $0.font = letters.id } }
+                    }
+                }
+                extras("Size of all words") {
+                    ForEach(TextSize.allCases) { size in
+                        PictureChip(on: look.textSize == size, label: size.name, id: "text-\(size.rawValue)") {
+                            Text("A").font(.system(size: size.sample, weight: .bold))
+                        } action: { change { $0.textSize = size.rawValue } }
                     }
                 }
                 extras("Where the song's title goes") {

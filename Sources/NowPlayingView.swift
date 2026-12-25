@@ -417,7 +417,7 @@ struct NowPlayingView: View {
                                 caps: theme.titleCaps, side: theme.titleSide.frame)
                     }
                 }
-                    .fontDesign(theme.titleDesign)
+                    .fontDesign(theme.titleDesign).fontWidth(theme.titleWidth)
                     .tagged(theme.titleTags)
                 Button {
                     if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } }
@@ -476,7 +476,7 @@ struct NowPlayingView: View {
                 Group { if canvasFile != nil { canvasSwitch } else { Color.clear } }.frame(width: 46, height: 46)
                 VStack(spacing: 1) {
                     Marquee(text: model.title, font: theme.title(.headline, .headline, .semibold, grows: false), ticker: theme.titleTicker, hug: true, caps: theme.titleCaps)
-                        .fontDesign(theme.titleDesign)
+                        .fontDesign(theme.titleDesign).fontWidth(theme.titleWidth)
                     Button { if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } } } label: {
                         HStack(spacing: 5) {
                             if currentTrack?.explicit == true { ExplicitMark(ink: DisplayFace.ink.opacity(0.7), ground: .white) }

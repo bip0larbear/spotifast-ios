@@ -1679,6 +1679,51 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["theme-midnight"].isSelected, "didn't fall back to Midnight")
     }
 
+    /// One theme of your own, light by day and dark by night, with bigger words.
+    func testAThemeWithALightAndADarkLook() {
+        func shoot(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 5))
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].tap()
+        XCTAssertTrue(app.buttons["tool-title"].waitForExistence(timeout: 5), "editor didn't open")
+        app.buttons["tool-title"].tap()
+        let large = app.buttons["text-large"]
+        for _ in 0..<4 where !large.isHittable { app.buttons["font-default"].exists ? app.buttons["title-lyric"].swipeUp() : app.swipeUp() }
+        XCTAssertTrue(large.waitForExistence(timeout: 3), "no text sizes")
+        large.tap()
+        XCTAssertTrue(large.isSelected, "the size wasn't picked")
+        shoot("looks-1-large-words")
+        app.buttons["tool-more"].tap()
+        let both = app.switches["twoLooks"]
+        XCTAssertTrue(both.waitForExistence(timeout: 5), "no Light and dark switch")
+        both.switches.firstMatch.exists ? both.switches.firstMatch.tap() : both.tap()
+        XCTAssertEqual(both.value as? String, "1", "Light and dark didn't turn on")
+        app.buttons["Done"].firstMatch.tap()
+        let turn = app.buttons["editorLightDark"]
+        let before = turn.label
+        turn.tap()
+        XCTAssertNotEqual(turn.label, before, "the sun and moon didn't turn it")
+        sleep(1)
+        shoot("looks-2-other-look")
+        app.buttons["saveTheme"].tap()
+
+        let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-'"))
+        XCTAssertTrue(mine.firstMatch.waitForExistence(timeout: 5), "saved theme not listed")
+        XCTAssertEqual(mine.count, 1, "two looks should be one tile")
+        XCTAssertTrue(mine.firstMatch.isSelected, "the saved theme isn't the one in use")
+        for look in ["Light", "Dark"] {
+            app.segmentedControls["appearancePicker"].buttons[look].tap()
+            sleep(1)
+            shoot("looks-3-\(look.lowercased())")
+        }
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'edit-custom-'")).firstMatch.exists, "a theme with two looks can't be edited")
+    }
+
     func testTheUsualEditorIsTheDefault() {
         app.buttons["settingsButton"].tap()
         XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 5))
@@ -1852,8 +1897,10 @@ final class TouchTests: XCTestCase {
         // Opening it again shows the ticks kept; search narrows the list.
         sleep(6)
         like.tap()
-        XCTAssertTrue(app.buttons["saveIn-demolist2"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["saveIn-demolist2"].isSelected, "saved playlist not ticked next time")
+        // Its row under Recently added to: the ordinary one may be below a small screen.
+        let again = app.buttons["saveIn-recent-demolist2"]
+        XCTAssertTrue(again.waitForExistence(timeout: 5), "Save in didn't open again")
+        XCTAssertTrue(again.isSelected, "saved playlist not ticked next time")
         XCTAssertTrue(app.buttons["saveIn-recent-demolist1"].exists, "no Recently added to section")
         saveInSearch.tap()
         app.typeText("Playlist 12")

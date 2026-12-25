@@ -88,7 +88,7 @@ private struct LibraryMenu: View {
         HStack(spacing: 16) {
             if icons { Image(systemName: symbol).accessibilityHidden(true).font(.title3).foregroundStyle(theme.switchOn).frame(width: 30) }
             Text(name).font(icons ? .title3 : theme.title(.title3, .title3, grows: false)).textCase(icons ? nil : theme.titleCase)
-                .fontDesign(icons ? theme.fontDesign : theme.titleDesign).foregroundStyle(theme.text)
+                .fontDesign(icons ? theme.fontDesign : theme.titleDesign).fontWidth(icons ? theme.fontWidth : theme.titleWidth).foregroundStyle(theme.text)
                 .editorPart(.title, "screen-text")
             Spacer()
             Image(systemName: "chevron.right").accessibilityHidden(true).font(.footnote.weight(.semibold)).foregroundStyle(theme.dim)

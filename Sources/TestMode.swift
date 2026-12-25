@@ -68,7 +68,10 @@ struct TestApp: View {
             .environment(\.testCanSave, canSave)
             .environment(\.theme, look)
             .tint(look.text)
-            .fontDesign(look.fontDesign)
+            .lettered(look)
+            // Top bars and the text size are the whole app's: the theme's here, then back.
+            .onAppear { BarTitles.use(look.barType) }
+            .onDisappear { BarTitles.use(Theme.current(UserDefaults.standard.string(forKey: "theme") ?? Theme.midnight.id).barType) }
             .preferredColorScheme(look.scheme)
             .cleanTaps(ownMessages: true)
     }
@@ -136,7 +139,7 @@ private struct TestBar: View {
             .accessibilityLabel("Test options").accessibilityIdentifier("testOptions")
         }
         .font(.footnote.weight(.semibold))
-        .fontDesign(.default)
+        .fontDesign(.default).fontWidth(nil)
         .foregroundStyle(.primary)
         .padding(.horizontal, 12)
         .frame(height: 44)

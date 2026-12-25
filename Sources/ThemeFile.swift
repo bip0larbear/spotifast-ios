@@ -22,8 +22,11 @@ enum ThemeFile {
     /// Marks text as a Spotifast theme, and which version of the format.
     static let marker = "spotifastTheme"
 
+    /// The colours of the theme's other look, light or dark: the same names inside.
+    static let otherLook = "otherLook"
+
     static let colourKeys = ["background", "tile", "text", "dim", "accent"]
-    static let fonts = ["default", "rounded", "serif", "monospaced"]
+    static let fonts = TextLetters.all.map(\.id)
 
     struct Result {
         var spec: ThemeSpec
@@ -70,6 +73,12 @@ enum ThemeFile {
         if let v = spec.titleSize { fields["titleSize"] = v }
         if let v = spec.titleSide { fields["titleSide"] = v }
         if let v = spec.fadeTo { fields["fadeTo"] = v }
+        if let v = spec.textSize { fields["textSize"] = v }
+        if let v = spec.other {
+            var look = ["background": v.background, "tile": v.tile, "text": v.text, "dim": v.dim, "accent": v.accent]
+            look["fadeTo"] = v.fadeTo
+            fields[otherLook] = look
+        }
         for (key, path) in places { if let v = spec[keyPath: path] { fields[key] = v } }
         for page in ThemeSpec.pages { if let v = spec[keyPath: page.spec] { fields[page.name] = v } }
         for (key, path) in flags { if let v = spec[keyPath: path] { fields[key] = v } }
@@ -125,7 +134,7 @@ enum ThemeFile {
     /// The cover's size and place, and the wear: each from 0 to 1.
     private static let places: [(String, WritableKeyPath<ThemeSpec, Double?>)] = [("coverScale", \.coverScale), ("coverX", \.coverX), ("coverY", \.coverY), ("wear", \.wear)]
 
-    private static let known: Set<String> = Set(["visualizer", "titleSpot", "menus", "chrome", "discStyle", "titleFace", "titleSize", "titleSide", "fadeTo"] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
+    private static let known: Set<String> = Set(["visualizer", "titleSpot", "menus", "chrome", "discStyle", "titleFace", "titleSize", "titleSide", "fadeTo", "textSize", otherLook] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
                                                  "seekBar", "layout", "playButton", "glass"] + colourKeys)
 
     private static func read(fields: [String: Any], id: String, needsMarker: Bool) -> Swift.Result<Result, Problem> {
@@ -188,6 +197,14 @@ enum ThemeFile {
         if let value = fields["fadeTo"] {
             // A colour of its own: it never follows the cover.
             if let s = value as? String, let colour = hex(s), colour != CoverRole.album { spec.fadeTo = colour } else { ignored.append("fadeTo (not a colour)") }
+        }
+        spec.textSize = pick("textSize", from: TextSize.allCases.map(\.rawValue))
+        if let value = fields[otherLook] {
+            let look = value as? [String: Any] ?? [:]
+            func colour(_ key: String) -> String? { (look[key] as? String).flatMap(hex) }
+            if let b = colour("background"), let t = colour("tile"), let w = colour("text"), let d = colour("dim"), let a = colour("accent") {
+                spec.other = ThemeLook(background: b, tile: t, text: w, dim: d, accent: a, fadeTo: colour("fadeTo").flatMap { $0 == CoverRole.album ? nil : $0 })
+            } else { ignored.append("\(otherLook) (a colour is missing)") }
         }
         for (key, path) in places { spec[keyPath: path] = number(key).map { min(1, max(0, $0)) } }
         for page in ThemeSpec.pages { spec[keyPath: page.spec] = pick(page.name, from: page.all) }

@@ -138,7 +138,7 @@ struct ClassicThemeEditor: View {
             icon("arrow.uturn.backward", "Undo", id: "editorUndo", enabled: !history.isEmpty) { undo() }
             icon("arrow.uturn.forward", "Redo", id: "editorRedo", enabled: !redo.isEmpty) { redoLast() }
             icon(spec.dark == false ? "sun.max.fill" : "moon.fill", spec.dark == false ? "Light look" : "Dark look",
-                 id: "editorLightDark", enabled: true) { change { $0.dark = !($0.dark ?? true) } }
+                 id: "editorLightDark", enabled: true) { change { $0.turn() } }
         }
         .padding(.horizontal, 16).padding(.top, 8)
     }
@@ -230,7 +230,7 @@ struct ClassicThemeEditor: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         if startColours { ForEach(Palette.all.filter { !Palette.unproven.contains($0.name) }) { paletteChip($0) } }
-                        else { ForEach(Theme.everything.filter { $0.id != spec.id }) { templateChip($0) } }
+                        else { ForEach(Theme.everything.filter { ThemeSpec.kept($0.id) != spec.id }) { templateChip($0) } }
                     }
                     .padding(.horizontal, 16).padding(.bottom, 8)
                 }
@@ -348,6 +348,22 @@ struct ClassicThemeEditor: View {
                 }
                 if spec.liveLyric == true { LyricNote() }
                 ClassicSwatches(label: "Text", hex: binding(\.text))
+                extras("More letters") {
+                    ForEach(TextLetters.all.filter { $0.width != nil }) { letters in
+                        ClassicChip(on: spec.font == letters.id, label: letters.name, id: "font-\(letters.id)") {
+                            Text("Aa").font(.system(size: 22, weight: .bold)).fontDesign(nil).fontWidth(letters.width)
+                        } action: { change { $0.font = letters.id } }
+                    }
+                }
+                .padding(.horizontal, -16)
+                extras("Size of all words") {
+                    ForEach(TextSize.allCases) { size in
+                        ClassicChip(on: look.textSize == size, label: size.name, id: "text-\(size.rawValue)") {
+                            Text("A").font(.system(size: size.sample, weight: .bold))
+                        } action: { change { $0.textSize = size.rawValue } }
+                    }
+                }
+                .padding(.horizontal, -16)
             }
             .padding(16)
         case .seek:
@@ -410,6 +426,12 @@ struct ClassicThemeEditor: View {
             Form {
                 Section("Tiles and rows") {
                     ClassicSwatches(label: "Tile colour", hex: binding(\.tile))
+                }
+                Section {
+                    Toggle("Light and dark", isOn: Binding(get: { spec.other != nil }, set: { on in change { $0.twoLooks = on } }))
+                        .accessibilityIdentifier("twoLooks")
+                } footer: {
+                    Text("One theme with two sets of colours. The app picks one as set at the top of Themes; Auto follows your \(ThisDevice.name). The sun and moon button turns to the other one, to colour it.")
                 }
                 if !isNew {
                     Section {

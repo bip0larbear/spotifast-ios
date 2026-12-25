@@ -3,8 +3,8 @@ import SwiftUI
 /// One look for the whole app. Every screen reads its colors and shapes from
 /// the theme in the environment, so a new look is one new `Theme` value.
 struct Theme: Identifiable, Equatable {
-    let id: String
-    let name: String
+    private(set) var id: String
+    private(set) var name: String
     let detail: String
     /// Screen background.
     var background: Color
@@ -25,6 +25,10 @@ struct Theme: Identifiable, Equatable {
     let scheme: ColorScheme
     /// The app's type style: default, rounded, serif or monospaced.
     var fontDesign: Font.Design = .default
+    /// Narrow or wide letters; nil is the usual width.
+    var fontWidth: Font.Width? = nil
+    /// All words smaller or bigger than the phone's own size (ThemeLooks.swift).
+    var textSize: TextSize = .regular
     /// How the song position is drawn on Now Playing.
     var seekBar: SeekBarStyle = .line
     /// What moves with the music behind the buttons, and on the mini player too.
@@ -145,6 +149,14 @@ struct Theme: Identifiable, Equatable {
         return copy
     }
 
+    /// One look of a theme that has two.
+    func called(_ id: String, _ name: String) -> Theme {
+        var copy = self
+        copy.id = id
+        copy.name = name
+        return copy
+    }
+
     /// For sheets over Now Playing, which is dark in every theme: a light
     /// theme's dark text can't be read there.
     var onDark: Theme { scheme == .dark ? self : .midnight }
@@ -250,7 +262,7 @@ struct Theme: Identifiable, Equatable {
         // Checked like a shared theme (see ThemeFile): data only, size capped.
         guard let url = Bundle.main.url(forResource: "extra-themes", withExtension: "json"),
               let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return [] }
-        return ThemeFile.readPack(data).compactMap { $0.theme(prefix: "extra-") }
+        return ThemeFile.readPack(data).flatMap { $0.looks(prefix: "extra-") }
     }()
 
     /// Every theme there is to pick: built in, packed in, then the owner's own.
@@ -294,7 +306,10 @@ struct Theme: Identifiable, Equatable {
     }
 
     /// "Ember · Night" → "Ember".
-    var familyName: String { family == nil ? name : (name.components(separatedBy: " · ").first ?? name) }
+    var familyName: String {
+        let parts = name.components(separatedBy: " · ")
+        return family == nil || parts.count < 2 ? name : parts.dropLast().joined(separator: " · ")
+    }
 
     /// Light, dark, or whichever the phone uses, for themes with both looks.
     enum Appearance: String, CaseIterable, Identifiable {
@@ -330,7 +345,7 @@ struct ThemeSpec: Codable, Equatable {
     var dark: Bool?
     var coverTint: Bool?
     var radius: Double?
-    /// "default", "rounded", "serif" or "monospaced".
+    /// "default", "rounded", "serif", "monospaced", "narrow" or "wide".
     var font: String?
     /// "line", "wave", "mirror", "arc", "blocks" or "dots".
     var seekBar: String?
@@ -411,6 +426,10 @@ struct ThemeSpec: Codable, Equatable {
     var headings: String? = nil
     /// "cd" or "vinyl", for the disc layout.
     var discStyle: String? = nil
+    /// "small", "regular" or "large".
+    var textSize: String? = nil
+    /// The colours of the other look, for a theme with a light and a dark one.
+    var other: ThemeLook? = nil
 
     static let cardParts: [WritableKeyPath<ThemeSpec, Bool?>] = [\.tapToPlay, \.pillMini, \.songLengths, \.coverBars, \.outlineIcons]
 
@@ -455,16 +474,11 @@ struct ThemeSpec: Codable, Equatable {
         if self.dim == CoverRole.album { roles.insert(.dim) }
         if self.accent == CoverRole.album { roles.insert(.accent) }
         let corner = CGFloat(radius ?? 6)
-        let design: Font.Design = switch font?.lowercased() {
-            case "rounded": .rounded
-            case "serif": .serif
-            case "monospaced", "mono": .monospaced
-            default: .default
-        }
+        let letters = TextLetters.named(font)
         return Theme(id: prefix + id, name: name, detail: detail ?? "", background: bg, tile: tile, group: tile,
                      text: text, dim: dim, tabBar: bg.opacity(0.94), link: accent, switchOn: accent,
                      tintsFromCover: coverTint ?? false, tileRadius: corner, coverRadius: corner,
-                     scheme: isDark ? .dark : .light, fontDesign: design,
+                     scheme: isDark ? .dark : .light, fontDesign: letters.design,
                      seekBar: SeekBarStyle(rawValue: seekBar ?? "") ?? .line,
                      layout: PlayerLayout(rawValue: layout ?? "") ?? .classic,
                      playButton: PlayButtonStyle(rawValue: playButton ?? "") ?? .white,
@@ -473,6 +487,8 @@ struct ThemeSpec: Codable, Equatable {
                      artBlur: artBlur ?? false)
             .with { t in
                 t.coverRoles = roles
+                t.fontWidth = letters.width
+                t.textSize = TextSize(rawValue: textSize ?? "") ?? .regular
                 t.picture = picture
                 t.pictureFade = min(max(pictureFade ?? OwnPicture.usualFade, OwnPicture.fades.lowerBound), OwnPicture.fades.upperBound)
                 t.pictureSpot = PictureSpot(x: pictureX, y: pictureY, zoom: pictureZoom)

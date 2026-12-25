@@ -367,6 +367,17 @@ final class SwipeSafetyTests: XCTestCase {
         guard !name.isEmpty, !behind.contains(name), name != "Sheet Grabber", e.isEnabled, !e.frame.isEmpty,
               app.frame.insetBy(dx: 0, dy: 44).contains(mid) else { return nil }
         let all = all ?? lastAll
+        // Scrolled up under a button of the top bar (a search's Cancel): a finger touches that one.
+        for bar in all where bar.elementType == .navigationBar && bar.frame.contains(mid) {
+            var inBar = bar.children, covered = false
+            while let next = inBar.popLast() {
+                inBar.append(contentsOf: next.children)
+                guard next.elementType == .button || next.elementType == .searchField else { continue }
+                if next.identifier == e.identifier, next.label == e.label { covered = false; break }
+                if next.frame.contains(mid) { covered = true }
+            }
+            if covered { return nil }
+        }
         let mini = all.first { $0.identifier == "miniPlayer" }?.frame ?? .null
         // A sheet covers what's above its grabber.
         let sheetTop = all.first { $0.elementType == .button && $0.label == "Sheet Grabber" }?.frame.minY

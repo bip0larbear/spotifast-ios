@@ -164,7 +164,7 @@ private struct PreviewScreen: View {
         // Pages opened elsewhere (Go to album) never open in here.
         .environment(\.tabShown, false)
         .tint(look.text)
-        .fontDesign(look.fontDesign)
+        .lettered(look)
     }
 
     private func tab<Page: View>(_ tab: RootTab, @ViewBuilder _ page: () -> Page) -> some View {
@@ -275,6 +275,9 @@ private final class PhoneHostController<Content: View>: UIViewController {
             width = wide
             host.traitOverrides.horizontalSizeClass = wide
         }
+        // The theme being made, not the one the app wears.
+        let words = titles.size.category(on: UIApplication.shared.preferredContentSizeCategory)
+        if host.traitCollection.preferredContentSizeCategory != words { host.traitOverrides.preferredContentSizeCategory = words }
         let scale = min(view.bounds.width / phone.width, view.bounds.height / phone.height)
         host.view.transform = .identity
         host.view.bounds = CGRect(origin: .zero, size: phone)

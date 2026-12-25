@@ -71,18 +71,21 @@ enum TitleSize: String, CaseIterable, Identifiable {
 struct BarType: Equatable {
     var design = Font.Design.default
     var face = TitleFace.same
+    var width: Font.Width?
+    var size = TextSize.regular
 }
 
 extension Theme {
-    var barType: BarType { BarType(design: fontDesign, face: titleFace) }
+    var barType: BarType { BarType(design: fontDesign, face: titleFace, width: fontWidth, size: textSize) }
 
     /// The type of a title that would be `plain` in a theme with nothing
     /// chosen. `grows` is false where there's no room for a bigger one.
     func title(_ plain: Font, _ style: UIFont.TextStyle, _ weight: Font.Weight = .bold, grows: Bool = true) -> Font {
         let scale = grows ? titleSize.scale : 1
         guard titleFace != .same || scale != 1 else { return plain.weight(weight) }
-        // Follows the text size set on the phone.
-        let size = UIFont.preferredFont(forTextStyle: style).pointSize * scale
+        // Follows the text size set on the phone, and the theme's own.
+        let wanted = textSize == .regular ? nil : UITraitCollection(preferredContentSizeCategory: textSize.category())
+        let size = UIFont.preferredFont(forTextStyle: style, compatibleWith: wanted).pointSize * scale
         return titleFace.uiFont(size).map { Font($0) } ?? .system(size: size, weight: weight)
     }
 
@@ -92,12 +95,13 @@ extension Theme {
     /// The app sets its type for everything inside it, which would swap a
     /// title's own letters for the plain ones; nil keeps them.
     var titleDesign: Font.Design? { titleFace == .same ? fontDesign : nil }
+    var titleWidth: Font.Width? { titleFace == .same ? fontWidth : nil }
 }
 
 extension View {
     /// With `theme.title(…)`: the title's own letters and capitals.
     func titled(_ theme: Theme, upper: Bool = false) -> some View {
-        textCase(upper ? .uppercase : theme.titleCase).fontDesign(theme.titleDesign)
+        textCase(upper ? .uppercase : theme.titleCase).fontDesign(theme.titleDesign).fontWidth(theme.titleWidth)
     }
 }
 
