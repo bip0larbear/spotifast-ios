@@ -116,7 +116,7 @@ jobs:
       # single test has one too (-default-test-execution-time-allowance): one
       # that hangs fails after 4 minutes, named, and the next goes on.
       - name: Run the tests (${{ matrix.shard }})
-        timeout-minutes: 100
+        timeout-minutes: 110
         env:
           SHARD: ${{ matrix.shard }}
           ONLY: ${{ inputs.only }}

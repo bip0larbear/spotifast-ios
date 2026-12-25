@@ -104,8 +104,9 @@ case "$SHARD" in
   light-edges)
     group small-light-edges light 45 ThemeEdgeTests ;;
   touch-swipe-a)
-    group small-touch-1 small 35 $(touch_part 1 2) RotationTests
-    group small-touch-2 small 35 $(touch_part 2 2)
+    group small-touch-1 small 30 $(touch_part 1 3) RotationTests
+    group small-touch-2 small 30 $(touch_part 2 3)
+    group small-touch-3 small 30 $(touch_part 3 3)
     group small-swipe-a small 20 SwipeSafetyTests/testHome SwipeSafetyTests/testSettings SwipeSafetyTests/testEqualizer ;;
   swipe-b)
     group small-scroll small 13 ScrollFromButtonTests
@@ -116,8 +117,9 @@ case "$SHARD" in
     group new-ios-edge small 60 ThemeEdgeTests ;;
   touch-new-ios)
     xcrun simctl list runtimes | grep -i ios
-    group new-ios-touch-1 small 45 $(touch_part 1 2)
-    group new-ios-touch-2 small 45 $(touch_part 2 2) ;;
+    group new-ios-touch-1 small 35 $(touch_part 1 3)
+    group new-ios-touch-2 small 35 $(touch_part 2 3)
+    group new-ios-touch-3 small 35 $(touch_part 3 3) ;;
   swipe-c)
     group small-resources small 25 SpeedTests ResourceTests
     group small-swipe-c small 20 SwipeSafetyTests/testPlaylist SwipeSafetyTests/testSpeedSheet SwipeSafetyTests/testThemes SwipeSafetyTests/testNowPlaying
@@ -125,15 +127,17 @@ case "$SHARD" in
   ipad)
     # iPad and the foldable come after iPhone: screens, touch, scroll and turning.
     # Two parts each, so a long screens pass can't stop the rest unsaved.
-    group ipad-1 ipad 50 ScreensTests $(touch_part 1 2)
-    group ipad-2 ipad 25 $(touch_part 2 2)
+    group ipad-1 ipad 45 ScreensTests $(touch_part 1 3)
+    group ipad-2 ipad 30 $(touch_part 2 3)
+    group ipad-3 ipad 30 $(touch_part 3 3)
     group ipad-scroll ipad 15 ScrollFromButtonTests RotationTests
     group fold-1 fold 30 ScreensTests $(touch_part 1 2)
     group fold-2 fold 25 $(touch_part 2 2)
     group fold-scroll fold 15 ScrollFromButtonTests RotationTests ;;
   large)
-    group large-1 large 40 ScreensTests $(touch_part 1 2)
-    group large-2 large 45 $(touch_part 2 2) ;;
+    group large-1 large 45 ScreensTests $(touch_part 1 3)
+    group large-2 large 30 $(touch_part 2 3)
+    group large-3 large 30 $(touch_part 3 3) ;;
   large-edges)
     group large-edges large 60 ThemeEdgeTests ;;
   only)
