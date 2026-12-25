@@ -843,6 +843,7 @@ struct NowPlayingView: View {
             Button { model.previous() } label: { skipFace("backward.fill") }
             Spacer()
             Button { model.togglePause() } label: { playButton }
+                .accessibilityIdentifier("playPause")
             Spacer()
             Button { model.next() } label: { skipFace("forward.fill") }
                 .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)

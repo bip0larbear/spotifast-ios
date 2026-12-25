@@ -1193,9 +1193,11 @@ final class TouchTests: XCTestCase {
             app.terminate()
             app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "midnight", "-visualizer", style]
             app.launch()
-            app.text(miniTitle).firstMatch.tapMini(in: app)
+            let mini = app.text(miniTitle).firstMatch
+            XCTAssertTrue(mini.waitForExistence(timeout: 10), style)
+            mini.tapMini(in: app)
             let play = app.buttons["playPause"]
-            XCTAssertTrue(play.waitForExistence(timeout: 5))
+            XCTAssertTrue(play.waitForExistence(timeout: 5), "\(style): Now Playing didn't open")
             sleep(1)
             /// The biggest step between one point and the next, down the left edge beside the buttons.
             func step(_ name: String) -> Int {
@@ -2365,7 +2367,7 @@ final class ThemeEdgeTests: XCTestCase {
                                      "\(theme): the cover isn't near full width (\(cover.frame.width) of \(window.width))")
             }
             // Every filled button's icon must show against its own fill.
-            for name in ["Play", "Pause", "speedButton"] {
+            for name in ["playPause", "speedButton"] {
                 // The biggest match: Now Playing's own, not the mini player's under it.
                 guard let b = app.buttons.matching(identifier: name).allElementsBoundByIndex
                     .filter({ !$0.frame.isEmpty && window.contains($0.frame) })

@@ -52,12 +52,15 @@ final class RotationTests: XCTestCase {
         XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))
         sleep(1)
         let play = app.buttons["playPause"]
-        let before = play.exists ? play.label : ""
+        // Asked for, not "if it's there": without the name nothing below was looked at.
+        XCTAssertTrue(play.waitForExistence(timeout: 5), "no play button")
+        let before = play.label
         for turn in turns {
             XCUIDevice.shared.orientation = turn
             sleep(1)
             XCTAssertEqual(app.state, .runningForeground, "the app closed on turning")
             XCTAssertTrue(app.buttons["closeNowPlaying"].exists, "Now Playing closed on turning to \(turn.rawValue)")
+            XCTAssertTrue(play.exists, "no play button once turned to \(turn.rawValue)")
             if play.exists { XCTAssertEqual(play.label, before, "play/pause changed on turning to \(turn.rawValue)") }
             nothingCutOff("Now Playing, turned \(turn.rawValue)")
             let window = app.windows.firstMatch.frame

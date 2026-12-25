@@ -169,7 +169,7 @@ struct CanvasIdle<Like: View>: View {
                         Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title2).hitTarget()
                     }
                     .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-                    .accessibilityLabel(model.audible ? "Pause" : "Play")
+                    .accessibilityLabel(model.audible ? "Pause" : "Play").accessibilityIdentifier("playPause")
                 }
                 IdleSeek(clock: model.clock)
             }

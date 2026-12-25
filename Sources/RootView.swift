@@ -333,7 +333,8 @@ struct MiniPlayer: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(CleanTapStyle(pressedOpacity: 1)) }
+            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+            .accessibilityLabel(model.audible ? "Pause" : "Play").accessibilityIdentifier("miniPlay") }
             if skips, !pill {
                 Button { model.next() } label: { Image(systemName: "forward.fill").font(.title3).frame(width: 40, height: 44).contentShape(Rectangle()) }
                     .buttonStyle(CleanTapStyle(pressedOpacity: 1))
@@ -382,7 +383,7 @@ struct MiniPlayer: View {
             .contentShape(Circle())
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        .accessibilityLabel(model.audible ? "Pause" : "Play")
+        .accessibilityLabel(model.audible ? "Pause" : "Play").accessibilityIdentifier("miniPlay")
     }
 }
 

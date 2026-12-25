@@ -240,6 +240,7 @@ struct LyricsView: View {
                         .font(.system(size: 30)).foregroundStyle(.black)
                         .frame(width: 64, height: 64).background(.white, in: Circle())
                 }
+                .accessibilityLabel(model.audible ? "Pause" : "Play").accessibilityIdentifier("lyricsPlay")
                 Spacer()
                 Button { model.next() } label: { Image(systemName: "forward.fill") }
                     .disabled(!model.canNext)
