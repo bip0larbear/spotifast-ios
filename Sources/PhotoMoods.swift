@@ -20,15 +20,17 @@ struct CoverPlace: Equatable {
     }
 
     func frame(in room: CGSize) -> CGRect {
-        let side = max(0, min(room.width, room.height, 560)) * scale
-        return CGRect(x: (room.width - side) * x, y: (room.height - side) * y, width: side, height: side)
+        let whole = scale > 1 ? min(room.width, 560) : min(room.width, room.height, 560)
+        let side = max(0, whole) * scale
+        // Too tall for its space: down behind the title, never up over the top bar.
+        return CGRect(x: (room.width - side) * x, y: max(0, room.height - side) * y, width: side, height: side)
     }
 
     /// Dragged by a finger; it stops at the edges of its space.
     func moved(by drag: CGSize, in room: CGSize) -> CoverPlace {
         let now = frame(in: room)
         let spareX = room.width - now.width, spareY = room.height - now.height
-        return CoverPlace(scale: scale, x: abs(spareX) > 1 ? x + drag.width / spareX : x, y: abs(spareY) > 1 ? y + drag.height / spareY : y)
+        return CoverPlace(scale: scale, x: abs(spareX) > 1 ? x + drag.width / spareX : x, y: spareY > 1 ? y + drag.height / spareY : y)
     }
 }
 
@@ -41,8 +43,12 @@ enum CoverInk: String, CaseIterable, Identifiable {
 
 /// How far something is turned: kept from 0 to 1, straight in the middle.
 enum Tilt {
-    static let cover = 20.0, title = 8.0
-    static func degrees(_ kept: Double?, most: Double) -> Double { ((kept ?? 0.5) - 0.5) * 2 * most }
+    static let cover = 12.0, title = 8.0
+    /// Close to the middle it stands straight.
+    static func degrees(_ kept: Double?, most: Double) -> Double {
+        let way = (kept ?? 0.5) - 0.5
+        return abs(way) < 0.03 ? 0 : way * 2 * most
+    }
 }
 
 /// The cover's print and tilt. A theme that has neither gets the plain view.

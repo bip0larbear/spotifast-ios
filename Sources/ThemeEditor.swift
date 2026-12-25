@@ -939,9 +939,10 @@ struct ThemeEditor: View {
         .padding(.horizontal, 16)
     }
 
-    /// Turned left or right; close to the middle it stands straight.
+    /// Turned left or right. Kept as the finger has it: putting it straight
+    /// here, near the middle, held the slider there.
     private func tilt(_ title: String, id: String, get: Double?, _ set: @escaping (Double?, inout ThemeSpec) -> Void) -> some View {
-        slider(title, "Left", "Right", id: id, 0...1, get: get ?? 0.5) { new, spec in set(abs(new - 0.5) < 0.04 ? nil : new, &spec) }
+        slider(title, "Left", "Right", id: id, 0...1, get: get ?? 0.5) { new, spec in set(new, &spec) }
     }
 
     /// Your photo as a finished theme.

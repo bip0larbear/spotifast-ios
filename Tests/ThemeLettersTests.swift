@@ -104,6 +104,8 @@ final class ThemeLettersTests: XCTestCase {
         for place in [CoverPlace.small, CoverPlace(scale: 0.5, x: nil, y: nil), CoverPlace(scale: 9, x: -4, y: .nan)] {
             for drag in [CGSize.zero, CGSize(width: 900, height: -900), CGSize(width: -30, height: 40)] {
                 let there = place.moved(by: drag, in: room).frame(in: room)
+                // One made wider than its space covers it from side to side.
+                if there.width > room.width { XCTAssertTrue(there.minX <= 0.01 && there.maxX >= room.width - 0.01 && there.minY >= 0, "\(place) by \(drag)"); continue }
                 XCTAssertTrue(CGRect(origin: .zero, size: room).insetBy(dx: -0.01, dy: -0.01).contains(there), "\(place) by \(drag)")
             }
         }

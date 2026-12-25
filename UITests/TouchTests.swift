@@ -258,7 +258,8 @@ final class TouchTests: XCTestCase {
     func testOutputButtonListsPhoneAndSpotifyDevices() {
         openNowPlaying()
         // The device's name is there whole, not as "…".
-        let name = app.descendants(matching: .any)["outputDevice"].firstMatch
+        // The words, not the icon beside them.
+        let name = app.staticTexts["outputDevice"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 5), "no device name")
         XCTAssertGreaterThan(name.frame.width, 105, "the device's name is cut off")
         let button = app.buttons["outputPicker"]
@@ -977,16 +978,23 @@ final class TouchTests: XCTestCase {
         let before = cover.frame.width
         app.sliders["coverSize"].adjust(toNormalizedSliderPosition: 1); sleep(1)
         XCTAssertGreaterThan(cover.frame.width, before, "the cover didn't grow past its space")
-        app.sliders["coverTurn"].adjust(toNormalizedSliderPosition: 0.25)
+        func turn(_ id: String) {
+            let slider = app.sliders[id]
+            for _ in 0..<12 where !slider.isHittable || slider.frame.maxY > app.frame.maxY - 40 {
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.88))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -90)), withVelocity: 300, thenHoldForDuration: 0.2)
+            }
+            slider.adjust(toNormalizedSliderPosition: 0.2); sleep(1)
+            XCTAssertLessThan(slider.normalizedSliderPosition, 0.4, "\(id) sprang back")
+        }
+        turn("coverTurn")
         app.buttons["ink-main"].tapHere(in: app); sleep(1)
         XCTAssertTrue(app.buttons["ink-main"].isSelected)
         keep("editor-cover-tilted")
         app.buttons["tool-title"].tap()
         app.buttons["face-poster"].tapHere(in: app)
         app.buttons["size-huge"].tapHere(in: app); sleep(1)
-        let slant = app.sliders["titleTurn"]
-        for _ in 0..<6 where !slant.exists || !slant.isHittable || slant.frame.maxY > app.frame.maxY - 30 { app.swipeUp(velocity: 200) }
-        slant.adjust(toNormalizedSliderPosition: 0.2)
+        turn("titleTurn")
         keep("editor-title-tilted")
         app.buttons["editorFullSize"].tap()
         keep("made-tilted")
