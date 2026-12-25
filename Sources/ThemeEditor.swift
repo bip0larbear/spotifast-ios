@@ -104,6 +104,9 @@ extension ThemeSpec {
         pictureFade = look.picture == nil ? nil : look.pictureFade
         if look.picture != nil { pictureX = look.pictureSpot.x; pictureY = look.pictureSpot.y; pictureZoom = look.pictureSpot.zoom }
         titleFace = look.titleFace.rawValue
+        coverInk = look.coverInk == .natural ? nil : look.coverInk.rawValue
+        coverTurn = look.coverTurn == 0 ? nil : look.coverTurn / Tilt.cover / 2 + 0.5
+        titleTurn = look.titleTurn == 0 ? nil : look.titleTurn / Tilt.title / 2 + 0.5
         artistFace = look.artistFace == .same ? nil : look.artistFace.rawValue
         titleSize = look.titleSize.rawValue
         titleCaps = look.titleCaps
@@ -627,6 +630,7 @@ struct ThemeEditor: View {
                     // The photo itself first, then what it's dressed as.
                     pictureTools
                     extras("Your photo, in a mood", least: 74) { ForEach(PhotoMood.all) { moodChip($0) } }
+                    pictureNote
                 }
                 extras("Start from a photo of yours, or from any theme", least: 74) {
                     photoCard
@@ -754,14 +758,25 @@ struct ThemeEditor: View {
                     }
                 }
                 if look.layout == .classic, !look.noCover {
-                    slider("Size", "Small", "Big", id: "coverSize", CoverPlace.scales, get: look.coverPlace?.scale ?? 1) { new, spec in
+                    slider("Size", "Small", "Past the edges", id: "coverSize", CoverPlace.scales, get: look.coverPlace?.scale ?? 1) { new, spec in
                         let from = look.coverPlace ?? CoverPlace(scale: 1, x: 0.5, y: 0.5)
-                        // All the way up is the big cover again.
-                        if new > 0.98 { spec.coverScale = nil } else { spec.coverScale = new; spec.coverX = from.x; spec.coverY = from.y }
+                        // Full width is the big cover again; past it, it runs off the sides.
+                        if abs(new - 1) < 0.03 { spec.coverScale = nil } else { spec.coverScale = new; spec.coverX = from.x; spec.coverY = from.y }
                         spec.smallCover = false
                     }
                     if look.coverPlace != nil {
                         Text("Drag the cover in the picture above to move it.").font(.caption).foregroundStyle(theme.dim).padding(.horizontal, 16)
+                    }
+                }
+                if look.layout == .classic, !look.noCover {
+                    tilt("Tilt", id: "coverTurn", get: spec.coverTurn) { $1.coverTurn = $0 }
+                    extras("Printed in") {
+                        ForEach(CoverInk.allCases) { ink in
+                            PictureChip(on: look.coverInk == ink, label: ink.name, id: "ink-\(ink.rawValue)") {
+                                discArt.frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: 4))
+                                    .modifier(CoverDress(theme: look.with { $0.coverInk = ink; $0.coverTurn = 0 }))
+                            } action: { screen = .nowPlaying; change { $0.coverInk = ink == .natural ? nil : ink.rawValue } }
+                        }
                     }
                 }
                 slider("Corners", "Square", "Round", id: "cornerSlider", 0...24, get: spec.radius ?? 6) { $1.radius = $0.rounded() }
@@ -797,6 +812,9 @@ struct ThemeEditor: View {
                 switches("How they're written") {
                     toggle("Capitals", "ALL IN BIG LETTERS", "textformat", id: "title-caps", \.titleCaps)
                     toggle("On more lines", "A long title goes on below, up to three lines", "text.append", id: "title-wraps", \.titleWraps, on: .nowPlaying)
+                }
+                if !look.display {
+                    tilt("Tilt of the title", id: "titleTurn", get: spec.titleTurn) { $1.titleTurn = $0 }
                 }
                 extras("Letters of the artist's name") {
                     ForEach(TitleFace.allCases) { face in
@@ -919,6 +937,11 @@ struct ThemeEditor: View {
             }
         }
         .padding(.horizontal, 16)
+    }
+
+    /// Turned left or right; close to the middle it stands straight.
+    private func tilt(_ title: String, id: String, get: Double?, _ set: @escaping (Double?, inout ThemeSpec) -> Void) -> some View {
+        slider(title, "Left", "Right", id: id, 0...1, get: get ?? 0.5) { new, spec in set(abs(new - 0.5) < 0.04 ? nil : new, &spec) }
     }
 
     /// Your photo as a finished theme.
@@ -1092,6 +1115,9 @@ struct ThemeEditor: View {
         layerAt = to
     }
 
+    private var pictureNote: some View {
+        Text("The picture stays on this \(ThisDevice.word). Sharing the theme leaves it out.").font(.caption).foregroundStyle(theme.dim).padding(.horizontal, 16)
+    }
     private var pictureTools: some View { Boxed { pictureToolsParts } }
     @ViewBuilder private var pictureToolsParts: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -1109,7 +1135,6 @@ struct ThemeEditor: View {
                     .accessibilityLabel("Remove the picture").accessibilityIdentifier("pictureRemove")
             }
             .font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).frame(minHeight: 44)
-            Text("The picture stays on this \(ThisDevice.word). Sharing the theme leaves it out.").font(.caption).foregroundStyle(theme.dim)
         }
         .padding(.horizontal, 16)
     }

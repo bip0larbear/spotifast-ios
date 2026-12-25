@@ -955,6 +955,43 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(cover.frame.width, big.width, accuracy: 2, "Undo didn't bring the big cover back")
     }
 
+    /// The cover past the edges, at a slant and in the theme's colour, with
+    /// the title at a slant: the buttons still work.
+    func testACoverPastTheEdgesTiltedAndPrinted() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["tool-cover"].waitForExistence(timeout: 8))
+        func keep(_ name: String) {
+            sleep(2)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        app.buttons["tool-cover"].tap()
+        let cover = app.descendants(matching: .any)["canvas-cover"].firstMatch
+        XCTAssertTrue(app.sliders["coverSize"].waitForExistence(timeout: 5))
+        let before = cover.frame.width
+        app.sliders["coverSize"].adjust(toNormalizedSliderPosition: 1); sleep(1)
+        XCTAssertGreaterThan(cover.frame.width, before, "the cover didn't grow past its space")
+        app.sliders["coverTurn"].adjust(toNormalizedSliderPosition: 0.25)
+        app.buttons["ink-main"].tapHere(in: app); sleep(1)
+        XCTAssertTrue(app.buttons["ink-main"].isSelected)
+        keep("editor-cover-tilted")
+        app.buttons["tool-title"].tap()
+        app.buttons["face-poster"].tapHere(in: app)
+        app.buttons["size-huge"].tapHere(in: app); sleep(1)
+        let slant = app.sliders["titleTurn"]
+        for _ in 0..<6 where !slant.exists || !slant.isHittable || slant.frame.maxY > app.frame.maxY - 30 { app.swipeUp(velocity: 200) }
+        slant.adjust(toNormalizedSliderPosition: 0.2)
+        keep("editor-title-tilted")
+        app.buttons["editorFullSize"].tap()
+        keep("made-tilted")
+    }
+
     /// A second colour, wear by a slider and square buttons, each in the picture
     /// at once, and all of it gone again by Undo.
     func testASecondColourWearAndSquareButtons() {

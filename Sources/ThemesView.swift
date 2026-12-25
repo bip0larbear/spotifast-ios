@@ -433,11 +433,13 @@ struct ThemePreview: View {
                     let place = (look.coverPlace ?? .small).frame(in: room.size)
                     art.frame(width: place.width, height: place.height)
                         .clipShape(RoundedRectangle(cornerRadius: min(look.coverRadius, 8), style: .continuous))
+                        .modifier(CoverDress(theme: look))
                         .offset(x: place.minX, y: place.minY)
                 }
             case .classic:
                 art.aspectRatio(1, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: min(look.coverRadius, 8), style: .continuous))
+                    .modifier(CoverDress(theme: look))
                     .overlay(alignment: .bottom) {
                         if look.reflection {
                             LinearGradient(colors: [look.tile.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom).frame(height: 9).offset(y: 10)

@@ -450,6 +450,7 @@ struct NowPlayingView: View {
                 }
             }
             .frame(maxWidth: theme.titleWraps || theme.titleSide != .left ? .infinity : nil, alignment: theme.titleSide.frame)
+            .modifier(TitleSlant(theme: theme))
             Spacer(minLength: 8)
             if video == nil || theme.layout == .disc { canvasSwitch }
             if theme.chrome != .uploadPage { likeButton(theme.titleSpot == .onCover ? titleInk : ink) }
@@ -761,6 +762,7 @@ struct NowPlayingView: View {
                 let place = (theme.coverPlace ?? .small).frame(in: room.size)
                 Cover(url: model.coverUrl, radius: theme.coverRadius)
                     .frame(width: place.width, height: place.height)
+                    .modifier(CoverDress(theme: theme))
                     .editorPart(.cover, "canvas-cover")
                     // The next cover waits just past the edge, however small they are.
                     .neighborCover(drag: drag, gap: 280, radius: theme.coverRadius)
@@ -789,6 +791,7 @@ struct NowPlayingView: View {
                             .clipShape(RoundedRectangle(cornerRadius: theme.coverRadius, style: .continuous))
                     }
                 }
+                .modifier(CoverDress(theme: theme))
                 .editorPart(.cover, "canvas-cover")
                 .modifier(Reflected(on: theme.reflection, url: model.coverUrl, radius: theme.coverRadius))
                 .neighborCover(drag: drag, gap: 48, radius: theme.coverRadius)

@@ -26,6 +26,16 @@ final class ThemeFileTests: XCTestCase {
         XCTAssertLessThanOrEqual(bad.spec.layers?.map(\.size).max() ?? 9, 1.6)
     }
 
+    /// A cover wider than its space still follows the finger, and no ready
+    /// theme is turned or printed.
+    func testACoverPastTheEdgesFollowsTheFinger() {
+        let room = CGSize(width: 320, height: 320), big = CoverPlace(scale: 1.25, x: 0.5, y: 0.5)
+        let moved = big.moved(by: CGSize(width: 12, height: -8), in: room)
+        XCTAssertEqual(moved.frame(in: room).minX - big.frame(in: room).minX, 12, accuracy: 0.01)
+        XCTAssertEqual(moved.frame(in: room).minY - big.frame(in: room).minY, -8, accuracy: 0.01)
+        for look in Theme.builtIn { XCTAssertTrue(look.coverInk == .natural && look.coverTurn == 0 && look.titleTurn == 0, look.name) }
+    }
+
     /// The dashed box round a layer stays in the picture, however big it is.
     func testALayersOutlineStaysInThePicture() {
         let screen = CGSize(width: 375, height: 667), inside = CGRect(origin: .zero, size: screen)
@@ -105,7 +115,7 @@ final class ThemeFileTests: XCTestCase {
         for look in Theme.builtIn + [Theme.disc.with { $0.discStyle = .vinyl }, Theme.midnight.with { $0.titleFace = .poster; $0.artistFace = .script; $0.titleSize = .huge; $0.titleCaps = true; $0.grain = true; $0.smallCover = true },
                                        Theme.midnight.with { $0.coverOwn = CoverPlace(scale: 0.5, x: 0.25, y: 1); $0.titleSpot = .onCover; $0.titleSide = .right; $0.titleWraps = true },
                                        Theme.midnight.with { $0.noCover = true; $0.lightPlayer = true },
-                                       Theme.midnight.with { $0.fadeTo = Color(red: 1, green: 0, blue: 0); $0.tabBar = Color.red.opacity(0.94); $0.grain = true; $0.wear = 0.75; $0.playButton = .square; $0.oneShape = true }] {
+                                       Theme.midnight.with { $0.fadeTo = Color(red: 1, green: 0, blue: 0); $0.tabBar = Color.red.opacity(0.94); $0.grain = true; $0.wear = 0.75; $0.playButton = .square; $0.oneShape = true; $0.coverInk = .main; $0.coverTurn = -10; $0.titleTurn = 4; $0.coverOwn = CoverPlace(scale: 1.25, x: 0.5, y: 0.5) }] {
             var spec = ThemeSpec(from: look, id: "own-same", name: "Shared")
             // As round as the editor goes.
             if look.coverOwn != nil { spec.radius = 24 }

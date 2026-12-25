@@ -60,6 +60,10 @@ struct Theme: Identifiable, Equatable {
     /// whether they're all capitals (TitleType.swift).
     var titleFace: TitleFace = .same
     var artistFace: TitleFace = .same
+    /// The cover's print, and how many degrees it and the title are turned.
+    var coverInk: CoverInk = .natural
+    var coverTurn: Double = 0
+    var titleTurn: Double = 0
     var titleSize: TitleSize = .regular
     var titleCaps: Bool = false
     /// Fine specks over everything, as on old paper.
@@ -371,6 +375,10 @@ struct ThemeSpec: Codable, Equatable {
     /// "same", "poster", "soul"… (TitleFace) and "regular", "large" or "huge".
     var titleFace: String? = nil
     var artistFace: String? = nil
+    var coverInk: String? = nil
+    /// From 0 to 1, straight at 0.5 (Tilt).
+    var coverTurn: Double? = nil
+    var titleTurn: Double? = nil
     var titleSize: String? = nil
     var titleCaps: Bool? = nil
     var grain: Bool? = nil
@@ -503,6 +511,9 @@ struct ThemeSpec: Codable, Equatable {
                 t.pictureSpot = PictureSpot(x: pictureX, y: pictureY, zoom: pictureZoom)
                 t.titleFace = TitleFace(rawValue: titleFace ?? "") ?? .same
                 t.artistFace = TitleFace(rawValue: artistFace ?? "") ?? .same
+                t.coverInk = CoverInk(rawValue: coverInk ?? "") ?? .natural
+                t.coverTurn = Tilt.degrees(coverTurn, most: Tilt.cover)
+                t.titleTurn = Tilt.degrees(titleTurn, most: Tilt.title)
                 t.titleSize = TitleSize(rawValue: titleSize ?? "") ?? .regular
                 t.titleCaps = titleCaps ?? false
                 t.grain = grain ?? false

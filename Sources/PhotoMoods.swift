@@ -6,7 +6,8 @@ import UIKit
 /// top, 1 the right or bottom.
 struct CoverPlace: Equatable {
     var scale, x, y: Double
-    static let scales = 0.25...1.0
+    /// Past 1 it runs off the sides.
+    static let scales = 0.25...1.35
     /// "Small cover": bottom left, over the title, for a picture behind it.
     static let small = CoverPlace(scale: 0.36, x: 0, y: 1)
 
@@ -27,7 +28,48 @@ struct CoverPlace: Equatable {
     func moved(by drag: CGSize, in room: CGSize) -> CoverPlace {
         let now = frame(in: room)
         let spareX = room.width - now.width, spareY = room.height - now.height
-        return CoverPlace(scale: scale, x: spareX > 1 ? x + drag.width / spareX : x, y: spareY > 1 ? y + drag.height / spareY : y)
+        return CoverPlace(scale: scale, x: abs(spareX) > 1 ? x + drag.width / spareX : x, y: abs(spareY) > 1 ? y + drag.height / spareY : y)
+    }
+}
+
+/// How the song's cover is printed on Now Playing.
+enum CoverInk: String, CaseIterable, Identifiable {
+    case natural, mono, main, words
+    var id: String { rawValue }
+    var name: String { switch self { case .natural: "As it is"; case .mono: "Black and white"; case .main: "Main colour"; case .words: "Words' colour" } }
+}
+
+/// How far something is turned: kept from 0 to 1, straight in the middle.
+enum Tilt {
+    static let cover = 20.0, title = 8.0
+    static func degrees(_ kept: Double?, most: Double) -> Double { ((kept ?? 0.5) - 0.5) * 2 * most }
+}
+
+/// The cover's print and tilt. A theme that has neither gets the plain view.
+struct CoverDress: ViewModifier {
+    let theme: Theme
+    @ViewBuilder func body(content: Content) -> some View {
+        if theme.coverInk == .natural, theme.coverTurn == 0 { content } else {
+            printed(content).rotationEffect(.degrees(theme.coverTurn))
+        }
+    }
+    @ViewBuilder private func printed(_ cover: Content) -> some View {
+        switch theme.coverInk {
+        case .natural: cover
+        case .mono: cover.grayscale(1).contrast(1.1)
+        case .main: cover.grayscale(1).contrast(1.15).colorMultiply(theme.switchOn)
+        case .words: cover.grayscale(1).contrast(1.15).colorMultiply(theme.text)
+        }
+    }
+}
+
+/// The title at a slant, with room for its corners.
+struct TitleSlant: ViewModifier {
+    let theme: Theme
+    @ViewBuilder func body(content: Content) -> some View {
+        if theme.titleTurn == 0 { content } else {
+            content.rotationEffect(.degrees(theme.titleTurn)).padding(.vertical, abs(theme.titleTurn) * 2)
+        }
     }
 }
 
@@ -121,6 +163,7 @@ struct PhotoMood: Identifiable {
         spec.layout = PlayerLayout.classic.rawValue
         spec.noCover = noCover; spec.smallCover = !noCover
         spec.coverScale = nil; spec.coverX = nil; spec.coverY = nil
+        spec.coverTurn = nil; spec.titleTurn = nil; spec.coverInk = nil
         spec.reflection = false; spec.artBlur = false; spec.artDrift = false; spec.tapToPlay = false
         spec.chrome = PlayerChrome.standard.rawValue
         spec.titleSpot = TitleSpot.belowCover.rawValue; spec.titleSide = TitleSide.left.rawValue
