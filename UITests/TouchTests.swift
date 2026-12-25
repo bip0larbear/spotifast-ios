@@ -1682,6 +1682,60 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["theme-midnight"].isSelected, "didn't fall back to Midnight")
     }
 
+    /// Shapes and words laid on a theme, dragged to their place, and shown on Now Playing.
+    func testLayersOnATheme() {
+        func shoot(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launch()
+        app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 5))
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].tap()
+        XCTAssertTrue(app.buttons["tool-layers"].waitForExistence(timeout: 8), "no Layers tray")
+        // The tray only: a drag on the picture moves a layer.
+        func roll(_ by: CGFloat) {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: by)))
+        }
+        app.buttons["tool-layers"].tap(); sleep(1)
+        shoot("editor-layers")
+        for set in ["sunrise", "poster", "retro", "stage", "sticker", "border"] {
+            let chip = app.buttons["layers-\(set)"]
+            for _ in 0..<8 where !chip.isHittable { roll(-90) }
+            XCTAssertTrue(chip.waitForExistence(timeout: 3), "no \(set)")
+            chip.tapHere(in: app); sleep(1)
+            shoot("editor-layers-\(set)")
+        }
+        // A star of one's own, on top, dragged across the picture.
+        app.buttons["editorUndo"].tap()
+        app.buttons["tool-colours"].tap(); app.buttons["tool-layers"].tap(); sleep(1)
+        let star = app.buttons["add-star"]
+        for _ in 0..<8 where !star.isHittable { roll(-90) }
+        star.tapHere(in: app); sleep(1)
+        let layer = app.descendants(matching: .any)["canvas-layer"].firstMatch
+        XCTAssertTrue(layer.waitForExistence(timeout: 5), "the star can't be moved")
+        let before = layer.frame
+        let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: before.midX, dy: before.midY))
+        from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 30, dy: 60)))
+        XCTAssertGreaterThan(layer.frame.midY, before.midY + 30, "dragging didn't move it")
+        app.buttons["editorUndo"].tap()
+        XCTAssertEqual(layer.frame.midY, before.midY, accuracy: 3, "one Undo should put it back")
+        app.buttons["editorRedo"].tap()
+        shoot("editor-layer-star")
+        app.buttons["editorFullSize"].tap(); sleep(3)
+        shoot("editor-layers-full")
+        app.descendants(matching: .any)["fullPreview"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["saveTheme"].waitForExistence(timeout: 5))
+        app.buttons["saveTheme"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8))
+        shoot("theme-list")
+    }
+
     /// One theme of your own, light by day and dark by night, with bigger words.
     func testAThemeWithALightAndADarkLook() {
         func shoot(_ name: String) {

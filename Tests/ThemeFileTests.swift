@@ -6,6 +6,35 @@ import XCTest
 /// values, a size cap, and nothing fetched. Bad, huge and hostile input must
 /// be refused or trimmed without crashing.
 final class ThemeFileTests: XCTestCase {
+    func testLayersAreSharedAndCheckedOnTheWayIn() throws {
+        var spec = ThemeSpec(from: .midnight, id: "t", name: "Layers")
+        spec.layers = LayerSet.all[0].layers + [ThemeLayer(shape: "words", turn: -12, colour: "#FF0000", front: true, words: "Loud")]
+        let text = ThemeFile.text(for: spec)
+        let back = try ThemeFile.read(text).get()
+        XCTAssertEqual(back.ignored, [])
+        XCTAssertEqual(back.spec.layers, spec.layers)
+        XCTAssertEqual(back.spec.theme()?.layers.count, 3)
+        // Full, it still fits in what the app agrees to read.
+        spec.layers = Array(repeating: ThemeLayer(shape: "words", x: 0.123, y: 0.456, turn: -123.456, colour: "#FF0000", strength: 0.789, front: true, pages: true,
+                                                  words: String(repeating: "W", count: 24)), count: ThemeLayer.most)
+        spec.twoLooks = true
+        XCTAssertLessThan(ThemeFile.text(for: spec).utf8.count, ThemeFile.maxBytes)
+        // Only the app's shapes and colours, within reason.
+        let bad = try ThemeFile.read(text.replacingOccurrences(of: "\"rays\"", with: "\"http\"").replacingOccurrences(of: "\"size\" : 1,", with: "\"size\" : 900,")).get()
+        XCTAssertEqual(bad.spec.layers?.count, 2)
+        XCTAssertFalse(bad.ignored.isEmpty)
+        XCTAssertLessThanOrEqual(bad.spec.layers?.map(\.size).max() ?? 9, 1.6)
+    }
+
+    func testAFingerFindsTheUppermostLayer() {
+        let screen = CGSize(width: 400, height: 800)
+        let layers = [ThemeLayer(shape: "square", x: 0.5, y: 0.5, size: 0.5), ThemeLayer(shape: "stripe", x: 0.5, y: 0.5, size: 1, turn: 90), ThemeLayer(shape: "frame")]
+        XCTAssertEqual(ThemeLayer.at(CGPoint(x: 200, y: 400), in: layers, screen: screen), 1)
+        XCTAssertEqual(ThemeLayer.at(CGPoint(x: 200, y: 580), in: layers, screen: screen), 1, "a turned stripe is touched where it's seen")
+        XCTAssertEqual(ThemeLayer.at(CGPoint(x: 120, y: 400), in: layers, screen: screen), 0)
+        XCTAssertNil(ThemeLayer.at(CGPoint(x: 20, y: 20), in: layers, screen: screen), "the border can't be dragged")
+    }
+
     private let good = """
     {"spotifastTheme": 1, "name": "Sunset", "background": "#101014", "tile": "#1E1E26",
      "text": "#FFFFFF", "dim": "#9A9AA8", "accent": "#FF7A3D", "dark": true, "radius": 12,

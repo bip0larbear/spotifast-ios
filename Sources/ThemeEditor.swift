@@ -130,6 +130,7 @@ extension ThemeSpec {
         for page in Self.pages { self[keyPath: page.spec] = look[keyPath: page.theme] }
         discStyle = look.discStyle.rawValue
         textSize = look.textSize.rawValue
+        layers = look.layers.isEmpty ? nil : look.layers
         if both, let family = look.family, let twin = Theme.everything.first(where: { $0.family == family && $0.scheme != look.scheme }) {
             other = ThemeSpec(from: twin, id: id, name: name).look
         }
@@ -262,6 +263,7 @@ struct ThemeEditor: View {
     @State private var movePicture = false
     /// The mood just touched, lit while its picture is being printed.
     @State private var moodComing: String?
+    @State private var layerAt: Int?
     @State private var showFull = false
     @State private var pickPicture = false
     @State private var picked: PhotosPickerItem?
@@ -311,7 +313,11 @@ struct ThemeEditor: View {
                              withAnimation(.easeOut(duration: 0.15)) { tool = part }
                          },
                          moveTitle: { spot, side in change { $0.titleSpot = spot.rawValue; $0.titleSide = side.rawValue } },
-                         moveCover: { place in change { $0.coverScale = place.scale; $0.coverX = place.x; $0.coverY = place.y; $0.smallCover = false } })
+                         moveCover: { place in change { $0.coverScale = place.scale; $0.coverX = place.x; $0.coverY = place.y; $0.smallCover = false } },
+                         layerAt: tool == .layers ? layerAt : nil,
+                         pickLayer: { layerAt = $0; lastWasMerge = false },
+                         moveLayer: { at, x, y in change(merging: true) { $0.layer(at) { $0.x = x; $0.y = y } } },
+                         layerMoved: { lastWasMerge = false })
             VStack(spacing: 14) {
                 icon(spec.dark == false ? "sun.max.fill" : "moon.fill", spec.dark == false ? "Light" : "Dark",
                      id: "editorLightDark", enabled: true) { change { $0.turn(); if $0.dark == false { $0.lightPlayer = true } else if $0.other == nil { $0.lightPlayer = false } } }
@@ -485,11 +491,14 @@ struct ThemeEditor: View {
 
     /// An on/off option: the whole row flips it. `on`: the page it shows on.
     private func toggle(_ label: String, _ note: String, _ symbol: String, id: String, _ key: WritableKeyPath<ThemeSpec, Bool?>, on page: CanvasScreen? = nil) -> some View {
-        let on = spec[keyPath: key] == true
-        return Button {
+        switchRow(label, note, symbol, id: id, on: spec[keyPath: key] == true) {
             if let page { screen = page }
             change { $0[keyPath: key] = !($0[keyPath: key] ?? false) }
-        } label: {
+        }
+    }
+
+    private func switchRow(_ label: String, _ note: String, _ symbol: String, id: String, on: Bool, flip: @escaping () -> Void) -> some View {
+        Button(action: flip) {
             HStack(spacing: 12) {
                 Image(systemName: symbol).font(.body).frame(width: 26).foregroundStyle(theme.text)
                 VStack(alignment: .leading, spacing: 1) {
@@ -523,6 +532,9 @@ struct ThemeEditor: View {
         switch item {
         case .pages: if screen == .nowPlaying { screen = .home }
         case .cover, .seek, .buttons: screen = .nowPlaying
+        case .layers:
+            screen = .nowPlaying
+            if layerAt == nil, let layers = spec.layers, !layers.isEmpty { layerAt = layers.count - 1 }
         default: break
         }
     }
@@ -705,6 +717,7 @@ struct ThemeEditor: View {
                 }
             }
             .padding(.vertical, 12)
+        case .layers: layersTray
         case .cover:
             VStack(alignment: .leading, spacing: 12) {
                 extras("Layout") {
@@ -947,6 +960,115 @@ struct ThemeEditor: View {
         .accessibilityIdentifier("start-photo")
     }
 
+    // MARK: Layers
+
+    private var layersTray: some View { Boxed { layersTrayParts } }
+    @ViewBuilder private var layersTrayParts: some View {
+        let layers = spec.layers ?? []
+        VStack(alignment: .leading, spacing: 12) {
+            if !layers.isEmpty {
+                extras("On your theme, the top one last") {
+                    ForEach(Array(layers.enumerated()), id: \.offset) { i, layer in
+                        PictureChip(on: layerAt == i, label: layer.kind == .words ? layer.words ?? "Words" : layer.kind.name, id: "layer-\(i)") {
+                            LayerPicture(layer: layer, look: look)
+                        } action: { layerAt = i }
+                    }
+                }
+            }
+            if let at = layerAt, layers.indices.contains(at) { layerTools(layers[at], at) }
+            if layers.count < ThemeLayer.most {
+                extras(layers.isEmpty ? "Add a shape, then drag it in the picture" : "Add another") {
+                    ForEach(LayerShape.allCases) { shape in
+                        PictureChip(on: false, label: shape.name, id: "add-\(shape.rawValue)") {
+                            LayerPicture(layer: ThemeLayer(shape: shape.rawValue, words: "Aa"), look: look)
+                        } action: { add([ThemeLayer(shape: shape.rawValue, size: shape == .frame ? 0.35 : 0.5, front: shape == .frame ? true : nil,
+                                                    words: shape == .words ? "Loud" : nil)]) }
+                    }
+                }
+            } else {
+                Text("That's all \(ThemeLayer.most) a theme can have. Remove one to add another.").font(.caption).foregroundStyle(theme.dim).padding(.horizontal, 16)
+            }
+            extras("Or start from a ready set", least: 74) {
+                ForEach(LayerSet.all) { set in
+                    PictureChip(on: layers == set.layers, label: set.name, id: "layers-\(set.id)") {
+                        ZStack { ForEach(Array(set.layers.enumerated()), id: \.offset) { _, layer in SetPicture(layer: layer, look: look) } }.clipped()
+                    } action: { screen = .nowPlaying; change { $0.layers = set.layers }; layerAt = set.layers.count - 1 }
+                }
+            }
+        }
+        .padding(.vertical, 12)
+    }
+
+    @ViewBuilder private func layerTools(_ layer: ThemeLayer, _ at: Int) -> some View {
+        if layer.kind == .words {
+            TextField("What it says", text: Binding(get: { layer.words ?? "" }, set: { new in
+                change(merging: true) { $0.layer(at) { $0.words = String(new.prefix(ThemeLayer.longest)) } }
+            }))
+            .font(.headline).padding(.horizontal, 12).frame(height: 40)
+            .background(theme.tile, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .submitLabel(.done).padding(.horizontal, 16)
+            .accessibilityIdentifier("layerWords")
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Colour").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
+            HStack(spacing: 8) {
+                ForEach([ColourPart.accent, .text, .tile, .background]) { part in
+                    Chip(title: part.name, on: layer.colour == part.rawValue) { change { $0.layer(at) { $0.colour = part.rawValue } } }
+                        .accessibilityIdentifier("layerColour-\(part.rawValue)")
+                }
+            }
+            SwatchRow(label: "Layer", hex: Binding(get: { look.colour(of: layer).hex }, set: { new in change { $0.layer(at) { $0.colour = new } } }), fromCover: false)
+        }
+        .padding(.horizontal, 16)
+        slider(layer.kind == .frame ? "Thickness" : "Size", "Small", "Big", id: "layerSize", ThemeLayer.sizes, get: layer.size) { v, s in s.layer(at) { $0.size = v } }
+        if layer.kind != .frame {
+            slider("Turn", "Left", "Right", id: "layerTurn", ThemeLayer.turns, get: layer.turn) { v, s in
+                // Straight is easy to hit.
+                s.layer(at) { $0.turn = abs(v) < 4 ? 0 : v }
+            }
+        }
+        slider("Strength", "Faint", "Solid", id: "layerStrength", ThemeLayer.strengths, get: layer.strength) { v, s in s.layer(at) { $0.strength = v } }
+        switches("Where it lies") {
+            layerSwitch("On top", "Over the cover and the buttons, which still work", "square.3.layers.3d.top.filled", id: "layerFront", at, \.front)
+            layerSwitch("On every page", "Behind Home, Library and albums too", "rectangle.stack", id: "layerPages", at, \.pages)
+        }
+        HStack(spacing: 18) {
+            Button("Move up") { reorder(at, to: at + 1) }.disabled(at + 1 >= (spec.layers ?? []).count).accessibilityIdentifier("layerUp")
+            Button("Move down") { reorder(at, to: at - 1) }.disabled(at == 0).accessibilityIdentifier("layerDown")
+            Button("Copy") { add([layer], beside: true) }.disabled((spec.layers ?? []).count >= ThemeLayer.most).accessibilityIdentifier("layerCopy")
+            Button("Remove") {
+                change { $0.layers?.remove(at: at); if $0.layers?.isEmpty == true { $0.layers = nil } }
+                layerAt = spec.layers.map { min(at, $0.count - 1) }
+            }
+            .accessibilityIdentifier("layerRemove")
+        }
+        .font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).frame(minHeight: 44).padding(.horizontal, 16)
+    }
+
+    private func layerSwitch(_ label: String, _ note: String, _ symbol: String, id: String, _ at: Int, _ key: WritableKeyPath<ThemeLayer, Bool?>) -> some View {
+        let on = spec.layers?[at][keyPath: key] == true
+        return switchRow(label, note, symbol, id: id, on: on) { change { $0.layer(at) { $0[keyPath: key] = on ? nil : true } } }
+    }
+
+    private func add(_ new: [ThemeLayer], beside: Bool = false) {
+        screen = .nowPlaying
+        change { spec in
+            let added = new.map { layer -> ThemeLayer in
+                var l = layer
+                if beside { l.x += l.x > 0.8 ? -0.12 : 0.12; l.y += 0.06 }
+                return l.tidy()
+            }
+            spec.layers = (spec.layers ?? []) + added
+        }
+        layerAt = (spec.layers ?? []).count - 1
+    }
+
+    private func reorder(_ from: Int, to: Int) {
+        guard let all = spec.layers, all.indices.contains(to), all.indices.contains(from) else { return }
+        change { $0.layers?.swapAt(from, to) }
+        layerAt = to
+    }
+
     private var pictureTools: some View { Boxed { pictureToolsParts } }
     @ViewBuilder private var pictureToolsParts: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -1089,10 +1211,11 @@ struct ThemeEditor: View {
 
 /// The editor's tools, one per part of the canvas.
 enum EditorTool: String, CaseIterable, Identifiable {
-    case start, colours, pages, background, cover, title, seek, buttons
+    case start, colours, pages, background, layers, cover, title, seek, buttons
     var id: String { rawValue }
     var title: String {
         switch self {
+        case .layers: "Layers"
         case .start: "Start"
         case .pages: "Pages"
         case .colours: "Colours"
@@ -1105,6 +1228,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
     }
     var icon: String {
         switch self {
+        case .layers: "square.3.layers.3d"
         case .start: "wand.and.stars"
         case .pages: "rectangle.3.group"
         case .colours: "paintpalette.fill"
@@ -1118,6 +1242,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
     /// The part of the screen it changes, for VoiceOver.
     var partName: String {
         switch self {
+        case .layers: "Layer"
         case .start: "Theme"
         case .pages: "Page layout"
         case .colours: "Colour"
@@ -1141,6 +1266,13 @@ struct EditorCanvas: View {
     let pick: (EditorTool, String) -> Void
     let moveTitle: (TitleSpot, TitleSide) -> Void
     let moveCover: (CoverPlace) -> Void
+    /// The layer being worked on; nil while another tray is open.
+    var layerAt: Int?
+    var pickLayer: (Int) -> Void = { _ in }
+    var moveLayer: (Int, Double, Double) -> Void = { _, _, _ in }
+    var layerMoved: () -> Void = {}
+    /// The layer under the finger, and where it was.
+    @State private var carried: (at: Int, x: Double, y: Double)?
     @State private var parts: [PreviewPart] = []
     @State private var held: PreviewPart?
     @State private var drag: CGSize = .zero
@@ -1174,9 +1306,11 @@ struct EditorCanvas: View {
             ForEach(Array(shown.enumerated()), id: \.offset) { i, part in
                 touchable(part, first: shown.firstIndex { $0.id == part.id } == i)
             }
+            if let at = layerAt, look.layers.indices.contains(at), seen(look.layers[at]) { outline(look.layers[at], at, size) }
         }
         .contentShape(Rectangle())
         .onTapGesture(coordinateSpace: .named("canvas")) { at in
+            if selected == .layers, let layer = touched(at, size) { return pickLayer(layer) }
             let part = PreviewPart.at(at, in: shown)
             pick(part?.tool ?? .background, part?.id ?? "")
         }
@@ -1188,6 +1322,16 @@ struct EditorCanvas: View {
     private func moving(in size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .named("canvas"))
             .onChanged { g in
+                if selected == .layers {
+                    if carried == nil {
+                        // The one under the finger, or the one being worked on from anywhere.
+                        guard let at = touched(g.startLocation, size) ?? layerAt, look.layers.indices.contains(at), seen(look.layers[at]) else { return }
+                        carried = (at, look.layers[at].x, look.layers[at].y)
+                        pickLayer(at)
+                    }
+                    guard let c = carried else { return }
+                    return moveLayer(c.at, c.x + Double(g.translation.width / size.width), c.y + Double(g.translation.height / size.height))
+                }
                 if held == nil {
                     // The smallest part under the finger, if it can go anywhere.
                     guard let part = shown.last(where: { $0.frame.contains(g.startLocation) }), moves(part) else { return }
@@ -1197,9 +1341,40 @@ struct EditorCanvas: View {
                 drag = g.translation
             }
             .onEnded { g in
+                if carried != nil { carried = nil; return layerMoved() }
                 if let held { drop(held, by: g.translation, in: size) }
                 held = nil; drag = .zero
             }
+    }
+
+    private func seen(_ layer: ThemeLayer) -> Bool { screen == .nowPlaying || layer.pages == true }
+
+    private func touched(_ point: CGPoint, _ size: CGSize) -> Int? {
+        let here = look.layers.indices.filter { seen(look.layers[$0]) }
+        return ThemeLayer.at(point, in: here.map { look.layers[$0] }, screen: size).map { here[$0] }
+    }
+
+    private func outline(_ layer: ThemeLayer, _ at: Int, _ size: CGSize) -> some View {
+        let box = layer.frame(in: size)
+        return RoundedRectangle(cornerRadius: 4, style: .continuous)
+            .strokeBorder(.white, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+            .shadow(color: .black.opacity(0.7), radius: 1)
+            .frame(width: box.width, height: box.height)
+            .rotationEffect(.degrees(layer.turn))
+            .offset(x: box.minX, y: box.minY)
+            .accessibilityElement()
+            .accessibilityLabel(layer.kind.name).accessibilityHint("Drag to move it")
+            .accessibilityIdentifier("canvas-layer")
+            // Without dragging: a step at a time.
+            .accessibilityAction(named: "Move left") { nudge(at, -0.05, 0) }
+            .accessibilityAction(named: "Move right") { nudge(at, 0.05, 0) }
+            .accessibilityAction(named: "Move up") { nudge(at, 0, -0.05) }
+            .accessibilityAction(named: "Move down") { nudge(at, 0, 0.05) }
+    }
+
+    private func nudge(_ at: Int, _ x: Double, _ y: Double) {
+        moveLayer(at, look.layers[at].x + x, look.layers[at].y + y)
+        layerMoved()
     }
 
     /// Where a part lies after a drag: the title goes over, on or under the
@@ -1339,6 +1514,34 @@ struct PictureChip<Picture: View>: View {
         .accessibilityLabel(label)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier(id)
+    }
+}
+
+/// One layer, filling a chip, whatever its size on the theme.
+private struct LayerPicture: View {
+    let layer: ThemeLayer
+    let look: Theme
+    var body: some View {
+        Canvas { page, size in
+            var l = layer
+            l.x = 0.5; l.y = 0.5; l.strength = 1
+            guard l.kind != .frame else {
+                page.stroke(RoundedRectangle(cornerRadius: 5).path(in: CGRect(x: size.width / 2 - 11, y: 5, width: 22, height: size.height - 10)), with: .color(look.colour(of: l)), lineWidth: 4)
+                return
+            }
+            l.size = Double(min(size.width * 0.8, size.height * 0.75 / l.kind.tall) / size.width)
+            LayerArt.draw(l, look, on: page, size)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A layer of a ready set, where it goes on a very small screen.
+private struct SetPicture: View {
+    let layer: ThemeLayer
+    let look: Theme
+    var body: some View {
+        Canvas { page, size in LayerArt.draw(layer, look, on: page, size) }.frame(width: 30, height: 44).clipped().accessibilityHidden(true)
     }
 }
 

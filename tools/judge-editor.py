@@ -57,7 +57,13 @@ def main():
         if tool == "background": found.insert(1, "Add a picture; then a Darker slider, Move and zoom, Remove")
         if tool == "title":
             at = next(i for i, f in enumerate(found) if "Letters everywhere else" in f)
-            found[at] = "Letters everywhere else, one of: Plain, Rounded, Book, Code"
+            found[at] = "Letters everywhere else, one of: Plain, Rounded, Book, Code, Narrow, Wide"
+        if tool == "layers":
+            shapes = SOURCE[SOURCE.index("enum LayerShape"):].split("/// How high")[0]
+            found = ["Add up to 12: " + ", ".join(re.findall(r'case \.\w+: "([^"]+)"', shapes)),
+                     "Each: drag it in the picture; Size, Turn and Strength sliders; a colour of the theme or any other; what the words say",
+                     "Each: On top (over the cover and the buttons, which still work), On every page; Move up, Move down, Copy, Remove",
+                     "Ready sets: " + ", ".join(re.findall(r'LayerSet\(id: "\w+", name: "([^"]+)"', SOURCE))]
         if tool in ("title", "cover"): found.append("Drag the title, or a cover made smaller, in the picture to move it")
         lines += [titles[tool].upper()] + [f"  - {o}" for o in found] + [""]
     (out / "options.txt").write_text("\n".join(lines), encoding="utf-8")

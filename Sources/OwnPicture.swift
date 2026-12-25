@@ -81,6 +81,10 @@ enum OwnPicture {
 struct PageBackground: View {
     @Environment(\.theme) private var theme
     var body: some View {
+        ground.overlay { LayerArt(look: theme, place: .pages) }
+    }
+
+    @ViewBuilder private var ground: some View {
         if let image = theme.ownPicture {
             PictureFill(image: image, spot: theme.pictureSpot).overlay(theme.background.opacity(theme.pictureFade))
         } else if let foot = theme.fadeTo {

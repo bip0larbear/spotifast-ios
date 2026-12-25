@@ -500,6 +500,8 @@ struct ThemePreview: View {
         .frame(height: 220)
         // Its own theme's type, not the one in use.
         .fontDesign(nil)
+        .overlay { LayerArt(look: look, place: .overPlayer) }
+        .background { LayerArt(look: look, place: .behindPlayer) }
         .background {
             if look.artBlur && look.layout != .fullArt {
                 art.blur(radius: 14, opaque: true).overlay(Color.black.opacity(0.28))

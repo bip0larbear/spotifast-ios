@@ -74,6 +74,8 @@ struct Theme: Identifiable, Equatable {
     var coverOwn: CoverPlace?
     var noCover: Bool = false
     var coverPlace: CoverPlace? { layout != .classic || noCover ? nil : coverOwn ?? (smallCover ? .small : nil) }
+    /// Shapes, frames and words laid on by hand (ThemeLayers.swift).
+    var layers: [ThemeLayer] = []
     /// How your picture is printed (PhotoMoods.swift).
     var pictureLook: PictureLook = .natural
     /// The side the song's title stands on, and whether a long one goes on
@@ -430,6 +432,7 @@ struct ThemeSpec: Codable, Equatable {
     var textSize: String? = nil
     /// The colours of the other look, for a theme with a light and a dark one.
     var other: ThemeLook? = nil
+    var layers: [ThemeLayer]? = nil
 
     static let cardParts: [WritableKeyPath<ThemeSpec, Bool?>] = [\.tapToPlay, \.pillMini, \.songLengths, \.coverBars, \.outlineIcons]
 
@@ -487,6 +490,7 @@ struct ThemeSpec: Codable, Equatable {
                      artBlur: artBlur ?? false)
             .with { t in
                 t.coverRoles = roles
+                t.layers = (layers ?? []).prefix(ThemeLayer.most).map { $0.tidy() }
                 t.fontWidth = letters.width
                 t.textSize = TextSize(rawValue: textSize ?? "") ?? .regular
                 t.picture = picture

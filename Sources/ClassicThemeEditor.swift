@@ -577,7 +577,7 @@ enum ClassicTool: String, CaseIterable, Identifiable {
         switch part.tool {
         case .start: self = .start
         case .pages: self = .pages
-        case .background: self = .background
+        case .background, .layers: self = .background
         case .cover: self = .cover
         case .title: self = .title
         case .seek: self = .seek

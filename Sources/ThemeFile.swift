@@ -25,6 +25,8 @@ enum ThemeFile {
     /// The colours of the theme's other look, light or dark: the same names inside.
     static let otherLook = "otherLook"
 
+    static let layersKey = "layers"
+
     static let colourKeys = ["background", "tile", "text", "dim", "accent"]
     static let fonts = TextLetters.all.map(\.id)
 
@@ -79,12 +81,43 @@ enum ThemeFile {
             look["fadeTo"] = v.fadeTo
             fields[otherLook] = look
         }
+        if let layers = spec.layers, !layers.isEmpty { fields[layersKey] = layers.map(written) }
         for (key, path) in places { if let v = spec[keyPath: path] { fields[key] = v } }
         for page in ThemeSpec.pages { if let v = spec[keyPath: page.spec] { fields[page.name] = v } }
         for (key, path) in flags { if let v = spec[keyPath: path] { fields[key] = v } }
         guard let data = try? JSONSerialization.data(withJSONObject: fields, options: [.prettyPrinted, .sortedKeys]),
               let text = String(data: data, encoding: .utf8) else { return "" }
         return text
+    }
+
+    private static func written(_ layer: ThemeLayer) -> [String: Any] {
+        func short(_ v: Double) -> Double { (v * 1000).rounded() / 1000 }
+        var out: [String: Any] = ["shape": layer.shape, "x": short(layer.x), "y": short(layer.y), "size": short(layer.size),
+                                  "turn": short(layer.turn), "colour": layer.colour, "strength": short(layer.strength)]
+        if let v = layer.front { out["front"] = v }
+        if let v = layer.pages { out["pages"] = v }
+        if let v = layer.words, layer.kind == .words { out["words"] = clean(v, max: ThemeLayer.longest) }
+        return out
+    }
+
+    /// One layer of a shared theme, or nil if it isn't one of the app's shapes and colours.
+    private static func layer(_ value: Any) -> ThemeLayer? {
+        guard let fields = value as? [String: Any], let shape = fields["shape"] as? String, LayerShape(rawValue: shape) != nil else { return nil }
+        var layer = ThemeLayer(shape: shape)
+        if let named = fields["colour"] as? String {
+            if ThemeLayer.colours.contains(named) { layer.colour = named }
+            else if let own = hex(named), own != CoverRole.album { layer.colour = own }
+            else { return nil }
+        }
+        func number(_ key: String, _ usual: Double) -> Double {
+            guard let n = fields[key] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite else { return usual }
+            return n.doubleValue
+        }
+        layer.x = number("x", layer.x); layer.y = number("y", layer.y); layer.size = number("size", layer.size)
+        layer.turn = number("turn", 0); layer.strength = number("strength", 1)
+        layer.front = fields["front"] as? Bool; layer.pages = fields["pages"] as? Bool
+        layer.words = (fields["words"] as? String).map { clean($0, max: ThemeLayer.longest) }
+        return layer.tidy()
     }
 
     /// Reads one shared theme. `id` is made here, never taken from the text,
@@ -134,7 +167,7 @@ enum ThemeFile {
     /// The cover's size and place, and the wear: each from 0 to 1.
     private static let places: [(String, WritableKeyPath<ThemeSpec, Double?>)] = [("coverScale", \.coverScale), ("coverX", \.coverX), ("coverY", \.coverY), ("wear", \.wear)]
 
-    private static let known: Set<String> = Set(["visualizer", "titleSpot", "menus", "chrome", "discStyle", "titleFace", "titleSize", "titleSide", "fadeTo", "textSize", otherLook] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
+    private static let known: Set<String> = Set(["visualizer", "titleSpot", "menus", "chrome", "discStyle", "titleFace", "titleSize", "titleSide", "fadeTo", "textSize", otherLook, layersKey] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
                                                  "seekBar", "layout", "playButton", "glass"] + colourKeys)
 
     private static func read(fields: [String: Any], id: String, needsMarker: Bool) -> Swift.Result<Result, Problem> {
@@ -205,6 +238,12 @@ enum ThemeFile {
             if let b = colour("background"), let t = colour("tile"), let w = colour("text"), let d = colour("dim"), let a = colour("accent") {
                 spec.other = ThemeLook(background: b, tile: t, text: w, dim: d, accent: a, fadeTo: colour("fadeTo").flatMap { $0 == CoverRole.album ? nil : $0 })
             } else { ignored.append("\(otherLook) (a colour is missing)") }
+        }
+        if let value = fields[layersKey] {
+            let given = value as? [Any] ?? []
+            let good = given.prefix(ThemeLayer.most).compactMap(layer)
+            if good.count < max(given.count, 1) { ignored.append("\(layersKey) (\(max(given.count, 1) - good.count) left out)") }
+            if !good.isEmpty { spec.layers = good }
         }
         for (key, path) in places { spec[keyPath: path] = number(key).map { min(1, max(0, $0)) } }
         for page in ThemeSpec.pages { spec[keyPath: page.spec] = pick(page.name, from: page.all) }

@@ -1180,7 +1180,10 @@ fixes in order. Run them again after a change that people would notice.
 - The editor ignores the keyboard, or its top bar slides off a small screen.
 - `Theme.fadeTo` (a second background colour: whatever lies at the foot of the
   screen uses `theme.foot`), `Grain(wear:)`, `PlayButtonStyle.square`.
-- Next: layers (shapes, borders, stickers), the artist's own letters.
+- **Layers** (`ThemeLayers.swift`, in the new editor only): up to 12 shapes, borders and words, each
+  with a place, size, turn, strength and a colour, drawn in one still `Canvas` behind the player, over
+  it (never touchable, not over a Canvas video) or behind every page. Shared as plain values.
+- Next: the artist's own letters.
 - **A light and a dark look in one own theme** (`ThemeLooks.swift`): `ThemeSpec.other` holds the
   other look's five colours, everything else is shared. `turn()` swaps them, and is the only way to
   change `dark` on such a theme. `looks()` gives the app two themes with ids `<id>~dark` and

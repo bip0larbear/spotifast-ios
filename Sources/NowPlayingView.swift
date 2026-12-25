@@ -156,6 +156,8 @@ struct NowPlayingView: View {
         }
         .foregroundStyle(ink)
         .environment(\.playerInk, ink)
+        // Not over a Canvas: the video is the picture then.
+        .overlay { if video == nil { LayerArt(look: theme, place: .overPlayer).ignoresSafeArea() } }
         .overlay { if theme.grain { Grain(wear: theme.wear) } }
         .background {
             ZStack {
@@ -189,6 +191,7 @@ struct NowPlayingView: View {
                 }
             }
         }
+        .background { LayerArt(look: theme, place: .behindPlayer).ignoresSafeArea() }
         .background {
             if theme.artBlur && theme.layout != .fullArt {
                 BlurredArtBackground(url: model.coverUrl, floor: floor).ignoresSafeArea()
