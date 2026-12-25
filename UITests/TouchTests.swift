@@ -1102,7 +1102,13 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(inPlayer.turnsTo("1"), "the switch stayed off")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "lyrics-outside"; shot.lifetime = .keepAlways; add(shot)
-        XCTAssertEqual(app.switches["lyricsInCar"].value as? String, "0", "words in the car without being asked for")
+        // The switches that come with it can lie below the screen's foot.
+        for id in ["nextLineInPlayer", "lyricsInCar"] {
+            let more = app.switches[id]
+            for _ in 0..<4 where !more.exists { app.swipeUp(velocity: .slow) }
+            XCTAssertEqual(more.value as? String, "0", "\(id): on without being asked for")
+        }
+        for _ in 0..<4 where !inPlayer.isHittable { app.swipeDown(velocity: .slow) }
         inPlayer.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertTrue(inPlayer.turnsTo("0"), "it can't be switched off")
         let toggle = app.switches["lyricsActivity"]

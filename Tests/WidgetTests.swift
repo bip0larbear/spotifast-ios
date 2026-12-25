@@ -64,6 +64,13 @@ final class WidgetTests: XCTestCase {
         XCTAssertFalse(lookup.asks(for: "b", known: false, now: now.addingTimeInterval(900)), "not for ever")
     }
 
+    /// The test before may still be reloading the same song's words.
+    @MainActor private func load(_ lyrics: LyricsStore, _ model: AppModel) async {
+        await lyrics.load(model: model)
+        for _ in 0..<100 where !lyrics.isFor(model.uri) { try? await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(lyrics.isFor(model.uri), "the words never came")
+    }
+
     @MainActor private final class FakeCard: LyricsPanel {
         var alive = true
         var got: [String] = []
@@ -150,7 +157,7 @@ final class WidgetTests: XCTestCase {
         let model = AppModel(sample: ()), lyrics = LyricsStore.shared, keys = [PlayerLine.key, PlayerLine.nextKey]
         defer { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
         model.playing = true
-        await lyrics.load(model: model)
+        await load(lyrics, model)
         guard let at = lyrics.lines.indices.dropLast().first(where: { !lyrics.lines[$0].text.isEmpty && !lyrics.lines[$0 + 1].text.isEmpty }) else { return XCTFail("no two lines") }
         var player = PlayerLine()
         UserDefaults.standard.set(true, forKey: PlayerLine.key)
@@ -207,7 +214,7 @@ final class WidgetTests: XCTestCase {
         let model = AppModel(sample: ()), lyrics = LyricsStore.shared, keys = [PlayerLine.key, PlayerLine.carKey]
         defer { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
         model.playing = true
-        await lyrics.load(model: model)
+        await load(lyrics, model)
         guard let sung = lyrics.lines.first(where: { !$0.text.isEmpty }) else { return XCTFail("no lines") }
         func line(inCar: Bool) -> String? {
             var player = PlayerLine()
@@ -303,7 +310,7 @@ final class WidgetTests: XCTestCase {
         XCTAssertFalse(PlayerLine.on, "off until someone wants it")
         let model = AppModel(sample: ())
         model.playing = true
-        await lyrics.load(model: model)
+        await load(lyrics, model)
         XCTAssertTrue(lyrics.isFor(model.uri) && lyrics.synced)
         let timed = lyrics.lines.filter { !$0.text.isEmpty }
         func shown() -> String? { center.nowPlayingInfo?[MPMediaItemPropertyTitle] as? String }
