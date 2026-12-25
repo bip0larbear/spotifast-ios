@@ -544,6 +544,9 @@ final class TouchTests: XCTestCase {
             for time in 1...times {
                 // Slow, quick, and let go at once: iOS starts and stops a drag each time.
                 let quick = time % 3
+                // The rows may still be gliding to their places.
+                for _ in 0..<20 where !(handles.element(boundBy: time % 2).isHittable && handles.element(boundBy: 2).isHittable) { usleep(250_000) }
+                guard handles.element(boundBy: time % 2).isHittable, handles.element(boundBy: 2).isHittable else { return XCTFail("\(place): the rows went away at drag \(time)") }
                 handles.element(boundBy: time % 2).press(forDuration: quick == 0 ? 0.15 : 0.6, thenDragTo: handles.element(boundBy: 2),
                                                          withVelocity: quick == 1 ? .slow : .fast, thenHoldForDuration: quick == 2 ? 0 : 0.3)
                 XCTAssertEqual(app.state, .runningForeground, "\(place): the app closed at drag \(time)")
