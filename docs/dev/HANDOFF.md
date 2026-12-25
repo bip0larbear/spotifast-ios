@@ -1252,6 +1252,7 @@ fixes in order. Run them again after a change that people would notice.
   Reduce Motion, Low Power Mode and Auto-Play Animated Images off keep it still.
   `testTheCanvasIsOnTheLockScreen` locks the test phone (needs iOS 26), but the
   Simulator shows no player there: only a real phone tells whether iOS plays it.
+  The owner's does since the retry (24 Dec): full screen on two songs, with lyrics and the next line.
 - **Visualizers** (`Visualizer.swift`, `core/src/visual.rs`), off by default: the sound iOS takes is
   copied in the render callback only while one is on screen, read back as late as it's heard and
   at its speed. The equalizer and reverb come after and don't show. Settings goes before the
