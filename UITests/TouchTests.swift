@@ -1957,8 +1957,11 @@ final class TouchTests: XCTestCase {
         // Rarely used things (share, delete) are under More.
         XCTAssertTrue(app.buttons["tool-more"].waitForExistence(timeout: 5))
         app.buttons["tool-more"].tap()
+        XCTAssertTrue(app.switches["twoLooks"].firstMatch.waitForExistence(timeout: 8), "More didn't open")
+        // The last row: below the edge on some phones, and not listed until scrolled to.
         let delete = app.buttons["deleteTheme"]
-        XCTAssertTrue(delete.waitForExistence(timeout: 8), "no Delete under More")
+        for _ in 0..<4 where !(delete.exists && delete.isHittable) { app.scrollOn() }
+        XCTAssertTrue(delete.exists, "no Delete under More")
         delete.tap()
         // The question comes once the menu has closed.
         XCTAssertTrue(app.buttons["Delete theme"].firstMatch.waitForExistence(timeout: 5), "deleted without asking")
@@ -2191,7 +2194,8 @@ final class TouchTests: XCTestCase {
         // The newest iOS also reports things here that fail nothing: say what they are.
         print("Reported: \(issue.type.rawValue) \(issue.compactDescription.prefix(300))")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = "failed-" + name.filter { $0.isLetter || $0.isNumber }
+        // Two pictures of one name overwrite each other: the harmless kind has its own.
+        shot.name = (issue.type.rawValue > 10 ? "reported-" : "failed-") + name.filter { $0.isLetter || $0.isNumber }
         shot.lifetime = .keepAlways
         add(shot)
         super.record(issue)
