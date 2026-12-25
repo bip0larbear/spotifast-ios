@@ -266,20 +266,47 @@ struct VisualizerView: View {
     private var sounding: Bool { model.playing && !model.loading && !model.mirroring }
     private var moves: Bool { sounding && (phase == .active || previewing) && !covered }
 
-    var body: some View {
-        let colours = VisualizerInk.colours(accent: theme.switchOn, cover: theme.tintsFromCover ? model.tint : nil, dark: theme.scheme == .dark)
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: !moves && asleep)) { time in
-            Canvas { context, size in
-                // The editor shows it even with nothing playing.
-                if previewing, !moves { VisualizerInk.draw(style, .still, in: &context, size: size, colours: colours); return }
-                let now = time.date, speed = model.speed
-                if !moves { meter.step(to: now, heard: nil) }
-                else if Demo.on || model.uri == AppModel.sampleUri { meter.step(to: now) { VisualizerMeter.madeUp(now.timeIntervalSince1970.truncatingRemainder(dividingBy: 1000) * speed, &$0, &$1) } }
-                else { meter.step(to: now) { HeardSound.read(speed: speed, now: now, &$0, &$1) } }
+    private var colours: [Color] {
+        let cover: Color? = theme.tintsFromCover ? model.tint : nil
+        return VisualizerInk.colours(accent: theme.switchOn, cover: cover, dark: theme.scheme == .dark)
+    }
+
+    /// Moves everything on to where it is at `now`.
+    private func step(to now: Date) {
+        guard moves else { meter.step(to: now, heard: nil); return }
+        let speed: Double = model.speed
+        if Demo.on || model.uri == AppModel.sampleUri {
+            let at: Double = now.timeIntervalSince1970.truncatingRemainder(dividingBy: 1000) * speed
+            meter.step(to: now) { VisualizerMeter.madeUp(at, &$0, &$1) }
+        } else {
+            meter.step(to: now) { HeardSound.read(speed: speed, now: now, &$0, &$1) }
+        }
+    }
+
+    private func picture(at now: Date, _ colours: [Color]) -> some View {
+        Canvas { context, size in
+            // The editor shows it even with nothing playing.
+            if previewing, !moves {
+                VisualizerInk.draw(style, .still, in: &context, size: size, colours: colours)
+            } else {
+                step(to: now)
                 VisualizerInk.draw(style, meter, in: &context, size: size, colours: colours)
             }
         }
-        .mask { LinearGradient(stops: [.init(color: .black, location: 0.45), .init(color: .black.opacity(footed ? 0.4 : 1), location: 0.85)], startPoint: .top, endPoint: .bottom) }
+    }
+
+    private var foot: LinearGradient {
+        let low = Color.black.opacity(footed ? 0.4 : 1)
+        let stops: [Gradient.Stop] = [.init(color: .black, location: 0.45), .init(color: low, location: 0.85)]
+        return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+    }
+
+    var body: some View {
+        let colours = colours
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !moves && asleep)) { time in
+            picture(at: time.date, colours)
+        }
+        .mask { foot }
         .opacity(strength)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
