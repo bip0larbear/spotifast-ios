@@ -133,7 +133,9 @@ case "$SHARD" in
     group fold-scroll fold 15 ScrollFromButtonTests RotationTests ;;
   large)
     group large-1 large 40 ScreensTests $(touch_part 1 2)
-    group large-2 large 45 $(touch_part 2 2) ThemeEdgeTests ;;
+    group large-2 large 45 $(touch_part 2 2) ;;
+  large-edges)
+    group large-edges large 60 ThemeEdgeTests ;;
   only)
     # Eight at a time, each lot with its own limit.
     set -- $ONLY; lot=1

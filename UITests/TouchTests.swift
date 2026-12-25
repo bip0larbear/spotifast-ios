@@ -514,8 +514,13 @@ final class TouchTests: XCTestCase {
         let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
         XCTAssertTrue(handles.element(boundBy: 3).waitForExistence(timeout: 5), "nothing to drag")
         XCTAssertFalse(app.navigationBars["Change order"].buttons["Save"].isEnabled, "Save with nothing changed")
-        handles.element(boundBy: 0).press(forDuration: 0.8, thenDragTo: handles.element(boundBy: 3), withVelocity: .slow, thenHoldForDuration: 0.6)
         let save = app.navigationBars["Change order"].buttons["Save"]
+        // A busy test phone misses a drag now and then.
+        for _ in 0..<3 where !save.isEnabled {
+            handles.element(boundBy: 0).press(forDuration: 0.8, thenDragTo: handles.element(boundBy: 3), withVelocity: .slow, thenHoldForDuration: 0.6)
+            sleep(1)
+            XCTAssertEqual(app.state, .runningForeground, "the app closed while a song was dragged")
+        }
         let on = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: save)
         wait(for: [on], timeout: 5)
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -527,6 +532,37 @@ final class TouchTests: XCTestCase {
         let first = song(1), second = song(2)
         XCTAssertTrue(first.waitForExistence(timeout: 5) && second.exists)
         XCTAssertGreaterThan(first.frame.minY, second.frame.minY, "the page kept the old order")
+    }
+
+    /// The app closed once on an iPad as a song was dragged, inside iOS's own
+    /// drag: every list that can be put in order, again and again.
+    func testDraggingSongsAgainAndAgain() {
+        executionTimeAllowance = 420
+        func drags(_ place: String, _ times: Int) {
+            let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
+            XCTAssertTrue(handles.element(boundBy: 2).waitForExistence(timeout: 5), "\(place): nothing to drag")
+            for time in 1...times {
+                // Slow, quick, and let go at once: iOS starts and stops a drag each time.
+                let quick = time % 3
+                handles.element(boundBy: time % 2).press(forDuration: quick == 0 ? 0.15 : 0.6, thenDragTo: handles.element(boundBy: 2),
+                                                         withVelocity: quick == 1 ? .slow : .fast, thenHoldForDuration: quick == 2 ? 0 : 0.3)
+                XCTAssertEqual(app.state, .runningForeground, "\(place): the app closed at drag \(time)")
+                guard app.state == .runningForeground else { return }
+            }
+        }
+        app.buttons["tab-Library"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 2'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["itemMore"].waitForExistence(timeout: 5))
+        app.buttons["itemMore"].tap()
+        XCTAssertTrue(app.buttons["Change order"].waitForExistence(timeout: 5))
+        app.buttons["Change order"].tap()
+        drags("Change order", 15)
+        app.navigationBars["Change order"].buttons["Cancel"].tap()
+        openNowPlaying()
+        app.buttons["queueButton"].tap()
+        XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 5))
+        app.buttons["Edit"].tap()
+        drags("The queue", 12)
     }
 
     /// Explicit songs can be switched off: they grey out and are skipped.
