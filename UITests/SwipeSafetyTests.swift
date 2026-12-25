@@ -344,6 +344,11 @@ final class SwipeSafetyTests: XCTestCase {
             return
         }
         let f = e.frame
+        // The theme editor's options scroll in a tray of their own, under its tools.
+        if let tools = all.first(where: { $0.identifier == "tool-start" })?.frame, f.midY < tools.maxY + 4, !name.hasPrefix("canvas-") {
+            drag(from: CGPoint(x: 12, y: tools.maxY + 30), by: CGVector(dx: 0, dy: min(200, tools.maxY + 60 - f.minY)))
+            return
+        }
         if f.maxY < 60 {
             // Scrolled up under the top bar: tapping the status bar takes the page to its top.
             origin.withOffset(CGVector(dx: screen.midX, dy: 4)).tap()
