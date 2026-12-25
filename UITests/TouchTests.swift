@@ -1099,6 +1099,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(inPlayer.turnsTo("1"), "the switch stayed off")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "lyrics-outside"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertEqual(app.switches["lyricsInCar"].value as? String, "0", "words in the car without being asked for")
         inPlayer.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertTrue(inPlayer.turnsTo("0"), "it can't be switched off")
         let toggle = app.switches["lyricsActivity"]

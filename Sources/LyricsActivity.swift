@@ -8,7 +8,8 @@ import UIKit
 /// iOS can quietly refuse a card's updates from an app that only plays music in
 /// the background: they came through on the Lock Screen and stopped while
 /// another app was open. A line has an end, so a card left alone takes it down
-/// instead of showing an old one. `PlayerLine` is the way that always works.
+/// instead of showing an old one, and once iOS leaves updates out the line moves
+/// to Apple's own player (`PlayerLine`), which iOS always updates.
 @MainActor
 final class LyricsActivity {
     static let shared = LyricsActivity()
@@ -16,11 +17,14 @@ final class LyricsActivity {
 
     private let request: @MainActor (Shown, Date) async -> LyricsPanel?
     private let inFront: @MainActor () -> Bool
+    private let store: UserDefaults
 
     init(request: @escaping @MainActor (Shown, Date) async -> LyricsPanel? = { await SystemCard.request($0, stale: $1) },
-         inFront: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }) {
+         inFront: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active },
+         store: UserDefaults = .standard) {
         self.request = request
         self.inFront = inFront
+        self.store = store
     }
 
     nonisolated static let key = "lyricsActivity"
@@ -40,6 +44,15 @@ final class LyricsActivity {
     /// When the log says whether iOS shows what was sent.
     private var checkAt: Date?
     private var sent = 0
+    /// How many of them iOS says it shows.
+    private var taken = 0
+    private var behindSince: Date?
+    /// iOS leaves this card's updates out while the app is away: Apple's player
+    /// shows the line until the app is open again.
+    private(set) var stopped = false
+    /// Seen on this phone before, so the next time nothing is waited for.
+    nonisolated static let stopsKey = "lyricsCardStops"
+    nonisolated static let behind: TimeInterval = 6
     private var sentAt = Date.distantPast
     private var pausedAt: Date?
     private var lookup = Lookup()
@@ -76,26 +89,31 @@ final class LyricsActivity {
     }
 
     func cameBack() {
+        behindSince = nil
+        let was = stopped
+        stopped = false
         guard card != nil else { return }
-        note("when opened")
+        note("when opened", was)
     }
 
     func left(now: Date = Date()) {
         guard card != nil else { return }
-        sent = 0
+        sent = 0; taken = 0; behindSince = nil
+        stopped = store.bool(forKey: Self.stopsKey)
         checkAt = now.addingTimeInterval(30)
     }
 
     /// Never the words: only whether iOS took them.
-    private func note(_ when: String) {
+    private func note(_ when: String, _ moved: Bool) {
         checkAt = nil
-        DayLog.note("Lyrics card", "\(when): \(sent) sent, \(card?.alive == true ? "up" : "gone"), iOS shows \(card?.shows == shown ? "the newest" : "an old one")")
+        DayLog.note("Lyrics card", "\(when): \(sent) sent, \(taken) shown, \(card?.alive == true ? "up" : "gone"), iOS shows \(card?.shows == shown ? "the newest" : "an old one")\(moved ? ", line in Apple's player" : "")")
     }
 
     func set(_ value: Bool) {
         on = value
         UserDefaults.standard.set(value, forKey: Self.key)
-        if !value { end() }
+        // Switched on again, it gets a new chance.
+        if value { store.removeObject(forKey: Self.stopsKey) } else { end() }
     }
 
     /// From the player's ticker, some eight times a second: does nothing
@@ -122,7 +140,7 @@ final class LyricsActivity {
         pausedAt = playing ? nil : pausedAt ?? now
         if let pausedAt, now.timeIntervalSince(pausedAt) > Self.idle { end(); return }
 
-        if let checkAt, now >= checkAt { note("after 30 s away") }
+        if let checkAt, now >= checkAt { note("after 30 s away", stopped) }
 
         let old = card?.alive == true ? card : nil
         // iOS lets an app put one up only while it is open.
@@ -130,6 +148,7 @@ final class LyricsActivity {
             if playing, !asking, now >= askAgain, inFront() { ask(state, lasts: lasts, now: now) }
             return
         }
+        watch(old, now: now)
         if let since = sendingSince, now.timeIntervalSince(since) > Self.stuck { delivery += 1; sendingSince = nil }
         // It can leave an update out.
         let lost = sendingSince == nil && old.shows != shown
@@ -139,6 +158,20 @@ final class LyricsActivity {
         sentAt = now
         sent += 1
         deliver(to: old, now: now)
+    }
+
+    /// Whether iOS keeps up while the app is away.
+    private func watch(_ card: LyricsPanel, now: Date) {
+        if card.shows == shown {
+            if behindSince != nil { taken += 1 }
+            behindSince = nil
+        } else if behindSince == nil {
+            behindSince = now
+        } else if let since = behindSince, !inFront(), !stopped, now.timeIntervalSince(since) > Self.behind {
+            stopped = true
+            store.set(true, forKey: Self.stopsKey)
+            DayLog.note("Lyrics card", "iOS stopped updating it: the line goes to Apple's player")
+        }
     }
 
     private func ask(_ state: Shown, lasts: TimeInterval, now: Date) {
@@ -175,6 +208,7 @@ final class LyricsActivity {
         delivery += 1
         guard let old = card else { return }
         card = nil; shown = nil; pausedAt = nil; waiting = nil; checkAt = nil
+        stopped = false; behindSince = nil
         sendingSince = nil; lookup = Lookup()
         Task { await old.end() }
     }
@@ -224,25 +258,49 @@ final class LyricsActivity {
 
 /// The line being sung as the title in Apple's own player, for those who switch
 /// it on: the Lock Screen, Control Center and the Island show it whatever app is
-/// open, as iOS always takes news for that player. Not in a car: words that
-/// change while you drive.
+/// open, as iOS always takes news for that player. It also stands in for a card
+/// iOS stopped. In a car only when asked for: words that change while you drive.
 @MainActor
 struct PlayerLine {
     nonisolated static let key = "lyricsInPlayer"
+    nonisolated static let carKey = "lyricsInCar"
     static var on: Bool { UserDefaults.standard.bool(forKey: key) }
+    /// Switched on, or in place of a card that stands still.
+    static var wanted: Bool { on || LyricsActivity.shared.stopped }
+    static var allowedInCar: Bool { on && UserDefaults.standard.bool(forKey: carKey) }
     private(set) var text: String?
     private var lookup = LyricsActivity.Lookup()
 
     /// Looks where the song is; true when Apple's player should be told.
     mutating func follows(_ model: AppModel, at ms: Double, inCar: Bool, now: Date = Date()) -> Bool {
         var line: String?
-        if Self.on, model.playing, !inCar, !model.uri.isEmpty {
+        if Self.wanted, model.playing, !inCar || Self.allowedInCar, !model.uri.isEmpty {
             let lyrics = LyricsStore.shared, known = lyrics.isFor(model.uri)
             if lookup.asks(for: model.uri, known: known, now: now) { Task { await lyrics.load(model: model) } }
             if known, lyrics.synced { line = Self.line(lyrics.lines, at: lyrics.current(at: LyricsActivity.aim(ms, speed: model.speed, playing: true))) }
         }
         defer { text = line }
         return line != text
+    }
+
+    /// For the log, once a minute while there are lines: how many, never which.
+    struct Note {
+        var told = 0
+        private var from: Date?
+        mutating func due(held: Bool, now: Date) -> String? {
+            guard told > 0 else { return nil }
+            guard let start = from else { from = now; return nil }
+            guard now.timeIntervalSince(start) >= 60 else { return nil }
+            defer { told = 0; from = nil }
+            return "\(told) lines in a minute, it holds \(held ? "the newest" : "something else")"
+        }
+    }
+
+    /// What is switched on, for the log.
+    static func noteSettings() {
+        func word(_ on: Bool) -> String { on ? "on" : "off" }
+        DayLog.note("Lyrics outside", "Apple's player \(word(on)), in the car \(word(allowedInCar)), own card "
+                    + (LyricsActivity.built ? word(UserDefaults.standard.bool(forKey: LyricsActivity.key)) : "not in this app file"))
     }
 
     /// Nothing between lines: the song's own name then.

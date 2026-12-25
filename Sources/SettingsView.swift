@@ -100,18 +100,25 @@ struct SettingsView: View {
 struct LyricsOutsideSection: View {
     @AppStorage(LyricsActivity.key) private var on = false
     @AppStorage(PlayerLine.key) private var inPlayer = false
+    @AppStorage(PlayerLine.carKey) private var inCar = false
 
     var body: some View {
         Section {
             Toggle("Lyrics in Apple’s player", isOn: $inPlayer)
                 .accessibilityIdentifier("lyricsInPlayer")
+                .onChange(of: inPlayer) { PlayerLine.noteSettings() }
+            if inPlayer {
+                Toggle("In CarPlay too", isOn: $inCar)
+                    .accessibilityIdentifier("lyricsInCar")
+                    .onChange(of: inCar) { PlayerLine.noteSettings() }
+            }
             if LyricsActivity.built {
-                Toggle("Lyrics on their own card", isOn: Binding(get: { on }, set: { LyricsActivity.shared.set($0) }))
+                Toggle("Lyrics on their own card", isOn: Binding(get: { on }, set: { LyricsActivity.shared.set($0); PlayerLine.noteSettings() }))
                     .accessibilityIdentifier("lyricsActivity")
             }
         } header: { Text("Lyrics outside the app") } footer: {
-            Text("In Apple’s player, the line being sung takes the place of the song’s name, on the Lock Screen, in Control Center and in the Dynamic Island when you hold it. It’s left out in CarPlay."
-                 + (LyricsActivity.built ? "\n\nThe card sits beside Apple’s player and takes room from other apps’ timers. iOS can stop it while another app is open." : ""))
+            Text("In Apple’s player, the line being sung takes the place of the song’s name, on the Lock Screen, in Control Center and in the Dynamic Island when you hold it. CarPlay keeps the song’s name unless you switch it on for passengers."
+                 + (LyricsActivity.built ? "\n\nThe card sits beside Apple’s player and takes room from other apps’ timers. iOS often stops it while another app is open; the line then moves to Apple’s player until you’re back." : ""))
         }
     }
 }

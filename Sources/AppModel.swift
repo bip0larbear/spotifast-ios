@@ -1962,11 +1962,16 @@ final class AppModel: ObservableObject {
     }
 
     private var playerLine = PlayerLine()
+    private var lineNote = PlayerLine.Note()
     /// The line being sung, in Apple's player, when that's switched on.
     func followLine(at ms: Double, now: Date = Date()) {
-        guard PlayerLine.on || playerLine.text != nil else { return }
+        guard PlayerLine.wanted || playerLine.text != nil || lineNote.told > 0 else { return }
         let inCar = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .carAudio }
-        if playerLine.follows(self, at: ms, inCar: inCar, now: now) { tellSystemAgain() }
+        if playerLine.follows(self, at: ms, inCar: inCar, now: now) {
+            tellSystemAgain()
+            if playerLine.text != nil { lineNote.told += 1 }
+        }
+        if let say = lineNote.due(held: !systemLostIt, now: now) { DayLog.note("Lyrics in Apple's player", say) }
     }
 
     /// The title iOS holds isn't the one it was told: something cleared it.

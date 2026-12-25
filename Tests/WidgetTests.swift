@@ -70,10 +70,12 @@ final class WidgetTests: XCTestCase {
         var shows: LyricsActivity.Shown?
         /// iOS never answers.
         var hangs = false
+        /// Takes an update and leaves it out, as iOS does with another app open.
+        var ignores = false
         init(_ state: LyricsActivity.Shown) { shows = state; got = [state.line] }
         func update(_ state: LyricsActivity.Shown, stale: Date) async {
             if hangs { try? await Task.sleep(for: .seconds(600)); return }
-            guard alive else { return }
+            guard alive, !ignores else { return }
             shows = state; got.append(state.line)
         }
         func end() async { alive = false }
@@ -85,12 +87,13 @@ final class WidgetTests: XCTestCase {
         var refuses = false
         var asked = 0
         var at = Date()
+        let store = UserDefaults(suiteName: "lyrics-\(UUID().uuidString)")!
         lazy var lyrics = LyricsActivity(request: { [unowned self] state, _ in
             asked += 1
             guard !refuses else { return nil }
             cards.append(FakeCard(state))
             return cards.last
-        }, inFront: { [unowned self] in open })
+        }, inFront: { [unowned self] in open }, store: store)
 
         func sing(_ line: String, playing: Bool = true) async {
             at += 2
@@ -114,6 +117,67 @@ final class WidgetTests: XCTestCase {
         }
         XCTAssertEqual(phone.asked, 1)
         XCTAssertEqual(phone.cards.map(\.got), [["1", "away 1", "open 1", "away 2", "open 2", "away 3", "open 3"]])
+    }
+
+    /// From build 207's log: "38 sent, iOS shows an old one". The line goes to
+    /// Apple's player instead, and back to the card when the app is open.
+    @MainActor func testALineIOSLeavesOutGoesToApplesPlayer() async {
+        let phone = Phone()
+        await phone.sing("1")
+        XCTAssertFalse(phone.lyrics.stopped)
+        phone.leave()
+        await phone.sing("2")
+        await phone.sing("3")
+        XCTAssertFalse(phone.lyrics.stopped, "the card keeps up: it stays there")
+        phone.cards[0].ignores = true
+        for n in 4...9 { await phone.sing("\(n)") }
+        XCTAssertTrue(phone.lyrics.stopped, "an old line stands still and nothing takes over")
+        phone.comeBack()
+        XCTAssertFalse(phone.lyrics.stopped, "the app is open: the song's own name again")
+        // Known by now: nothing to wait for the next time.
+        phone.leave()
+        XCTAssertTrue(phone.lyrics.stopped)
+        phone.comeBack()
+        await phone.sing("9", playing: false)
+        phone.at += LyricsActivity.idle + 1
+        phone.leave()
+        await phone.sing("9", playing: false)
+        XCTAssertFalse(phone.lyrics.stopped, "the card is gone, and with it the need")
+    }
+
+    /// The log says how many lines went out, never which.
+    func testTheLogCountsLines() {
+        let now = Date()
+        var note = PlayerLine.Note()
+        XCTAssertNil(note.due(held: true, now: now), "nothing to say")
+        note.told = 1
+        XCTAssertNil(note.due(held: true, now: now))
+        note.told = 14
+        XCTAssertNil(note.due(held: true, now: now.addingTimeInterval(59)))
+        XCTAssertEqual(note.due(held: true, now: now.addingTimeInterval(60)), "14 lines in a minute, it holds the newest")
+        XCTAssertNil(note.due(held: true, now: now.addingTimeInterval(200)), "counted from nothing again")
+    }
+
+    /// In a car only for who switched it on, and never from the stand-in.
+    @MainActor func testWordsInTheCarAreAsked() async {
+        let model = AppModel(sample: ()), lyrics = LyricsStore.shared, keys = [PlayerLine.key, PlayerLine.carKey]
+        defer { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
+        model.playing = true
+        await lyrics.load(model: model)
+        guard let sung = lyrics.lines.first(where: { !$0.text.isEmpty }) else { return XCTFail("no lines") }
+        func line(inCar: Bool) -> String? {
+            var player = PlayerLine()
+            _ = player.follows(model, at: sung.ms! + 1, inCar: inCar)
+            return player.text
+        }
+        UserDefaults.standard.set(true, forKey: PlayerLine.carKey)
+        XCTAssertNil(line(inCar: true), "the player's own switch is off")
+        UserDefaults.standard.set(true, forKey: PlayerLine.key)
+        XCTAssertEqual(line(inCar: true), sung.text)
+        UserDefaults.standard.set(false, forKey: PlayerLine.carKey)
+        XCTAssertNil(line(inCar: true))
+        XCTAssertEqual(line(inCar: false), sung.text)
+        lyrics.reload(model: model)
     }
 
     /// Asked eight times a second, a "no" would come eight times a second.

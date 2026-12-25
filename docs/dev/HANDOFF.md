@@ -1232,7 +1232,11 @@ fixes in order. Run them again after a change that people would notice.
   card"). It worked on the Lock Screen and still stopped while another app was
   open, so a card takes its line down 5 s after the next is due (`lasts`), and
   `PlayerLine` (Settings, off by default) puts the line in Apple's own player,
-  which iOS always updates. Not in CarPlay.
+  which iOS always updates: the owner confirmed on 207 that it stays in step with
+  other apps open, where the card stood still again (38 sent, an old one shown).
+  So `LyricsActivity.stopped` hands the line to Apple's player by itself, and
+  anything new for the Island should be built on Apple's player, not the card.
+  In CarPlay only with its own switch. No home screen widget shows lyrics.
 - Apple's player (Lock Screen, Control Center, CarPlay, watch) is told everything
   again when the app is opened or left, and within a second when what it holds
   isn't what it was told. The Home Screen widgets show no song, only links.
