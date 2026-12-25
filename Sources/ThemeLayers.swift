@@ -63,8 +63,9 @@ struct ThemeLayer: Codable, Equatable {
     func fits(in screen: CGSize) -> Bool { CGRect(origin: .zero, size: screen).insetBy(dx: -4, dy: -4).contains(turned(in: screen)) }
 
     private func turned(in screen: CGSize) -> CGRect {
-        let box = frame(in: screen), by = turn * .pi / 180
-        let wide = box.width * abs(cos(by)) + box.height * abs(sin(by)), high = box.width * abs(sin(by)) + box.height * abs(cos(by))
+        let box = frame(in: screen), angle: Double = turn * Double.pi / 180
+        let c = CGFloat(abs(cos(angle))), s = CGFloat(abs(sin(angle)))
+        let wide: CGFloat = box.width * c + box.height * s, high: CGFloat = box.width * s + box.height * c
         return CGRect(x: box.midX - wide / 2, y: box.midY - high / 2, width: wide, height: high)
     }
 
