@@ -470,7 +470,7 @@ struct ThemeEditor: View {
         extras(title) {
             ForEach(Choice.allCases, id: \.self) { choice in
                 PictureChip(on: (spec[keyPath: key] ?? Choice.allCases[0].rawValue) == choice.rawValue, label: choice.name, id: "\(id)-\(choice.rawValue)") {
-                    if let rows = choice as? RowStyle { RowsPicture(style: rows) } else if let bar = choice as? BarStyle { BarPicture(style: bar, look: look) } else { Image(systemName: choice.symbol).font(.title3) }
+                    if let rows = choice as? RowStyle { RowsPicture(style: rows) } else if let bar = choice as? BarStyle { BarPicture(style: bar, look: look).scaleEffect(0.82).frame(width: 46, height: 22) } else { Image(systemName: choice.symbol).font(.title3) }
                 } action: { screen = page; change { $0[keyPath: key] = choice.rawValue } }
             }
         }
@@ -605,7 +605,7 @@ struct ThemeEditor: View {
                 ForEach(jumps, id: \.part) { jump in
                     Button { withAnimation(.easeInOut(duration: 0.25)) { reader.scrollTo("part-" + jump.part, anchor: .top) } } label: {
                         Text(jump.name).font(.caption.weight(.semibold)).foregroundStyle(theme.text)
-                            .padding(.horizontal, 8).frame(height: 28)
+                            .padding(.horizontal, 6).frame(height: 28)
                             .background(theme.tile, in: Capsule())
                             .frame(height: 40).contentShape(Rectangle())
                     }
@@ -882,7 +882,7 @@ struct ThemeEditor: View {
                 extras("Buttons round the song") {
                     ForEach(PlayerChrome.allCases) { chrome in
                         PictureChip(on: look.chrome == chrome, label: chrome.name, id: "chrome-\(chrome.rawValue)") {
-                            ChromePicture(chrome: chrome, look: look)
+                            ChromePicture(chrome: chrome, look: look).scaleEffect(chrome == .uploadPage ? 1 : 0.7).frame(width: 46, height: 30)
                         } action: { screen = .nowPlaying; change { $0.chrome = chrome.rawValue } }
                     }
                 }
