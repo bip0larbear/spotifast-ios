@@ -297,6 +297,8 @@ struct VisualizerView: View {
         return VisualizerInk.colours(accent: theme.switchOn, cover: cover, dark: theme.scheme == .dark)
     }
 
+    private var resting: Bool { !moves && asleep && !previewing }
+
     /// Moves everything on to where it is at `now`.
     private func step(to now: Date) {
         guard moves else { meter.step(to: now, heard: nil); return }
@@ -333,7 +335,9 @@ struct VisualizerView: View {
             picture(at: time.date, colours)
         }
         .mask { foot }
-        .opacity(strength)
+        // Gone once the music has stopped: at rest it's a line across the buttons.
+        .opacity(resting ? 0 : strength)
+        .animation(.easeOut(duration: 0.5), value: resting)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task(id: moves) {

@@ -1187,6 +1187,38 @@ final class TouchTests: XCTestCase {
         }
     }
 
+    /// Paused, a wave lies flat: a line across the buttons, unless it goes away.
+    func testAVisualizerIsGoneWhenPaused() {
+        for style in ["wave", "bars"] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "midnight", "-visualizer", style]
+            app.launch()
+            app.text(miniTitle).firstMatch.tapMini(in: app)
+            let play = app.buttons["playPause"]
+            XCTAssertTrue(play.waitForExistence(timeout: 5))
+            sleep(1)
+            /// The biggest step between one point and the next, down the left edge beside the buttons.
+            func step(_ name: String) -> Int {
+                let shot = XCUIScreen.main.screenshot(), kept = XCTAttachment(screenshot: shot)
+                kept.name = "visual-\(style)-\(name)"; kept.lifetime = .keepAlways; add(kept)
+                var last: Int?, most = 0
+                for y in stride(from: play.frame.minY - 20, to: play.frame.maxY + 30, by: 1) {
+                    guard let c = pixel(shot.image, CGPoint(x: 5, y: y), app.frame.width) else { continue }
+                    if let last { most = max(most, abs(c.1 - last)) }
+                    last = c.1
+                }
+                return most
+            }
+            XCTAssertGreaterThan(step("playing"), 8, "\(style): nothing moves behind the buttons")
+            play.tap()
+            sleep(4)
+            XCTAssertLessThan(step("paused"), 6, "\(style): still there with the music paused")
+            play.tap()
+            sleep(2)
+            XCTAssertGreaterThan(step("again"), 8, "\(style): it didn't come back")
+        }
+    }
+
     /// None until one is picked; the mini player's switch comes with it.
     func testAVisualizerIsPickedInSettings() {
         app.buttons["settingsButton"].tap()
