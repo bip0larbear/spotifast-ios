@@ -381,6 +381,9 @@ final class SwipeSafetyTests: XCTestCase {
             }
             if covered { return nil }
         }
+        // A theme editor's option scrolled up behind its tools or the picture above them.
+        if let tools = all.first(where: { $0.identifier == "tool-start" })?.frame, mid.y < tools.maxY + 4,
+           ["colour-", "swatch-", "palette-", "bg-", "colours-"].contains(where: name.hasPrefix) { return nil }
         let mini = all.first { $0.identifier == "miniPlayer" }?.frame ?? .null
         // A sheet covers what's above its grabber.
         let sheetTop = all.first { $0.elementType == .button && $0.label == "Sheet Grabber" }?.frame.minY
