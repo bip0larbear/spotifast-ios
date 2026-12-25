@@ -762,14 +762,8 @@ struct NowPlayingView: View {
                 let place = (theme.coverPlace ?? .small).frame(in: room.size)
                 Cover(url: model.coverUrl, radius: theme.coverRadius)
                     .frame(width: place.width, height: place.height)
+                    .modifier(FadesBelow(space: room.size.height, cover: place))
                     .modifier(CoverDress(theme: theme))
-                    // Behind the title it fades into the page, so the words stay readable.
-                    .overlay(alignment: .bottom) {
-                        if place.maxY > room.size.height + 1 {
-                            LinearGradient(colors: [theme.background.opacity(0), theme.background.opacity(0.92)], startPoint: .top, endPoint: .bottom)
-                                .frame(height: min(place.height, (place.maxY - room.size.height) * 1.6)).allowsHitTesting(false)
-                        }
-                    }
                     .editorPart(.cover, "canvas-cover")
                     // The next cover waits just past the edge, however small they are.
                     .neighborCover(drag: drag, gap: 280, radius: theme.coverRadius)

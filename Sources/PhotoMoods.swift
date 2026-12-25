@@ -69,6 +69,21 @@ struct CoverDress: ViewModifier {
     }
 }
 
+/// A cover taller than its space fades into the page behind the title, and is
+/// gone before the seek bar. Before the tilt, so the fade turns with it.
+struct FadesBelow: ViewModifier {
+    let space: CGFloat
+    let cover: CGRect
+    @ViewBuilder func body(content: Content) -> some View {
+        if cover.maxY <= space + 1 || cover.height <= 0 { content } else {
+            let from = max(0, (space - cover.minY) / cover.height - 0.25)
+            let to = min(1, (space - cover.minY + 70) / cover.height)
+            content.mask(LinearGradient(stops: [.init(color: .black, location: from), .init(color: .clear, location: max(from, to))],
+                                        startPoint: .top, endPoint: .bottom))
+        }
+    }
+}
+
 /// The title at a slant, with room for its corners.
 struct TitleSlant: ViewModifier {
     let theme: Theme

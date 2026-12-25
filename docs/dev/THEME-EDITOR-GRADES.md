@@ -7,6 +7,31 @@ average from each of them; until then the new editor stays a switch, off, at
 the foot of Themes (`newThemeEditor`), and `ClassicThemeEditor` is what
 everyone gets. (The rounds below counted 7 as a pass.)
 
+## 2026-12-25, third round (tilts and prints, finished looks)
+
+| | Artist | On the fence | First timer |
+|---|---|---|---|
+| First minute | 7.5 | 7.5 | 7.8 |
+| Finding things | 7 | 6.5 | 6 |
+| Words and pictures | 8 | 7.8 | 6.3 |
+| Creative reach | 7 | 8 | 8 |
+| Wanting to come back | 7 | 6 | 6.8 |
+| Average | 7.3 | 7.2 | 7 |
+
+No better than the round before (7.1, 7.3, 7.4), though two of the three big
+wishes were built. It stays off. Three rounds in a day say that more options
+don't lift it: finding things is the lowest line, and each round adds to it.
+
+1. Fixed: the big tilted cover's fade was a pale upright box and ran over
+   "0:00" (all three); Neon sign's rings under the title (all three).
+2. **A simple path for a photo**: big moods with the face kept clear, "Use
+   this", and all the rest behind "Change more". (First timer's one wish.)
+3. **Your own cut-outs as layers.** (Artist's one wish.)
+4. **Fewer things at first sight**: options nobody would miss, named by two or
+   more in every round: Chrome bar, Metal button, Reflection, pale screen.
+
+Judge again only after 2 and 4.
+
 ## 2026-12-25, second round (titles that fit, the photo placed first)
 
 | | Artist | On the fence | First timer |
