@@ -1723,7 +1723,8 @@ final class TouchTests: XCTestCase {
         let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: before.midX, dy: before.midY))
         from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 30, dy: 60)))
         XCTAssertGreaterThan(layer.frame.midY, before.midY + 30, "dragging didn't move it")
-        app.buttons["editorUndo"].tap()
+        // It slides back.
+        app.buttons["editorUndo"].tap(); sleep(1)
         XCTAssertEqual(layer.frame.midY, before.midY, accuracy: 3, "one Undo should put it back")
         app.buttons["editorRedo"].tap()
         shoot("editor-layer-star")

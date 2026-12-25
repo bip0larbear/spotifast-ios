@@ -166,8 +166,8 @@ extension Theme {
     }
 }
 
-/// A theme's layers, all in one still picture: nothing moves or is worked out
-/// again while the music plays.
+/// A theme's layers, standing still: nothing is worked out again while the
+/// music plays.
 struct LayerArt: View {
     enum Place { case behindPlayer, overPlayer, pages }
     let look: Theme
@@ -184,39 +184,64 @@ struct LayerArt: View {
 
     var body: some View {
         if Self.has(look, place) {
-            Canvas { page, size in
-                for layer in look.layers where Self.belongs(layer, place) { Self.draw(layer, look, on: page, size, onPages: place == .pages) }
+            GeometryReader { room in
+                ZStack {
+                    ForEach(Array(look.layers.enumerated()), id: \.offset) { _, layer in
+                        if Self.belongs(layer, place) { LayerView(layer: layer, look: look, screen: room.size, onPages: place == .pages) }
+                    }
+                }
+                .frame(width: room.size.width, height: room.size.height)
             }
-            .allowsHitTesting(false).accessibilityHidden(true)
+            .clipped().allowsHitTesting(false).accessibilityHidden(true)
         }
+    }
+}
+
+/// One layer in its place on a screen. Plain shapes, not a `Canvas`: in the
+/// editor's small phone a big Canvas came out cut off part of the way down.
+struct LayerView: View {
+    let layer: ThemeLayer
+    let look: Theme
+    let screen: CGSize
+    var onPages = false
+
+    var body: some View {
+        let box = layer.frame(in: screen), paint = look.colour(of: layer, onPages: onPages)
+        Group {
+            switch layer.kind {
+            case .frame:
+                // As round as a phone's own corners, so none of it is cut off.
+                RoundedRectangle(cornerRadius: screen.width * 0.12, style: .continuous)
+                    .strokeBorder(paint, lineWidth: CGFloat(layer.size) * screen.width * 0.12)
+            case .words:
+                Text(said).font(Font(letters(in: box.size))).foregroundStyle(paint).fontDesign(nil).fontWidth(nil).lineLimit(1).fixedSize()
+            default:
+                LayerOutline(kind: layer.kind).fill(paint)
+            }
+        }
+        .frame(width: box.width, height: box.height)
+        .rotationEffect(.degrees(layer.kind == .frame ? 0 : layer.turn))
+        .opacity(layer.strength)
+        .position(x: box.midX, y: box.midY)
     }
 
-    static func draw(_ layer: ThemeLayer, _ look: Theme, on page: GraphicsContext, _ size: CGSize, onPages: Bool = false) {
-        var page = page
-        let box = layer.frame(in: size), paint = look.colour(of: layer, onPages: onPages)
-        page.opacity = layer.strength
-        if layer.kind == .frame {
-            let wide = CGFloat(layer.size) * size.width * 0.12
-            // As round as a phone's own corners, so none of it is cut off.
-            let line = RoundedRectangle(cornerRadius: size.width * 0.12, style: .continuous).path(in: box.insetBy(dx: wide / 2, dy: wide / 2))
-            page.stroke(line, with: .color(paint), lineWidth: wide)
-            return
-        }
-        page.translateBy(x: box.midX, y: box.midY)
-        page.rotate(by: .degrees(layer.turn))
-        page.translateBy(x: -box.midX, y: -box.midY)
-        guard layer.kind == .words else { return page.fill(layer.kind.path(in: box), with: .color(paint)) }
-        let said = layer.words.flatMap { $0.isEmpty ? nil : $0 } ?? "Words"
-        let font = look.titleFace.uiFont(100) ?? UIFont.systemFont(ofSize: 100, weight: .black)
-        let words = page.resolve(Text(look.titleCaps ? said.uppercased() : said).font(Font(font)).foregroundStyle(paint))
-        // As wide as its box, whatever it says.
-        let room = words.measure(in: CGSize(width: CGFloat.infinity, height: .infinity))
-        guard room.width > 0 else { return }
-        let scale = min(box.width / room.width, box.width * 0.5 / room.height)
-        page.translateBy(x: box.midX, y: box.midY)
-        page.scaleBy(x: scale, y: scale)
-        page.draw(words, at: .zero, anchor: .center)
+    private var said: String {
+        let words = layer.words.flatMap { $0.isEmpty ? nil : $0 } ?? "Words"
+        return look.titleCaps ? words.uppercased() : words
     }
+
+    /// As wide as its box, whatever it says; not taller either.
+    private func letters(in box: CGSize) -> UIFont {
+        func font(_ size: CGFloat) -> UIFont { look.titleFace.uiFont(size) ?? UIFont.systemFont(ofSize: size, weight: .black) }
+        let room = (said as NSString).size(withAttributes: [.font: font(100)])
+        guard room.width > 0, room.height > 0 else { return font(20) }
+        return font(max(1, 100 * min(box.width / room.width, box.width * 0.5 / room.height)))
+    }
+}
+
+private struct LayerOutline: Shape {
+    let kind: LayerShape
+    func path(in rect: CGRect) -> Path { kind.path(in: rect) }
 }
 
 /// A few layers that go together, to start from.

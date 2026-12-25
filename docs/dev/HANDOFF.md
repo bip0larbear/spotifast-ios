@@ -1181,7 +1181,7 @@ fixes in order. Run them again after a change that people would notice.
 - `Theme.fadeTo` (a second background colour: whatever lies at the foot of the
   screen uses `theme.foot`), `Grain(wear:)`, `PlayButtonStyle.square`.
 - **Layers** (`ThemeLayers.swift`, in the new editor only): up to 12 shapes, borders and words, each
-  with a place, size, turn, strength and a colour, drawn in one still `Canvas` behind the player, over
+  with a place, size, turn, strength and a colour, drawn as plain shapes (a big `Canvas` is cut off in the editor's small phone) behind the player, over
   it (never touchable, not over a Canvas video) or behind every page. Shared as plain values.
 - Next: the artist's own letters.
 - **A light and a dark look in one own theme** (`ThemeLooks.swift`): `ThemeSpec.other` holds the

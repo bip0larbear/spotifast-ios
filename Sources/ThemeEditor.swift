@@ -1522,17 +1522,17 @@ private struct LayerPicture: View {
     let layer: ThemeLayer
     let look: Theme
     var body: some View {
-        Canvas { page, size in
-            var l = layer
-            l.x = 0.5; l.y = 0.5; l.strength = 1
-            guard l.kind != .frame else {
-                page.stroke(RoundedRectangle(cornerRadius: 5).path(in: CGRect(x: size.width / 2 - 11, y: 5, width: 22, height: size.height - 10)), with: .color(look.colour(of: l)), lineWidth: 4)
-                return
-            }
-            l.size = Double(min(size.width * 0.8, size.height * 0.75 / l.kind.tall) / size.width)
-            LayerArt.draw(l, look, on: page, size)
+        if layer.kind == .frame {
+            RoundedRectangle(cornerRadius: 5).strokeBorder(look.colour(of: layer), lineWidth: 4).frame(width: 22, height: 34)
+        } else {
+            LayerView(layer: chip, look: look, screen: CGSize(width: 56, height: 44)).frame(width: 56, height: 44)
         }
-        .accessibilityHidden(true)
+    }
+    private var chip: ThemeLayer {
+        var l = layer
+        l.x = 0.5; l.y = 0.5; l.strength = 1
+        l.size = Double(min(45, 33 / l.kind.tall) / 56)
+        return l
     }
 }
 
@@ -1541,7 +1541,7 @@ private struct SetPicture: View {
     let layer: ThemeLayer
     let look: Theme
     var body: some View {
-        Canvas { page, size in LayerArt.draw(layer, look, on: page, size) }.frame(width: 30, height: 44).clipped().accessibilityHidden(true)
+        LayerView(layer: layer, look: look, screen: CGSize(width: 30, height: 44)).frame(width: 30, height: 44).clipped()
     }
 }
 

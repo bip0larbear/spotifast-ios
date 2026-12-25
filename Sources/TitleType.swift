@@ -154,28 +154,45 @@ struct Grain: View {
         .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
     }
 
+    /// Drawn as shapes, not on a `Canvas`: that came out cut off in the editor's small phone.
     private var marks: some View {
         let lines = Self.scratches(wear), folds = Self.folds(wear)
-        return Canvas { page, size in
-            for m in lines {
-                let from = CGPoint(x: CGFloat(m.x) * size.width, y: CGFloat(m.y) * size.height), long = CGFloat(m.length) * size.height
-                var line = Path()
-                line.move(to: from)
-                line.addLine(to: CGPoint(x: from.x + CGFloat(sin(m.tilt)) * long, y: from.y + CGFloat(cos(m.tilt)) * long))
-                page.stroke(line, with: .color(.white.opacity(m.ink)), lineWidth: 0.7)
-                page.stroke(line.offsetBy(dx: 0.8, dy: 0.4), with: .color(.black.opacity(m.ink)), lineWidth: 0.7)
+        return ZStack {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, m in
+                Scratch(mark: m).stroke(.white.opacity(m.ink), lineWidth: 0.7)
+                Scratch(mark: m).stroke(.black.opacity(m.ink), lineWidth: 0.7).offset(x: 0.8, y: 0.4)
             }
-            guard folds > 0 else { return }
-            // Folded once each way, and rubbed at the edges, like an old sleeve.
-            for upright in [true, false] {
-                var fold = Path()
-                fold.move(to: upright ? CGPoint(x: size.width * 0.52, y: 0) : CGPoint(x: 0, y: size.height * 0.47))
-                fold.addLine(to: upright ? CGPoint(x: size.width * 0.5, y: size.height) : CGPoint(x: size.width, y: size.height * 0.48))
-                page.stroke(fold, with: .color(.white.opacity(0.2 * folds)), lineWidth: 1)
-                page.stroke(fold.offsetBy(dx: 1.2, dy: 1.2), with: .color(.black.opacity(0.28 * folds)), lineWidth: 1.4)
+            if folds > 0 {
+                // Folded once each way, and rubbed at the edges, like an old sleeve.
+                ForEach([true, false], id: \.self) { upright in
+                    Fold(upright: upright).stroke(.white.opacity(0.2 * folds), lineWidth: 1)
+                    Fold(upright: upright).stroke(.black.opacity(0.28 * folds), lineWidth: 1.4).offset(x: 1.2, y: 1.2)
+                }
+                Rectangle().stroke(.black.opacity(0.05 * folds), lineWidth: 26)
+                Rectangle().stroke(.black.opacity(0.07 * folds), lineWidth: 14)
+                Rectangle().stroke(.black.opacity(0.1 * folds), lineWidth: 6)
             }
-            let edge = Path(CGRect(origin: .zero, size: size))
-            for (wide, ink) in [(26.0, 0.05), (14.0, 0.07), (6.0, 0.1)] { page.stroke(edge, with: .color(.black.opacity(ink * folds)), lineWidth: wide) }
+        }
+    }
+
+    private struct Scratch: Shape {
+        let mark: Mark
+        func path(in rect: CGRect) -> Path {
+            let from = CGPoint(x: CGFloat(mark.x) * rect.width, y: CGFloat(mark.y) * rect.height), long = CGFloat(mark.length) * rect.height
+            var line = Path()
+            line.move(to: from)
+            line.addLine(to: CGPoint(x: from.x + CGFloat(sin(mark.tilt)) * long, y: from.y + CGFloat(cos(mark.tilt)) * long))
+            return line
+        }
+    }
+
+    private struct Fold: Shape {
+        let upright: Bool
+        func path(in rect: CGRect) -> Path {
+            var fold = Path()
+            fold.move(to: upright ? CGPoint(x: rect.width * 0.52, y: 0) : CGPoint(x: 0, y: rect.height * 0.47))
+            fold.addLine(to: upright ? CGPoint(x: rect.width * 0.5, y: rect.height) : CGPoint(x: rect.width, y: rect.height * 0.48))
+            return fold
         }
     }
 }
