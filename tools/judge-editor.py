@@ -68,6 +68,8 @@ def main():
                      "Each: drag it in the picture; Size, Turn and Strength sliders; a colour of the theme or any other; what the words say",
                      "Each: On top (over the cover and the buttons, which still work), On every page; Forward, Back, Copy, Remove",
                      "Ready sets: " + ", ".join(re.findall(r'LayerSet\(id: "\w+", name: "([^"]+)"', SOURCE))]
+        if tool == "cover": found += ["Size goes from small to past the edges of the screen", "Tilt: to the left or the right", "Printed in, one of: " + ", ".join(names("CoverInk"))]
+        if tool == "title": found.append("Tilt of the title: to the left or the right")
         if tool in ("title", "cover"): found.append("Drag the title, or a cover made smaller, in the picture to move it")
         lines += [titles[tool].upper()] + [f"  - {o}" for o in found] + [""]
     (out / "options.txt").write_text("\n".join(lines), encoding="utf-8")
