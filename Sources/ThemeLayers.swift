@@ -250,24 +250,26 @@ struct LayerSet: Identifiable {
     let name: String
     let layers: [ThemeLayer]
 
+    /// Some in the theme's own colours, some in the colours they're known by.
     static let all = [
         LayerSet(id: "sunrise", name: "Sunrise", layers: [
-            ThemeLayer(shape: "rays", x: 0.5, y: 0.34, size: 1.6, strength: 0.35),
-            ThemeLayer(shape: "circle", x: 0.5, y: 0.34, size: 1)]),
+            ThemeLayer(shape: "rays", x: 0.5, y: 0.34, size: 1.6, colour: "#FF9F43", strength: 0.35),
+            ThemeLayer(shape: "circle", x: 0.5, y: 0.34, size: 1, colour: "#FFC145")]),
         LayerSet(id: "poster", name: "Gig poster", layers: [
             ThemeLayer(shape: "stripe", x: 0.5, y: 0.2, size: 1.6, turn: -14),
             ThemeLayer(shape: "stripe", x: 0.5, y: 0.5, size: 1.6, turn: -14, strength: 0.6),
             ThemeLayer(shape: "dots", x: 0.8, y: 0.86, size: 0.9, colour: "text", strength: 0.25)]),
         LayerSet(id: "retro", name: "Seventies", layers: [
-            ThemeLayer(shape: "ring", x: 1, y: 0.92, size: 1.5, strength: 0.35),
-            ThemeLayer(shape: "ring", x: 1, y: 0.92, size: 1.1, strength: 0.6),
-            ThemeLayer(shape: "ring", x: 1, y: 0.92, size: 0.7)]),
+            ThemeLayer(shape: "ring", x: 1, y: 0.92, size: 1.5, colour: "#C8452F"),
+            ThemeLayer(shape: "ring", x: 1, y: 0.92, size: 1.1, colour: "#E8892B"),
+            ThemeLayer(shape: "ring", x: 1, y: 0.92, size: 0.7, colour: "#F2C14E")]),
         LayerSet(id: "stage", name: "Spotlights", layers: [
             ThemeLayer(shape: "triangle", x: 0.2, y: 0.28, size: 0.9, turn: -18, strength: 0.3),
             ThemeLayer(shape: "triangle", x: 0.8, y: 0.28, size: 0.9, turn: 18, strength: 0.3)]),
         LayerSet(id: "sticker", name: "Stickers", layers: [
-            ThemeLayer(shape: "star", x: 0.88, y: 0.14, size: 0.24, turn: 14, front: true),
-            ThemeLayer(shape: "heart", x: 0.12, y: 0.5, size: 0.17, turn: -16, front: true)]),
+            ThemeLayer(shape: "star", x: 0.88, y: 0.14, size: 0.24, turn: 14, colour: "#FFD23F", front: true),
+            // On the cover's edge: lower down it hid the start of the title.
+            ThemeLayer(shape: "heart", x: 0.13, y: 0.38, size: 0.17, turn: -16, colour: "#FF5C8A", front: true)]),
         LayerSet(id: "border", name: "Framed", layers: [ThemeLayer(shape: "frame", size: 0.35, front: true)]),
     ]
 }
