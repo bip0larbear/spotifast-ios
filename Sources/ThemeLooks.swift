@@ -26,7 +26,7 @@ extension ThemeLook {
         }
         let base = dark ? shade(0.5, 0.09) : shade(0.08, 0.97)
         var main = ThemeSpec.color(accent) ?? .green
-        for _ in 0..<12 where main.contrast(with: base) < 3 { main = main.under(dark ? .white : .black, 0.12) }
+        for _ in 0..<12 where main.contrast(with: base) < 3.1 { main = main.under(dark ? .white : .black, 0.12) }
         return ThemeLook(background: background == album ? album : base.hex,
                          tile: tile == album ? album : (dark ? shade(0.45, 0.19) : shade(0.1, 0.89)).hex,
                          text: text == album ? album : (dark ? shade(0.06, 0.97) : shade(0.4, 0.1)).hex,

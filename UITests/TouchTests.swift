@@ -1720,6 +1720,15 @@ final class TouchTests: XCTestCase {
             app.segmentedControls["appearancePicker"].buttons[look].tap()
             sleep(1)
             shoot("looks-3-\(look.lowercased())")
+            // iOS's own title goes with the look: dark on light, light on dark.
+            let screen = XCUIScreen.main.screenshot().image, title = app.navigationBars.staticTexts["Themes"].frame
+            var shades: [Int] = []
+            for x in stride(from: title.minX, to: title.maxX, by: 1) {
+                for y in stride(from: title.minY, to: title.maxY, by: 1) {
+                    if let c = pixel(screen, CGPoint(x: x, y: y), app.frame.width) { shades.append((c.0 + c.1 + c.2) / 3) }
+                }
+            }
+            XCTAssertGreaterThan((shades.max() ?? 0) - (shades.min() ?? 0), 120, "\(look): the page's title can't be read")
         }
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'edit-custom-'")).firstMatch.exists, "a theme with two looks can't be edited")
     }
@@ -1816,7 +1825,7 @@ final class TouchTests: XCTestCase {
         // Own themes are listed after the built-in ones: scroll down to them.
         for _ in 0..<6 where !(mine.exists && mine.isHittable) { app.swipeUp(); sleep(1) }
         XCTAssertTrue(mine.waitForExistence(timeout: 5), "copy not listed")
-        XCTAssertTrue(mine.label.hasPrefix("Ember · "), mine.label)
+        XCTAssertTrue(mine.label.hasPrefix("Ember copy, light and dark"), mine.label)
 
         // Rename from the "…" button.
         let more = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'more-custom-'")).firstMatch

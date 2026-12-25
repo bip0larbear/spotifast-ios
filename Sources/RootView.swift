@@ -77,7 +77,12 @@ struct RootView: View {
         .onChange(of: showSettings) { Keyboard.hide() }
         .onChange(of: model.addTarget) { Keyboard.hide() }
         .fullScreenCover(isPresented: $showNow) { NowPlayingView().testHeader(canSave: canSave, show: testing).cleanTaps(ownMessages: true) }
-        .sheet(isPresented: $showSettings) { SettingsView().cleanTaps().roomySheet() }
+        .sheet(isPresented: $showSettings) {
+            SettingsView().cleanTaps().roomySheet()
+                // Themes change while it's open: without this iOS's own words
+                // in it (titles, pickers) stay as they were, white on white.
+                .preferredColorScheme(theme.scheme)
+        }
         // The idle look is Now Playing's.
         .onChange(of: test.idle) { _, idle in if testing, idle { showNow = true } }
         .sheet(item: Binding(get: { inFront ? model.addTarget : nil }, set: { model.addTarget = $0 })) { track in SaveInSheet(track: track).cleanTaps().roomySheet() }
