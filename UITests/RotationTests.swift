@@ -27,7 +27,7 @@ final class RotationTests: XCTestCase {
     }
 
     private func picture(_ name: String) {
-        let shot = XCTAttachment(screenshot: app.screenshot())
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()) // the app's own picture is cut off sideways
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)

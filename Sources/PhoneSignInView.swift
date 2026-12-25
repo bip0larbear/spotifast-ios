@@ -77,7 +77,7 @@ struct SignInCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Sign in to play").font(.headline)
-            Text("Spotifast isn’t signed in to play music on this phone. Sign in with Spotify here; no computer needed.")
+            Text("Spotifast isn’t signed in to play music on this \(ThisDevice.word). Sign in with Spotify here; no computer needed.")
                 .font(.subheadline).foregroundStyle(theme.dim)
             Button("Sign in with Spotify") { show = true }
                 .buttonStyle(.borderedProminent).tint(theme.switchOn).foregroundStyle(.black)

@@ -117,6 +117,8 @@ struct PreviewPart: Equatable {
         return size.width > 0 && size.height > 0 ? size : CGSize(width: 393, height: 852)
     }
     static var insets: UIEdgeInsets { window?.safeAreaInsets ?? .zero }
+    /// The room iOS leaves at the sides of a page here.
+    static var side: CGFloat { max(16, window?.rootViewController?.systemMinimumLayoutMargins.leading ?? 16) }
 }
 
 /// One of the app's screens in `look`, as big as the space given.
@@ -285,6 +287,13 @@ private final class PhoneHostController<Content: View>: UIViewController {
         if let pages = controller as? UINavigationController {
             if pages.isNavigationBarHidden { pages.setNavigationBarHidden(false, animated: false) }
             BarTitles.set(titles, on: pages.navigationBar)
+            // Not a page of its own, the picture gets no side margins from iOS,
+            // and the big title stood against the edge.
+            let side = PhoneShape.side
+            if abs(pages.navigationBar.layoutMargins.left - side) > 0.5 {
+                pages.navigationBar.layoutMargins.left = side
+                pages.navigationBar.layoutMargins.right = side
+            }
         }
         controller.children.forEach(showBars)
     }

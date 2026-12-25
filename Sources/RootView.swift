@@ -76,10 +76,10 @@ struct RootView: View {
         .onChange(of: showSettings) { Keyboard.hide() }
         .onChange(of: model.addTarget) { Keyboard.hide() }
         .fullScreenCover(isPresented: $showNow) { NowPlayingView().testHeader(canSave: canSave, show: testing).cleanTaps(ownMessages: true) }
-        .sheet(isPresented: $showSettings) { SettingsView().cleanTaps() }
+        .sheet(isPresented: $showSettings) { SettingsView().cleanTaps().roomySheet() }
         // The idle look is Now Playing's.
         .onChange(of: test.idle) { _, idle in if testing, idle { showNow = true } }
-        .sheet(item: Binding(get: { inFront ? model.addTarget : nil }, set: { model.addTarget = $0 })) { track in SaveInSheet(track: track).cleanTaps() }
+        .sheet(item: Binding(get: { inFront ? model.addTarget : nil }, set: { model.addTarget = $0 })) { track in SaveInSheet(track: track).cleanTaps().roomySheet() }
         .asks("Go to artist", isPresented: Binding(get: { inFront && model.artistChoice != nil }, set: { if !$0 { model.artistChoice = nil } })) {
             ForEach(model.artistChoice ?? []) { artist in
                 Button(artist.name) { model.artistChoice = nil; model.openItem = artist.item }
@@ -290,7 +290,7 @@ struct MiniPlayer: View {
             Spacer(minLength: 0)
             if pill {
                 Button { Haptics.tick(); showDevices = true } label: {
-                    Image(systemName: model.outputDevice?.icon ?? "iphone").font(.body)
+                    Image(systemName: model.outputDevice?.icon ?? ThisDevice.icon).font(.body)
                         .foregroundStyle(model.outputDevice == nil ? ink : theme.switchOn).hitTarget()
                 }
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))

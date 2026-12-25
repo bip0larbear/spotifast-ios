@@ -173,7 +173,7 @@ struct ThemesView: View {
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("appearancePicker")
-            Text("For themes with a light and a dark look. Auto follows your iPhone.")
+            Text("For themes with a light and a dark look. Auto follows your \(ThisDevice.name).")
                 .font(.caption).foregroundStyle(theme.dim)
         }
     }

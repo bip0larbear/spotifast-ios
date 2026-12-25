@@ -265,12 +265,12 @@ struct NowPlayingView: View {
         .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, darkTheme) }
         // This phone's outputs and your Spotify devices, in one list.
         .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().presentationDetents([.medium, .large]) }
-        .sheet(isPresented: $showQueue) { QueueView().cleanTaps().environment(\.theme, darkTheme) }
+        .sheet(isPresented: $showQueue) { QueueView().cleanTaps().roomySheet().environment(\.theme, darkTheme) }
         .fullScreenCover(isPresented: $showArt) {
             ArtViewer(url: model.coverUrl, goToAlbum: currentTrack?.albumId == nil ? nil : { goToAlbum() })
         }
         .sheet(item: $savingTrack) { track in
-            SaveInSheet(track: track).cleanTaps().environment(\.theme, darkTheme)
+            SaveInSheet(track: track).cleanTaps().roomySheet().environment(\.theme, darkTheme)
         }
         .sheet(isPresented: $showActions) {
             if let track = currentTrack {
@@ -1159,7 +1159,7 @@ struct RoutePicker: View {
     var body: some View {
         let device = model.outputDevice
         Button { Haptics.tick(); showDevices = true } label: {
-            Image(systemName: device?.icon ?? "iphone")
+            Image(systemName: device?.icon ?? ThisDevice.icon)
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(device == nil ? ink : theme.switchOn)
                 .contentTransition(.symbolEffect(.replace))
@@ -1167,7 +1167,7 @@ struct RoutePicker: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        .accessibilityLabel(device.map { "Playing on \($0.name). Choose where to play" } ?? "Playing on this iPhone. Choose where to play")
+        .accessibilityLabel(device.map { "Playing on \($0.name). Choose where to play" } ?? "Playing on this \(ThisDevice.name). Choose where to play")
         .accessibilityIdentifier("outputPicker")
         .animation(.easeInOut(duration: 0.2), value: device)
     }

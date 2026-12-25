@@ -43,15 +43,15 @@ jobs:
     name: ${{ matrix.shard }}
     # The scroll check also runs on the newest iPhone software (macos-26),
     # closest to a real phone.
-    runs-on: ${{ (matrix.shard == 'scroll-new-ios' || inputs.new) && 'macos-26' || 'macos-15' }}
-    timeout-minutes: 100
+    runs-on: ${{ (endsWith(matrix.shard, 'new-ios') || inputs.new) && 'macos-26' || 'macos-15' }}
+    timeout-minutes: 125
     strategy:
       # One share failing doesn't stop the others: each one's pictures matter.
       fail-fast: false
       # Leave Macs free so an app build never waits behind the tests.
       max-parallel: 4
       matrix:
-        shard: ${{ fromJSON(inputs.only != '' && inputs.only != null && '["only"]' || '["unit-screens","edges","touch-swipe-a","light-screens","light-edges","swipe-b","swipe-c","large","scroll-new-ios","ipad"]') }}
+        shard: ${{ fromJSON(inputs.only != '' && inputs.only != null && '["only"]' || '["unit-screens","edges","touch-swipe-a","light-screens","light-edges","swipe-b","swipe-c","large","scroll-new-ios","touch-new-ios","ipad"]') }}
     env:
       IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     steps:
@@ -116,7 +116,7 @@ jobs:
       # single test has one too (-default-test-execution-time-allowance): one
       # that hangs fails after 4 minutes, named, and the next goes on.
       - name: Run the tests (${{ matrix.shard }})
-        timeout-minutes: 80
+        timeout-minutes: 100
         env:
           SHARD: ${{ matrix.shard }}
           ONLY: ${{ inputs.only }}

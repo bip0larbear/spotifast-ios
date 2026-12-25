@@ -1235,5 +1235,8 @@ fixes in order. Run them again after a change that people would notice.
 - Apple's player (Lock Screen, Control Center, CarPlay, watch) is told everything
   again when the app is opened or left, and within a second when what it holds
   isn't what it was told. The Home Screen widgets show no song, only links.
+- An iPad: `ThisDevice` names it (never write "iPhone" in a line), and a sheet
+  full of rows takes `.roomySheet()`; its usual card ends above the foot, and a
+  tap under it closes it.
 - Questions (`asks`, never `confirmationDialog`): an iPad squashed the sheet of a
   whole page to a line at the top; there it's a box in the middle.

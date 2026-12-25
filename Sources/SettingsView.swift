@@ -26,7 +26,7 @@ struct SettingsView: View {
                     if let user = model.signedInAs { HiddenValue(title: "Account", value: user) }
                     else {
                         Text(Redact.text(model.signInStatus))
-                        Button("Sign in with Spotify on this phone") { showPhoneSignIn = true }
+                        Button("Sign in with Spotify on this \(ThisDevice.word)") { showPhoneSignIn = true }
                             .accessibilityIdentifier("phoneSignIn")
                     }
                     SettingsRow(title: "Sign-in and library", icon: "person.crop.circle",
@@ -68,7 +68,7 @@ struct SettingsView: View {
                                                                         set: { model.setShowOnOtherDevices($0) }))
                         .accessibilityIdentifier("connectPresence")
                 } header: { Text("Spotify Connect") } footer: {
-                    Text("“\(AppModel.connectName)” shows up in Spotify’s device list on your PC: pick your PC there and the song carries on from this spot; pick \(AppModel.connectName) and the phone takes it over. Uses a little extra data while playing. Speed, reverb and EQ only work while Spotifast plays.")
+                    Text("“\(AppModel.connectName)” shows up in Spotify’s device list on your PC: pick your PC there and the song carries on from this spot; pick \(AppModel.connectName) and this \(ThisDevice.word) takes it over. Uses a little extra data while playing. Speed, reverb and EQ only work while Spotifast plays.")
                 }
                 StorageSection()
                 Section("Siri") {
@@ -151,7 +151,7 @@ struct AccountView: View {
         List {
             Section {
                 Text(Redact.text(model.signInStatus))
-                Button("Sign in with Spotify on this phone") { showPhoneSignIn = true }
+                Button("Sign in with Spotify on this \(ThisDevice.word)") { showPhoneSignIn = true }
                     .accessibilityIdentifier("phoneSignInAgain")
                 // The link holds the computer's address and a key: never shown,
                 // and gone from the field as soon as it's used.
@@ -167,7 +167,7 @@ struct AccountView: View {
             } header: {
                 Text("Playback sign-in")
             } footer: {
-                Text("No computer needed: “Sign in with Spotify on this phone” gives you a code to approve on Spotify’s page.\n\nOr, at the computer: on the Spotifast page tap “Set up iPhone app”, then paste the link here within 2 minutes.\n\nNever share this link or show it on screen. It holds your computer's address and a one-time key: for those 2 minutes, anyone with it could sign in to Spotify as you.")
+                Text("No computer needed: “Sign in with Spotify on this \(ThisDevice.word)” gives you a code to approve on Spotify’s page.\n\nOr, at the computer: on the Spotifast page tap “Set up iPhone app”, then paste the link here within 2 minutes.\n\nNever share this link or show it on screen. It holds your computer's address and a one-time key: for those 2 minutes, anyone with it could sign in to Spotify as you.")
             }
             Section {
                 if auth.connected {

@@ -674,14 +674,29 @@ struct TrackRow: View {
     }
 }
 
+/// What to call the thing in your hand: every line that names it asks here.
+@MainActor enum ThisDevice {
+    static let isPad = UIDevice.current.userInterfaceIdiom == .pad
+    static let name = isPad ? "iPad" : "iPhone"
+    /// As in "stays on this phone".
+    static let word = isPad ? "iPad" : "phone"
+    static let icon = isPad ? "ipad" : "iphone"
+}
+
 extension View {
+    /// A sheet full of rows: an iPad's usual card shows only a few of them, so
+    /// there it takes most of the page. An iPhone's sheet stays as it is.
+    @ViewBuilder func roomySheet() -> some View {
+        if #available(iOS 18.0, *), ThisDevice.isPad { presentationSizing(.page) } else { self }
+    }
+
     /// A question before something goes, or a short choice: iOS's sheet at the
     /// foot of an iPhone. An iPad hangs that sheet on the view that asks, and
     /// for a whole page squashed it to a line at the top: there it's a box in
     /// the middle. Used in place of `confirmationDialog`, everywhere.
     @ViewBuilder func asks<Actions: View, Message: View>(_ title: String, isPresented: Binding<Bool>, @ViewBuilder actions: () -> Actions,
                                                          @ViewBuilder message: () -> Message = { EmptyView() }) -> some View {
-        if UIDevice.current.userInterfaceIdiom == .pad {
+        if ThisDevice.isPad {
             alert(title, isPresented: isPresented) {
                 actions()
                 Button("Cancel", role: .cancel) {}

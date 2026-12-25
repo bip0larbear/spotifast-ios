@@ -78,6 +78,6 @@ struct LimitError: LocalizedError {
     static func text(until: Date, now: Date) -> String {
         let far = until.timeIntervalSince(now) > 20 * 3600
         let when = until.addingTimeInterval(59).formatted(date: far ? .abbreviated : .omitted, time: .shortened)
-        return "Spotify asked Spotifast to wait: this can load again at \(when). Playlists already on this phone still play."
+        return "Spotify asked Spotifast to wait: this can load again at \(when). Playlists already saved here still play."
     }
 }

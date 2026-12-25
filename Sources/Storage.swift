@@ -180,7 +180,7 @@ struct StorageSection: View {
         } header: {
             Text("Storage")
         } footer: {
-            Text("Songs you've played, covers, lyrics and Canvas videos stay on this \(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone") so they start at once and use less data. When it's full, the songs you haven't played for longest go first. Clearing keeps your sign-in, themes and settings.")
+            Text("Songs you've played, covers, lyrics and Canvas videos stay on this \(ThisDevice.name) so they start at once and use less data. When it's full, the songs you haven't played for longest go first. Clearing keeps your sign-in, themes and settings.")
         }
     }
 

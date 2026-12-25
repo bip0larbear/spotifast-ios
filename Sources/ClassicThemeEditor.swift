@@ -288,7 +288,7 @@ struct ClassicThemeEditor: View {
                             .frame(minHeight: 44)
                             .accessibilityLabel("Remove the picture").accessibilityIdentifier("pictureRemove")
                     }
-                    Text("The picture stays on this phone. Sharing the theme leaves it out.").font(.caption).foregroundStyle(theme.dim)
+                    Text("The picture stays on this \(ThisDevice.word). Sharing the theme leaves it out.").font(.caption).foregroundStyle(theme.dim)
                 }
             }
             .padding(16)

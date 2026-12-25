@@ -196,7 +196,7 @@ struct TrimPage: View {
                 SpotRow(title: "Starts at", ms: trim.from, id: "trimFrom", now: clock.ms) { ms in change { $0.set(from: ms, total: model.durationMs) } }
                 SpotRow(title: "Ends at", ms: trim.to ?? model.durationMs, id: "trimTo", now: clock.ms) { ms in change { $0.set(to: ms, total: model.durationMs) } }
             } footer: {
-                Text("Now at \(Int(clock.ms).clock). \(model.title) starts and ends here every time it plays on this phone.").monospacedDigit()
+                Text("Now at \(Int(clock.ms).clock). \(model.title) starts and ends here every time it plays on this \(ThisDevice.word).").monospacedDigit()
             }
             if !trim.isWhole {
                 Section {

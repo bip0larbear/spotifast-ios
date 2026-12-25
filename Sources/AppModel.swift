@@ -1253,7 +1253,7 @@ final class AppModel: ObservableObject {
             if !takeInQueue(e.uri, from: e.nowMs, track: e.track) { play(link: e.uri, from: e.nowMs) }
         }
         elsewhere = nil
-        say("Continuing here", icon: "iphone")
+        say("Continuing here", icon: ThisDevice.icon)
     }
 
     /// Another Spotify app sent a song to "Spotifast": play it for real here,
@@ -1264,7 +1264,7 @@ final class AppModel: ObservableObject {
             return
         }
         engine?.connectAdopt(uri: uri)
-        say("Playing from your other device", icon: "iphone")
+        say("Playing from your other device", icon: ThisDevice.icon)
         Task { @MainActor in
             if let api = SpotifyAPI.current, let remote = await api.remotePlayback(), remote.track.uri == uri {
                 await continueHere(RemotePlayback(device: remote.device, track: remote.track, progressMs: positionMs,
@@ -2469,7 +2469,7 @@ extension AppModel {
                 DayLog.note("Gave up loading songs")
                 Task {
                     let full = await Task.detached { Storage.free.map { $0 < 50_000_000 } ?? false }.value
-                    say(full ? "This phone is full. Free up some space, then tap play." : "Spotify isn't sending songs right now. Tap play to try again.",
+                    say(full ? "This \(ThisDevice.word) is full. Free up some space, then tap play." : "Spotify isn't sending songs right now. Tap play to try again.",
                         icon: "exclamationmark.circle")
                 }
             }

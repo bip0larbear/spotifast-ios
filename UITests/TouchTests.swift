@@ -312,6 +312,32 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.text("Liked Songs song 1 with a fairly long title").firstMatch.waitForExistence(timeout: 8), "Try again didn't load it")
     }
 
+    /// Settings, Themes and the queue showed a few rows in a small card on an iPad,
+    /// and the words called it an iPhone.
+    func testAnIPadUsesItsRoomAndItsName() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "for an iPad")
+        func roomy(_ bar: String) {
+            let top = app.navigationBars[bar]
+            XCTAssertTrue(top.waitForExistence(timeout: 5), "\(bar) didn't open")
+            sleep(1)
+            XCTAssertGreaterThan(top.frame.width, app.frame.width * 0.8, "\(bar) is in a small card")
+            XCTAssertLessThan(top.frame.minY, app.frame.height * 0.15, "\(bar) starts far down")
+            let named = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'your iPhone' OR label CONTAINS 'this iPhone' OR label CONTAINS 'this phone'"))
+            XCTAssertEqual(named.count, 0, "\(bar) calls an iPad a phone: \(named.firstMatch.exists ? named.firstMatch.label : "")")
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "pad-\(bar)"; shot.lifetime = .keepAlways; add(shot)
+        }
+        app.buttons["settingsButton"].tap()
+        roomy("Settings")
+        app.buttons["themesRow"].tap()
+        roomy("Themes")
+        app.navigationBars["Themes"].buttons.firstMatch.tap()
+        app.buttons["Done"].tap()
+        openNowPlaying()
+        app.buttons["queueButton"].tap()
+        roomy("Queue")
+    }
+
     /// Sound quality is picked in Settings, for cellular on its own.
     func testSoundQualityCanBePicked() {
         app.buttons["settingsButton"].tap()
@@ -323,8 +349,9 @@ final class TouchTests: XCTestCase {
         let edge = (app.navigationBars["Settings"].frame.minX + 19) / screen.width
         for _ in 0..<10 {
             let y = cellular.exists ? cellular.frame.midY : screen.maxY
-            if y > screen.height * 0.25, y < screen.height * 0.8 { break }
-            let up = y >= screen.height * 0.8
+            // The card ends above the foot of an iPad: a tap under it closes it.
+            if y > screen.height * 0.25, y < screen.height * 0.7 { break }
+            let up = y >= screen.height * 0.7
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: edge, dy: up ? 0.7 : 0.4))
             from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: edge, dy: up ? 0.4 : 0.7)),
                        withVelocity: .slow, thenHoldForDuration: 0.1)
@@ -1692,6 +1719,8 @@ final class TouchTests: XCTestCase {
 
     // What the screen showed as a test failed.
     override func record(_ issue: XCTIssue) {
+        // The newest iOS also reports things here that fail nothing: say what they are.
+        print("Reported: \(issue.type.rawValue) \(issue.compactDescription.prefix(300))")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "failed-" + name.filter { $0.isLetter || $0.isNumber }
         shot.lifetime = .keepAlways

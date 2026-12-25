@@ -20,7 +20,7 @@ struct DevicesSheet: View {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        Image(systemName: model.outputDevice?.icon ?? "iphone").accessibilityHidden(true)
+                        Image(systemName: model.outputDevice?.icon ?? ThisDevice.icon).accessibilityHidden(true)
                             .font(.title3).foregroundStyle(theme.switchOn).frame(width: 30)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(model.outputDevice?.name ?? Self.thisDevice).font(.body.weight(.semibold)).foregroundStyle(theme.switchOn)
@@ -144,13 +144,13 @@ struct DevicesSheet: View {
         await api.pauseThere(remote.device)
         await model.continueHere(remote, api: api)
         Haptics.success()
-        model.say("Continuing here from \(remote.device.name)", icon: "iphone")
+        model.say("Continuing here from \(remote.device.name)", icon: ThisDevice.icon)
         dismiss()
     }
 }
 
 extension DevicesSheet {
-    static var thisDevice: String { UIDevice.current.userInterfaceIdiom == .pad ? "This iPad" : "This iPhone" }
+    static var thisDevice: String { "This \(ThisDevice.name)" }
 
     /// "Continue here" is for taking a song from another device: only while
     /// one is playing, not while this phone plays, and not Spotifast itself.

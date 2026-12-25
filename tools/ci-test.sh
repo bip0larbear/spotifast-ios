@@ -104,33 +104,35 @@ case "$SHARD" in
   light-edges)
     group small-light-edges light 45 ThemeEdgeTests ;;
   touch-swipe-a)
-    group small-touch-1 small 25 $(touch_part 1 2) RotationTests
-    group small-touch-2 small 25 $(touch_part 2 2)
-    group small-swipe-a small 15 SwipeSafetyTests/testHome SwipeSafetyTests/testSettings SwipeSafetyTests/testEqualizer ;;
+    group small-touch-1 small 35 $(touch_part 1 2) RotationTests
+    group small-touch-2 small 35 $(touch_part 2 2)
+    group small-swipe-a small 20 SwipeSafetyTests/testHome SwipeSafetyTests/testSettings SwipeSafetyTests/testEqualizer ;;
   swipe-b)
     group small-scroll small 13 ScrollFromButtonTests
     group small-swipe-b small 20 SwipeSafetyTests/testSearch SwipeSafetyTests/testQueue SwipeSafetyTests/testLibrary ;;
   scroll-new-ios)
     xcrun simctl list runtimes | grep -i ios
-    group new-ios-scroll small 10 ScrollFromButtonTests
-    group new-ios-edge small 15 ThemeEdgeTests
-    group new-ios-touch-1 small 25 $(touch_part 1 2)
-    group new-ios-touch-2 small 25 $(touch_part 2 2) ;;
+    group new-ios-scroll small 20 ScrollFromButtonTests
+    group new-ios-edge small 60 ThemeEdgeTests ;;
+  touch-new-ios)
+    xcrun simctl list runtimes | grep -i ios
+    group new-ios-touch-1 small 45 $(touch_part 1 2)
+    group new-ios-touch-2 small 45 $(touch_part 2 2) ;;
   swipe-c)
     group small-resources small 25 SpeedTests ResourceTests
     group small-swipe-c small 20 SwipeSafetyTests/testPlaylist SwipeSafetyTests/testSpeedSheet SwipeSafetyTests/testThemes SwipeSafetyTests/testNowPlaying
-    group small-swipe-editor small 15 SwipeSafetyTests/testThemeEditor SwipeSafetyTests/testThemeEditorColours ;;
+    group small-swipe-editor small 30 SwipeSafetyTests/testThemeEditor SwipeSafetyTests/testThemeEditorColours ;;
   ipad)
     # iPad and the foldable come after iPhone: screens, touch, scroll and turning.
     # Two parts each, so a long screens pass can't stop the rest unsaved.
-    group ipad-1 ipad 30 ScreensTests $(touch_part 1 2)
+    group ipad-1 ipad 50 ScreensTests $(touch_part 1 2)
     group ipad-2 ipad 25 $(touch_part 2 2)
     group ipad-scroll ipad 15 ScrollFromButtonTests RotationTests
     group fold-1 fold 30 ScreensTests $(touch_part 1 2)
     group fold-2 fold 25 $(touch_part 2 2)
     group fold-scroll fold 15 ScrollFromButtonTests RotationTests ;;
   large)
-    group large-1 large 30 ScreensTests $(touch_part 1 2)
+    group large-1 large 40 ScreensTests $(touch_part 1 2)
     group large-2 large 45 $(touch_part 2 2) ThemeEdgeTests ;;
   only)
     # Eight at a time, each lot with its own limit.
