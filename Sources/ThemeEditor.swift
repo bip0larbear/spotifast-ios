@@ -104,6 +104,7 @@ extension ThemeSpec {
         pictureFade = look.picture == nil ? nil : look.pictureFade
         if look.picture != nil { pictureX = look.pictureSpot.x; pictureY = look.pictureSpot.y; pictureZoom = look.pictureSpot.zoom }
         titleFace = look.titleFace.rawValue
+        artistFace = look.artistFace == .same ? nil : look.artistFace.rawValue
         titleSize = look.titleSize.rawValue
         titleCaps = look.titleCaps
         grain = look.grain
@@ -786,6 +787,13 @@ struct ThemeEditor: View {
                 switches("How they're written") {
                     toggle("Capitals", "ALL IN BIG LETTERS", "textformat", id: "title-caps", \.titleCaps)
                     toggle("On more lines", "A long title goes on below, up to three lines", "text.append", id: "title-wraps", \.titleWraps, on: .nowPlaying)
+                }
+                extras("Letters of the artist's name") {
+                    ForEach(TitleFace.allCases) { face in
+                        PictureChip(on: look.artistFace == face, label: face.name, id: "artist-\(face.rawValue)") {
+                            Text("Aa").font(face.uiFont(18).map { Font($0) } ?? .system(size: 18, design: look.fontDesign)).lineLimit(1).fontDesign(nil)
+                        } action: { screen = .nowPlaying; change { $0.artistFace = face == .same ? nil : face.rawValue } }
+                    }
                 }
                 extras("Letters everywhere else") {
                     ForEach(TextLetters.all) { letters in

@@ -59,6 +59,7 @@ struct Theme: Identifiable, Equatable {
     /// The letters of titles, their size on Now Playing and pages, and
     /// whether they're all capitals (TitleType.swift).
     var titleFace: TitleFace = .same
+    var artistFace: TitleFace = .same
     var titleSize: TitleSize = .regular
     var titleCaps: Bool = false
     /// Fine specks over everything, as on old paper.
@@ -367,6 +368,7 @@ struct ThemeSpec: Codable, Equatable {
     var pictureZoom: Double? = nil
     /// "same", "poster", "soul"… (TitleFace) and "regular", "large" or "huge".
     var titleFace: String? = nil
+    var artistFace: String? = nil
     var titleSize: String? = nil
     var titleCaps: Bool? = nil
     var grain: Bool? = nil
@@ -497,6 +499,7 @@ struct ThemeSpec: Codable, Equatable {
                 t.pictureFade = min(max(pictureFade ?? OwnPicture.usualFade, OwnPicture.fades.lowerBound), OwnPicture.fades.upperBound)
                 t.pictureSpot = PictureSpot(x: pictureX, y: pictureY, zoom: pictureZoom)
                 t.titleFace = TitleFace(rawValue: titleFace ?? "") ?? .same
+                t.artistFace = TitleFace(rawValue: artistFace ?? "") ?? .same
                 t.titleSize = TitleSize(rawValue: titleSize ?? "") ?? .regular
                 t.titleCaps = titleCaps ?? false
                 t.grain = grain ?? false

@@ -427,7 +427,7 @@ struct NowPlayingView: View {
                 } label: {
                     HStack(spacing: 6) {
                         if currentTrack?.explicit == true { ExplicitMark(ink: titleInk.opacity(0.72), ground: titleInk == .white ? .black : theme.background) }
-                        Text(model.artist).font(theme.titleTags ? .subheadline : .body)
+                        Text(model.artist).font(theme.titleTags ? theme.artist(.subheadline, .subheadline) : theme.artist(.body, .body)).artistNamed(theme)
                             .foregroundStyle(titleInk.opacity(theme.titleTags ? 0.85 : 0.72)).lineLimit(1)
                     }
                     .tagged(theme.titleTags)
@@ -483,7 +483,7 @@ struct NowPlayingView: View {
                     Button { if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } } } label: {
                         HStack(spacing: 5) {
                             if currentTrack?.explicit == true { ExplicitMark(ink: DisplayFace.ink.opacity(0.7), ground: .white) }
-                            Text(model.artist).font(.subheadline).opacity(0.75).lineLimit(1)
+                            Text(model.artist).font(theme.artist(.subheadline, .subheadline)).artistNamed(theme).opacity(0.75).lineLimit(1)
                         }
                     }
                     .buttonStyle(CleanTapStyle(pressedOpacity: 1))

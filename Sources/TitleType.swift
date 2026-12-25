@@ -96,12 +96,32 @@ extension Theme {
     /// title's own letters for the plain ones; nil keeps them.
     var titleDesign: Font.Design? { titleFace == .same ? fontDesign : nil }
     var titleWidth: Font.Width? { titleFace == .same ? fontWidth : nil }
+
+    /// The artist's name under the title on Now Playing, in letters of its own.
+    func artist(_ plain: Font, _ style: UIFont.TextStyle) -> Font {
+        guard artistFace != .same else { return plain }
+        let wanted = textSize == .regular ? nil : UITraitCollection(preferredContentSizeCategory: textSize.category())
+        return artistFace.uiFont(UIFont.preferredFont(forTextStyle: style, compatibleWith: wanted).pointSize).map { Font($0) } ?? plain
+    }
+
+    /// For the small pictures of a theme.
+    func artist(small size: CGFloat) -> Font {
+        artistFace.uiFont(size).map { Font($0) } ?? .system(size: size, design: fontDesign)
+    }
 }
 
 extension View {
     /// With `theme.title(…)`: the title's own letters and capitals.
     func titled(_ theme: Theme, upper: Bool = false) -> some View {
         textCase(upper ? .uppercase : theme.titleCase).fontDesign(theme.titleDesign).fontWidth(theme.titleWidth)
+    }
+}
+
+extension View {
+    /// With `theme.artist(…)`: the name's own letters.
+    func artistNamed(_ theme: Theme) -> some View {
+        let own = theme.artistFace != .same
+        return fontDesign(own ? nil : theme.fontDesign).fontWidth(own ? nil : theme.fontWidth)
     }
 }
 

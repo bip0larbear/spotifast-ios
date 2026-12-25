@@ -72,6 +72,7 @@ enum ThemeFile {
         if let v = spec.chrome { fields["chrome"] = v }
         if let v = spec.discStyle { fields["discStyle"] = v }
         if let v = spec.titleFace { fields["titleFace"] = v }
+        if let v = spec.artistFace { fields["artistFace"] = v }
         if let v = spec.titleSize { fields["titleSize"] = v }
         if let v = spec.titleSide { fields["titleSide"] = v }
         if let v = spec.fadeTo { fields["fadeTo"] = v }
@@ -167,7 +168,7 @@ enum ThemeFile {
     /// The cover's size and place, and the wear: each from 0 to 1.
     private static let places: [(String, WritableKeyPath<ThemeSpec, Double?>)] = [("coverScale", \.coverScale), ("coverX", \.coverX), ("coverY", \.coverY), ("wear", \.wear)]
 
-    private static let known: Set<String> = Set(["visualizer", "titleSpot", "menus", "chrome", "discStyle", "titleFace", "titleSize", "titleSide", "fadeTo", "textSize", otherLook, layersKey] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
+    private static let known: Set<String> = Set(["visualizer", "titleSpot", "menus", "chrome", "discStyle", "titleFace", "artistFace", "titleSize", "titleSide", "fadeTo", "textSize", otherLook, layersKey] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
                                                  "seekBar", "layout", "playButton", "glass"] + colourKeys)
 
     private static func read(fields: [String: Any], id: String, needsMarker: Bool) -> Swift.Result<Result, Problem> {
@@ -225,6 +226,7 @@ enum ThemeFile {
         spec.chrome = pick("chrome", from: PlayerChrome.allCases.map(\.rawValue))
         spec.discStyle = pick("discStyle", from: DiscStyle.allCases.map(\.rawValue))
         spec.titleFace = pick("titleFace", from: TitleFace.allCases.map(\.rawValue))
+        spec.artistFace = pick("artistFace", from: TitleFace.allCases.map(\.rawValue))
         spec.titleSize = pick("titleSize", from: TitleSize.allCases.map(\.rawValue))
         spec.titleSide = pick("titleSide", from: TitleSide.allCases.map(\.rawValue))
         if let value = fields["fadeTo"] {

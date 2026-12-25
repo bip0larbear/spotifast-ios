@@ -392,7 +392,7 @@ struct ThemePreview: View {
         VStack(alignment: .leading, spacing: look.titleTags ? 3 : 3) {
             Text("Song title").font(small(11)).textCase(look.titleCase).foregroundStyle(titleInk)
                 .lineLimit(1).fixedSize().tagged(look.titleTags)
-            Text("Artist").font(.system(size: 9, design: look.fontDesign)).foregroundStyle(titleInk.opacity(0.75))
+            Text("Artist").font(look.artist(small: 9)).foregroundStyle(titleInk.opacity(0.75))
                 .lineLimit(1).fixedSize().tagged(look.titleTags)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -463,7 +463,7 @@ struct ThemePreview: View {
             if look.display {
                 VStack(spacing: 2) {
                     Text("Song title").font(small(10)).textCase(look.titleCase)
-                    Text("Artist").font(.system(size: 8, design: look.fontDesign)).opacity(0.75)
+                    Text("Artist").font(look.artist(small: 8)).opacity(0.75)
                     Capsule().fill(DisplayFace.ink.opacity(0.25)).frame(height: 2)
                         .overlay(alignment: .leading) { Capsule().fill(DisplayFace.ink).frame(width: 30) }
                 }

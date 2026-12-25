@@ -882,7 +882,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["layout-small"].isSelected, "the cover is still in the photo's way")
         // Letters with character, big and in capitals, over a worn page.
         app.buttons["tool-title"].tap()
-        for id in ["face-soul", "size-huge", "title-caps"] {
+        for id in ["face-soul", "size-huge", "title-caps", "artist-script"] {
             app.buttons[id].tapHere(in: app); sleep(1)
             XCTAssertTrue(app.buttons[id].isSelected, "\(id) isn't lit")
         }
@@ -1549,7 +1549,7 @@ final class TouchTests: XCTestCase {
             if tool == "colours" { app.buttons["colours-ready"].tap(); sleep(1); shoot("editor-\(i + 1)-colours-ready") }
             // What lies further down the tray.
             if tool != "start", tool != "colours" {
-                for page in 1...(tool == "pages" ? 4 : 2) {
+                for page in 1...(tool == "pages" ? 4 : tool == "title" ? 3 : 2) {
                     let low = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 8, dy: app.frame.maxY - 20))
                     low.press(forDuration: 0.05, thenDragTo: low.withOffset(CGVector(dx: 0, dy: -(app.frame.maxY - floor - 40))), withVelocity: 400, thenHoldForDuration: 0.3)
                     shoot("editor-\(i + 1)-\(tool)-down\(page)")
