@@ -111,3 +111,24 @@ final class SoundQualityTests: XCTestCase {
         XCTAssertFalse(OwnPause.playsOn(userPaused: false, playing: true, lastTime: now.addingTimeInterval(-3), now: now), "over and over")
     }
 }
+
+final class CrossfadeTests: XCTestCase {
+    private func song(_ name: String, album: String?) -> Track {
+        Track(uri: "spotify:track:\(name)", name: name, artists: "", album: "", durationMs: 200_000, cover: nil, albumId: album, artistId: nil)
+    }
+
+    func testAnAlbumPlaysStraightThrough() {
+        XCTAssertFalse(Crossfade.fits(song("a", album: "x"), then: song("b", album: "x"), shuffled: false))
+        XCTAssertTrue(Crossfade.fits(song("a", album: "x"), then: song("b", album: "x"), shuffled: true))
+        XCTAssertTrue(Crossfade.fits(song("a", album: "x"), then: song("b", album: "y"), shuffled: false))
+        XCTAssertTrue(Crossfade.fits(song("a", album: nil), then: song("b", album: nil), shuffled: false))
+    }
+
+    func testItsLengthFitsTheSongAndWhatThePlayerKeeps() {
+        XCTAssertEqual(Crossfade.ms(seconds: 6, speed: 1, songMs: 200_000), 6000)
+        XCTAssertEqual(Crossfade.ms(seconds: 4, speed: 1.5, songMs: 200_000), 6000)
+        XCTAssertEqual(Crossfade.ms(seconds: 8, speed: 2, songMs: 200_000), 9500)
+        XCTAssertEqual(Crossfade.ms(seconds: 8, speed: 1, songMs: 12_000), 3000)
+        XCTAssertTrue(Crossfade.choices.first == 0, "off comes first")
+    }
+}

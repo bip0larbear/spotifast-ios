@@ -286,7 +286,7 @@ Legend for "Ours": **present** (works much like Spotify's), **different** (we ha
 | Account | Email, plan, log out at the bottom | different | Ours: connection + pairing sections |
 | Audio quality (Wi-Fi / cellular / download) | Low → Very high / Lossless (2025) | missing | Engine-dependent; add if the core supports bitrate choice |
 | Audio normalization / volume level | Toggle + Loud/Normal/Quiet | missing | |
-| Crossfade (0-12 s) | Slider | missing | |
+| Crossfade (0-12 s) | Slider | done, up to 8 s | not between songs in a row from one album |
 | Gapless | Toggle | missing | (verify engine behavior) |
 | Automix | Toggle | skip | |
 | Allow explicit content | Toggle | missing | Needs the `explicit` field |

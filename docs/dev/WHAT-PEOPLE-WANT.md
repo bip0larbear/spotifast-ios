@@ -19,7 +19,7 @@ app: **built** means the code and its tests are written; the release notes say w
 | 5 | Say there is no internet | Spotify, Apple Music | many | small | built |
 | 6 | Search: one top result, then a few of each | Spotify, Apple Music | many | small | built |
 | 7 | Same volume for every song | Spotify, Apple Music, Plexamp | many | small | built, on as in Spotify |
-| 8 | Crossfade between songs | Spotify, Apple Music, Plexamp | many | large | next: the player holds one song at a time |
+| 8 | Crossfade between songs | Spotify, Apple Music, Plexamp | many | large | built, off by default (Settings, Sound quality); not yet heard on a phone |
 | 9 | Music goes on when the queue ends (similar songs) | all the big ones | many | medium | needs a source of similar songs; Spotify closed that to apps like this |
 | 10 | Share a line of the lyrics as a picture | Spotify, Apple Music | many | medium | built |
 | 11 | Listening stats: top songs, artists, albums | Spotify (yearly), spotifast-mobile, Last.fm apps | many | medium | built: at the foot of Home, asks for Spotify's OK when opened |

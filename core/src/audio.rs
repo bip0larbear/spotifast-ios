@@ -5,8 +5,13 @@
 //! audio thread reads from the other end through [`spotifast_render`], a
 //! plain C function, because the audio thread must never wait on a lock or
 //! allocate. A skip, a seek or a new song flushes what is still in the ring.
+//!
+//! Crossfade: there are two rings. When a song is about to end, its last
+//! seconds are already decoded and waiting; [`fade_over`] sets that ring aside
+//! to fade out and gives the next song the empty one, so two songs are heard
+//! with one player. Nothing is copied, so iOS's audio thread never waits.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -45,18 +50,39 @@ pub fn gaps() -> u64 {
     GAPS.load(Ordering::Relaxed)
 }
 
+/// Which of the two rings the song playing is written to.
+static LIVE: AtomicUsize = AtomicUsize::new(0);
+
+/// A ring's writing end, and which ring it belongs to.
+struct Pen {
+    side: usize,
+    producer: HeapProd<f32>,
+}
+
+/// The reading ends: the song playing's, and the one before it fading out.
+struct Heard {
+    now: HeapCons<f32>,
+    last: HeapCons<f32>,
+    /// Frames the crossfade lasts, and how many are done. No fade: 0 of 0.
+    fade: u64,
+    faded: u64,
+}
+
 struct Ring {
-    producer: Mutex<Option<HeapProd<f32>>>,
-    consumer: Mutex<Option<HeapCons<f32>>>,
+    producer: Mutex<Option<Pen>>,
+    spare: Mutex<Option<Pen>>,
+    consumer: Mutex<Heard>,
 }
 
 fn ring() -> &'static Ring {
     static RING: OnceLock<Ring> = OnceLock::new();
     RING.get_or_init(|| {
-        let (producer, consumer) = HeapRb::<f32>::new(RING_SAMPLES).split();
+        let (producer, now) = HeapRb::<f32>::new(RING_SAMPLES).split();
+        let (spare, last) = HeapRb::<f32>::new(RING_SAMPLES).split();
         Ring {
-            producer: Mutex::new(Some(producer)),
-            consumer: Mutex::new(Some(consumer)),
+            producer: Mutex::new(Some(Pen { side: 0, producer })),
+            spare: Mutex::new(Some(Pen { side: 1, producer: spare })),
+            consumer: Mutex::new(Heard { now, last, fade: 0, faded: 0 }),
         }
     })
 }
@@ -72,13 +98,29 @@ pub fn flush() {
     FLUSHES.fetch_add(1, Ordering::AcqRel);
     // The audio thread only ever try_locks, so this never makes it wait: it
     // plays a moment of silence instead.
-    if let Ok(mut slot) = ring().consumer.lock() {
-        if let Some(consumer) = slot.as_mut() {
-            consumer.clear();
-        }
+    if let Ok(mut heard) = ring().consumer.lock() {
+        heard.now.clear();
+        heard.last.clear();
+        (heard.fade, heard.faded) = (0, 0);
+        PLAYED.store(0, Ordering::Relaxed);
+        STARVING.store(false, Ordering::Relaxed);
     }
-    PLAYED.store(0, Ordering::Relaxed);
-    STARVING.store(false, Ordering::Relaxed);
+}
+
+/// Instead of `flush` when the next song follows by itself: what is left of
+/// this one fades out while the next fades in.
+pub fn fade_over() {
+    FLUSHES.fetch_add(1, Ordering::AcqRel);
+    if let Ok(mut heard) = ring().consumer.lock() {
+        let heard = &mut *heard;
+        heard.last.clear();
+        std::mem::swap(&mut heard.now, &mut heard.last);
+        heard.fade = (heard.last.occupied_len() / CHANNELS) as u64;
+        heard.faded = 0;
+        LIVE.fetch_xor(1, Ordering::AcqRel);
+        PLAYED.store(0, Ordering::Relaxed);
+        STARVING.store(false, Ordering::Relaxed);
+    }
 }
 
 /// Frames heard since the last flush.
@@ -92,14 +134,14 @@ pub fn queued_frames() -> u64 {
         .consumer
         .lock()
         .ok()
-        .and_then(|c| c.as_ref().map(|c| (c.occupied_len() / CHANNELS) as u64))
+        .map(|heard| (heard.now.occupied_len() / CHANNELS) as u64)
         .unwrap_or(0)
 }
 
 /// librespot's sink: the writing end of the ring.
 pub struct RingSink {
     number: u64,
-    producer: Option<HeapProd<f32>>,
+    producer: Option<Pen>,
 }
 
 impl RingSink {
@@ -148,7 +190,7 @@ impl Sink for RingSink {
         }
         self.take_ring();
         let number = self.number;
-        let Some(producer) = self.producer.as_mut() else {
+        let Some(pen) = self.producer.as_mut() else {
             return Err(SinkError::NotConnected("the sound is already taken".into()));
         };
         let AudioPacket::Samples(samples) = packet else {
@@ -162,6 +204,15 @@ impl Sink for RingSink {
         if librespot_playback::player::move_waiting() {
             return Ok(());
         }
+        // A crossfade began: this song goes in the other ring.
+        if pen.side != LIVE.load(Ordering::Acquire) {
+            if let Ok(mut spare) = ring().spare.lock() {
+                if let Some(other) = spare.as_mut() {
+                    std::mem::swap(pen, other);
+                }
+            }
+        }
+        let producer = &mut pen.producer;
         let mut rest: &[f32] = &samples;
         while !rest.is_empty() {
             let pushed = producer.push_slice(rest);
@@ -192,23 +243,52 @@ pub unsafe extern "C" fn spotifast_render(out: *mut f32, frames: u32) -> u32 {
         return 0;
     }
     let out = unsafe { std::slice::from_raw_parts_mut(out, wanted) };
-    let Ok(mut slot) = ring().consumer.try_lock() else {
+    let Ok(mut heard) = ring().consumer.try_lock() else {
         out.fill(0.0);
         return 0;
     };
-    let Some(consumer) = slot.as_mut() else {
-        out.fill(0.0);
-        return 0;
-    };
+    let heard = &mut *heard;
+    let consumer = &mut heard.now;
     // Whole frames only, so left and right never swap.
     let ready = consumer.occupied_len() / CHANNELS * CHANNELS;
     let got = consumer.pop_slice(&mut out[..ready.min(wanted)]);
     out[got..].fill(0.0);
     let frames_got = (got / CHANNELS) as u32;
     soften(out, got, wanted, PLAYED.load(Ordering::Relaxed) > 0);
+    if heard.fade > 0 {
+        cross(out, heard);
+    }
     crate::visual::keep(out);
     PLAYED.fetch_add(u64::from(frames_got), Ordering::Relaxed);
     frames_got
+}
+
+/// The song before fades out under `out`, which fades in: at equal power, so
+/// it doesn't dip halfway.
+fn cross(out: &mut [f32], heard: &mut Heard) {
+    let mut old = [0.0f32; 512];
+    for part in out.chunks_mut(old.len()) {
+        let got = heard.last.pop_slice(&mut old[..part.len()]);
+        old[got..].fill(0.0);
+        for (frame, was) in part.chunks_mut(CHANNELS).zip(old.chunks(CHANNELS)) {
+            let way = (heard.faded as f32 / heard.fade as f32).min(1.0) * std::f32::consts::FRAC_PI_2;
+            let (rising, falling) = (way.sin(), way.cos());
+            for (new, was) in frame.iter_mut().zip(was) {
+                *new = rounded(*new * rising + *was * falling);
+            }
+            heard.faded += 1;
+        }
+    }
+    if heard.faded >= heard.fade {
+        (heard.fade, heard.faded) = (0, 0);
+    }
+}
+
+/// Two loud songs together can go past full: eased under it, not cut off.
+fn rounded(x: f32) -> f32 {
+    const KNEE: f32 = 0.85;
+    let over = x.abs() - KNEE;
+    if over <= 0.0 { x } else { x.signum() * (KNEE + (1.0 - KNEE) * (over / (1.0 - KNEE)).tanh()) }
 }
 
 /// Fades out into a gap and back in after it, and counts the gap.
@@ -274,6 +354,65 @@ mod tests {
         assert_eq!(back[500 * CHANNELS], 1.0, "full after 10 ms");
     }
 
+    /// The ending of one song under the start of the next: no dip, no gap, never
+    /// past full, and the position is the new song's.
+    #[test]
+    fn songs_cross_without_a_dip_or_a_gap() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let mut sink = RingSink::new();
+        let mut converter = Converter::new(None);
+        flush();
+        // Twice, so each ring takes a turn at being the one that fades.
+        for _ in 0..2 {
+            let gaps_before = gaps();
+            sink.write(AudioPacket::Samples(vec![0.5; 8000]), &mut converter).unwrap();
+            render(1000);
+            fade_over();
+            assert_eq!(played_frames(), 0, "the position is still the old song's");
+            assert_eq!(queued_frames(), 0, "the old song's ending counts as the new song's sound");
+            sink.write(AudioPacket::Samples(vec![0.5; 12000]), &mut converter).unwrap();
+            let out = render(3000);
+            assert!((out[0] - 0.5).abs() < 0.01, "starts as the old song was: {}", out[0]);
+            assert!(out.iter().all(|x| *x > 0.49 && *x <= 1.0), "a dip or too loud");
+            assert_eq!(render(1000)[500], 0.5, "the new song alone after the fade");
+            assert_eq!(played_frames(), 4000);
+            assert_eq!(gaps(), gaps_before);
+            flush();
+        }
+    }
+
+    /// The next song is late: the ending still fades out, and the new song
+    /// comes in by itself. A skip during a crossfade ends it at once.
+    #[test]
+    fn a_late_song_or_a_skip_during_a_crossfade() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let mut sink = RingSink::new();
+        let mut converter = Converter::new(None);
+        flush();
+        sink.write(AudioPacket::Samples(vec![0.5; 4000]), &mut converter).unwrap();
+        fade_over();
+        let out = render(3000);
+        assert!(out[200] > 0.45 && out[3998].abs() < 0.01, "the ending didn't fade out");
+        assert_eq!(out[5000], 0.0);
+        sink.write(AudioPacket::Samples(vec![0.25; 2000]), &mut converter).unwrap();
+        assert_eq!(render(500)[2], 0.25);
+        fade_over();
+        flush();
+        assert!(render(500).iter().all(|x| *x == 0.0), "the old song was heard after a skip");
+        sink.write(AudioPacket::Samples(vec![0.25; 2000]), &mut converter).unwrap();
+        assert_eq!(render(500)[0], 0.25, "a song after a skip fades in");
+        flush();
+    }
+
+    #[test]
+    fn loud_songs_together_stay_under_full() {
+        for x in [0.0f32, 0.3, 0.85, 1.0, 1.42, -1.42] {
+            assert!(rounded(x).abs() <= 1.0);
+        }
+        assert_eq!(rounded(-0.8), -0.8);
+        assert!(rounded(1.4) > rounded(1.0));
+    }
+
     /// The ring holds ten seconds, so a few seconds' hold-up doesn't empty it.
     #[test]
     fn the_ring_holds_ten_seconds() {
@@ -326,20 +465,22 @@ mod tests {
     fn a_new_song_starts_at_its_first_sample() {
         let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
         let mut producer = ring().producer.lock().unwrap().take().unwrap();
+        LIVE.store(producer.side, Ordering::Release);
         // The old song, still waiting in the ring.
-        producer.push_slice(&vec![0.5f32; 4000]);
+        producer.producer.push_slice(&vec![0.5f32; 4000]);
         // Skip: flush, then the new song is decoded at once (preloaded).
+        assert_eq!(producer.side, LIVE.load(Ordering::Acquire));
         flush();
         let new_song: Vec<f32> = (1..=2000).map(|i| i as f32).collect();
-        producer.push_slice(&new_song);
+        producer.producer.push_slice(&new_song);
         // Only now does iOS ask for sound.
         let out = render(1000);
         assert_eq!(&out[..], &new_song[..], "the new song's start was lost or mixed with the old one");
         assert_eq!(played_frames(), 1000);
         // A seek works the same way.
-        producer.push_slice(&vec![0.25f32; 2000]);
+        producer.producer.push_slice(&vec![0.25f32; 2000]);
         flush();
-        producer.push_slice(&[7.0, 7.0, 8.0, 8.0]);
+        producer.producer.push_slice(&[7.0, 7.0, 8.0, 8.0]);
         let out = render(2);
         assert_eq!(out, vec![7.0, 7.0, 8.0, 8.0], "a seek lost the sound at the new spot");
         *ring().producer.lock().unwrap() = Some(producer);

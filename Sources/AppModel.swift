@@ -839,13 +839,14 @@ final class AppModel: ObservableObject {
             return
         }
         audio.letThrough()
-        audio.dropEcho(over: 0.12)
+        if !crossing { audio.dropEcho(over: 0.12) }
         heardBaseMs = ms
         endWait?.cancel()
         do {
             try audio.start()
             applySpeed(for: link)
-            try engine?.play(link: link, positionMs: UInt32(max(0, ms)))
+            let at = UInt32(max(0, ms))
+            if crossing { try engine?.playOver(link: link, positionMs: at) } else { try engine?.play(link: link, positionMs: at) }
             needsLoad = false
         } catch {
             status = "Couldn't play: \(Self.plain(error))"
@@ -1497,7 +1498,15 @@ final class AppModel: ObservableObject {
     private func finishWhenHeard() {
         endWait?.cancel()
         endWait = Task { [weak self] in
-            while let self, !Task.isCancelled, (self.engine?.queuedFrames() ?? 0) > 2000 {
+            while let self, !Task.isCancelled, self.queuedMs > 45 {
+                let lead = self.crossfadeMs
+                // Not when its download broke: the rest of it comes first.
+                if lead > 0, self.queuedMs <= lead, self.playing, !EndGuard.cutShort(heardMs: self.heardNow() + self.queuedMs, durationMs: self.durationMs) {
+                    self.crossing = true
+                    self.songIsOver()
+                    self.crossing = false
+                    return
+                }
                 try? await Task.sleep(nanoseconds: 80_000_000)
             }
             guard let self, !Task.isCancelled else { return }
@@ -1512,6 +1521,20 @@ final class AppModel: ObservableObject {
             }
             self.songIsOver()
         }
+    }
+
+    private var queuedMs: Double { Double(engine?.queuedFrames() ?? 0) / AudioOut.rate * 1000 }
+    /// The song being started comes in over the end of the one before.
+    private var crossing = false
+
+    /// How much of this song's end the next one plays over; 0 for none.
+    private var crossfadeMs: Double {
+        let seconds = Crossfade.saved
+        guard seconds > 0, !sleepAtEnd, repeatMode != 2, engine?.isConnected() == true else { return 0 }
+        var after = queueState
+        guard queue.indices.contains(index), after.next(repeatAll: repeatAll), after.tracks.indices.contains(after.index) else { return 0 }
+        guard Crossfade.fits(queue[index], then: after.tracks[after.index], shuffled: shuffle) else { return 0 }
+        return Crossfade.ms(seconds: seconds, speed: speed, songMs: durationMs)
     }
 
     /// What comes after a song: the next one, itself again, or quiet.

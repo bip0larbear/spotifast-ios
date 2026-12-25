@@ -287,13 +287,12 @@ impl Engine {
     /// Plays a song from a Spotify link (`https://open.spotify.com/track/…`)
     /// or URI (`spotify:track:…`), from `position_ms`.
     pub fn play(&self, link: String, position_ms: u32) -> Result<(), EngineError> {
-        let uri = SpotifyUri::from_uri(&to_uri(&link)).map_err(|_| EngineError::Failed("That isn't a Spotify song link".into()))?;
-        let live = self.live.lock().map_err(failed)?;
-        let live = live.as_ref().ok_or_else(|| EngineError::Failed("Not signed in yet".into()))?;
-        librespot_playback::player::move_asked();
-        audio::flush();
-        live.player.load(uri, true, position_ms);
-        Ok(())
+        self.start_song(link, position_ms, false)
+    }
+
+    /// The next song, over what is still to be heard of this one.
+    pub fn play_over(&self, link: String, position_ms: u32) -> Result<(), EngineError> {
+        self.start_song(link, position_ms, true)
     }
 
     /// Spotify's own lyrics for a song, as the JSON its apps read, or `None`
@@ -727,6 +726,16 @@ impl Engine {
                 }
             }
         });
+    }
+
+    fn start_song(&self, link: String, position_ms: u32, over: bool) -> Result<(), EngineError> {
+        let uri = SpotifyUri::from_uri(&to_uri(&link)).map_err(|_| EngineError::Failed("That isn't a Spotify song link".into()))?;
+        let live = self.live.lock().map_err(failed)?;
+        let live = live.as_ref().ok_or_else(|| EngineError::Failed("Not signed in yet".into()))?;
+        librespot_playback::player::move_asked();
+        if over { audio::fade_over() } else { audio::flush() }
+        live.player.load(uri, true, position_ms);
+        Ok(())
     }
 
     /// A player on `session`, passing its events to the app until the next one.

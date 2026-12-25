@@ -101,6 +101,7 @@ struct SoundQualitySection: View {
     @AppStorage(SoundQuality.wifiKey) private var wifi = SoundQuality.usual
     @AppStorage(SoundQuality.cellularKey) private var cellular = SoundQuality.usual
     @AppStorage(SoundQuality.levelKey) private var levels = true
+    @AppStorage(Crossfade.key) private var crossfade = 0
 
     var body: some View {
         Section {
@@ -117,6 +118,14 @@ struct SoundQualitySection: View {
         } footer: {
             Text("Brings loud songs down to the level of the others. A change is heard from the next song.")
         }
+        Section {
+            Picker("Crossfade", selection: $crossfade) {
+                ForEach(Crossfade.choices, id: \.self) { Text(Crossfade.name($0)).tag($0) }
+            }
+            .accessibilityIdentifier("crossfade")
+        } footer: {
+            Text("The next song starts over the end of the last. Songs in a row from one album still play straight through.")
+        }
         .onChange(of: levels) { _, _ in model.applyQuality() }
         .onChange(of: wifi) { _, _ in model.applyQuality() }
         .onChange(of: cellular) { _, _ in model.applyQuality() }
@@ -126,5 +135,28 @@ struct SoundQualitySection: View {
         Picker(title, selection: choice) { ForEach(SoundQuality.allCases) { Text($0.name).tag($0) } }
             .pickerStyle(.menu)
             .accessibilityIdentifier(id)
+    }
+}
+
+/// The next song starting over the end of the last. Off until picked, as in
+/// Spotify; the player side is `fade_over` in core/src/audio.rs.
+enum Crossfade {
+    static let key = "crossfadeSeconds"
+    /// The player keeps ten seconds ready, so no longer than this.
+    static let choices = [0, 2, 4, 6, 8]
+    static var saved: Int { min(choices.last ?? 0, max(0, UserDefaults.standard.integer(forKey: key))) }
+    static func name(_ seconds: Int) -> String { seconds == 0 ? "Off" : "\(seconds) seconds" }
+
+    /// Not between songs in a row from one album: live albums and mixes run on by themselves.
+    static func fits(_ song: Track, then next: Track, shuffled: Bool) -> Bool {
+        guard !shuffled, let album = song.albumId, !album.isEmpty else { return true }
+        return next.albumId != album
+    }
+
+    /// Milliseconds of the song itself: faster songs use up more in the same
+    /// time. Never more than a quarter of a short one.
+    static func ms(seconds: Int, speed: Double, songMs: Double) -> Double {
+        let wanted = Double(seconds) * 1000 * max(0.25, speed)
+        return min(wanted, 9500, songMs > 0 ? songMs / 4 : wanted)
     }
 }
