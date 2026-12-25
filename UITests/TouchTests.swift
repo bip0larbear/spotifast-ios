@@ -2382,17 +2382,18 @@ final class ThemeEdgeTests: XCTestCase {
         } }
         return hi < lo ? 1 : (hi + 0.05) / (lo + 0.05)
     }
+}
 
-    private func pixel(_ image: UIImage, _ point: CGPoint, _ width: CGFloat) -> (Int, Int, Int)? {
-        guard let cg = image.cgImage else { return nil }
-        let scale = CGFloat(cg.width) / width
-        let x = Int(point.x * scale), y = Int(max(0, point.y) * scale)
-        guard x < cg.width, y < cg.height,
-              let crop = cg.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)) else { return nil }
-        var data = [UInt8](repeating: 0, count: 4)
-        let ctx = CGContext(data: &data, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        ctx?.draw(crop, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        return (Int(data[0]), Int(data[1]), Int(data[2]))
-    }
+/// The colour at a point of a screenshot of a screen `width` points wide.
+private func pixel(_ image: UIImage, _ point: CGPoint, _ width: CGFloat) -> (Int, Int, Int)? {
+    guard let cg = image.cgImage else { return nil }
+    let scale = CGFloat(cg.width) / width
+    let x = Int(point.x * scale), y = Int(max(0, point.y) * scale)
+    guard x < cg.width, y < cg.height,
+          let crop = cg.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)) else { return nil }
+    var data = [UInt8](repeating: 0, count: 4)
+    let ctx = CGContext(data: &data, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    ctx?.draw(crop, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+    return (Int(data[0]), Int(data[1]), Int(data[2]))
 }
