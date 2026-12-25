@@ -43,7 +43,8 @@ final class StallWatchTests: XCTestCase {
         XCTAssertEqual(LoadRule.next(slowFor: 13, tries: 2, givenUp: 0, waitingForKey: false), .skip)
         XCTAssertEqual(LoadRule.next(slowFor: 13, tries: 2, givenUp: 1, waitingForKey: false), .stop, "it must not skip through the whole queue")
         XCTAssertEqual(LoadRule.next(slowFor: 13, tries: 0, givenUp: 0, waitingForKey: true), .wait)
-        XCTAssertEqual(LoadRule.next(slowFor: 26, tries: 0, givenUp: 0, waitingForKey: true), .reconnect, "not forever")
+        XCTAssertEqual(LoadRule.next(slowFor: 45, tries: 0, givenUp: 0, waitingForKey: true), .wait, "Spotify holds back for up to 40 s")
+        XCTAssertEqual(LoadRule.next(slowFor: 66, tries: 0, givenUp: 0, waitingForKey: true), .reconnect, "not forever")
     }
 
     func testASlowSongSaysWhy() {

@@ -2781,9 +2781,9 @@ enum LoadRule {
     enum Step: Equatable { case wait, reconnect, skip, stop }
 
     /// `waitingForKey`: Spotify refused the song's key and it's being asked
-    /// for again after 3, 5 and 10 seconds; starting over wouldn't help.
+    /// for again for up to a minute (it lasts 28 to 40 s); starting over wouldn't help.
     static func next(slowFor: TimeInterval, tries: Int, givenUp: Int, waitingForKey: Bool) -> Step {
-        if waitingForKey, slowFor < 25 { return .wait }
+        if waitingForKey, slowFor < 65 { return .wait }
         if tries < 2 { return .reconnect }
         return givenUp == 0 ? .skip : .stop
     }

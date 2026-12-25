@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     future::Future,
     io::Write,
     sync::{Arc, LazyLock},
@@ -21,8 +21,8 @@ pub struct AudioKey(pub [u8; 16]);
 
 #[derive(Debug, Error)]
 pub enum AudioKeyError {
-    #[error("audio key error")]
-    AesKey,
+    #[error("audio key error {0}")]
+    AesKey(u16),
     #[error("other end of channel disconnected")]
     Channel,
     #[error("unexpected packet type {0}")]
@@ -38,7 +38,7 @@ pub enum AudioKeyError {
 impl From<AudioKeyError> for Error {
     fn from(err: AudioKeyError) -> Self {
         match err {
-            AudioKeyError::AesKey => Error::unavailable(err),
+            AudioKeyError::AesKey(_) => Error::unavailable(err),
             AudioKeyError::Channel => Error::aborted(err),
             AudioKeyError::Sequence(_) => Error::aborted(err),
             AudioKeyError::Packet(_) => Error::unimplemented(err),
@@ -115,7 +115,9 @@ impl AudioKeyManager {
                     data.as_ref()[0],
                     data.as_ref()[1]
                 );
-                if sender.send(Err(AudioKeyError::AesKey.into())).is_err() {
+                let code = BigEndian::read_u16(data.as_ref());
+                self.pacer().refused_with(code);
+                if sender.send(Err(AudioKeyError::AesKey(code).into())).is_err() {
                     self.pacer().answered(false);
                 }
             }
@@ -133,7 +135,7 @@ impl AudioKeyManager {
     /// Requests go out one at a time, at least 200 ms apart. When Spotify
     /// refuses a key, the session waits 3, then 5, then 10 seconds before it
     /// asks for any key again, and this key is asked for again after each
-    /// wait, up to three times, before the refusal is returned. A key that
+    /// wait, up to seven times, before the refusal is returned. A key that
     /// arrives ends the wait.
     pub async fn request(&self, track: SpotifyId, file: FileId) -> Result<AudioKey, Error> {
         if let Some(key) = self.given(file) {
@@ -218,8 +220,13 @@ const REFUSAL_BACKOFF: [Duration; 3] = [
 ];
 
 /// How many times [`AudioKeyManager::request`] asks again for a refused key,
-/// each time after the back-off.
-const REFUSAL_RETRIES: usize = 3;
+/// each time after the back-off: at about 3, 8, 18, 28, 38, 48 and 58 s.
+/// Refusals for asking too fast (code 2) were measured to last 28 to 40 s
+/// (librespot-org/librespot#1844), and three times gave up just before the end.
+const REFUSAL_RETRIES: usize = 7;
+
+/// As many for other codes, seen where an account gets no keys at all.
+const OTHER_RETRIES: usize = 3;
 
 /// Spotifast: songs asked for within [`QUICK`] of each other are being skipped
 /// through. The first asks for its key at once; each one after it waits this
@@ -245,6 +252,7 @@ struct KeyPacer {
     backoff: std::sync::Mutex<Backoff>,
     /// When a song last asked, and how many did in quick succession.
     quick: std::sync::Mutex<(Option<Instant>, usize)>,
+    tally: std::sync::Mutex<Tally>,
 }
 
 #[derive(Default)]
@@ -258,11 +266,60 @@ struct Backoff {
 fn is_refusal(error: &Error) -> bool {
     matches!(
         error.error.downcast_ref::<AudioKeyError>(),
-        Some(AudioKeyError::AesKey)
+        Some(AudioKeyError::AesKey(_))
     )
 }
 
+fn retries_for(error: &Error) -> usize {
+    match error.error.downcast_ref::<AudioKeyError>() {
+        Some(AudioKeyError::AesKey(2)) => REFUSAL_RETRIES,
+        _ => OTHER_RETRIES,
+    }
+}
+
+/// Spotifast: how often keys were asked for and refused lately, for the log.
+#[derive(Default)]
+struct Tally {
+    asked: VecDeque<Instant>,
+    refused: VecDeque<Instant>,
+    code: u16,
+}
+
+const TALLY: Duration = Duration::from_secs(300);
+
+impl Tally {
+    fn add(times: &mut VecDeque<Instant>) {
+        let now = Instant::now();
+        while times.front().is_some_and(|at| now - *at > TALLY) || times.len() >= 1000 {
+            times.pop_front();
+        }
+        times.push_back(now);
+    }
+
+    fn words(&self) -> String {
+        let now = Instant::now();
+        let lately = |times: &VecDeque<Instant>| times.iter().filter(|at| now - **at <= TALLY).count();
+        let (asked, refused) = (lately(&self.asked), lately(&self.refused));
+        if refused == 0 {
+            format!("{asked} keys in 5 min")
+        } else {
+            format!("{asked} keys in 5 min, {refused} refused with {}", self.code)
+        }
+    }
+}
+
+/// "12 keys in 5 min, 3 refused with 2".
+pub fn key_tally() -> String {
+    PACER.tally.lock().map(|t| t.words()).unwrap_or_default()
+}
+
 impl KeyPacer {
+    fn refused_with(&self, code: u16) {
+        if let Ok(mut tally) = self.tally.lock() {
+            tally.code = code;
+        }
+    }
+
     fn backoff(&self) -> std::sync::MutexGuard<'_, Backoff> {
         self.backoff
             .lock()
@@ -290,6 +347,11 @@ impl KeyPacer {
 
     /// Spotify's answer: a key ends the back-off, a refusal starts or lengthens it.
     fn answered(&self, given: bool) {
+        if !given {
+            if let Ok(mut tally) = self.tally.lock() {
+                Tally::add(&mut tally.refused);
+            }
+        }
         let mut backoff = self.backoff();
         if given {
             *backoff = Backoff::default();
@@ -311,9 +373,9 @@ impl KeyPacer {
         let mut retries = 0;
         loop {
             match self.ask(true, &mut ask).await {
-                Err(e) if is_refusal(&e) && retries < REFUSAL_RETRIES => {
+                Err(e) if is_refusal(&e) && retries < retries_for(&e) => {
                     retries += 1;
-                    debug!("Asking again for a refused audio key ({retries}/{REFUSAL_RETRIES})");
+                    debug!("Asking again for a refused audio key ({retries})");
                 }
                 result => return result,
             }
@@ -341,6 +403,9 @@ impl KeyPacer {
         }
 
         *last_sent = Some(Instant::now());
+        if let Ok(mut tally) = self.tally.lock() {
+            Tally::add(&mut tally.asked);
+        }
         let result = ask().await;
 
         match &result {
@@ -397,7 +462,7 @@ mod tests {
             if self.answers.lock().unwrap().pop().unwrap_or(false) {
                 Ok(KEY)
             } else {
-                Err(AudioKeyError::AesKey.into())
+                Err(AudioKeyError::AesKey(2).into())
             }
         }
 
@@ -563,6 +628,43 @@ mod tests {
             given.keep("two", FileId(id), KEY);
         }
         assert!(given.keys.len() <= Given::MOST);
+    }
+
+    /// What was measured: every key refused for 28 s after the first refusal.
+    #[tokio::test(start_paused = true)]
+    async fn a_song_outlasts_the_whole_hold() {
+        let pacer = KeyPacer::default();
+        let start = Instant::now();
+        let key = pacer
+            .request(|| async move {
+                if start.elapsed() < Duration::from_secs(28) {
+                    Err(AudioKeyError::AesKey(2).into())
+                } else {
+                    Ok(KEY)
+                }
+            })
+            .await;
+        assert!(matches!(key, Ok(KEY)));
+        assert!(start.elapsed() < Duration::from_secs(30));
+        pacer.refused_with(2);
+        assert_eq!(
+            pacer.tally.lock().unwrap().words(),
+            "5 keys in 5 min, 4 refused with 2"
+        );
+        tokio::time::advance(TALLY + Duration::from_secs(1)).await;
+        assert_eq!(pacer.tally.lock().unwrap().words(), "0 keys in 5 min");
+    }
+
+    /// An account that gets no keys at all isn't made to wait a minute a song.
+    #[tokio::test(start_paused = true)]
+    async fn another_refusal_is_given_up_sooner() {
+        let pacer = KeyPacer::default();
+        let start = Instant::now();
+        let key = pacer
+            .request(|| async { Err(AudioKeyError::AesKey(1).into()) })
+            .await;
+        assert!(key.is_err());
+        assert!(start.elapsed() < Duration::from_secs(20));
     }
 
     #[tokio::test(start_paused = true)]

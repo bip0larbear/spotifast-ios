@@ -56,10 +56,10 @@ const PREFETCH_HEAD_BYTES: usize = 128 * 1024;
 const PREFETCH_MAX_TRACKS: usize = 3;
 
 /// How many of the upcoming tracks [`Player::prefetch`] asks the audio key
-/// for: only the next one. Spotify refuses keys asked for in quick
-/// succession, and the key is the one thing a load needs that a skip never
-/// waits long for.
-const PREFETCH_KEY_TRACKS: usize = 1;
+/// for: none. Spotify refuses keys asked for in quick succession, and
+/// Spotifast's next song is preloaded, key and all, so these are the ones
+/// after it: asking for theirs made it one more key for every skip.
+const PREFETCH_KEY_TRACKS: usize = 0;
 
 pub const DB_VOLTAGE_RATIO: f64 = 20.0;
 pub const PCM_AT_0DBFS: f64 = 1.0;
@@ -1224,7 +1224,7 @@ impl PlayerTrackLoader {
     fn is_audio_key_unavailable(error: &Error) -> bool {
         matches!(
             error.error.downcast_ref::<AudioKeyError>(),
-            Some(AudioKeyError::AesKey)
+            Some(AudioKeyError::AesKey(_))
         )
     }
 
@@ -1699,12 +1699,13 @@ impl PlayerTrackLoader {
             note_load(
                 &track_uri_text,
                 format!(
-                    "info {:.1}, file {:.1}{}, key {:.1}, open {:.1}",
+                    "info {:.1}, file {:.1}{}, key {:.1}, open {:.1}; {}",
                     resolved.as_secs_f32(),
                     file_took.as_secs_f32(),
                     if is_cached { " (kept)" } else if prefetched { " (ahead)" } else { "" },
                     key_took.as_secs_f32(),
                     decoding.elapsed().as_secs_f32(),
+                    crate::core::audio_key::key_tally(),
                 ),
             );
 
@@ -3372,7 +3373,7 @@ mod tests {
 
     #[test]
     fn only_an_explicit_audio_key_rejection_is_terminal() {
-        let rejected = Error::unavailable(AudioKeyError::AesKey);
+        let rejected = Error::unavailable(AudioKeyError::AesKey(2));
         let timeout = Error::aborted(AudioKeyError::Timeout);
 
         assert!(PlayerTrackLoader::is_audio_key_unavailable(&rejected));
@@ -3428,7 +3429,7 @@ mod format_tests {
 
 #[cfg(test)]
 mod prefetch_tests {
-    use super::{PREFETCH_KEY_TRACKS, PREFETCH_MAX_TRACKS, tracks_to_prefetch};
+    use super::{PREFETCH_MAX_TRACKS, tracks_to_prefetch};
     use crate::core::SpotifyUri;
 
     #[test]
@@ -3454,12 +3455,12 @@ mod prefetch_tests {
         assert_eq!(wanted.len(), PREFETCH_MAX_TRACKS);
         assert_eq!(
             wanted,
-            vec![(first, true), (episode, false), (others[0].clone(), false)]
+            vec![(first, false), (episode, false), (others[0].clone(), false)]
         );
     }
 
     #[test]
-    fn prefetch_asks_for_the_key_of_the_next_track_only() {
+    fn prefetch_asks_for_no_keys() {
         let uri = |uri: &str| SpotifyUri::from_uri(uri).unwrap();
         let wanted = tracks_to_prefetch(vec![
             uri("spotify:album:5qkGe4UpUa8dsokzuroQ72"),
@@ -3468,8 +3469,7 @@ mod prefetch_tests {
         ]);
 
         let with_key: Vec<_> = wanted.iter().map(|(_, with_key)| *with_key).collect();
-        assert_eq!(PREFETCH_KEY_TRACKS, 1);
-        assert_eq!(with_key, vec![true, false]);
+        assert_eq!(with_key, vec![false, false]);
     }
 }
 

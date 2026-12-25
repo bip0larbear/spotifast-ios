@@ -1244,6 +1244,10 @@ fixes in order. Run them again after a change that people would notice.
   a key given is kept in memory until the app closes (`GIVEN`), an answer for a skipped song counts,
   and the wait after a refusal outlives a reconnect (`PACER`). Songs further on are fetched only once
   this one has 5 s of sound. Never ask sooner after a refusal: that makes Spotify hold back longer.
+  On 214 it came right after opening too: the hold is the account's, not the connection's, and lasts
+  28 to 40 s (measured in librespot PR 1844). So a refused key is asked for up to a minute (was 18 s,
+  then a useless reconnect), and the songs after the next one get no key ahead (`PREFETCH_KEY_TRACKS` 0).
+  Each start's line in the log ends with "N keys in 5 min, M refused with CODE".
 - **Canvas on the Lock Screen** (`LockCanvas`, iOS 26, off by default): iOS takes 3:4 only, so
   a copy is cut from the Canvas and kept as `<id>.lock.mp4`. Whether cutting works with the
   app away is only known from a phone's log ("Lock Screen video"). On 212 the owner saw only
