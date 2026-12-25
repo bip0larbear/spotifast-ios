@@ -22,7 +22,7 @@ struct StarterLook: Identifiable {
         },
         StarterLook(id: "gig", name: "Gig wall", palette: "Bold print") {
             $0.lightPlayer = true; $0.radius = 0; $0.oneShape = true
-            $0.coverScale = 1.2; $0.coverX = 0.5; $0.coverY = 0; $0.coverTurn = 0.2; $0.coverInk = "mono"
+            $0.coverScale = 1.06; $0.coverX = 0.5; $0.coverY = 0; $0.coverTurn = 0.2; $0.coverInk = "mono"
             $0.titleFace = "poster"; $0.titleSize = "huge"; $0.titleCaps = true; $0.titleWraps = true; $0.titleTurn = 0.2
             $0.playButton = "square"; $0.home = "list"; $0.header = "split"; $0.rowLines = true
         },
@@ -30,8 +30,8 @@ struct StarterLook: Identifiable {
             $0.radius = 24; $0.coverScale = 0.7; $0.coverX = 0.5; $0.coverY = 0.5
             $0.titleFace = "script"; $0.titleSize = "large"; $0.titleWraps = true; $0.titleSide = "middle"
             $0.playButton = "bigRound"; $0.seekBar = "dots"
-            $0.layers = [ThemeLayer(shape: "ring", x: 0.5, y: 0.31, size: 0.98, strength: 0.9),
-                         ThemeLayer(shape: "ring", x: 0.5, y: 0.31, size: 1.1, colour: "#3CE7FF", strength: 0.5)]
+            $0.layers = [ThemeLayer(shape: "ring", x: 0.5, y: 0.28, size: 0.7, strength: 0.9),
+                         ThemeLayer(shape: "ring", x: 0.5, y: 0.28, size: 0.8, colour: "#3CE7FF", strength: 0.5)]
         },
         StarterLook(id: "lamp", name: "By the lamp", palette: "Lamplight") {
             $0.font = "rounded"; $0.radius = 24; $0.coverScale = 0.62; $0.coverX = 0.5; $0.coverY = 0.5

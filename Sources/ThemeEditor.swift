@@ -335,6 +335,7 @@ struct ThemeEditor: View {
             ScrollViewReader { reader in
                 VStack(spacing: 0) {
                     if !jumps.isEmpty { jumpRow(reader) }
+                    if tool == .start, template?.hasPrefix("look-") == true { nextRow }
                     ScrollView(.vertical, showsIndicators: false) { tray }
                         // Each tray opens at its top.
                         .id(tool)
@@ -602,6 +603,18 @@ struct ThemeEditor: View {
         }
     }
 
+    /// Where to go from a finished look: always in sight, however far down it was picked.
+    private var nextRow: some View {
+        HStack(spacing: 8) {
+            Text("Now change its").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
+            ForEach([EditorTool.colours, .cover, .title], id: \.self) { next in
+                Chip(title: next.title, on: false) { open(next) }.accessibilityIdentifier("next-\(next.rawValue)")
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16).frame(height: 48)
+    }
+
     private func jumpRow(_ reader: ScrollViewProxy) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
@@ -631,17 +644,6 @@ struct ThemeEditor: View {
                     pictureTools
                     extras("Your photo, in a mood", least: 74) { ForEach(PhotoMood.all) { moodChip($0) } }
                     pictureNote
-                }
-                if let started = StarterLook.all.first(where: { template == "look-" + $0.id }) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("\(started.name) is yours to change").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
-                        HStack(spacing: 8) {
-                            ForEach([EditorTool.colours, .cover, .title], id: \.self) { next in
-                                Chip(title: next.title, on: false) { open(next) }.accessibilityIdentifier("next-\(next.rawValue)")
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 16)
                 }
                 extras("Start from a photo of yours, or a finished look", least: 74) {
                     photoCard
