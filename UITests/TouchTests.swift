@@ -541,14 +541,18 @@ final class TouchTests: XCTestCase {
         func drags(_ place: String, _ times: Int) {
             let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
             XCTAssertTrue(handles.element(boundBy: 2).waitForExistence(timeout: 5), "\(place): nothing to drag")
+            // By place, not by row: the list may scroll a little as a row is let go,
+            // and a row off the screen can't be asked where it is.
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let spots = (0...2).map { n -> XCUICoordinate in
+                let frame = handles.element(boundBy: n).frame
+                return origin.withOffset(CGVector(dx: frame.midX, dy: frame.midY))
+            }
             for time in 1...times {
                 // Slow, quick, and let go at once: iOS starts and stops a drag each time.
                 let quick = time % 3
-                // The rows may still be gliding to their places.
-                for _ in 0..<20 where !(handles.element(boundBy: time % 2).isHittable && handles.element(boundBy: 2).isHittable) { usleep(250_000) }
-                guard handles.element(boundBy: time % 2).isHittable, handles.element(boundBy: 2).isHittable else { return XCTFail("\(place): the rows went away at drag \(time)") }
-                handles.element(boundBy: time % 2).press(forDuration: quick == 0 ? 0.15 : 0.6, thenDragTo: handles.element(boundBy: 2),
-                                                         withVelocity: quick == 1 ? .slow : .fast, thenHoldForDuration: quick == 2 ? 0 : 0.3)
+                spots[time % 2].press(forDuration: quick == 0 ? 0.15 : 0.6, thenDragTo: spots[2],
+                                      withVelocity: quick == 1 ? .slow : .fast, thenHoldForDuration: quick == 2 ? 0 : 0.3)
                 XCTAssertEqual(app.state, .runningForeground, "\(place): the app closed at drag \(time)")
                 guard app.state == .runningForeground else { return }
             }
