@@ -47,7 +47,7 @@ def main():
     for part in re.split(r"\n        case \.", tray)[1:]:
         tool = part.split(":")[0]
         found = options(part)
-        if tool == "start": found = ["Your photo: a theme made from a photo of yours", "With a photo, moods made of it: " + ", ".join(re.findall(r'PhotoMood\(id: "\w+", name: "([^"]+)"', SOURCE)),
+        if tool == "start": found = ["Your photo: a theme made from a photo of yours; first you drag it into place, zoom, and set how dark it is", "With a photo, moods made of it: " + ", ".join(re.findall(r'PhotoMood\(id: "\w+", name: "([^"]+)"', SOURCE)),
                                        "With a photo: a Darker slider, Move and zoom, Remove", "Any ready theme"]
         if tool == "colours":
             start = SOURCE.index("enum ColourPart")
@@ -65,7 +65,7 @@ def main():
             shapes = SOURCE[SOURCE.index("enum LayerShape"):].split("/// How high")[0]
             found = ["Add up to 12: " + ", ".join(re.findall(r'case \.\w+: "([^"]+)"', shapes)),
                      "Each: drag it in the picture; Size, Turn and Strength sliders; a colour of the theme or any other; what the words say",
-                     "Each: On top (over the cover and the buttons, which still work), On every page; Move up, Move down, Copy, Remove",
+                     "Each: On top (over the cover and the buttons, which still work), On every page; Forward, Back, Copy, Remove",
                      "Ready sets: " + ", ".join(re.findall(r'LayerSet\(id: "\w+", name: "([^"]+)"', SOURCE))]
         if tool in ("title", "cover"): found.append("Drag the title, or a cover made smaller, in the picture to move it")
         lines += [titles[tool].upper()] + [f"  - {o}" for o in found] + [""]
