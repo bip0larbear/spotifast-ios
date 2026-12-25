@@ -7,6 +7,32 @@ average from each of them; until then the new editor stays a switch, off, at
 the foot of Themes (`newThemeEditor`), and `ClassicThemeEditor` is what
 everyone gets. (The rounds below counted 7 as a pass.)
 
+## 2026-12-25, second round (titles that fit, the photo placed first)
+
+| | Artist | On the fence | First timer |
+|---|---|---|---|
+| First minute | 7 | 7.5 | 8.3 |
+| Finding things | 7.2 | 6.8 | 6.4 |
+| Words and pictures | 7.6 | 7.8 | 7.1 |
+| Creative reach | 6.8 | 8.3 | 8.2 |
+| Wanting to come back | 6.7 | 6.3 | 7.2 |
+| Average | 7.1 | 7.3 | 7.4 |
+
+Still nobody past 8.5, so it stays off. Small fixes now move the grades by a
+few tenths; the next round waits for the big one (1).
+
+1. **Cover and title as free as layers**: anywhere, past the edges, turned,
+   the cover tinted. (Artist's one wish.)
+2. **A few whole looks to start from**, each with its next steps. (On the
+   fence's one wish.)
+3. Done: the photo's Move, Hide the cover and Darker above the moods (the
+   first timer's one wish); its panel clears while you drag; "No cover" for
+   "Just the photo"; the star off the "…" button; Make your own names photos.
+4. Later: square boxes and bars everywhere; Rows and Tabs shown on a page that
+   has them; fewer trays at first sight.
+
+"Title sizes under the jump buttons" is only where the picture was taken.
+
 ## 2026-12-25, after build 219 (layers, the artist's own letters)
 
 | | Artist | On the fence | First timer |

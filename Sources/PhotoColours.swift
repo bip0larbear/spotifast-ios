@@ -150,6 +150,9 @@ struct PictureMover: View {
             .padding(16)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .padding(.horizontal, 12).padding(.bottom, 8)
+            // Out of the way while the picture moves: the buttons under it are what it has to fit.
+            .opacity(from == nil && pinchedFrom == nil ? 1 : 0.12)
+            .animation(.easeInOut(duration: 0.2), value: from == nil && pinchedFrom == nil)
         }
         .environment(\.theme, .midnight)
         .preferredColorScheme(.dark)

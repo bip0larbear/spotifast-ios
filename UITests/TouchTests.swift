@@ -874,6 +874,12 @@ final class TouchTests: XCTestCase {
         app.descendants(matching: .any)["pictureDone"].firstMatch.tap()
         XCTAssertTrue(app.buttons["saveTheme"].waitForExistence(timeout: 8))
         keep("photo-theme")
+        // More of the photo, and back.
+        let hides = app.buttons["pictureHidesCover"]
+        XCTAssertTrue(hides.isHittable, "the photo's own buttons are out of sight")
+        hides.tap(); XCTAssertEqual(hides.label, "Show the cover")
+        keep("photo-no-cover")
+        hides.tap(); XCTAssertEqual(hides.label, "Hide the cover")
         // Finished moods made of the photo, each a tap away.
         for mood in ["night", "day", "print", "poster", "plain"] {
             let chip = app.buttons["mood-\(mood)"]

@@ -295,7 +295,7 @@ struct LayerSet: Identifiable {
             ThemeLayer(shape: "triangle", x: 0.2, y: 0.28, size: 0.9, turn: -18, strength: 0.3),
             ThemeLayer(shape: "triangle", x: 0.8, y: 0.28, size: 0.9, turn: 18, strength: 0.3)]),
         LayerSet(id: "sticker", name: "Stickers", layers: [
-            ThemeLayer(shape: "star", x: 0.88, y: 0.14, size: 0.24, turn: 14, colour: "#FFD23F", front: true),
+            ThemeLayer(shape: "star", x: 0.86, y: 0.2, size: 0.24, turn: 14, colour: "#FFD23F", front: true),
             // On the cover's edge: lower down it hid the start of the title.
             ThemeLayer(shape: "heart", x: 0.13, y: 0.38, size: 0.17, turn: -16, colour: "#FF5C8A", front: true)]),
         LayerSet(id: "border", name: "Framed", layers: [ThemeLayer(shape: "frame", size: 0.35, front: true)]),

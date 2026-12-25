@@ -624,8 +624,9 @@ struct ThemeEditor: View {
         case .start:
             VStack(alignment: .leading, spacing: 14) {
                 if spec.picture != nil {
-                    extras("Your photo, in a mood", least: 74) { ForEach(PhotoMood.all) { moodChip($0) } }
+                    // The photo itself first, then what it's dressed as.
                     pictureTools
+                    extras("Your photo, in a mood", least: 74) { ForEach(PhotoMood.all) { moodChip($0) } }
                 }
                 extras("Start from a photo of yours, or from any theme", least: 74) {
                     photoCard
@@ -1099,6 +1100,11 @@ struct ThemeEditor: View {
                 .padding(.horizontal, -16)
             HStack(spacing: 18) {
                 Button("Move and zoom") { movePicture = true }.accessibilityIdentifier("pictureMove")
+                Button(look.noCover ? "Show the cover" : "Hide the cover") {
+                    screen = .nowPlaying
+                    change { $0.noCover = !look.noCover; if look.noCover { $0.smallCover = true } }
+                }
+                .accessibilityIdentifier("pictureHidesCover")
                 Button("Remove") { change { $0.picture = nil; $0.pictureFade = nil; $0.pictureLook = nil; $0.pictureX = nil; $0.pictureY = nil; $0.pictureZoom = nil } }
                     .accessibilityLabel("Remove the picture").accessibilityIdentifier("pictureRemove")
             }

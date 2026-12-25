@@ -98,7 +98,7 @@ struct PhotoMood: Identifiable {
 
     static let all = [
         PhotoMood(id: "plain", name: "As it is", look: .natural),
-        PhotoMood(id: "photo", name: "Just the photo", look: .natural, noCover: true),
+        PhotoMood(id: "photo", name: "No cover", look: .natural, noCover: true),
         PhotoMood(id: "night", name: "Cosy night", look: .cosy, fade: 0.55, palette: "Lamplight", font: "rounded", play: .bigRound),
         PhotoMood(id: "day", name: "Bright day", look: .natural, fade: 0.6, bright: true, font: "rounded"),
         PhotoMood(id: "soft", name: "Soft", look: .soft, font: "rounded"),

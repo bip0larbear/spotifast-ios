@@ -104,7 +104,7 @@ struct ThemesView: View {
                         .foregroundStyle(theme.text)
                     }
                 Text("Make your own").font(.subheadline.weight(.semibold)).foregroundStyle(theme.text)
-                Text("Start from any theme, then mix its parts").font(.caption).foregroundStyle(theme.dim).lineLimit(2)
+                Text("Start from a photo of yours or any theme").font(.caption).foregroundStyle(theme.dim).lineLimit(2)
             }
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
