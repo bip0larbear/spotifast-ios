@@ -196,6 +196,14 @@ final class WidgetTests: XCTestCase {
         }
     }
 
+    /// A video that isn't there yet is tried again, but not for ever.
+    @MainActor func testALockScreenVideoIsTriedAgain() async throws {
+        let waits = (1...6).map { LockCanvas.wait(after: $0) }
+        XCTAssertEqual(waits, [5, 10, 20, 40, 80, nil])
+        XCTAssertFalse(CanvasStore.hasNone("spotify:track:notAskedYet"))
+        XCTAssertTrue(CanvasStore.hasNone("spotify:episode:x"), "only songs have them")
+    }
+
     /// The log says how many lines went out, never which.
     func testTheLogCountsLines() {
         let now = Date()

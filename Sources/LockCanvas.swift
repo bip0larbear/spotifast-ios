@@ -1,3 +1,4 @@
+import Accessibility
 import AVFoundation
 import MediaPlayer
 import SwiftUI
@@ -6,7 +7,7 @@ import SwiftUI
 /// Lock Screen (iOS 26), for those who switch it on. iOS takes a 3:4 video only
 /// and a Canvas is taller, so a copy is cut from its middle and kept beside it.
 @MainActor
-final class LockCanvas {
+final class LockCanvas: ObservableObject {
     static let shared = LockCanvas()
     nonisolated static let key = "canvasOnLock"
     static var on: Bool { UserDefaults.standard.bool(forKey: key) && (UserDefaults.standard.object(forKey: CanvasStore.onKey) as? Bool ?? true) }
@@ -21,8 +22,37 @@ final class LockCanvas {
 
     private var ready: (uri: String, info: [String: Any])?
     private var working: (uri: String, task: Task<Void, Never>)?
-    /// Cutting can be refused while the app is away: tried again once it's open.
-    private var failed: String?
+    /// A song that came to nothing: when to try again, and how often it was.
+    private var again: (uri: String, at: Date, tries: Int)?
+
+    /// How it stands with the song playing now, for Settings and the log.
+    enum Step: Equatable {
+        case waiting, working, none, failed, given, taken
+        var words: String {
+            switch self {
+            case .waiting: "Play a song that has a Canvas to see it there."
+            case .working: "Getting this song's video ready…"
+            case .none: "This song has no Canvas."
+            case .failed: "This song's video couldn't be made ready. It's tried again while the song plays."
+            case .given: "This song's video is ready. iOS takes it once the Lock Screen shows."
+            case .taken: "iOS has taken this song's video for the Lock Screen."
+            }
+        }
+    }
+    @Published private(set) var step = Step.waiting
+
+    /// What on this phone makes iOS keep the picture still, in Settings' own words.
+    static var stillBecause: String? {
+        if ProcessInfo.processInfo.isLowPowerModeEnabled { return "Low Power Mode is on" }
+        if UIAccessibility.isReduceMotionEnabled { return "Reduce Motion is on" }
+        if #available(iOS 18, *), !AccessibilitySettings.animatedImagesEnabled { return "Auto-Play Animated Images is off" }
+        return nil
+    }
+
+    /// After a try that failed: soon at first, then seldom, and at last not at all.
+    nonisolated static func wait(after tries: Int) -> TimeInterval? { tries <= 5 ? 5 * pow(2, Double(tries - 1)) : nil }
+
+    private func show(_ new: Step) { if step != new { step = new } }
 
     /// What Apple's player is told besides the song; nothing without a video.
     func info(for uri: String) -> [String: Any] { Self.on && ready?.uri == uri ? ready?.info ?? [:] : [:] }
@@ -32,36 +62,79 @@ final class LockCanvas {
         guard Self.can else { return }
         let uri = model.uri
         guard Self.on, model.playing, !model.mirroring, !uri.isEmpty else {
-            if !Self.on, ready != nil { ready = nil; model.tellSystemAgain() }
+            if !Self.on {
+                // Forgotten altogether, so switching it on again starts afresh.
+                working?.task.cancel(); working = nil; again = nil
+                show(.waiting)
+                if ready != nil { ready = nil; model.tellSystemAgain() }
+            }
             return
         }
         if working?.uri != uri { working?.task.cancel(); working = nil }
         guard ready?.uri != uri, working == nil else { return }
-        if failed == uri { guard UIApplication.shared.applicationState == .active else { return }; failed = nil }
+        if let again, again.uri == uri, Date() < again.at { return }
+        show(.working)
         working = (uri, Task { [weak model] in
-            guard let model, let file = await CanvasStore.shared.find(model: model), !Task.isCancelled else { return }
+            guard let model else { return }
+            let found = await CanvasStore.shared.find(model: model)
+            guard !Task.isCancelled, model.uri == uri else { return }
+            guard let file = found else {
+                if CanvasStore.hasNone(uri) { self.show(.none) } else { self.missed(uri, "no video yet") }
+                return
+            }
             let start = Date()
             do {
                 let video = try await Self.cut(file)
                 let still = try await Self.still(video)
                 guard !Task.isCancelled, model.uri == uri else { return }
                 self.ready = (uri, Self.artwork(id: uri, video: video, still: still))
+                self.again = nil
                 model.tellSystemAgain()
-                DayLog.note("Lock Screen video", String(format: "ready in %.1f s", Date().timeIntervalSince(start)))
+                self.show(.given)
+                let size = "\(Int(still.size.width))×\(Int(still.size.height))"
+                DayLog.note("Lock Screen video", String(format: "ready in %.1f s, ", Date().timeIntervalSince(start)) + size
+                            + (Self.stillBecause.map { ", stays still: \($0)" } ?? ""))
             } catch {
-                self.failed = uri
-                self.working = nil
-                DayLog.note("Lock Screen video", "not cut: \((error as NSError).domain) \((error as NSError).code), app \(UIApplication.shared.applicationState == .active ? "open" : "away")")
+                guard !Task.isCancelled else { return }
+                self.missed(uri, "not cut: \((error as NSError).domain) \((error as NSError).code)")
             }
         })
+    }
+
+    private func taken(_ id: String) { if ready?.uri == id { show(.taken) } }
+
+    private func missed(_ uri: String, _ why: String) {
+        let tries = (again?.uri == uri ? again?.tries ?? 0 : 0) + 1
+        again = (uri, Self.wait(after: tries).map { Date().addingTimeInterval($0) } ?? .distantFuture, tries)
+        working = nil
+        show(.failed)
+        DayLog.note("Lock Screen video", "\(why), try \(tries), app \(UIApplication.shared.applicationState == .active ? "open" : "away")")
+    }
+
+    /// Notes the first time iOS asks for each, per song: whether it ever does.
+    private final class Asked: @unchecked Sendable {
+        private let lock = NSLock()
+        private var seen: Set<String> = []
+        func note(_ what: String, _ size: CGSize) {
+            lock.lock(); let new = seen.insert(what).inserted; lock.unlock()
+            if new { DayLog.note("Lock Screen video", "iOS asked for the \(what), \(Int(size.width))×\(Int(size.height))") }
+        }
     }
 
     /// iOS asks for these on a thread of its own, so nothing here belongs to the main one.
     nonisolated static func artwork(id: String, video: URL, still: UIImage) -> [String: Any] {
         #if compiler(>=6.2)
         if #available(iOS 26, *) {
+            let asked = Asked()
             return [MPNowPlayingInfoProperty3x4AnimatedArtwork: MPMediaItemAnimatedArtwork(
-                artworkID: id, previewImageRequestHandler: { _, done in done(still) }, videoAssetFileURLRequestHandler: { _, done in done(video) })]
+                artworkID: id, previewImageRequestHandler: { size, done in
+                    asked.note("picture", size)
+                    done(still)
+                }, videoAssetFileURLRequestHandler: { size, done in
+                    asked.note("video", size)
+                    Task { @MainActor in shared.taken(id) }
+                    done(FileManager.default.fileExists(atPath: video.path) ? video : nil)
+                })]
         }
         #endif
         return [:]
@@ -94,7 +167,8 @@ final class LockCanvas {
         let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: kept)
         layer.setTransform(CGAffineTransform(translationX: -piece.minX, y: -piece.minY), at: .zero)
         let whole = AVMutableVideoCompositionInstruction()
-        whole.timeRange = CMTimeRange(start: .zero, duration: range.duration)
+        // As long as what was really put in: a hair's difference and iOS refuses it.
+        whole.timeRange = CMTimeRange(start: .zero, duration: try await only.load(.duration))
         whole.layerInstructions = [layer]
         let cut = AVMutableVideoComposition()
         cut.renderSize = piece.size

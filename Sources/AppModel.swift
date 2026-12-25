@@ -322,6 +322,17 @@ final class AppModel: ObservableObject {
             signedInAs = needsSignIn ? nil : Demo.account
             // Looks like it plays; the clock stands still.
             playing = ProcessInfo.processInfo.arguments.contains("-demoPlaying")
+            if Demo.startSound() {
+                // Apple's own player for real, told again and again as with lyrics in it.
+                setUpLockScreen()
+                ticker = Task { [weak self] in
+                    while !Task.isCancelled, let self {
+                        LockCanvas.shared.tick(self)
+                        self.updateLockScreen()
+                        try? await Task.sleep(for: .seconds(1))
+                    }
+                }
+            }
             offline = ProcessInfo.processInfo.arguments.contains("-demoOffline")
             if ProcessInfo.processInfo.arguments.contains("-demoElsewhere") {
                 elsewhere = Elsewhere(device: "Demo PC", uri: queue[1].uri, positionMs: 30_000, durationMs: Double(queue[1].durationMs),

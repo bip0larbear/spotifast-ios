@@ -31,6 +31,12 @@ import SwiftUI
         return String(id)
     }
 
+    /// Whether Spotify has said this song has no video.
+    nonisolated static func hasNone(_ uri: String) -> Bool {
+        guard let id = id(uri) else { return true }
+        return FileManager.default.fileExists(atPath: folder.appendingPathComponent(id + ".none").path)
+    }
+
     func load(model: AppModel) async {
         let uri = model.uri
         guard video?.uri != uri, let file = await find(model: model), uri == model.uri else { return }
@@ -224,6 +230,7 @@ struct CanvasSection: View {
     @AppStorage(CanvasStore.wifiKey) private var wifiOnly = false
     @AppStorage(LockCanvas.key) private var onLock = false
     @AppStorage(CanvasRest.key) private var rest = CanvasRest.usual
+    @ObservedObject private var lock = LockCanvas.shared
     var body: some View {
         Section {
             Toggle("Canvas videos", isOn: $on).accessibilityIdentifier("canvasOn")
@@ -231,6 +238,10 @@ struct CanvasSection: View {
                 Toggle("Download only on Wi-Fi", isOn: $wifiOnly).accessibilityIdentifier("canvasWifiOnly")
                 if LockCanvas.can {
                     Toggle("On the Lock Screen too", isOn: $onLock).accessibilityIdentifier("canvasOnLock")
+                    if onLock {
+                        Text(LockCanvas.stillBecause.map { "\($0) on this device, so iOS won't play it there." } ?? lock.step.words)
+                            .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("canvasOnLockStep")
+                    }
                 }
                 Picker("Hide the buttons", selection: $rest) {
                     ForEach(CanvasRest.choices, id: \.self) { Text(CanvasRest.name($0)).tag($0) }
@@ -239,12 +250,28 @@ struct CanvasSection: View {
             }
         } header: { Text("Canvas") } footer: {
             Text("Some songs have a short looping video behind Now Playing. Tap the small cover by the title for the album cover instead. Left alone, the buttons make room for it and the line being sung stays; tap the video to do either yourself. Each video is a few MB the first time, then it's kept on this device."
-                 + (LockCanvas.can ? "\n\nOn the Lock Screen it plays in place of the cover. iOS shows a still picture instead in Low Power Mode." : ""))
+                 + (LockCanvas.can ? "\n\nOn the Lock Screen it plays in place of the cover. iOS keeps it still in Low Power Mode, with Reduce Motion, or with Auto-Play Animated Images off." : ""))
         }
     }
 }
 
 extension Demo {
+    /// Silence, played for real: iOS shows its player only for an app with sound on.
+    private static var sound: AVAudioPlayer?
+    static func startSound() -> Bool {
+        guard on, ProcessInfo.processInfo.arguments.contains("-demoSound") else { return false }
+        func bytes(_ n: UInt32) -> Data { withUnsafeBytes(of: n.littleEndian) { Data($0) } }
+        // One second, 8000 samples of 16 bits, one channel.
+        var wav = Data("RIFF".utf8) + bytes(36 + 16000) + Data("WAVEfmt ".utf8) + bytes(16)
+        wav += Data([1, 0, 1, 0]) + bytes(8000) + bytes(16000) + Data([2, 0, 16, 0])
+        wav += Data("data".utf8) + bytes(16000) + Data(count: 16000)
+        try? AVAudioSession.sharedInstance().setCategory(.playback)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        sound = try? AVAudioPlayer(data: wav)
+        sound?.numberOfLoops = -1
+        return sound?.play() ?? false
+    }
+
     /// Made once, however often it's asked for: two at a time spoiled the file.
     private static let making = Task { await makeCanvas() }
     static func canvas() async -> URL? { await making.value }

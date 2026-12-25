@@ -1122,6 +1122,43 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(toggle.value as? String, "0")
     }
 
+    /// The Canvas in Apple's own player: the test phone is locked for real, and
+    /// iOS has to have come for the video.
+    func testTheCanvasIsOnTheLockScreen() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("iOS 26 only") }
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoLyrics", "-demoPlaying", "-demoSound", "-demoCanvas", "-canvasOnLock", "YES"]
+        app.launch()
+        func picture(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "lock-\(name)"; shot.lifetime = .keepAlways; add(shot)
+        }
+        func step() -> String {
+            let words = app.staticTexts["canvasOnLockStep"]
+            app.buttons["settingsButton"].tap()
+            for _ in 0..<20 where !words.isHittable { app.swipeUp(velocity: .slow) }
+            return words.exists ? words.label : "not there"
+        }
+        let ready = step()
+        picture("settings")
+        XCTAssertTrue(ready.contains("ready") || ready.contains("taken"), ready)
+        let lock = NSSelectorFromString("pressLockButton")
+        try XCTSkipUnless(XCUIDevice.shared.responds(to: lock), "this Xcode can't lock the phone")
+        XCUIDevice.shared.perform(lock); sleep(3)
+        XCUIDevice.shared.perform(lock); sleep(4)
+        picture("1")
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        print("LOCK SCREEN\n" + system.debugDescription)
+        // The small cover opens the big one.
+        let art = system.images.matching(NSPredicate(format: "label CONTAINS[c] 'art' OR identifier CONTAINS[c] 'art'")).firstMatch
+        if art.exists, art.isHittable { art.tap(); sleep(3) }
+        picture("2"); sleep(1); picture("3")
+        app.activate(); sleep(3)
+        let words = app.staticTexts["canvasOnLockStep"]
+        picture("after")
+        XCTAssertTrue(words.waitForExistence(timeout: 5) && words.label.contains("taken"), words.exists ? words.label : "Settings has gone")
+    }
+
     /// Every visualizer behind the buttons and on the mini player, on a dark and a
     /// light theme, without getting in the way of a tap.
     func testVisualizersMoveBehindTheButtons() {

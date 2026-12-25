@@ -1239,7 +1239,11 @@ fixes in order. Run them again after a change that people would notice.
   In CarPlay only with its own switch. No home screen widget shows lyrics.
 - **Canvas on the Lock Screen** (`LockCanvas`, iOS 26, off by default): iOS takes 3:4 only, so
   a copy is cut from the Canvas and kept as `<id>.lock.mp4`. Whether cutting works with the
-  app away is only known from a phone's log ("Lock Screen video").
+  app away is only known from a phone's log ("Lock Screen video"). On 212 the owner saw only
+  the still cover. A first try that failed was never repeated, which is mended; Settings now
+  says how it stands, and the log whether iOS came for the picture and the video.
+  Reduce Motion, Low Power Mode and Auto-Play Animated Images off keep it still.
+  `testTheCanvasIsOnTheLockScreen` locks the test phone (needs iOS 26).
 - **Visualizers** (`Visualizer.swift`, `core/src/visual.rs`), off by default: the sound iOS takes is
   copied in the render callback only while one is on screen, read back as late as it's heard and
   at its speed. The equalizer and reverb come after and don't show. Settings goes before the
