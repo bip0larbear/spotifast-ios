@@ -26,6 +26,25 @@ final class ThemeFileTests: XCTestCase {
         XCTAssertLessThanOrEqual(bad.spec.layers?.map(\.size).max() ?? 9, 1.6)
     }
 
+    /// Every option a finished look names exists: a misspelt one would be
+    /// dropped without a word.
+    func testFinishedLooksAreMadeOfRealOptions() throws {
+        for look in StarterLook.all {
+            XCTAssertTrue(Palette.all.contains { $0.name == look.palette }, look.palette)
+            let spec = look.spec(id: "x", name: "x"), theme = try XCTUnwrap(spec.theme(), look.name)
+            let back = ThemeSpec(from: theme, id: "x", name: "x")
+            XCTAssertEqual(back.titleFace, spec.titleFace, look.name)
+            XCTAssertEqual(back.layout, spec.layout, look.name)
+            XCTAssertEqual(back.seekBar, spec.seekBar, look.name)
+            XCTAssertEqual(back.playButton, spec.playButton, look.name)
+            XCTAssertEqual(back.home, spec.home, look.name)
+            XCTAssertEqual(back.header, spec.header, look.name)
+            XCTAssertEqual(back.layers ?? [], spec.layers ?? [], look.name)
+            var hidden = spec; hidden.dropHidden()
+            XCTAssertEqual(hidden, spec, "\(look.name) sets something its layout can't show")
+        }
+    }
+
     /// A cover wider than its space still follows the finger, and no ready
     /// theme is turned or printed.
     func testACoverPastTheEdgesFollowsTheFinger() {

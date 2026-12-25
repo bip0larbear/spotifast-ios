@@ -48,7 +48,8 @@ def main():
         tool = part.split(":")[0]
         found = options(part)
         if tool == "start": found = ["Your photo: a theme made from a photo of yours; first you drag it into place, zoom, and set how dark it is", "With a photo, moods made of it: " + ", ".join(re.findall(r'PhotoMood\(id: "\w+", name: "([^"]+)"', SOURCE)),
-                                       "With a photo: a Darker slider, Move and zoom, Remove", "Any ready theme"]
+                                       "With a photo: a Darker slider, Move and zoom, Hide the cover, Remove",
+                                       "A finished look, then change its colours, cover or letters: " + ", ".join(re.findall(r'StarterLook\(id: "\w+", name: "([^"]+)"', SOURCE)), "Any ready theme"]
         if tool == "colours":
             start = SOURCE.index("enum ColourPart")
             named = [re.findall(r'case \.\w+: "([^"]+)"', half) for half in SOURCE[start:].split("var key:")[0].split("var paints")]
@@ -72,7 +73,7 @@ def main():
     (out / "options.txt").write_text("\n".join(lines), encoding="utf-8")
     copied = 0
     for picture in sorted(pictures.rglob("*.png")):
-        name = re.search(r"(editor-\w[\w-]*|theme-list|full-size|copy-to-edit|mood-\w+|photo-theme|photo-place|photo-move|title-on-cover)\.png$", picture.name)
+        name = re.search(r"(editor-\w[\w-]*|theme-list|full-size|copy-to-edit|mood-\w+|photo-theme|photo-no-cover|photo-place|photo-move|title-on-cover|made-[\w-]+)\.png$", picture.name)
         if name:
             shutil.copyfile(picture, out / f"{name.group(1)}.png")
             copied += 1

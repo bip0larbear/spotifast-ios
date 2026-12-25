@@ -632,8 +632,22 @@ struct ThemeEditor: View {
                     extras("Your photo, in a mood", least: 74) { ForEach(PhotoMood.all) { moodChip($0) } }
                     pictureNote
                 }
-                extras("Start from a photo of yours, or from any theme", least: 74) {
+                if let started = StarterLook.all.first(where: { template == "look-" + $0.id }) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("\(started.name) is yours to change").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
+                        HStack(spacing: 8) {
+                            ForEach([EditorTool.colours, .cover, .title], id: \.self) { next in
+                                Chip(title: next.title, on: false) { open(next) }.accessibilityIdentifier("next-\(next.rawValue)")
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                extras("Start from a photo of yours, or a finished look", least: 74) {
                     photoCard
+                    ForEach(StarterLook.all) { lookChip($0) }
+                }
+                extras("Or from any theme", least: 74) {
                     ForEach(Theme.everything.filter { ThemeSpec.kept($0.id) != spec.id }) { templateChip($0) }
                 }
                 Text("Touch any part of the picture above to change that part.").font(.caption).foregroundStyle(theme.dim).padding(.horizontal, 16)
@@ -1187,13 +1201,24 @@ struct ThemeEditor: View {
     }
 
     private func templateChip(_ item: Theme) -> some View {
-        let chosen = template == item.id
+        startChip(item, name: item.name, id: item.id) { ThemeSpec(from: item, id: $0.id, name: $0.name) }
+    }
+
+    private func lookChip(_ item: StarterLook) -> some View {
+        startChip(item.spec(id: item.id, name: item.name).theme() ?? .midnight, name: item.name, id: "look-" + item.id) {
+            screen = .nowPlaying
+            return item.spec(id: $0.id, name: $0.name)
+        }
+    }
+
+    private func startChip(_ item: Theme, name: String, id: String, _ made: @escaping (ThemeSpec) -> ThemeSpec) -> some View {
+        let chosen = template == id
         return Button {
             change {
-                $0 = ThemeSpec(from: item, id: $0.id, name: $0.name)
+                $0 = made($0)
                 $0.dropHidden()
             }
-            template = item.id
+            template = id
         } label: {
             VStack(spacing: 6) {
                 // Drawn at its own size, then made small, so nothing is cut off.
@@ -1203,12 +1228,12 @@ struct ThemeEditor: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(chosen ? look.switchOn : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1))
-                Text(item.name).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75).frame(width: 78)
+                Text(name).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75).frame(width: 78)
                     .foregroundStyle(theme.text)
             }
         }
-        .accessibilityLabel(item.name)
-        .accessibilityIdentifier("template-\(item.id)")
+        .accessibilityLabel(name)
+        .accessibilityIdentifier("template-\(id)")
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 

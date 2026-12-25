@@ -1088,6 +1088,37 @@ final class TouchTests: XCTestCase {
                         ("title", ["face-poster", "size-huge", "title-caps", "title-onCover"]), ("buttons", ["play-bare"]), ("pages", ["home-list", "header-split"])])
     }
 
+    /// Finished looks to start from, each with where to go next.
+    func testFinishedLooksToStartFrom() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].firstMatch.tap()
+        func keep(_ name: String) {
+            sleep(2)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        for look in ["record", "gig", "neon", "lamp", "diary"] {
+            let chip = app.buttons["template-look-\(look)"]
+            XCTAssertTrue(chip.waitForExistence(timeout: 8), "no \(look)")
+            chip.tapHere(in: app); sleep(1)
+            XCTAssertTrue(chip.isSelected, "\(look) wasn't put on")
+            if look == "record" { keep("editor-look-picked") }
+            app.buttons["editorFullSize"].tap()
+            keep("made-look-\(look)")
+            app.descendants(matching: .any)["fullPreview"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["editorFullSize"].waitForExistence(timeout: 5))
+        }
+        let next = app.buttons["next-colours"]
+        XCTAssertTrue(next.exists, "nowhere to go next")
+        next.tapHere(in: app)
+        XCTAssertTrue(app.buttons["colours-ready"].waitForExistence(timeout: 5), "the colours didn't open")
+    }
+
     /// Every icon color is there to see, and the app's own is the one in use.
     func testAppIconsCanBePicked() {
         app.buttons["settingsButton"].tap()
