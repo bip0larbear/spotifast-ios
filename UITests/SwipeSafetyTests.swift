@@ -124,7 +124,11 @@ final class SwipeSafetyTests: XCTestCase {
     }
 
     /// The colour tools: swatches, the colour wheel, the album's colour.
-    func testThemeEditorColours() {
+    /// In two halves: all of them in one go took over ten minutes.
+    func testThemeEditorColours() { colours(half: 0) }
+    func testThemeEditorMoreColours() { colours(half: 1) }
+
+    private func colours(half: Int) {
         app.launchArguments += ["-newThemeEditor", "YES"]
         executionTimeAllowance = 600
         launch()
@@ -136,7 +140,7 @@ final class SwipeSafetyTests: XCTestCase {
         XCTAssertTrue(app.buttons["tool-colours"].waitForExistence(timeout: 8))
         app.buttons["tool-colours"].tap()
         sleep(1)
-        walk("Theme editor, colours", limit: 30)
+        walk("Theme editor, colours", limit: 30, half: half)
     }
 
     private func openNowPlaying() {
@@ -207,7 +211,8 @@ final class SwipeSafetyTests: XCTestCase {
         }.sorted()
     }
 
-    private func walk(_ screen: String, limit: Int = 24) {
+    /// `half`: only every other button, the first (0) or the second (1) of each two.
+    private func walk(_ screen: String, limit: Int = 24, half: Int? = nil) {
         // Wait for toasts from opening the screen to go.
         sleep(2)
         var names: [String] = []
@@ -225,6 +230,7 @@ final class SwipeSafetyTests: XCTestCase {
             shot.name = "swipe-nothing-\(screen)"; shot.lifetime = .keepAlways; add(shot)
             print("SWIPE NOTHING " + lastAll.filter { [.button, .switch, .toggle, .navigationBar].contains($0.elementType) }.map { "\($0.elementType.rawValue) \($0.identifier)/\($0.label) \($0.frame)" }.joined(separator: "; "))
         }
+        if let half { names = names.enumerated().filter { $0.offset % 2 == half }.map(\.element) }
         XCTAssertFalse(names.isEmpty, "\(screen): no buttons found to try")
         let origin = app.coordinate(withNormalizedOffset: .zero)
         var tried = 0

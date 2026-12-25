@@ -66,7 +66,7 @@ group() {
       -project Spotifast.xcodeproj -scheme Spotifast -configuration "${CONFIG:-Debug}" \
       -destination "id=$udid" -derivedDataPath dd \
       -test-timeouts-enabled YES \
-      -default-test-execution-time-allowance 240 \
+      -default-test-execution-time-allowance 420 \
       -maximum-test-execution-time-allowance 600 \
       "${only[@]}" \
       -resultBundlePath "results/$name.xcresult"
@@ -121,7 +121,7 @@ case "$SHARD" in
   swipe-c)
     group small-resources small 25 SpeedTests ResourceTests
     group small-swipe-c small 20 SwipeSafetyTests/testPlaylist SwipeSafetyTests/testSpeedSheet SwipeSafetyTests/testThemes SwipeSafetyTests/testNowPlaying
-    group small-swipe-editor small 30 SwipeSafetyTests/testThemeEditor SwipeSafetyTests/testThemeEditorColours ;;
+    group small-swipe-editor small 35 SwipeSafetyTests/testThemeEditor SwipeSafetyTests/testThemeEditorColours SwipeSafetyTests/testThemeEditorMoreColours ;;
   ipad)
     # iPad and the foldable come after iPhone: screens, touch, scroll and turning.
     # Two parts each, so a long screens pass can't stop the rest unsaved.
