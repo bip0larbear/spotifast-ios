@@ -1250,7 +1250,8 @@ fixes in order. Run them again after a change that people would notice.
   the still cover. A first try that failed was never repeated, which is mended; Settings now
   says how it stands, and the log whether iOS came for the picture and the video.
   Reduce Motion, Low Power Mode and Auto-Play Animated Images off keep it still.
-  `testTheCanvasIsOnTheLockScreen` locks the test phone (needs iOS 26).
+  `testTheCanvasIsOnTheLockScreen` locks the test phone (needs iOS 26), but the
+  Simulator shows no player there: only a real phone tells whether iOS plays it.
 - **Visualizers** (`Visualizer.swift`, `core/src/visual.rs`), off by default: the sound iOS takes is
   copied in the render callback only while one is on screen, read back as late as it's heard and
   at its speed. The equalizer and reverb come after and don't show. Settings goes before the
