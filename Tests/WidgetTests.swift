@@ -168,7 +168,7 @@ final class WidgetTests: XCTestCase {
     }
 
     /// iOS turns down a video that isn't 3:4.
-    func testACanvasIsCutToFitTheLockScreen() async throws {
+    @MainActor func testACanvasIsCutToFitTheLockScreen() async throws {
         for size in [CGSize(width: 720, height: 1280), CGSize(width: 1080, height: 1920), CGSize(width: 640, height: 640), CGSize(width: 181, height: 322)] {
             let piece = LockCanvas.piece(of: size)
             XCTAssertEqual(piece.width / piece.height, 0.75, accuracy: 0.0001, "\(size)")
@@ -345,7 +345,7 @@ final class WidgetTests: XCTestCase {
     }
 
     /// The Island stays free until someone asks for this.
-    func testItIsOffUntilSwitchedOn() {
+    @MainActor func testItIsOffUntilSwitchedOn() {
         XCTAssertNil(UserDefaults.standard.object(forKey: LyricsActivity.key))
         XCTAssertFalse(LockCanvas.on)
     }
