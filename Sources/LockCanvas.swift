@@ -52,6 +52,11 @@ final class LockCanvas: ObservableObject {
     /// After a try that failed: soon at first, then seldom, and at last not at all.
     nonisolated static func wait(after tries: Int) -> TimeInterval? { tries <= 5 ? 5 * pow(2, Double(tries - 1)) : nil }
 
+    /// For the log: whether it's wanted here, and what would keep it still.
+    static func noteSettings() {
+        DayLog.note("Lock Screen video", !can ? "not on this iOS" : !on ? "off" : "on" + (stillBecause.map { ", stays still: \($0)" } ?? ""))
+    }
+
     private func show(_ new: Step) { if step != new { step = new } }
 
     /// What Apple's player is told besides the song; nothing without a video.
@@ -83,6 +88,7 @@ final class LockCanvas: ObservableObject {
                 return
             }
             let start = Date()
+            DayLog.note("Lock Screen video", "being made, app \(UIApplication.shared.applicationState == .active ? "open" : "away")")
             do {
                 let video = try await Self.cut(file)
                 let still = try await Self.still(video)

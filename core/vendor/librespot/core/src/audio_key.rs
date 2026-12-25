@@ -1,4 +1,10 @@
-use std::{collections::HashMap, future::Future, io::Write, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    future::Future,
+    io::Write,
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
 
 use byteorder::{BigEndian, ByteOrder, WriteBytesExt};
 use bytes::Bytes;
@@ -45,8 +51,41 @@ impl From<AudioKeyError> for Error {
 component! {
     AudioKeyManager : AudioKeyManagerInner {
         sequence: SeqGenerator<u32> = SeqGenerator::new(0),
-        pending: HashMap<u32, oneshot::Sender<Result<AudioKey, Error>>> = HashMap::new(),
-        pacer: Arc<KeyPacer> = Arc::default(),
+        pending: HashMap<u32, (FileId, oneshot::Sender<Result<AudioKey, Error>>)> = HashMap::new(),
+        // Spotifast: one for every connection, so that a new connection doesn't
+        // forget that Spotify just asked for a pause.
+        pacer: Arc<KeyPacer> = PACER.clone(),
+    }
+}
+
+static PACER: LazyLock<Arc<KeyPacer>> = LazyLock::new(Arc::default);
+
+/// Spotifast: the keys Spotify gave since the app was opened, so that going back
+/// to a song, or signing in again under it, doesn't ask a second time. In
+/// memory only, by account.
+static GIVEN: LazyLock<std::sync::Mutex<Given>> = LazyLock::new(Default::default);
+
+#[derive(Default)]
+struct Given {
+    account: String,
+    keys: HashMap<FileId, AudioKey>,
+}
+
+impl Given {
+    const MOST: usize = 500;
+
+    fn get(&self, account: &str, file: FileId) -> Option<AudioKey> {
+        (self.account == account)
+            .then(|| self.keys.get(&file).copied())
+            .flatten()
+    }
+
+    fn keep(&mut self, account: &str, file: FileId, key: AudioKey) {
+        if self.account != account || self.keys.len() >= Self::MOST {
+            self.keys.clear();
+            self.account = account.to_string();
+        }
+        self.keys.insert(file, key);
     }
 }
 
@@ -54,7 +93,7 @@ impl AudioKeyManager {
     pub(crate) fn dispatch(&self, cmd: PacketType, mut data: Bytes) -> Result<(), Error> {
         let seq = BigEndian::read_u32(data.split_to(4).as_ref());
 
-        let sender = self
+        let (file, sender) = self
             .lock(|inner| inner.pending.remove(&seq))
             .ok_or(AudioKeyError::Sequence(seq))?;
 
@@ -62,9 +101,13 @@ impl AudioKeyManager {
             PacketType::AesKey => {
                 let mut key = [0u8; 16];
                 key.copy_from_slice(data.as_ref());
-                sender
-                    .send(Ok(AudioKey(key)))
-                    .map_err(|_| AudioKeyError::Channel)?
+                if let Ok(mut given) = GIVEN.lock() {
+                    given.keep(&self.session().username(), file, AudioKey(key));
+                }
+                // Skipped meanwhile: the answer still counts.
+                if sender.send(Ok(AudioKey(key))).is_err() {
+                    self.pacer().answered(true);
+                }
             }
             PacketType::AesKeyError => {
                 error!(
@@ -72,9 +115,9 @@ impl AudioKeyManager {
                     data.as_ref()[0],
                     data.as_ref()[1]
                 );
-                sender
-                    .send(Err(AudioKeyError::AesKey.into()))
-                    .map_err(|_| AudioKeyError::Channel)?
+                if sender.send(Err(AudioKeyError::AesKey.into())).is_err() {
+                    self.pacer().answered(false);
+                }
             }
             _ => {
                 trace!("Did not expect {cmd:?} AES key packet with data {data:#?}");
@@ -93,7 +136,12 @@ impl AudioKeyManager {
     /// wait, up to three times, before the refusal is returned. A key that
     /// arrives ends the wait.
     pub async fn request(&self, track: SpotifyId, file: FileId) -> Result<AudioKey, Error> {
+        if let Some(key) = self.given(file) {
+            return Ok(key);
+        }
         let pacer = self.pacer();
+        // Skipped past in this moment, this load is dropped and asks nothing.
+        tokio::time::sleep(pacer.settle()).await;
         pacer.request(|| self.request_now(track, file)).await
     }
 
@@ -103,6 +151,9 @@ impl AudioKeyManager {
     /// after a refusal it fails at once with [`AudioKeyError::BackingOff`]
     /// instead of asking, and a refusal is returned without asking again.
     pub async fn try_request(&self, track: SpotifyId, file: FileId) -> Result<AudioKey, Error> {
+        if let Some(key) = self.given(file) {
+            return Ok(key);
+        }
         let pacer = self.pacer();
         pacer.ask(false, || self.request_now(track, file)).await
     }
@@ -111,6 +162,10 @@ impl AudioKeyManager {
     /// for another.
     pub fn is_backing_off(&self) -> bool {
         self.pacer().is_backing_off()
+    }
+
+    fn given(&self, file: FileId) -> Option<AudioKey> {
+        GIVEN.lock().ok()?.get(&self.session().username(), file)
     }
 
     fn pacer(&self) -> Arc<KeyPacer> {
@@ -122,7 +177,7 @@ impl AudioKeyManager {
 
         let seq = self.lock(move |inner| {
             let seq = inner.sequence.get();
-            inner.pending.insert(seq, tx);
+            inner.pending.insert(seq, (file, tx));
             seq
         });
 
@@ -166,6 +221,21 @@ const REFUSAL_BACKOFF: [Duration; 3] = [
 /// each time after the back-off.
 const REFUSAL_RETRIES: usize = 3;
 
+/// Spotifast: songs asked for within [`QUICK`] of each other are being skipped
+/// through. The first asks for its key at once; each one after it waits this
+/// long first, so that only the song that is stayed on asks. Its download
+/// starts meanwhile.
+const SETTLE: [Duration; 4] = [
+    Duration::ZERO,
+    Duration::from_millis(300),
+    Duration::from_millis(500),
+    Duration::from_millis(800),
+];
+const QUICK: Duration = Duration::from_millis(1500);
+
+/// Asking again takes a moment, in which the back-off isn't over yet.
+const ASKING_AGAIN: Duration = Duration::from_secs(3);
+
 /// Paces the audio key requests of a session.
 #[derive(Default)]
 struct KeyPacer {
@@ -173,6 +243,8 @@ struct KeyPacer {
     /// when the last one was sent.
     turn: Mutex<Option<Instant>>,
     backoff: std::sync::Mutex<Backoff>,
+    /// When a song last asked, and how many did in quick succession.
+    quick: std::sync::Mutex<(Option<Instant>, usize)>,
 }
 
 #[derive(Default)]
@@ -202,7 +274,31 @@ impl KeyPacer {
     }
 
     fn is_backing_off(&self) -> bool {
-        self.backoff_until().is_some()
+        self.backoff()
+            .until
+            .is_some_and(|until| until + ASKING_AGAIN > Instant::now())
+    }
+
+    /// How long a song asking now should wait first.
+    fn settle(&self) -> Duration {
+        let mut quick = self.quick.lock().expect("quick mutex should not be poisoned");
+        let now = Instant::now();
+        let again = quick.0.is_some_and(|last| now - last < QUICK);
+        *quick = (Some(now), if again { quick.1 + 1 } else { 0 });
+        SETTLE[quick.1.min(SETTLE.len() - 1)]
+    }
+
+    /// Spotify's answer: a key ends the back-off, a refusal starts or lengthens it.
+    fn answered(&self, given: bool) {
+        let mut backoff = self.backoff();
+        if given {
+            *backoff = Backoff::default();
+            return;
+        }
+        backoff.refusals += 1;
+        let delay = REFUSAL_BACKOFF[backoff.refusals.min(REFUSAL_BACKOFF.len()) - 1];
+        warn!("Spotify refused an audio key, waiting {delay:?} before asking for another");
+        backoff.until = Some(Instant::now() + delay);
     }
 
     /// Asks with `ask` until a refusal has been asked again
@@ -247,15 +343,9 @@ impl KeyPacer {
         *last_sent = Some(Instant::now());
         let result = ask().await;
 
-        let mut backoff = self.backoff();
         match &result {
-            Ok(_) => *backoff = Backoff::default(),
-            Err(e) if is_refusal(e) => {
-                backoff.refusals += 1;
-                let delay = REFUSAL_BACKOFF[backoff.refusals.min(REFUSAL_BACKOFF.len()) - 1];
-                warn!("Spotify refused an audio key, waiting {delay:?} before asking for another");
-                backoff.until = Some(Instant::now() + delay);
-            }
+            Ok(_) => self.answered(true),
+            Err(e) if is_refusal(e) => self.answered(false),
             // A timeout or a lost connection says nothing about whether
             // Spotify would give the key.
             Err(_) => {}
@@ -415,6 +505,64 @@ mod tests {
         tokio::time::advance(REFUSAL_BACKOFF[0]).await;
         let optional = pacer.ask(false, || server.clone().ask()).await;
         assert!(matches!(optional, Ok(KEY)));
+    }
+
+    /// Seven skips, 0.6 s apart, each dropping the load before it, as the player does.
+    #[tokio::test(start_paused = true)]
+    async fn skipping_fast_asks_for_the_first_and_the_last_only() {
+        let pacer = KeyPacer::default();
+        let server = KeyServer::new(&[true; 7]);
+        let ask = || async {
+            tokio::time::sleep(pacer.settle()).await;
+            pacer.request(|| server.clone().ask()).await
+        };
+        for _ in 0..6 {
+            let _ = tokio::time::timeout(Duration::from_millis(250), ask()).await;
+            tokio::time::sleep(Duration::from_millis(350)).await;
+        }
+        assert!(ask().await.is_ok());
+        assert_eq!(server.asked_at_ms().len(), 2);
+
+        // Later on, a single skip waits for nothing.
+        tokio::time::sleep(QUICK).await;
+        assert_eq!(pacer.settle(), Duration::ZERO);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_answer_for_a_skipped_song_still_counts() {
+        let pacer = KeyPacer::default();
+        pacer.answered(false);
+        assert!(pacer.is_backing_off());
+        let optional = pacer.ask(false, || async { Ok(KEY) }).await;
+        assert!(optional.is_err());
+        pacer.answered(true);
+        assert!(!pacer.is_backing_off());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn asking_again_still_counts_as_holding_back() {
+        let pacer = KeyPacer::default();
+        pacer.answered(false);
+        tokio::time::advance(REFUSAL_BACKOFF[0] + Duration::from_millis(100)).await;
+        assert!(pacer.is_backing_off());
+        assert!(pacer.ask(false, || async { Ok(KEY) }).await.is_ok());
+    }
+
+    #[test]
+    fn a_given_key_is_kept_for_its_account_only() {
+        let mut given = Given::default();
+        let file = FileId([1; 20]);
+        given.keep("one", file, KEY);
+        assert_eq!(given.get("one", file), Some(KEY));
+        assert_eq!(given.get("two", file), None);
+        given.keep("two", FileId([2; 20]), KEY);
+        assert_eq!(given.get("one", file), None);
+        for n in 0..=Given::MOST {
+            let mut id = [0; 20];
+            id[..8].copy_from_slice(&(n as u64).to_be_bytes());
+            given.keep("two", FileId(id), KEY);
+        }
+        assert!(given.keys.len() <= Given::MOST);
     }
 
     #[tokio::test(start_paused = true)]

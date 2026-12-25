@@ -911,10 +911,20 @@ final class AppModel: ObservableObject {
     private func preloadNext() {
         guard index + 1 < queue.count else { return }
         engine?.preload(link: queue[index + 1].uri)
-        // The starts of the ones after, so skipping again is quick too. Not
-        // in Low Data Mode.
-        if !savesData { engine?.prefetch(links: queue[(index + 2)...].prefix(2).map(\.uri)) }
+        // The starts of the ones after, so skipping again is quick too, once
+        // this song has plenty of sound: skipping through many asks for less,
+        // and Spotify holds songs back when asked for too many. Not in Low Data Mode.
+        guard !savesData, further == nil else { return }
+        further = Task { [weak self] in
+            while let self, !Task.isCancelled, !self.soundIsAhead { try? await Task.sleep(for: .milliseconds(500)) }
+            guard let self, !Task.isCancelled else { return }
+            self.further = nil
+            guard self.index + 2 < self.queue.count else { return }
+            self.engine?.prefetch(links: self.queue[(self.index + 2)...].prefix(2).map(\.uri))
+        }
     }
+    /// Waiting to get the songs after the next one ready.
+    private var further: Task<Void, Never>?
 
     func togglePause() {
         if controlsElsewhere { playPauseElsewhere(); return }

@@ -1237,6 +1237,13 @@ fixes in order. Run them again after a change that people would notice.
   So `LyricsActivity.stopped` hands the line to Apple's player by itself, and
   anything new for the Island should be built on Apple's player, not the card.
   In CarPlay only with its own switch. No home screen widget shows lyrics.
+- **Long lines in Apple's player** come in pieces of about 30 letters (`PlayerLine.pieces`): iOS's own
+  scrolling can't be hurried. No source times single words, so a piece gets time by its length.
+- **"Spotify is holding this song back"** (owner, 212: seven skips in 4 s, then a 20 s start). Spotify
+  refuses keys when asked for many. `audio_key.rs`: a song skipped past asks for no key (`SETTLE`),
+  a key given is kept in memory until the app closes (`GIVEN`), an answer for a skipped song counts,
+  and the wait after a refusal outlives a reconnect (`PACER`). Songs further on are fetched only once
+  this one has 5 s of sound. Never ask sooner after a refusal: that makes Spotify hold back longer.
 - **Canvas on the Lock Screen** (`LockCanvas`, iOS 26, off by default): iOS takes 3:4 only, so
   a copy is cut from the Canvas and kept as `<id>.lock.mp4`. Whether cutting works with the
   app away is only known from a phone's log ("Lock Screen video"). On 212 the owner saw only

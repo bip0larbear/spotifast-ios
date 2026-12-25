@@ -158,7 +158,7 @@ final class WidgetTests: XCTestCase {
         defer { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
         model.playing = true
         await load(lyrics, model)
-        guard let at = lyrics.lines.indices.dropLast().first(where: { !lyrics.lines[$0].text.isEmpty && !lyrics.lines[$0 + 1].text.isEmpty }) else { return XCTFail("no two lines") }
+        guard let at = lyrics.lines.indices.dropLast().first(where: { (1...PlayerLine.fits).contains(PlayerLine.width(lyrics.lines[$0].text)) && (1...PlayerLine.fits).contains(PlayerLine.width(lyrics.lines[$0 + 1].text)) }) else { return XCTFail("no two lines") }
         var player = PlayerLine()
         UserDefaults.standard.set(true, forKey: PlayerLine.key)
         XCTAssertTrue(player.follows(model, at: lyrics.lines[at].ms! + 1, inCar: false))
@@ -172,6 +172,37 @@ final class WidgetTests: XCTestCase {
         let last = PlayerLine.labels(title: "T", artist: "A", line: "x", next: nil)
         XCTAssertEqual([last.title, last.artist], ["x", "T · A"], "the last line: the song again")
         lyrics.reload(model: model)
+    }
+
+    /// A line too long for Apple's player comes in pieces, in step with the singing.
+    func testALongLineComesInPieces() {
+        func lines(_ text: String, lasting ms: Double) -> [LyricLine] {
+            [LyricLine(id: 0, ms: 10_000, text: text), LyricLine(id: 1, ms: 10_000 + ms, text: "after")]
+        }
+        let long = "one two three four five six seven eight nine ten eleven twelve"
+        let pieces = PlayerLine.pieces(lines(long, lasting: 6000), at: 0)
+        XCTAssertEqual(pieces.count, 3)
+        XCTAssertEqual(pieces.map(\.text).joined(separator: " "), long, "a word is lost")
+        XCTAssertEqual(pieces[0].ms, 10_000)
+        for (n, piece) in pieces.enumerated() {
+            XCTAssertLessThanOrEqual(PlayerLine.width(piece.text), PlayerLine.fits)
+            let end = n + 1 < pieces.count ? pieces[n + 1].ms : 16_000
+            XCTAssertGreaterThan(end - piece.ms, PlayerLine.shortest, "too short to read")
+        }
+        // Rapped, or the song played faster: fewer pieces, each long enough to read.
+        XCTAssertEqual(PlayerLine.pieces(lines(long, lasting: 2000), at: 0).count, 2)
+        XCTAssertEqual(PlayerLine.pieces(lines(long, lasting: 1000), at: 0).count, 1)
+        XCTAssertEqual(PlayerLine.pieces(lines(long, lasting: 2000), at: 0, speed: 2).count, 1)
+        // A long wait after the line: the pieces keep to the singing.
+        XCTAssertLessThan(PlayerLine.pieces(lines(long, lasting: 60_000), at: 0).last!.ms, 22_000)
+        // The last line of a song has nothing after it.
+        XCTAssertGreaterThan(PlayerLine.pieces([LyricLine(id: 0, ms: 0, text: long)], at: 0).count, 1)
+        // No spaces to part it at.
+        let kana = String(repeating: "あいうえお", count: 6), parts = PlayerLine.pieces(lines(kana, lasting: 8000), at: 0)
+        XCTAssertEqual(parts.map(\.text).joined(), kana)
+        XCTAssertGreaterThan(parts.count, 1)
+        XCTAssertEqual(PlayerLine.pieces(lines("short", lasting: 6000), at: 0).map(\.text), ["short"])
+        XCTAssertTrue(PlayerLine.pieces(lines("", lasting: 6000), at: 0).isEmpty, "the song's own name between lines")
     }
 
     /// iOS turns down a video that isn't 3:4.

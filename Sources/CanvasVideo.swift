@@ -238,6 +238,7 @@ struct CanvasSection: View {
                 Toggle("Download only on Wi-Fi", isOn: $wifiOnly).accessibilityIdentifier("canvasWifiOnly")
                 if LockCanvas.can {
                     Toggle("On the Lock Screen too", isOn: $onLock).accessibilityIdentifier("canvasOnLock")
+                        .onChange(of: onLock) { LockCanvas.noteSettings() }
                     if onLock {
                         Text(LockCanvas.stillBecause.map { "\($0) on this device, so iOS won't play it there." } ?? lock.step.words)
                             .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("canvasOnLockStep")

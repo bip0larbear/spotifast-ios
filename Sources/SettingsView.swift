@@ -121,7 +121,7 @@ struct LyricsOutsideSection: View {
                     .accessibilityIdentifier("lyricsActivity")
             }
         } header: { Text("Lyrics outside the app") } footer: {
-            Text("In Apple’s player, the line being sung takes the place of the song’s name, on the Lock Screen, in Control Center and in the Dynamic Island when you hold it. CarPlay keeps the song’s name unless you switch it on for passengers."
+            Text("In Apple’s player, the line being sung takes the place of the song’s name, on the Lock Screen, in Control Center and in the Dynamic Island when you hold it. A long line comes in pieces that fit. CarPlay keeps the song’s name unless you switch it on for passengers."
                  + (LyricsActivity.built ? "\n\nThe card sits beside Apple’s player and takes room from other apps’ timers. iOS often stops it while another app is open; the line then moves to Apple’s player until you’re back." : ""))
         }
     }

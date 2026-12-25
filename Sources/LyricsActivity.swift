@@ -281,9 +281,15 @@ struct PlayerLine {
             let lyrics = LyricsStore.shared, known = lyrics.isFor(model.uri)
             if lookup.asks(for: model.uri, known: known, now: now) { Task { await lyrics.load(model: model) } }
             if known, lyrics.synced {
-                let at = lyrics.current(at: LyricsActivity.aim(ms, speed: model.speed, playing: true))
-                line = Self.line(lyrics.lines, at: at)
-                if line != nil, UserDefaults.standard.bool(forKey: Self.nextKey) { after = Self.line(lyrics.lines, at: at.map { $0 + 1 }) }
+                let aimed = LyricsActivity.aim(ms, speed: model.speed, playing: true), at = lyrics.current(at: aimed)
+                let pieces = Self.pieces(lyrics.lines, at: at, speed: model.speed)
+                if let now = pieces.lastIndex(where: { $0.ms <= aimed }) {
+                    line = pieces[now].text
+                    if UserDefaults.standard.bool(forKey: Self.nextKey) {
+                        after = now + 1 < pieces.count ? pieces[now + 1].text
+                            : Self.pieces(lyrics.lines, at: at.map { $0 + 1 }, speed: model.speed).first?.text
+                    }
+                }
             }
         }
         defer { text = line; next = after }
@@ -314,6 +320,63 @@ struct PlayerLine {
     nonisolated static func line(_ lines: [LyricLine], at index: Int?) -> String? {
         guard let index, lines.indices.contains(index), !lines[index].text.isEmpty else { return nil }
         return String(lines[index].text.prefix(200))
+    }
+
+    /// What fits in Apple's player without scrolling: iOS scrolls a longer
+    /// line too slowly to sing along with, and nothing of ours can hurry it.
+    nonisolated static let fits = 30
+    /// A piece on screen for less than this can't be read.
+    nonisolated static let shortest = 900.0
+
+    /// The line in pieces that fit, each with its moment. Nobody says when each
+    /// word is sung, so a piece gets time by its length.
+    nonisolated static func pieces(_ lines: [LyricLine], at index: Int?, speed: Double = 1) -> [(ms: Double, text: String)] {
+        guard let index, let whole = line(lines, at: index) else { return [] }
+        let start = lines[index].ms ?? 0, wide = width(whole)
+        guard wide > fits else { return [(start, whole)] }
+        // Sung at a slow pace at the longest: the wait after it isn't singing.
+        let sung = Double(wide) * 170
+        let next = index + 1 < lines.count ? lines[index + 1].ms : nil
+        let lasts = min(sung, max(0, (next ?? start + sung) - start))
+        let most = Int(lasts / (shortest * max(0.25, speed)))
+        let parts = split(whole, most: most)
+        let all = Double(parts.reduce(0) { $0 + width($1) })
+        var before = 0.0
+        return parts.map { part in
+            defer { before += Double(width(part)) }
+            return (start + lasts * before / max(1, all), part)
+        }
+    }
+
+    /// Letters of Chinese, Japanese and Korean take the room of two.
+    nonisolated static func width(_ text: String) -> Int {
+        text.reduce(0) { sum, letter in sum + ((letter.unicodeScalars.first?.value ?? 0) >= 0x1100 ? 2 : 1) }
+    }
+
+    /// Between words, into as few pieces as fit and of about one length, but never more than `most`.
+    nonisolated static func split(_ text: String, most: Int) -> [String] {
+        let wide = width(text)
+        guard most > 1, wide > fits else { return [text] }
+        var words = text.split(separator: " ").map(String.init)
+        var joint = " "
+        if words.contains(where: { width($0) > fits }) {
+            // Written without spaces: between any two letters.
+            words = text.map(String.init); joint = ""
+        }
+        func filled(_ room: Int) -> [String] {
+            var out: [String] = []
+            for word in words {
+                if let last = out.last, width(last) + joint.count + width(word) <= room { out[out.count - 1] = last + joint + word } else { out.append(word) }
+            }
+            return out
+        }
+        let count = min(most, filled(fits).count)
+        // The least room that still makes that few pieces makes them alike.
+        for room in max(1, wide / count)...wide {
+            let parts = filled(room)
+            if parts.count <= count { return parts.map { $0.trimmingCharacters(in: .whitespaces) } }
+        }
+        return [text]
     }
 
     /// Title and artist as Apple's player shows them.
