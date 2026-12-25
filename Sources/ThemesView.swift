@@ -19,7 +19,7 @@ struct ThemesView: View {
     @State private var undoTask: Task<Void, Never>?
 
     /// Two columns on every iPhone, more on wider screens.
-    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 14)]
+    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)]
 
     var body: some View {
         ScrollView {
@@ -594,8 +594,10 @@ struct AddThemeView: View {
                                 if let detail = found.spec.detail, start != nil {
                                     Text(detail).font(.subheadline).foregroundStyle(theme.text)
                                 }
-                                Text(found.spec.summary.isEmpty ? "Colours" : found.spec.summary)
-                                    .font(.caption).foregroundStyle(theme.dim)
+                                if start?.detail == nil {
+                                    Text(found.spec.summary.isEmpty ? "Colours" : found.spec.summary)
+                                        .font(.caption).foregroundStyle(theme.dim)
+                                }
                                 if found.schemes.count > 1 {
                                     Picker("Colours", selection: Binding(get: { found.spec.id }, set: { id in
                                         guard let pick = found.schemes.first(where: { $0.id == id }) else { return }

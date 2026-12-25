@@ -2146,7 +2146,8 @@ final class TouchTests: XCTestCase {
     /// among your own.
     func testAThemeFromTheGallery() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight"]
+        // No "-theme": it would win over the theme picked here.
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -2177,7 +2178,8 @@ final class TouchTests: XCTestCase {
         let added = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'Added'"), object: paper)
         XCTAssertEqual(XCTWaiter().wait(for: [added], timeout: 8), .completed, "not marked as added")
         keep("gallery-added")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars["More themes"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Themes"].waitForExistence(timeout: 5), "Back didn't go back")
         let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-own-' AND label BEGINSWITH 'Sunday paper'")).firstMatch
         for _ in 0..<14 where !(mine.exists && mine.isHittable) { app.scrollBack() }
         XCTAssertTrue(mine.exists, "the added theme isn't among your own")

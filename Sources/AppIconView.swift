@@ -95,7 +95,7 @@ struct AppIconView: View {
                 ForEach(AppIcon.groups) { group in
                     Text(group.name).font(.title3.weight(.bold)).foregroundStyle(theme.text)
                         .accessibilityAddTraits(.isHeader).padding(.top, 8)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 12)], spacing: 16) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 12, alignment: .top)], spacing: 16) {
                         ForEach(group.icons) { cell($0) }
                     }
                     if group.name == "Themes" { matching }

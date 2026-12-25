@@ -40,7 +40,7 @@
     {
       "id": "rose-garden", "name": "Rose garden", "detail": "Soft pink by day, dark rose by night",
       "background": "#FFF3F3", "tile": "#F8DCDF", "text": "#3A1720", "dim": "#7A4A56", "accent": "#B8325A",
-      "dark": false, "font": "serif", "radius": 18, "titleFace": "fashion", "titleSize": "large", "titleWraps": true,
+      "dark": false, "lightPlayer": true, "font": "serif", "radius": 18, "titleFace": "fashion", "titleSize": "large", "titleWraps": true,
       "playButton": "bigRound", "seekBar": "wave", "home": "covers", "header": "centered",
       "otherLook": { "background": "#1F0D13", "tile": "#3A1A25", "text": "#FFE9EC", "dim": "#CDA0AB", "accent": "#FF7FA0" }
     },

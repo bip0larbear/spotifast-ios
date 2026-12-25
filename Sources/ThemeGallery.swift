@@ -58,13 +58,13 @@ struct ThemeGallery: View {
         var id: String { spec.id }
     }
 
-    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 14)]
+    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)]
 
     var body: some View {
         ScrollView {
             LazyVGrid(columns: columns, spacing: 18) {
                 ForEach(specs, id: \.id) { spec in
-                    if let look = spec.theme() { tile(spec, look) }
+                    if let look = spec.theme() { tile(spec, look, spec.looks()) }
                 }
             }
             .padding(16)
@@ -95,11 +95,17 @@ struct ThemeGallery: View {
         }
     }
 
-    private func tile(_ spec: ThemeSpec, _ look: Theme) -> some View {
+    private func tile(_ spec: ThemeSpec, _ look: Theme, _ looks: [Theme]) -> some View {
         let added = Gallery.isAdded(spec, in: custom.specs)
         return Button { looking = Pick(spec: spec) } label: {
             VStack(alignment: .leading, spacing: 8) {
-                ThemePreview(look: look)
+                ZStack {
+                    ThemePreview(look: looks.first { $0.scheme == .dark } ?? look)
+                    // Both looks, split corner to corner, as on Themes.
+                    if looks.count > 1, let light = looks.first(where: { $0.scheme == .light }) {
+                        ThemePreview(look: light).mask(DiagonalHalf())
+                    }
+                }
                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(theme.dim.opacity(0.3), lineWidth: 1))
                 PagePicture(look: look)
                 Text(spec.name).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).lineLimit(1)
