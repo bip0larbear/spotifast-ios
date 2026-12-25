@@ -868,6 +868,11 @@ final class TouchTests: XCTestCase {
             shot.name = name; shot.lifetime = .keepAlways; add(shot)
         }
         app.buttons["start-photo"].tap()
+        // Where it goes comes first, then the moods.
+        XCTAssertTrue(app.sliders["pictureFadeHere"].waitForExistence(timeout: 8), "no step to place the photo")
+        keep("photo-place")
+        app.descendants(matching: .any)["pictureDone"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["saveTheme"].waitForExistence(timeout: 8))
         keep("photo-theme")
         // Finished moods made of the photo, each a tap away.
         for mood in ["night", "day", "print", "poster", "plain"] {
@@ -1583,6 +1588,8 @@ final class TouchTests: XCTestCase {
         play.tap()
         XCTAssertTrue(app.buttons["tool-colours"].turnsSelected() && app.buttons["colour-accent"].turnsSelected(), "touching the play button didn't pick the main colour")
         app.buttons["tool-seek"].tap()
+        XCTAssertFalse(app.buttons["seek-scroll"].exists, "a waveform's options without a waveform")
+        app.buttons["seek-wave"].tapHere(in: app); sleep(1)
         for id in ["seek-scroll", "seek-lane", "seek-mirror"] {
             XCTAssertTrue(app.buttons[id].exists, "no \(id) in the editor")
         }
@@ -1741,7 +1748,7 @@ final class TouchTests: XCTestCase {
         shoot("editor-layers")
         for set in ["sunrise", "poster", "retro", "stage", "sticker", "border"] {
             let chip = app.buttons["layers-\(set)"]
-            for _ in 0..<8 where !chip.isHittable { roll(-90) }
+            for _ in 0..<16 where !chip.isHittable { roll(-90) }
             XCTAssertTrue(chip.waitForExistence(timeout: 3), "no \(set)")
             chip.tapHere(in: app); sleep(1)
             shoot("editor-layers-\(set)")
@@ -1750,7 +1757,7 @@ final class TouchTests: XCTestCase {
         app.buttons["editorUndo"].tap()
         app.buttons["tool-colours"].tap(); app.buttons["tool-layers"].tap(); sleep(1)
         let star = app.buttons["add-star"]
-        for _ in 0..<8 where !star.isHittable { roll(-90) }
+        for _ in 0..<16 where !star.isHittable { roll(-90) }
         star.tapHere(in: app); sleep(1)
         let layer = app.descendants(matching: .any)["canvas-layer"].firstMatch
         XCTAssertTrue(layer.waitForExistence(timeout: 5), "the star can't be moved")

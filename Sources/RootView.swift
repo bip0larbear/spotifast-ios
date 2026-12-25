@@ -266,7 +266,7 @@ struct MiniPlayer: View {
         // `pillMini`: a pill with the play button in a ring of progress, and
         // no cover. Otherwise a card with the cover and a line under it.
         let pill = theme.pillMini, skips = theme.chrome == .handset
-        let shape = RoundedRectangle(cornerRadius: pill || theme.bar == .floating ? 30 : theme.glass ? 16 : theme.bar == .words ? 0 : 8, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: theme.oneShape && !pill ? theme.coverRadius : pill || theme.bar == .floating ? 30 : theme.glass ? 16 : theme.bar == .words ? 0 : 8, style: .continuous)
         HStack(spacing: 10) {
             if pill { ringPlay } else {
             Cover(url: peeked?.cover ?? model.coverUrl, radius: 4).frame(width: 40, height: 40)

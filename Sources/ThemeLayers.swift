@@ -48,6 +48,33 @@ struct ThemeLayer: Codable, Equatable {
         return CGRect(x: CGFloat(x) * screen.width - wide / 2, y: CGFloat(y) * screen.height - high / 2, width: wide, height: high)
     }
 
+    /// A new one where it can be seen: stickers and words on top, beside the
+    /// title and not over it; the rest big enough to show round the cover.
+    static func fresh(_ shape: LayerShape) -> ThemeLayer {
+        switch shape {
+        case .star, .heart, .bolt: ThemeLayer(shape: shape.rawValue, x: 0.82, y: 0.16, size: 0.24, turn: 12, front: true)
+        case .words: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.17, size: 0.6, turn: -8, front: true, words: "Loud")
+        case .frame: ThemeLayer(shape: shape.rawValue, size: 0.35, front: true)
+        default: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.34, size: 1.05, strength: 0.7)
+        }
+    }
+
+    /// Whether all of it, turned, is on the screen.
+    func fits(in screen: CGSize) -> Bool { CGRect(origin: .zero, size: screen).insetBy(dx: -4, dy: -4).contains(turned(in: screen)) }
+
+    private func turned(in screen: CGSize) -> CGRect {
+        let box = frame(in: screen), by = turn * .pi / 180
+        let wide = box.width * abs(cos(by)) + box.height * abs(sin(by)), high = box.width * abs(sin(by)) + box.height * abs(cos(by))
+        return CGRect(x: box.midX - wide / 2, y: box.midY - high / 2, width: wide, height: high)
+    }
+
+    /// The box drawn round it: only what's on the screen of a big one.
+    func outline(in screen: CGSize) -> CGRect {
+        if fits(in: screen) { return frame(in: screen) }
+        let seen = turned(in: screen).intersection(CGRect(origin: .zero, size: screen).insetBy(dx: 3, dy: 3))
+        return seen.isNull ? frame(in: screen) : seen
+    }
+
     /// The one a finger touches: the uppermost, small ones a little easier.
     static func at(_ point: CGPoint, in layers: [ThemeLayer], screen: CGSize) -> Int? {
         layers.indices.reversed().first { i in

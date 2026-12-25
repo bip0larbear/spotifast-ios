@@ -7,6 +7,39 @@ average from each of them; until then the new editor stays a switch, off, at
 the foot of Themes (`newThemeEditor`), and `ClassicThemeEditor` is what
 everyone gets. (The rounds below counted 7 as a pass.)
 
+## 2026-12-25, after build 219 (layers, the artist's own letters)
+
+| | Artist | On the fence | First timer |
+|---|---|---|---|
+| First minute | 7.2 | 8 | 8 |
+| Finding things | 6.8 | 6.8 | 6 |
+| Words and pictures | 6.8 | 7.2 | 6.3 |
+| Creative reach | 6.4 | 8.4 | 8 |
+| Wanting to come back | 6.3 | 6.6 | 7 |
+| Average | 6.7 | 7.4 | 7.1 |
+
+Nobody passes 8.5, so it stays off; the average went from 6.2 to 7.1.
+
+- **Artist**: "the app's skeleton shows through". One wish: one shape for
+  every page, and long titles that fit.
+- **On the fence**: "worth learning, mildly". One wish: big titles that shrink
+  instead of being cut.
+- **First timer**: photo and Cosy night in two taps, then couldn't find how to
+  move the dog. One wish: a "Your picture" step right after picking.
+
+### Fixes, in order
+
+1. **Long titles fit**, smaller rather than cut. (All three.)
+2. **Place the photo first**, with its Darker slider. (First timer.)
+3. **Layers**: ready sets first; size, turn and strength before the colours;
+   the dashed box stays in the picture; a sticker lands off the title. (All.)
+4. **Pictures that differ**: Icons and Chrome, Usual and Rounded card. (All.)
+5. **Jump buttons that fit** the row. (All three.)
+6. **Only what does something here**: no waveform options without one. (On the
+   fence.)
+7. **Same corners everywhere**: small player and play buttons. (Artist.)
+8. Later: a warm-light slider, your own cut-outs, an album page like a sleeve.
+
 ## 2026-12-23, build 197 (moods, movable cover and title, light player)
 
 | | Artist | On the fence | First timer |

@@ -26,6 +26,21 @@ final class ThemeFileTests: XCTestCase {
         XCTAssertLessThanOrEqual(bad.spec.layers?.map(\.size).max() ?? 9, 1.6)
     }
 
+    /// The dashed box round a layer stays in the picture, however big it is.
+    func testALayersOutlineStaysInThePicture() {
+        let screen = CGSize(width: 375, height: 667), inside = CGRect(origin: .zero, size: screen)
+        for set in LayerSet.all { for layer in set.layers {
+            XCTAssertTrue(inside.contains(layer.outline(in: screen)), "\(set.name): \(layer.shape)")
+        } }
+        for shape in LayerShape.allCases {
+            let new = ThemeLayer.fresh(shape)
+            XCTAssertEqual(new, new.tidy(), shape.name)
+            XCTAssertTrue(inside.contains(new.outline(in: screen)), shape.name)
+            // A title under the cover starts lower than this.
+            if new.front == true, shape != .frame { XCTAssertLessThan(new.outline(in: screen).maxY, screen.height * 0.4, "\(shape.name) lands on the title") }
+        }
+    }
+
     func testAFingerFindsTheUppermostLayer() {
         let screen = CGSize(width: 400, height: 800)
         let layers = [ThemeLayer(shape: "square", x: 0.5, y: 0.5, size: 0.5), ThemeLayer(shape: "stripe", x: 0.5, y: 0.5, size: 1, turn: 90), ThemeLayer(shape: "frame")]
@@ -90,7 +105,7 @@ final class ThemeFileTests: XCTestCase {
         for look in Theme.builtIn + [Theme.disc.with { $0.discStyle = .vinyl }, Theme.midnight.with { $0.titleFace = .poster; $0.artistFace = .script; $0.titleSize = .huge; $0.titleCaps = true; $0.grain = true; $0.smallCover = true },
                                        Theme.midnight.with { $0.coverOwn = CoverPlace(scale: 0.5, x: 0.25, y: 1); $0.titleSpot = .onCover; $0.titleSide = .right; $0.titleWraps = true },
                                        Theme.midnight.with { $0.noCover = true; $0.lightPlayer = true },
-                                       Theme.midnight.with { $0.fadeTo = Color(red: 1, green: 0, blue: 0); $0.tabBar = Color.red.opacity(0.94); $0.grain = true; $0.wear = 0.75; $0.playButton = .square }] {
+                                       Theme.midnight.with { $0.fadeTo = Color(red: 1, green: 0, blue: 0); $0.tabBar = Color.red.opacity(0.94); $0.grain = true; $0.wear = 0.75; $0.playButton = .square; $0.oneShape = true }] {
             var spec = ThemeSpec(from: look, id: "own-same", name: "Shared")
             // As round as the editor goes.
             if look.coverOwn != nil { spec.radius = 24 }

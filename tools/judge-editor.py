@@ -58,6 +58,9 @@ def main():
         if tool == "title":
             at = next(i for i, f in enumerate(found) if "Letters everywhere else" in f)
             found[at] = "Letters everywhere else, one of: Plain, Rounded, Book, Code, Narrow, Wide"
+            # The same choices as the titles', so they were taken for a repeat.
+            at = next(i for i, f in enumerate(found) if "Letters of the artist" in f)
+            found[at] = "Letters of the artist's name, one of: the same as for titles"
         if tool == "layers":
             shapes = SOURCE[SOURCE.index("enum LayerShape"):].split("/// How high")[0]
             found = ["Add up to 12: " + ", ".join(re.findall(r'case \.\w+: "([^"]+)"', shapes)),
@@ -69,7 +72,7 @@ def main():
     (out / "options.txt").write_text("\n".join(lines), encoding="utf-8")
     copied = 0
     for picture in sorted(pictures.rglob("*.png")):
-        name = re.search(r"(editor-\w[\w-]*|theme-list|full-size|copy-to-edit|mood-\w+|photo-theme|photo-move|title-on-cover)\.png$", picture.name)
+        name = re.search(r"(editor-\w[\w-]*|theme-list|full-size|copy-to-edit|mood-\w+|photo-theme|photo-place|photo-move|title-on-cover)\.png$", picture.name)
         if name:
             shutil.copyfile(picture, out / f"{name.group(1)}.png")
             copied += 1

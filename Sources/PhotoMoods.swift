@@ -94,14 +94,15 @@ struct PhotoMood: Identifiable {
     var face = TitleFace.same
     var size = TitleSize.regular
     var caps = false, wraps = false, grain = false, noCover = false
+    var play = PlayButtonStyle.white
 
     static let all = [
         PhotoMood(id: "plain", name: "As it is", look: .natural),
         PhotoMood(id: "photo", name: "Just the photo", look: .natural, noCover: true),
-        PhotoMood(id: "night", name: "Cosy night", look: .cosy, fade: 0.55, palette: "Lamplight", font: "rounded"),
+        PhotoMood(id: "night", name: "Cosy night", look: .cosy, fade: 0.55, palette: "Lamplight", font: "rounded", play: .bigRound),
         PhotoMood(id: "day", name: "Bright day", look: .natural, fade: 0.6, bright: true, font: "rounded"),
         PhotoMood(id: "soft", name: "Soft", look: .soft, font: "rounded"),
-        PhotoMood(id: "print", name: "Old print", look: .print, palette: "Soul", face: .soul, size: .large, wraps: true, grain: true),
+        PhotoMood(id: "print", name: "Old print", look: .print, palette: "Soul", face: .soul, size: .large, wraps: true, grain: true, play: .bigRound),
         PhotoMood(id: "poster", name: "Gig poster", look: .twoColours, face: .poster, size: .huge, caps: true, wraps: true, noCover: true),
     ]
 
@@ -114,6 +115,7 @@ struct PhotoMood: Identifiable {
         spec.font = font
         spec.titleFace = face.rawValue; spec.titleSize = size.rawValue
         spec.titleCaps = caps; spec.titleWraps = wraps; spec.grain = grain; spec.wear = nil
+        spec.playButton = play.rawValue
         spec.titleTicker = false; spec.titleTags = false; spec.display = false
         // Out of the photo's way.
         spec.layout = PlayerLayout.classic.rawValue
@@ -145,7 +147,7 @@ struct MoodPicture: View {
                 Text(look.titleCaps ? "SONG" : "Song").foregroundStyle(look.text).lineLimit(1).fontDesign(nil)
                     .font(look.titleFace.uiFont(12 * look.titleSize.scale).map { Font($0) } ?? .system(size: 12, weight: .bold, design: look.fontDesign))
                 Capsule().fill(look.switchOn).frame(width: 34, height: 3)
-                Circle().fill(look.switchOn).frame(width: 14, height: 14).frame(maxWidth: .infinity)
+                Circle().fill(look.playButton == .bigRound ? look.switchOn : look.text).frame(width: 14, height: 14).frame(maxWidth: .infinity)
             }
             .padding(8)
         }

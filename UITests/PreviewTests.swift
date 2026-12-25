@@ -139,7 +139,7 @@ final class PreviewTests: XCTestCase {
         }
         app.buttons["tool-seek"].tap(); sleep(1)
         before = preview("themePreview")
-        for id in ["seek-wave", "seek-blocks", "seek-lane"] { shows(id) }
+        for id in ["seek-blocks", "seek-wave", "seek-lane"] { shows(id) }
         XCTAssertTrue(app.buttons["seek-scroll"].isSelected, "the lane needs the sliding waveform")
         app.buttons["tool-title"].tap(); sleep(1)
         before = preview("themePreview")

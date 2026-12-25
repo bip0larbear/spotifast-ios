@@ -85,21 +85,23 @@ struct PictureMover: View {
     @Environment(\.dismiss) private var dismiss
     let look: Theme
     let image: UIImage
-    let done: (PictureSpot) -> Void
+    let done: (PictureSpot, Double) -> Void
+    @State private var fade: Double
     @State private var spot: PictureSpot
     @State private var from: PictureSpot?
     @State private var pinchedFrom: Double?
 
-    init(look: Theme, image: UIImage, done: @escaping (PictureSpot) -> Void) {
+    init(look: Theme, image: UIImage, done: @escaping (PictureSpot, Double) -> Void) {
         self.look = look; self.image = image; self.done = done
         _spot = State(initialValue: look.pictureSpot)
+        _fade = State(initialValue: look.pictureFade)
     }
 
     var body: some View {
         GeometryReader { geo in
             let room = PhoneShape.size
             // Full-screen art hides the picture on Now Playing.
-            PhonePreview(look: look.with { $0.pictureSpot = spot }, screen: look.layout == .fullArt || look.artBlur ? .home : .nowPlaying)
+            PhonePreview(look: look.with { $0.pictureSpot = spot; $0.pictureFade = fade }, screen: look.layout == .fullArt || look.artBlur ? .home : .nowPlaying)
                 .frame(width: geo.size.width, height: geo.size.height)
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 2)
@@ -124,18 +126,24 @@ struct PictureMover: View {
         }
         .ignoresSafeArea()
         .overlay(alignment: .bottom) {
-            VStack(spacing: 10) {
-                Text("Drag the picture to move it").font(.subheadline.weight(.semibold))
+            VStack(spacing: 6) {
+                Text("Drag your picture to where you want it").font(.subheadline.weight(.semibold))
                 HStack(spacing: 12) {
                     Image(systemName: "minus.magnifyingglass").accessibilityHidden(true)
                     Slider(value: Binding(get: { spot.zoom }, set: { spot = PictureSpot(x: spot.x, y: spot.y, zoom: $0) }), in: PictureSpot.zooms)
                         .tint(.white).accessibilityLabel("Zoom").accessibilityIdentifier("pictureZoom")
                     Image(systemName: "plus.magnifyingglass").accessibilityHidden(true)
                 }
+                HStack(spacing: 12) {
+                    Text("Clear").font(.caption)
+                    Slider(value: $fade, in: OwnPicture.fades)
+                        .tint(.white).accessibilityLabel(look.scheme == .dark ? "Darker" : "Paler").accessibilityIdentifier("pictureFadeHere")
+                    Text(look.scheme == .dark ? "Dark" : "Pale").font(.caption)
+                }
                 HStack {
                     BarButton("Cancel") { dismiss() }
                     Spacer()
-                    BarButton("Done", bold: true) { done(spot); dismiss() }.accessibilityIdentifier("pictureDone")
+                    BarButton("Done", bold: true) { done(spot, fade); dismiss() }.accessibilityIdentifier("pictureDone")
                 }
             }
             .foregroundStyle(.white)

@@ -414,6 +414,8 @@ struct NowPlayingView: View {
                     if theme.titleWraps {
                         // Big letters over several lines, as on a poster.
                         Text(model.title).font(theme.title(.title2, .title2)).textCase(theme.titleCase).lineLimit(3)
+                            // Smaller rather than cut off with dots.
+                            .minimumScaleFactor(0.45).allowsTightening(true)
                             .multilineTextAlignment(theme.titleSide.text).fixedSize(horizontal: false, vertical: true)
                     } else {
                         Marquee(text: model.title, font: theme.title(.title2, .title2), ticker: theme.titleTicker, hug: theme.titleTags,
@@ -895,7 +897,7 @@ struct NowPlayingView: View {
     /// The play button in the theme's style.
     private var playButton: some View { Boxed { playButtonParts } }
     @ViewBuilder private var playButtonParts: some View {
-        let square = theme.playButton == .square, big = theme.playButton == .bigRound || square, metal = theme.playButton == .metal
+        let square = theme.playButton == .square || theme.oneShape && theme.playButton == .bigRound, big = theme.playButton == .bigRound || square, metal = theme.playButton == .metal
         // Right on a Canvas a plain icon gets lost: Spotify's white circle.
         let plainFits = canvasLook?.hasOwnGround ?? true
         let bare = theme.playButton == .bare && plainFits

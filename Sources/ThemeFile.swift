@@ -159,7 +159,7 @@ enum ThemeFile {
         ("artBlur", \.artBlur), ("titleTags", \.titleTags), ("titleTicker", \.titleTicker), ("liveLyric", \.liveLyric),
         ("waveScroll", \.waveScroll), ("artDrift", \.artDrift), ("waveBubbles", \.waveBubbles),
         ("miniVisualizer", \.miniVisualizer),
-        ("tapToPlay", \.tapToPlay), ("pillMini", \.pillMini), ("songLengths", \.songLengths), ("outlineIcons", \.outlineIcons),
+        ("tapToPlay", \.tapToPlay), ("pillMini", \.pillMini), ("songLengths", \.songLengths), ("outlineIcons", \.outlineIcons), ("oneShape", \.oneShape),
         ("coverBars", \.coverBars), ("stripes", \.stripes), ("reflection", \.reflection), ("display", \.display), ("volumeBar", \.volumeBar), ("rowLines", \.rowLines),
         ("titleCaps", \.titleCaps), ("grain", \.grain), ("smallCover", \.smallCover),
         ("noCover", \.noCover), ("titleWraps", \.titleWraps), ("lightPlayer", \.lightPlayer),

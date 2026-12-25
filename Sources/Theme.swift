@@ -133,6 +133,8 @@ struct Theme: Identifiable, Equatable {
     var volumeBar: Bool = false
     /// Thin outlined symbols in the tab bar, filled for the tab you're on.
     var outlineIcons: Bool = false
+    /// The small player and the play buttons take the covers' corners.
+    var oneShape: Bool = false
     /// Themes with a light and a dark look share a family id ("ember"); the
     /// picker shows them as one tile and the Appearance setting picks the look.
     var family: String? = nil
@@ -413,6 +415,7 @@ struct ThemeSpec: Codable, Equatable {
     var songLengths: Bool? = nil
     var coverBars: Bool? = nil
     var outlineIcons: Bool? = nil
+    var oneShape: Bool? = nil
     /// Nil means no for these.
     var stripes: Bool? = nil
     var reflection: Bool? = nil
@@ -539,6 +542,7 @@ struct ThemeSpec: Codable, Equatable {
                 t.display = display ?? false
                 t.volumeBar = volumeBar ?? false
                 t.outlineIcons = parts.outlineIcons ?? false
+                t.oneShape = oneShape ?? false
                 t.discStyle = DiscStyle(rawValue: discStyle ?? "") ?? .cd
             }
     }

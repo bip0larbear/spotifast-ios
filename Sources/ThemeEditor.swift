@@ -127,6 +127,7 @@ extension ThemeSpec {
         display = look.display
         volumeBar = look.volumeBar
         outlineIcons = look.outlineIcons
+        oneShape = look.oneShape ? true : nil
         rowLines = look.rowLines
         for page in Self.pages { self[keyPath: page.spec] = look[keyPath: page.theme] }
         discStyle = look.discStyle.rawValue
@@ -355,8 +356,8 @@ struct ThemeEditor: View {
         }
         .fullScreenCover(isPresented: $movePicture) {
             if let id = spec.picture, let image = OwnPicture.image(id) {
-                PictureMover(look: look, image: image) { spot in
-                    change { $0.pictureX = spot.x; $0.pictureY = spot.y; $0.pictureZoom = spot.zoom }
+                PictureMover(look: look, image: image) { spot, fade in
+                    change { $0.pictureX = spot.x; $0.pictureY = spot.y; $0.pictureZoom = spot.zoom; $0.pictureFade = fade }
                 }
             }
         }
@@ -388,7 +389,12 @@ struct ThemeEditor: View {
                 PhotoMood.all[0].paint(&$0, photo: colours?.dark, day: colours?.bright)
             }
             // Full-screen art hides it on Now Playing: show a page that has it.
-            if leads { screen = .nowPlaying } else if screen == .nowPlaying, look.layout == .fullArt { screen = .home }
+            if leads {
+                screen = .nowPlaying
+                // Where it goes comes first, as with a wallpaper. iOS's own picker has to be gone by then.
+                try? await Task.sleep(for: .seconds(0.6))
+                movePicture = true
+            } else if screen == .nowPlaying, look.layout == .fullArt { screen = .home }
         }
     }
 
@@ -464,7 +470,7 @@ struct ThemeEditor: View {
         extras(title) {
             ForEach(Choice.allCases, id: \.self) { choice in
                 PictureChip(on: (spec[keyPath: key] ?? Choice.allCases[0].rawValue) == choice.rawValue, label: choice.name, id: "\(id)-\(choice.rawValue)") {
-                    if let rows = choice as? RowStyle { RowsPicture(style: rows) } else { Image(systemName: choice.symbol).font(.title3) }
+                    if let rows = choice as? RowStyle { RowsPicture(style: rows) } else if let bar = choice as? BarStyle { BarPicture(style: bar, look: look) } else { Image(systemName: choice.symbol).font(.title3) }
                 } action: { screen = page; change { $0[keyPath: key] = choice.rawValue } }
             }
         }
@@ -585,21 +591,21 @@ struct ThemeEditor: View {
     /// The long trays' parts by a short name, to go straight to one.
     private var jumps: [(name: String, part: String)] {
         switch tool {
-        case .title: [("Letters", "Letters of titles"), ("Size", "Size of titles"), ("Everywhere else", "Letters everywhere else"),
+        case .title: [("Letters", "Letters of titles"), ("Size", "Size of titles"), ("Artist", "Letters of the artist's name"), ("Rest", "Letters everywhere else"),
                       ("Place", "Where the song's title goes"), ("Extras", "Extras")]
         case .pages: [("Home", "Home"), ("Library", "Library"), ("Albums", "Playlist and album pages"), ("Rows", "Rows"),
-                      ("Titles", "Section titles"), ("Tabs", "Tabs over lists"), ("Bottom bar", "Bottom bar")]
+                      ("Titles", "Section titles"), ("Tabs", "Tabs over lists"), ("Foot", "Bottom bar")]
         default: []
         }
     }
 
     private func jumpRow(_ reader: ScrollViewProxy) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 ForEach(jumps, id: \.part) { jump in
                     Button { withAnimation(.easeInOut(duration: 0.25)) { reader.scrollTo("part-" + jump.part, anchor: .top) } } label: {
                         Text(jump.name).font(.caption.weight(.semibold)).foregroundStyle(theme.text)
-                            .padding(.horizontal, 11).frame(height: 28)
+                            .padding(.horizontal, 8).frame(height: 28)
                             .background(theme.tile, in: Capsule())
                             .frame(height: 40).contentShape(Rectangle())
                     }
@@ -758,9 +764,12 @@ struct ThemeEditor: View {
                     }
                 }
                 slider("Corners", "Square", "Round", id: "cornerSlider", 0...24, get: spec.radius ?? 6) { $1.radius = $0.rounded() }
+                switches("Everywhere") {
+                    toggle("Same corners everywhere", "The small player and the play buttons too", "square.on.square", id: "one-shape", \.oneShape, on: .album)
+                }
                 switches("Extras") {
                     toggle("Reflection", "The cover mirrored under itself", "square.bottomhalf.filled", id: "cover-reflection", \.reflection, on: .nowPlaying)
-                    toggle("Slow zoom", "The full-screen cover drifts as it plays", "arrow.up.left.and.arrow.down.right", id: "cover-drift", \.artDrift, on: .nowPlaying)
+                    if look.layout == .fullArt { toggle("Slow zoom", "The full-screen cover drifts as it plays", "arrow.up.left.and.arrow.down.right", id: "cover-drift", \.artDrift, on: .nowPlaying) }
                     toggle("Tap cover to play", "The cover is the play button", "hand.tap", id: "cover-tap", \.tapToPlay, on: .nowPlaying)
                 }
             }
@@ -780,7 +789,7 @@ struct ThemeEditor: View {
                             Text("A").font(.system(size: 14 * size.scale, weight: .bold))
                         } action: {
                             // Few long titles fit on one line that big.
-                            change { $0.titleSize = size.rawValue; if size == .huge, $0.titleTicker != true, $0.display != true { $0.titleWraps = true } }
+                            change { $0.titleSize = size.rawValue; if size != .regular, $0.titleTicker != true, $0.display != true { $0.titleWraps = true } }
                         }
                     }
                 }
@@ -841,9 +850,10 @@ struct ThemeEditor: View {
                         } action: { screen = .nowPlaying; change { $0.seekBar = style.rawValue } }
                     }
                 }
-                switches("Waveform") {
+                if [.wave, .mirror].contains(look.seekBar) { switches("Waveform") {
                     toggle("Slides past", "The waveform moves, not the mark", "waveform.path", id: "seek-scroll", \.waveScroll, on: .nowPlaying)
                     toggle("Lyrics over it", "Words float over the waveform", "text.bubble", id: "seek-lane", \.waveBubbles, on: .nowPlaying)
+                }
                 }
                 if spec.waveBubbles == true { LyricNote().padding(.horizontal, 16) }
                 extras("Moves with the music") {
@@ -872,7 +882,7 @@ struct ThemeEditor: View {
                 extras("Buttons round the song") {
                     ForEach(PlayerChrome.allCases) { chrome in
                         PictureChip(on: look.chrome == chrome, label: chrome.name, id: "chrome-\(chrome.rawValue)") {
-                            Image(systemName: chrome.symbol).font(.title3)
+                            ChromePicture(chrome: chrome, look: look)
                         } action: { screen = .nowPlaying; change { $0.chrome = chrome.rawValue } }
                     }
                 }
@@ -985,26 +995,30 @@ struct ThemeEditor: View {
             }
             if let at = layerAt, layers.indices.contains(at) { layerTools(layers[at], at) }
             if layers.count < ThemeLayer.most {
-                extras(layers.isEmpty ? "Add a shape, then drag it in the picture" : "Add another") {
+                if layers.isEmpty { layerSets("Start from a ready set") }
+                extras(layers.isEmpty ? "Or add a shape, then drag it in the picture" : "Add another") {
                     ForEach(LayerShape.allCases) { shape in
                         PictureChip(on: false, label: shape.name, id: "add-\(shape.rawValue)") {
                             LayerPicture(layer: ThemeLayer(shape: shape.rawValue, words: "Aa"), look: look)
-                        } action: { add([ThemeLayer(shape: shape.rawValue, size: shape == .frame ? 0.35 : 0.5, front: shape == .frame ? true : nil,
-                                                    words: shape == .words ? "Loud" : nil)]) }
+                        } action: { add([.fresh(shape)]) }
                     }
                 }
             } else {
                 Text("That's all \(ThemeLayer.most) a theme can have. Remove one to add another.").font(.caption).foregroundStyle(theme.dim).padding(.horizontal, 16)
             }
-            extras("Or start from a ready set", least: 74) {
-                ForEach(LayerSet.all) { set in
-                    PictureChip(on: layers == set.layers, label: set.name, id: "layers-\(set.id)") {
-                        ZStack { ForEach(Array(set.layers.enumerated()), id: \.offset) { _, layer in SetPicture(layer: layer, look: look) } }.clipped()
-                    } action: { screen = .nowPlaying; change { $0.layers = set.layers }; layerAt = set.layers.count - 1 }
-                }
-            }
+            if !layers.isEmpty { layerSets("Or a ready set in place of these") }
         }
         .padding(.vertical, 12)
+    }
+
+    private func layerSets(_ title: String) -> some View {
+        extras(title, least: 74) {
+            ForEach(LayerSet.all) { set in
+                PictureChip(on: spec.layers == set.layers, label: set.name, id: "layers-\(set.id)") {
+                    ZStack { ForEach(Array(set.layers.enumerated()), id: \.offset) { _, layer in SetPicture(layer: layer, look: look) } }.clipped()
+                } action: { screen = .nowPlaying; change { $0.layers = set.layers }; layerAt = set.layers.count - 1 }
+            }
+        }
     }
 
     @ViewBuilder private func layerTools(_ layer: ThemeLayer, _ at: Int) -> some View {
@@ -1017,6 +1031,14 @@ struct ThemeEditor: View {
             .submitLabel(.done).padding(.horizontal, 16)
             .accessibilityIdentifier("layerWords")
         }
+        slider(layer.kind == .frame ? "Thickness" : "Size", "Small", "Big", id: "layerSize", ThemeLayer.sizes, get: layer.size) { v, s in s.layer(at) { $0.size = v } }
+        if layer.kind != .frame {
+            slider("Turn", "Left", "Right", id: "layerTurn", ThemeLayer.turns, get: layer.turn) { v, s in
+                // Straight is easy to hit.
+                s.layer(at) { $0.turn = abs(v) < 4 ? 0 : v }
+            }
+        }
+        slider("Strength", "Faint", "Solid", id: "layerStrength", ThemeLayer.strengths, get: layer.strength) { v, s in s.layer(at) { $0.strength = v } }
         VStack(alignment: .leading, spacing: 8) {
             Text("Colour").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
             HStack(spacing: 8) {
@@ -1028,21 +1050,13 @@ struct ThemeEditor: View {
             SwatchRow(label: "Layer", hex: Binding(get: { look.colour(of: layer).hex }, set: { new in change { $0.layer(at) { $0.colour = new } } }), fromCover: false)
         }
         .padding(.horizontal, 16)
-        slider(layer.kind == .frame ? "Thickness" : "Size", "Small", "Big", id: "layerSize", ThemeLayer.sizes, get: layer.size) { v, s in s.layer(at) { $0.size = v } }
-        if layer.kind != .frame {
-            slider("Turn", "Left", "Right", id: "layerTurn", ThemeLayer.turns, get: layer.turn) { v, s in
-                // Straight is easy to hit.
-                s.layer(at) { $0.turn = abs(v) < 4 ? 0 : v }
-            }
-        }
-        slider("Strength", "Faint", "Solid", id: "layerStrength", ThemeLayer.strengths, get: layer.strength) { v, s in s.layer(at) { $0.strength = v } }
         switches("Where it lies") {
             layerSwitch("On top", "Over the cover and the buttons, which still work", "square.3.layers.3d.top.filled", id: "layerFront", at, \.front)
             layerSwitch("On every page", "Behind Home, Library and albums too", "rectangle.stack", id: "layerPages", at, \.pages)
         }
         HStack(spacing: 18) {
-            Button("Move up") { reorder(at, to: at + 1) }.disabled(at + 1 >= (spec.layers ?? []).count).accessibilityIdentifier("layerUp")
-            Button("Move down") { reorder(at, to: at - 1) }.disabled(at == 0).accessibilityIdentifier("layerDown")
+            Button("Forward") { reorder(at, to: at + 1) }.disabled(at + 1 >= (spec.layers ?? []).count).accessibilityIdentifier("layerUp")
+            Button("Back") { reorder(at, to: at - 1) }.disabled(at == 0).accessibilityIdentifier("layerDown")
             Button("Copy") { add([layer], beside: true) }.disabled((spec.layers ?? []).count >= ThemeLayer.most).accessibilityIdentifier("layerCopy")
             Button("Remove") {
                 change { $0.layers?.remove(at: at); if $0.layers?.isEmpty == true { $0.layers = nil } }
@@ -1363,12 +1377,12 @@ struct EditorCanvas: View {
     }
 
     private func outline(_ layer: ThemeLayer, _ at: Int, _ size: CGSize) -> some View {
-        let box = layer.frame(in: size)
+        let box = layer.outline(in: size)
         return RoundedRectangle(cornerRadius: 4, style: .continuous)
             .strokeBorder(.white, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
             .shadow(color: .black.opacity(0.7), radius: 1)
             .frame(width: box.width, height: box.height)
-            .rotationEffect(.degrees(layer.turn))
+            .rotationEffect(.degrees(layer.fits(in: size) ? layer.turn : 0))
             .offset(x: box.minX, y: box.minY)
             .accessibilityElement()
             .accessibilityLabel(layer.kind.name).accessibilityHint("Drag to move it")
@@ -1598,6 +1612,57 @@ struct LayoutPicture: View {
             case .disc:
                 DiscFace(style: .cd) { accent }.frame(width: 32, height: 32)
             }
+        }
+    }
+}
+
+/// The foot of the app in each style, small.
+private struct BarPicture: View {
+    let style: BarStyle
+    let look: Theme
+    var body: some View {
+        let on = look.switchOn
+        HStack(spacing: style == .words ? 3 : 7) {
+            if style == .words {
+                Text("Aa").padding(.horizontal, 3).foregroundStyle(look.background).background(look.text)
+                Text("Aa"); Text("Aa")
+            } else {
+                Image(systemName: "house.fill").foregroundStyle(on)
+                Image(systemName: "magnifyingglass"); Image(systemName: "books.vertical.fill")
+            }
+        }
+        .font(.system(size: style == .words ? 9 : 10, weight: .bold))
+        .foregroundStyle(style == .metal ? MetalFace.ink : look.text)
+        .frame(width: 54, height: 22)
+        .background {
+            switch style {
+            case .metal: RoundedRectangle(cornerRadius: 3).fill(LinearGradient(colors: [Color(white: 0.92), Color(white: 0.62)], startPoint: .top, endPoint: .bottom))
+            case .floating: Capsule().fill(look.text.opacity(0.18))
+            case .labels, .words: Rectangle().fill(look.text.opacity(0.1))
+            }
+        }
+    }
+}
+
+/// Which buttons stand round the song, small.
+private struct ChromePicture: View {
+    let chrome: PlayerChrome
+    let look: Theme
+    var body: some View {
+        switch chrome {
+        case .standard:
+            VStack(spacing: 4) {
+                HStack(spacing: 4) { Image(systemName: "shuffle"); Image(systemName: "backward.fill"); Image(systemName: "play.fill").font(.system(size: 12)); Image(systemName: "forward.fill"); Image(systemName: "repeat") }
+                HStack(spacing: 14) { Capsule().frame(width: 12, height: 3); Capsule().frame(width: 12, height: 3) }
+            }
+            .font(.system(size: 7, weight: .bold))
+        case .uploadPage:
+            RoundedRectangle(cornerRadius: 8).fill(LinearGradient(colors: [look.switchOn, look.tile], startPoint: .top, endPoint: .bottom)).frame(width: 30, height: 26)
+                .overlay(alignment: .topLeading) { Capsule().fill(.black).frame(width: 14, height: 4).padding(4) }
+                .overlay(alignment: .bottom) { Capsule().fill(.white).frame(width: 20, height: 2).padding(4) }
+        case .handset:
+            HStack(spacing: 5) { Image(systemName: "backward.fill"); Image(systemName: "play.fill").font(.system(size: 18)); Image(systemName: "forward.fill") }
+                .font(.system(size: 12, weight: .bold))
         }
     }
 }

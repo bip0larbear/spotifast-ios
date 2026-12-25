@@ -345,7 +345,7 @@ struct ItemView: View {
             HStack(alignment: .bottom, spacing: 14) {
                 pageCover(124).shadow(color: .black.opacity(0.35), radius: 8, y: 4)
                 VStack(alignment: .leading, spacing: 5) {
-                    pageTitle(theme.title(.title3, .title3, .heavy, grows: false), lines: 3)
+                    pageTitle(theme.title(.title3, .title3, .heavy), lines: 3).minimumScaleFactor(0.5)
                     ownerRow
                     pageInfoLine
                 }
@@ -372,7 +372,7 @@ struct ItemView: View {
             HStack(alignment: .top, spacing: 14) {
                 pageCover(112)
                 VStack(alignment: .leading, spacing: 5) {
-                    pageTitle(theme.title(.headline, .headline, .semibold, grows: false), lines: 3)
+                    pageTitle(theme.title(.headline, .headline, .semibold), lines: 3).minimumScaleFactor(0.5)
                     ownerRow
                     pageInfoLine
                 }
@@ -533,7 +533,7 @@ struct ItemView: View {
             .accessibilityValue(isThisPlaying && model.shuffle ? "On" : "Off")
             .disabled(tracks.isEmpty)
             Button(action: playOrPause) {
-                let metal = theme.playButton == .metal, square = theme.playButton == .square
+                let metal = theme.playButton == .metal, square = theme.playButton == .square || theme.oneShape
                 Image(systemName: isThisPlaying && model.playing ? "pause.fill" : "play.fill")
                     .font(.title2.weight(.bold))
                     .foregroundStyle(metal ? MetalFace.ink : theme.switchOn.ink(preferring: .black))
