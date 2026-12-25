@@ -55,6 +55,7 @@ struct RootView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             RootBars(tab: $tab, height: $barHeight, open: { showNow = true }) { resets[$0, default: 0] += 1 }
+                .environment(\.playerOpen, showNow)
         }
         .overlay { if theme.grain { Grain(wear: theme.wear) } }
         .overlay(alignment: .bottom) {
@@ -337,6 +338,7 @@ struct MiniPlayer: View {
         }
         .foregroundStyle(ink)
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 8)
+        .background { PlayerVisualizer(onMini: true).clipShape(shape) }
         .surface(theme.glass, (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase,
                  in: shape)
         .overlay(alignment: .bottom) { if !pill { MiniProgress(clock: model.clock, ink: ink) } }

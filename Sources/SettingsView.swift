@@ -63,6 +63,7 @@ struct SettingsView: View {
                 LyricsOutsideSection()
                 SoundQualitySection()
                 CanvasSection()
+                VisualizerSection()
                 Section {
                     Toggle("Show on your other devices", isOn: Binding(get: { AppModel.showOnOtherDevices },
                                                                         set: { model.setShowOnOtherDevices($0) }))
@@ -101,6 +102,7 @@ struct LyricsOutsideSection: View {
     @AppStorage(LyricsActivity.key) private var on = false
     @AppStorage(PlayerLine.key) private var inPlayer = false
     @AppStorage(PlayerLine.carKey) private var inCar = false
+    @AppStorage(PlayerLine.nextKey) private var nextLine = false
 
     var body: some View {
         Section {
@@ -108,6 +110,8 @@ struct LyricsOutsideSection: View {
                 .accessibilityIdentifier("lyricsInPlayer")
                 .onChange(of: inPlayer) { PlayerLine.noteSettings() }
             if inPlayer {
+                Toggle("Next line under it", isOn: $nextLine)
+                    .accessibilityIdentifier("nextLineInPlayer")
                 Toggle("In CarPlay too", isOn: $inCar)
                     .accessibilityIdentifier("lyricsInCar")
                     .onChange(of: inCar) { PlayerLine.noteSettings() }

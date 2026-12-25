@@ -27,6 +27,9 @@ struct Theme: Identifiable, Equatable {
     var fontDesign: Font.Design = .default
     /// How the song position is drawn on Now Playing.
     var seekBar: SeekBarStyle = .line
+    /// What moves with the music behind the buttons, and on the mini player too.
+    var visualizer: VisualizerStyle = .none
+    var miniVisualizer: Bool = false
     /// How Now Playing is laid out.
     var layout: PlayerLayout = .classic
     /// What the Disc layout spins: a CD or a record.
@@ -381,6 +384,9 @@ struct ThemeSpec: Codable, Equatable {
     var artDrift: Bool? = nil
     /// The lyric lane along the waveform.
     var waveBubbles: Bool? = nil
+    /// "none", "bars", "wave"… (VisualizerStyle).
+    var visualizer: String? = nil
+    var miniVisualizer: Bool? = nil
     /// The five below came later. Nil in a card-layout theme from before
     /// them means yes: they are what that layout was imitating.
     var tapToPlay: Bool? = nil
@@ -491,6 +497,8 @@ struct ThemeSpec: Codable, Equatable {
                 t.waveScroll = waveScroll ?? false
                 t.artDrift = artDrift ?? false
                 t.waveBubbles = waveBubbles ?? false
+                t.visualizer = VisualizerStyle(rawValue: visualizer ?? "") ?? .none
+                t.miniVisualizer = miniVisualizer ?? false
                 t.tapToPlay = parts.tapToPlay ?? false
                 t.pillMini = parts.pillMini ?? false
                 t.home = HomeStyle(rawValue: parts.home ?? "") ?? .tiles

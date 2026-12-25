@@ -269,18 +269,25 @@ struct PlayerLine {
     static var wanted: Bool { on || LyricsActivity.shared.stopped }
     static var allowedInCar: Bool { on && UserDefaults.standard.bool(forKey: carKey) }
     private(set) var text: String?
+    /// The line after it, for those who want it under the first.
+    private(set) var next: String?
+    nonisolated static let nextKey = "nextLineInPlayer"
     private var lookup = LyricsActivity.Lookup()
 
     /// Looks where the song is; true when Apple's player should be told.
     mutating func follows(_ model: AppModel, at ms: Double, inCar: Bool, now: Date = Date()) -> Bool {
-        var line: String?
+        var line: String?, after: String?
         if Self.wanted, model.playing, !inCar || Self.allowedInCar, !model.uri.isEmpty {
             let lyrics = LyricsStore.shared, known = lyrics.isFor(model.uri)
             if lookup.asks(for: model.uri, known: known, now: now) { Task { await lyrics.load(model: model) } }
-            if known, lyrics.synced { line = Self.line(lyrics.lines, at: lyrics.current(at: LyricsActivity.aim(ms, speed: model.speed, playing: true))) }
+            if known, lyrics.synced {
+                let at = lyrics.current(at: LyricsActivity.aim(ms, speed: model.speed, playing: true))
+                line = Self.line(lyrics.lines, at: at)
+                if line != nil, UserDefaults.standard.bool(forKey: Self.nextKey) { after = Self.line(lyrics.lines, at: at.map { $0 + 1 }) }
+            }
         }
-        defer { text = line }
-        return line != text
+        defer { text = line; next = after }
+        return line != text || after != next
     }
 
     /// For the log, once a minute while there are lines: how many, never which.
@@ -310,8 +317,9 @@ struct PlayerLine {
     }
 
     /// Title and artist as Apple's player shows them.
-    nonisolated static func labels(title: String, artist: String, line: String?) -> (title: String, artist: String) {
+    nonisolated static func labels(title: String, artist: String, line: String?, next: String? = nil) -> (title: String, artist: String) {
         guard let line else { return (title, artist) }
+        if let next { return (line, next) }
         return (line, artist.isEmpty ? title : "\(title) · \(artist)")
     }
 }

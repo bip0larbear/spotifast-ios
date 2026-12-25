@@ -1237,6 +1237,13 @@ fixes in order. Run them again after a change that people would notice.
   So `LyricsActivity.stopped` hands the line to Apple's player by itself, and
   anything new for the Island should be built on Apple's player, not the card.
   In CarPlay only with its own switch. No home screen widget shows lyrics.
+- **Canvas on the Lock Screen** (`LockCanvas`, iOS 26, off by default): iOS takes 3:4 only, so
+  a copy is cut from the Canvas and kept as `<id>.lock.mp4`. Whether cutting works with the
+  app away is only known from a phone's log ("Lock Screen video").
+- **Visualizers** (`Visualizer.swift`, `core/src/visual.rs`), off by default: the sound iOS takes is
+  copied in the render callback only while one is on screen, read back as late as it's heard and
+  at its speed. The equalizer and reverb come after and don't show. Settings goes before the
+  theme's own; both editors offer them. None in the Island: iOS runs nothing of ours there.
 - Apple's player (Lock Screen, Control Center, CarPlay, watch) is told everything
   again when the app is opened or left, and within a second when what it holds
   isn't what it was told. The Home Screen widgets show no song, only links.

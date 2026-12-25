@@ -145,6 +145,50 @@ final class WidgetTests: XCTestCase {
         XCTAssertFalse(phone.lyrics.stopped, "the card is gone, and with it the need")
     }
 
+    /// The next line takes the place of the song and artist, only when asked for.
+    @MainActor func testTheNextLineUnderTheOneBeingSung() async {
+        let model = AppModel(sample: ()), lyrics = LyricsStore.shared, keys = [PlayerLine.key, PlayerLine.nextKey]
+        defer { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
+        model.playing = true
+        await lyrics.load(model: model)
+        guard let at = lyrics.lines.indices.dropLast().first(where: { !lyrics.lines[$0].text.isEmpty && !lyrics.lines[$0 + 1].text.isEmpty }) else { return XCTFail("no two lines") }
+        var player = PlayerLine()
+        UserDefaults.standard.set(true, forKey: PlayerLine.key)
+        XCTAssertTrue(player.follows(model, at: lyrics.lines[at].ms! + 1, inCar: false))
+        XCTAssertNil(player.next, "not asked for")
+        UserDefaults.standard.set(true, forKey: PlayerLine.nextKey)
+        XCTAssertTrue(player.follows(model, at: lyrics.lines[at].ms! + 1, inCar: false), "switched on, it waits for the next line")
+        XCTAssertEqual(player.next, lyrics.lines[at + 1].text)
+        XCTAssertFalse(player.follows(model, at: lyrics.lines[at].ms! + 1, inCar: false), "told again for nothing")
+        let shown = PlayerLine.labels(title: "T", artist: "A", line: player.text, next: player.next)
+        XCTAssertEqual([shown.title, shown.artist], [lyrics.lines[at].text, lyrics.lines[at + 1].text])
+        let last = PlayerLine.labels(title: "T", artist: "A", line: "x", next: nil)
+        XCTAssertEqual([last.title, last.artist], ["x", "T · A"], "the last line: the song again")
+        lyrics.reload(model: model)
+    }
+
+    /// iOS turns down a video that isn't 3:4.
+    func testACanvasIsCutToFitTheLockScreen() async throws {
+        for size in [CGSize(width: 720, height: 1280), CGSize(width: 1080, height: 1920), CGSize(width: 640, height: 640), CGSize(width: 181, height: 322)] {
+            let piece = LockCanvas.piece(of: size)
+            XCTAssertEqual(piece.width / piece.height, 0.75, accuracy: 0.0001, "\(size)")
+            XCTAssertTrue(CGRect(origin: .zero, size: size).contains(piece), "\(size)")
+            XCTAssertEqual(piece.width.truncatingRemainder(dividingBy: 2) + piece.height.truncatingRemainder(dividingBy: 2), 0, "\(size)")
+        }
+        let made = await Demo.canvas()
+        let file = try XCTUnwrap(made), start = Date()
+        let cut = try await LockCanvas.cut(file)
+        print("Lock Screen video cut in \(Date().timeIntervalSince(start)) s")
+        let again = try await LockCanvas.cut(file)
+        XCTAssertEqual(cut, again)
+        let still = try await LockCanvas.still(cut)
+        XCTAssertEqual(still.size.width / still.size.height, 0.75, accuracy: 0.01)
+        if #available(iOS 26, *) {
+            XCTAssertTrue(LockCanvas.can)
+            XCTAssertEqual(LockCanvas.artwork(id: "a", video: cut, still: still).count, 1)
+        }
+    }
+
     /// The log says how many lines went out, never which.
     func testTheLogCountsLines() {
         let now = Date()
@@ -303,6 +347,7 @@ final class WidgetTests: XCTestCase {
     /// The Island stays free until someone asks for this.
     func testItIsOffUntilSwitchedOn() {
         XCTAssertNil(UserDefaults.standard.object(forKey: LyricsActivity.key))
+        XCTAssertFalse(LockCanvas.on)
     }
 }
 

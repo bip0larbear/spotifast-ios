@@ -1109,6 +1109,46 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(toggle.value as? String, "0")
     }
 
+    /// Every visualizer behind the buttons and on the mini player, on a dark and a
+    /// light theme, without getting in the way of a tap.
+    func testVisualizersMoveBehindTheButtons() {
+        for (style, theme) in [("bars", "spotifast"), ("wave", "spotifast"), ("twin", "spotifast"), ("blocks", "spotifast"), ("hills", "spotifast"), ("bars", "ember-day")] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-demoLyrics", "-demoPlaying", "-theme", theme, "-visualizer", style, "-visualizerMini", "YES"]
+            app.launch()
+            func picture(_ name: String) {
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "visual-\(style)-\(theme)-\(name)"; shot.lifetime = .keepAlways; add(shot)
+            }
+            let mini = app.text(miniTitle).firstMatch
+            XCTAssertTrue(mini.waitForExistence(timeout: 10), style)
+            picture("mini")
+            mini.tapMini(in: app)
+            let queue = app.buttons["queueButton"]
+            XCTAssertTrue(queue.waitForExistence(timeout: 5), "\(style): Now Playing didn't open")
+            picture("player")
+            queue.tap()
+            XCTAssertTrue(app.buttons["Clear upcoming"].waitForExistence(timeout: 5), "\(style): it takes the button's tap")
+        }
+    }
+
+    /// None until one is picked; the mini player's switch comes with it.
+    func testAVisualizerIsPickedInSettings() {
+        app.buttons["settingsButton"].tap()
+        let picker = app.buttons["visualizer"]
+        for _ in 0..<10 where !picker.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertFalse(app.switches["visualizerMini"].exists)
+        picker.tap()
+        let choice = app.buttons["Neon wave"]
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        choice.tap()
+        let mini = app.switches["visualizerMini"]
+        XCTAssertTrue(mini.waitForExistence(timeout: 5), "no switch for the mini player")
+        XCTAssertEqual(mini.value as? String, "0")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "visual-settings"; shot.lifetime = .keepAlways; add(shot)
+    }
+
     /// The queue becomes a playlist of yours, named as you like.
     func testTheQueueSavesAsAPlaylist() {
         app.text(miniTitle).firstMatch.tapMini(in: app)

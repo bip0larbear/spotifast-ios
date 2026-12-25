@@ -366,6 +366,16 @@ struct ClassicThemeEditor: View {
                     toggle("Lyric lane", "text.line.first.and.arrowtriangle.forward", id: "seek-lane", \.waveBubbles)
                 }
                 if spec.waveBubbles == true { LyricNote() }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(VisualizerStyle.allCases) { style in
+                            ClassicChip(on: look.visualizer == style, label: style == .none ? "No visualizer" : style.name, id: "visual-\(style.rawValue)") {
+                                VisualizerPicture(style: style, look: look)
+                            } action: { change { $0.visualizer = style == .none ? nil : style.rawValue; if style == .none { $0.miniVisualizer = nil } } }
+                        }
+                        if look.visualizer != .none { toggle("Mini player too", "rectangle.bottomthird.inset.filled", id: "visual-mini", \.miniVisualizer) }
+                    }
+                }
                 ClassicSwatches(label: "Accent", hex: binding(\.accent))
             }
             .padding(16)

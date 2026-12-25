@@ -100,6 +100,8 @@ extension ThemeSpec {
         chrome = look.chrome.rawValue
         liveLyric = look.liveLyric
         waveScroll = look.waveScroll
+        visualizer = look.visualizer == .none ? nil : look.visualizer.rawValue
+        miniVisualizer = look.miniVisualizer ? true : nil
         artDrift = look.artDrift
         picture = look.picture
         pictureFade = look.picture == nil ? nil : look.pictureFade
@@ -805,6 +807,18 @@ struct ThemeEditor: View {
                     toggle("Lyrics over it", "Words float over the waveform", "text.bubble", id: "seek-lane", \.waveBubbles, on: .nowPlaying)
                 }
                 if spec.waveBubbles == true { LyricNote().padding(.horizontal, 16) }
+                extras("Moves with the music") {
+                    ForEach(VisualizerStyle.allCases) { style in
+                        PictureChip(on: look.visualizer == style, label: style.name, id: "visual-\(style.rawValue)") {
+                            VisualizerPicture(style: style, look: look)
+                        } action: { screen = .nowPlaying; change { $0.visualizer = style == .none ? nil : style.rawValue; if style == .none { $0.miniVisualizer = nil } } }
+                    }
+                }
+                if look.visualizer != .none {
+                    switches("Visualizer") {
+                        toggle("Mini player too", "Behind the small player", "rectangle.bottomthird.inset.filled", id: "visual-mini", \.miniVisualizer, on: .home)
+                    }
+                }
             }
             .padding(.vertical, 12)
         case .buttons:

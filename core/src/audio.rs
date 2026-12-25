@@ -206,6 +206,7 @@ pub unsafe extern "C" fn spotifast_render(out: *mut f32, frames: u32) -> u32 {
     out[got..].fill(0.0);
     let frames_got = (got / CHANNELS) as u32;
     soften(out, got, wanted, PLAYED.load(Ordering::Relaxed) > 0);
+    crate::visual::keep(out);
     PLAYED.fetch_add(u64::from(frames_got), Ordering::Relaxed);
     frames_got
 }

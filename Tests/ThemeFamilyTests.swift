@@ -51,6 +51,8 @@ final class EditorCoversEveryOptionTests: XCTestCase {
             XCTAssertEqual(back.waveScroll, t.waveScroll, t.id)
             XCTAssertEqual(back.artDrift, t.artDrift, t.id)
             XCTAssertEqual(back.waveBubbles, t.waveBubbles, t.id)
+            XCTAssertEqual(back.visualizer, t.visualizer, t.id)
+            XCTAssertEqual(t.visualizer, .none, "\(t.id): only by choice")
             XCTAssertEqual(back.fontDesign, t.fontDesign, t.id)
             XCTAssertEqual(back.tintsFromCover, t.tintsFromCover, t.id)
         }

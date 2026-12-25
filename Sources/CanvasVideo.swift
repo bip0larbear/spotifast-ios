@@ -33,34 +33,49 @@ import SwiftUI
 
     func load(model: AppModel) async {
         let uri = model.uri
-        guard let id = Self.id(uri), uri != AppModel.sampleUri, video?.uri != uri else { return }
+        guard video?.uri != uri, let file = await find(model: model), uri == model.uri else { return }
+        video = Video(uri: uri, file: file)
+    }
+
+    /// The song being looked for: Now Playing and the Lock Screen ask once between them.
+    private var asking: String?
+
+    /// The song's video on this phone, fetched the first time.
+    func find(model: AppModel) async -> URL? {
+        let uri = model.uri
+        guard let id = Self.id(uri), uri != AppModel.sampleUri else { return nil }
+        while asking == uri {
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled, uri == model.uri else { return nil }
+        }
+        asking = uri
+        defer { if asking == uri { asking = nil } }
         if Demo.on {
-            if ProcessInfo.processInfo.arguments.contains("-demoCanvas"), let file = await Demo.canvas() { video = Video(uri: uri, file: file) }
-            return
+            if ProcessInfo.processInfo.arguments.contains("-demoCanvas") { return await Demo.canvas() }
+            return nil
         }
         let files = FileManager.default
         let kept = Self.folder.appendingPathComponent(id + ".mp4"), none = Self.folder.appendingPathComponent(id + ".none")
         if files.fileExists(atPath: kept.path) {
             // Seen now: the last to go when room runs short.
             try? files.setAttributes([.modificationDate: Date()], ofItemAtPath: kept.path)
-            video = Video(uri: uri, file: kept)
-            return
+            return kept
         }
-        if files.fileExists(atPath: none.path) { return }
+        if files.fileExists(atPath: none.path) { return nil }
         // Skipping through songs asks nothing, and the song comes first: the
         // video waits until plenty of sound is ready.
         repeat {
             try? await Task.sleep(for: .seconds(1.2))
-            guard !Task.isCancelled, uri == model.uri else { return }
+            guard !Task.isCancelled, uri == model.uri else { return nil }
         } while !model.soundIsAhead
         // A nearly full phone keeps no videos; the cover stays.
-        if await Task.detached(operation: { Storage.isTight }).value { return }
+        if await Task.detached(operation: { Storage.isTight }).value { return nil }
         do {
             let link = try await model.canvasLink(uri)
             try? files.createDirectory(at: Self.folder, withIntermediateDirectories: true)
             guard let link, let url = URL(string: link), url.scheme == "https" else {
                 try? Data().write(to: none)
-                return
+                return nil
             }
             var request = URLRequest(url: url)
             // Not in Low Data Mode, nor on cellular when Settings says so.
@@ -71,13 +86,14 @@ import SwiftUI
             let (temp, response) = try await URLSession.shared.download(for: request)
             defer { try? files.removeItem(at: temp) }
             let size = (try? files.attributesOfItem(atPath: temp.path)[.size] as? NSNumber)?.int64Value ?? 0
-            guard (response as? HTTPURLResponse)?.statusCode == 200, size > 0, size <= Self.biggest else { return }
+            guard (response as? HTTPURLResponse)?.statusCode == 200, size > 0, size <= Self.biggest else { return nil }
             try? files.removeItem(at: kept)
             try files.moveItem(at: temp, to: kept)
             Task.detached(priority: .background) { Self.trim() }
-            if uri == model.uri { video = Video(uri: uri, file: kept) }
+            return kept
         } catch {
             // The cover stays; asked again the next time this song shows.
+            return nil
         }
     }
 
@@ -206,19 +222,24 @@ extension CanvasStore {
 struct CanvasSection: View {
     @AppStorage(CanvasStore.onKey) private var on = true
     @AppStorage(CanvasStore.wifiKey) private var wifiOnly = false
+    @AppStorage(LockCanvas.key) private var onLock = false
     @AppStorage(CanvasRest.key) private var rest = CanvasRest.usual
     var body: some View {
         Section {
             Toggle("Canvas videos", isOn: $on).accessibilityIdentifier("canvasOn")
             if on {
                 Toggle("Download only on Wi-Fi", isOn: $wifiOnly).accessibilityIdentifier("canvasWifiOnly")
+                if LockCanvas.can {
+                    Toggle("On the Lock Screen too", isOn: $onLock).accessibilityIdentifier("canvasOnLock")
+                }
                 Picker("Hide the buttons", selection: $rest) {
                     ForEach(CanvasRest.choices, id: \.self) { Text(CanvasRest.name($0)).tag($0) }
                 }
                 .accessibilityIdentifier("canvasIdleAfter")
             }
         } header: { Text("Canvas") } footer: {
-            Text("Some songs have a short looping video behind Now Playing. Tap the small cover by the title for the album cover instead. Left alone, the buttons make room for it and the line being sung stays; tap the video to do either yourself. Each video is a few MB the first time, then it's kept on this device.")
+            Text("Some songs have a short looping video behind Now Playing. Tap the small cover by the title for the album cover instead. Left alone, the buttons make room for it and the line being sung stays; tap the video to do either yourself. Each video is a few MB the first time, then it's kept on this device."
+                 + (LockCanvas.can ? "\n\nOn the Lock Screen it plays in place of the cover. iOS shows a still picture instead in Low Power Mode." : ""))
         }
     }
 }

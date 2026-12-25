@@ -1552,6 +1552,7 @@ final class AppModel: ObservableObject {
                     let heard = self.playing && !self.loading ? self.heardNow() : self.positionMs
                     LyricsActivity.shared.tick(self, at: heard)
                     self.followLine(at: heard)
+                    LockCanvas.shared.tick(self)
                 }
                 guard let self, self.playing else { continue }
                 self.audio.sleepLevel = SleepFade.level(until: self.sleepAt)
@@ -2013,7 +2014,7 @@ final class AppModel: ObservableObject {
         }
         let rate = systemRate
         told = SystemClock(uri: currentUri, ms: positionMs, rate: rate, at: Date())
-        let labels = PlayerLine.labels(title: lockTitle, artist: artist, line: playerLine.text)
+        let labels = PlayerLine.labels(title: lockTitle, artist: artist, line: playerLine.text, next: playerLine.next)
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: labels.title,
             MPMediaItemPropertyArtist: labels.artist,
@@ -2031,6 +2032,7 @@ final class AppModel: ObservableObject {
             info[MPNowPlayingInfoPropertyPlaybackQueueCount] = queue.count
         }
         if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
+        info.merge(LockCanvas.shared.info(for: uri)) { $1 }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         toldTitle = info[MPMediaItemPropertyTitle] as? String
         let center = MPRemoteCommandCenter.shared()

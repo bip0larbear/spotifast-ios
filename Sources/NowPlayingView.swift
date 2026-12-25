@@ -103,7 +103,7 @@ struct NowPlayingView: View {
                     layout {
                         coverArea(wide: true).frame(maxHeight: geo.size.height - 120)
                         VStack(spacing: 0) {
-                            lowerStack(wide: true)
+                            lowerStack(wide: true).background { visualizer }
                             Spacer(minLength: 8)
                             LyricsPreview(clock: model.clock) { showLyrics = true }
                                 .padding(.horizontal, 12).padding(.bottom, 12)
@@ -129,7 +129,7 @@ struct NowPlayingView: View {
                                 .overlay(alignment: .bottom) { if theme.titleSpot == .onCover { titleOnCover } }
                                 // Sized first, from what the title and controls leave.
                                 .layoutPriority(1)
-                            lowerStack(wide: false).modifier(CanvasGround(look: canvasLook)).modifier(Faded(on: $bare))
+                            lowerStack(wide: false).background { visualizer }.modifier(CanvasGround(look: canvasLook)).modifier(Faded(on: $bare))
                             if theme.tapsArt { uploadRow.modifier(Faded(on: $bare)) } else { Spacer(minLength: 4) }
                         }
                         .frame(height: max(420, geo.size.height - (theme.tapsArt || handset ? 0 : Self.lyricsPeek)))
@@ -972,6 +972,9 @@ struct NowPlayingView: View {
             }
         }
     }
+
+    /// A Canvas moves enough by itself.
+    @ViewBuilder private var visualizer: some View { if video == nil { PlayerVisualizer() } }
 
     /// The live lyric line, title, seek bar, controls and footer.
     private func lowerStack(wide: Bool) -> some View { Boxed { lowerStackParts(wide: wide) } }
