@@ -2039,7 +2039,8 @@ final class AppModel: ObservableObject {
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: labels.title,
             MPMediaItemPropertyArtist: labels.artist,
-            MPMediaItemPropertyAlbumTitle: reverb ? "\(albumName) · reverb" : albumName,
+            MPMediaItemPropertyAlbumTitle: PlayerLine.album(reverb ? "\(albumName) · reverb" : albumName, title: lockTitle, artist: artist,
+                                                            line: playerLine.text, next: playerLine.next, later: playerLine.later, below: playerLine.below),
             MPMediaItemPropertyPlaybackDuration: durationMs / 1000,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: positionMs / 1000,
             MPNowPlayingInfoPropertyPlaybackRate: rate,

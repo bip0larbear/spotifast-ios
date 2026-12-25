@@ -272,11 +272,27 @@ struct PlayerLine {
     /// The line after it, for those who want it under the first.
     private(set) var next: String?
     nonisolated static let nextKey = "nextLineInPlayer"
+    /// The lyric that goes in the album's place, for those who want it there.
+    private(set) var later: String?
+    private(set) var below = Below.song
+
+    /// What stands where the album's name goes, while a line is shown. CarPlay
+    /// has that third line; most of the phone's own screens show only two.
+    enum Below: String, CaseIterable, Identifiable {
+        case song, lyric, album
+        nonisolated static let key = "thirdLineInPlayer"
+        var id: String { rawValue }
+        var name: String {
+            switch self { case .song: "Song name"; case .lyric: "Another lyric"; case .album: "Album" }
+        }
+        static var chosen: Below { Below(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .song }
+    }
     private var lookup = LyricsActivity.Lookup()
 
     /// Looks where the song is; true when Apple's player should be told.
     mutating func follows(_ model: AppModel, at ms: Double, inCar: Bool, now: Date = Date()) -> Bool {
-        var line: String?, after: String?
+        var line: String?, after: String?, third: String?
+        let place = Below.chosen
         if Self.wanted, model.playing, !inCar || Self.allowedInCar, !model.uri.isEmpty {
             let lyrics = LyricsStore.shared, known = lyrics.isFor(model.uri)
             if lookup.asks(for: model.uri, known: known, now: now) { Task { await lyrics.load(model: model) } }
@@ -285,15 +301,26 @@ struct PlayerLine {
                 let pieces = Self.pieces(lyrics.lines, at: at, speed: model.speed)
                 if let now = pieces.lastIndex(where: { $0.ms <= aimed }) {
                     line = pieces[now].text
-                    if UserDefaults.standard.bool(forKey: Self.nextKey) {
-                        after = now + 1 < pieces.count ? pieces[now + 1].text
-                            : Self.pieces(lyrics.lines, at: at.map { $0 + 1 }, speed: model.speed).first?.text
-                    }
+                    var coming = Self.coming(lyrics.lines, pieces: pieces, now: now, at: at, speed: model.speed)[...]
+                    if UserDefaults.standard.bool(forKey: Self.nextKey) { after = coming.popFirst() }
+                    if place == .lyric { third = coming.first }
                 }
             }
         }
-        defer { text = line; next = after }
-        return line != text || after != next
+        defer { text = line; next = after; later = third; below = place }
+        return line != text || after != next || third != later || line != nil && place != below
+    }
+
+    /// The two pieces after this one, up to where the singing stops for a while.
+    nonisolated static func coming(_ lines: [LyricLine], pieces: [(ms: Double, text: String)], now: Int, at index: Int?, speed: Double) -> [String] {
+        var out = pieces.dropFirst(now + 1).map(\.text), line = (index ?? 0) + 1
+        while out.count < 2 {
+            let more = Self.pieces(lines, at: line, speed: speed)
+            if more.isEmpty { break }
+            out += more.map(\.text)
+            line += 1
+        }
+        return Array(out.prefix(2))
     }
 
     /// For the log, once a minute while there are lines: how many, never which.
@@ -383,7 +410,17 @@ struct PlayerLine {
     nonisolated static func labels(title: String, artist: String, line: String?, next: String? = nil) -> (title: String, artist: String) {
         guard let line else { return (title, artist) }
         if let next { return (line, next) }
-        return (line, artist.isEmpty ? title : "\(title) · \(artist)")
+        return (line, song(title, artist))
+    }
+
+    private nonisolated static func song(_ title: String, _ artist: String) -> String { artist.isEmpty ? title : "\(title) · \(artist)" }
+
+    /// What goes in the album's place. The song's name only when a lyric has
+    /// taken the second line too: otherwise it stands there already.
+    nonisolated static func album(_ album: String, title: String, artist: String, line: String?, next: String?, later: String?, below: Below) -> String {
+        guard line != nil, below != .album else { return album }
+        if below == .lyric, let later { return later }
+        return next == nil ? album : song(title, artist)
     }
 }
 

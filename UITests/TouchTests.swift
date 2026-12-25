@@ -1112,6 +1112,9 @@ final class TouchTests: XCTestCase {
             for _ in 0..<4 where !more.exists { app.swipeUp(velocity: .slow) }
             XCTAssertEqual(more.value as? String, "0", "\(id): on without being asked for")
         }
+        XCTAssertTrue(app.descendants(matching: .any)["albumPlaceInPlayer"].exists, "no choice for the album's place")
+        let below = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        below.name = "lyrics-outside-more"; below.lifetime = .keepAlways; add(below)
         for _ in 0..<4 where !inPlayer.isHittable { app.swipeDown(velocity: .slow) }
         inPlayer.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertTrue(inPlayer.turnsTo("0"), "it can't be switched off")

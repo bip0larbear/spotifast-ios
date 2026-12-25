@@ -174,6 +174,62 @@ final class WidgetTests: XCTestCase {
         lyrics.reload(model: model)
     }
 
+    /// The album's place, CarPlay's third line: the song's name, another lyric or the album.
+    @MainActor func testWhatGoesInTheAlbumsPlace() async {
+        let center = MPNowPlayingInfoCenter.default(), before = center.nowPlayingInfo
+        let model = AppModel(sample: ()), lyrics = LyricsStore.shared, keys = [PlayerLine.key, PlayerLine.nextKey, PlayerLine.Below.key]
+        defer { center.nowPlayingInfo = before; keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
+        model.playing = true
+        await load(lyrics, model)
+        func short(_ n: Int) -> Bool { (1...PlayerLine.fits).contains(PlayerLine.width(lyrics.lines[n].text)) }
+        guard let at = lyrics.lines.indices.dropLast(2).first(where: { short($0) && short($0 + 1) && short($0 + 2) }) else { return XCTFail("no three lines") }
+        let words: [String?] = lyrics.lines[at...(at + 2)].map { $0.text }
+        func shown() -> [String?] {
+            model.followLine(at: lyrics.lines[at].ms! + 1)
+            return [MPMediaItemPropertyTitle, MPMediaItemPropertyArtist, MPMediaItemPropertyAlbumTitle].map { center.nowPlayingInfo?[$0] as? String }
+        }
+        func pick(_ below: PlayerLine.Below?, next: Bool) {
+            UserDefaults.standard.set(below?.rawValue, forKey: PlayerLine.Below.key)
+            UserDefaults.standard.set(next, forKey: PlayerLine.nextKey)
+        }
+        model.tellSystemAgain()
+        let plain = shown()
+        UserDefaults.standard.set(true, forKey: PlayerLine.key)
+        // Not chosen: the album stays while the song's name is on the second line.
+        pick(nil, next: false)
+        XCTAssertEqual(shown(), [words[0], shown()[1], plain[2]])
+        XCTAssertTrue(shown()[1]?.contains(model.title) == true)
+        pick(nil, next: true)
+        XCTAssertEqual(Array(shown().prefix(2)), [words[0], words[1]])
+        XCTAssertTrue(shown()[2]?.hasPrefix(model.title) == true, "the song's name is nowhere")
+        // Each choice shows at once, on the same line of the song.
+        pick(.lyric, next: true)
+        XCTAssertEqual(shown(), words)
+        pick(.lyric, next: false)
+        XCTAssertEqual(shown()[2], words[1])
+        pick(.album, next: true)
+        XCTAssertEqual(shown()[2], plain[2])
+        // Paused, or switched off: the song, the artist and the album again.
+        pick(.lyric, next: true)
+        model.playing = false
+        XCTAssertEqual(shown(), plain)
+        lyrics.reload(model: model)
+    }
+
+    /// Two lines ahead, but not past a stretch without singing.
+    func testTheLinesToCome() {
+        func lines(_ texts: [String]) -> [LyricLine] { texts.enumerated().map { LyricLine(id: $0.offset, ms: Double($0.offset) * 5000, text: $0.element) } }
+        func coming(_ texts: [String], at: Int = 0) -> [String] {
+            let all = lines(texts)
+            return PlayerLine.coming(all, pieces: PlayerLine.pieces(all, at: at), now: 0, at: at, speed: 1)
+        }
+        XCTAssertEqual(coming(["a", "b", "c", "d"]), ["b", "c"])
+        XCTAssertEqual(coming(["a", "b", "", "d"]), ["b"])
+        XCTAssertEqual(coming(["a", "", "c"]), [])
+        XCTAssertEqual(coming(["a", "b"], at: 1), [])
+        XCTAssertEqual(coming(["a", "one two three four five six seven eight nine ten"]).joined(separator: " "), "one two three four five six seven eight nine ten")
+    }
+
     /// A line too long for Apple's player comes in pieces, in step with the singing.
     func testALongLineComesInPieces() {
         func lines(_ text: String, lasting ms: Double) -> [LyricLine] {

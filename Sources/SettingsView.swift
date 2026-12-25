@@ -103,6 +103,7 @@ struct LyricsOutsideSection: View {
     @AppStorage(PlayerLine.key) private var inPlayer = false
     @AppStorage(PlayerLine.carKey) private var inCar = false
     @AppStorage(PlayerLine.nextKey) private var nextLine = false
+    @AppStorage(PlayerLine.Below.key) private var below = PlayerLine.Below.song
 
     var body: some View {
         Section {
@@ -112,6 +113,10 @@ struct LyricsOutsideSection: View {
             if inPlayer {
                 Toggle("Next line under it", isOn: $nextLine)
                     .accessibilityIdentifier("nextLineInPlayer")
+                Picker("In the album’s place", selection: $below) {
+                    ForEach(PlayerLine.Below.allCases) { Text($0.name).tag($0) }
+                }
+                .accessibilityIdentifier("albumPlaceInPlayer")
                 Toggle("In CarPlay too", isOn: $inCar)
                     .accessibilityIdentifier("lyricsInCar")
                     .onChange(of: inCar) { PlayerLine.noteSettings() }
@@ -121,7 +126,7 @@ struct LyricsOutsideSection: View {
                     .accessibilityIdentifier("lyricsActivity")
             }
         } header: { Text("Lyrics outside the app") } footer: {
-            Text("In Apple’s player, the line being sung takes the place of the song’s name, on the Lock Screen, in Control Center and in the Dynamic Island when you hold it. A long line comes in pieces that fit. CarPlay keeps the song’s name unless you switch it on for passengers."
+            Text("In Apple’s player, the line being sung takes the place of the song’s name, on the Lock Screen, in Control Center and in the Dynamic Island when you hold it. A long line comes in pieces that fit. CarPlay keeps the song’s name unless you switch it on for passengers. It has room for a third line, where the album goes: the song’s name goes there when a lyric has taken its place on the second."
                  + (LyricsActivity.built ? "\n\nThe card sits beside Apple’s player and takes room from other apps’ timers. iOS often stops it while another app is open; the line then moves to Apple’s player until you’re back." : ""))
         }
     }

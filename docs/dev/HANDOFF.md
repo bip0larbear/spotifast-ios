@@ -1245,6 +1245,8 @@ fixes in order. Run them again after a change that people would notice.
   In CarPlay only with its own switch. No home screen widget shows lyrics.
 - **Long lines in Apple's player** come in pieces of about 30 letters (`PlayerLine.pieces`): iOS's own
   scrolling can't be hurried. No source times single words, so a piece gets time by its length.
+- **The album's place in Apple's player** (`PlayerLine.Below`): CarPlay's third line. The song's name
+  by default, but only while the next lyric has the second line; another lyric or the album by choice.
 - **"Spotify is holding this song back"** (owner, 212: seven skips in 4 s, then a 20 s start). Spotify
   refuses keys when asked for many. `audio_key.rs`: a song skipped past asks for no key (`SETTLE`),
   a key given is kept in memory until the app closes (`GIVEN`), an answer for a skipped song counts,
