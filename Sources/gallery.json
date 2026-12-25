@@ -1,0 +1,54 @@
+{
+  "themes": [
+    {
+      "id": "sunday-paper", "name": "Sunday paper", "detail": "Newsprint, a typewriter title and thin lines",
+      "background": "#F7F3EA", "tile": "#E8E1D2", "text": "#1C1A17", "dim": "#5E584E", "accent": "#A33B20",
+      "dark": false, "lightPlayer": true, "font": "serif", "radius": 0, "titleFace": "typewriter", "titleSize": "large", "titleWraps": true,
+      "coverInk": "mono", "coverScale": 0.86, "coverX": 0.5, "coverY": 0.5, "grain": true, "playButton": "bare", "seekBar": "line",
+      "home": "list", "library": "plain", "tabs": "line", "header": "split", "bar": "words", "headings": "rule", "rowLines": true
+    },
+    {
+      "id": "night-train", "name": "Night train", "detail": "Deep blue with one warm light on",
+      "background": "#0B1526", "tile": "#182742", "text": "#EAF0FA", "dim": "#9DAEC9", "accent": "#FFB454",
+      "dark": true, "font": "narrow", "radius": 6, "fadeTo": "#05080F", "coverTint": false, "titleFace": "engraved", "titleSize": "large", "titleWraps": true,
+      "playButton": "bigRound", "seekBar": "wave", "home": "covers", "library": "menu", "tabs": "line", "header": "banner", "headings": "small"
+    },
+    {
+      "id": "record-club", "name": "Record club", "detail": "A spinning record in a wood-brown room",
+      "background": "#22160F", "tile": "#3A271B", "text": "#F8E9D2", "dim": "#C6A989", "accent": "#E88D3A",
+      "dark": true, "coverTint": false, "layout": "disc", "discStyle": "vinyl", "radius": 10, "titleFace": "soul", "titleSize": "large", "titleSide": "middle",
+      "grain": true, "playButton": "bigRound", "seekBar": "line", "home": "covers", "header": "centered", "tabs": "buttons"
+    },
+    {
+      "id": "arcade", "name": "Arcade", "detail": "Square blocks and typed letters on black",
+      "background": "#08080F", "tile": "#1A1A2E", "text": "#F4F4FF", "dim": "#A3A3C9", "accent": "#FF4FA3",
+      "dark": true, "coverTint": false, "font": "monospaced", "radius": 0, "oneShape": true, "playButton": "square", "seekBar": "blocks", "titleCaps": true,
+      "home": "tiles", "rows": "compact", "tabs": "buttons", "header": "split", "headings": "small", "songLengths": true
+    },
+    {
+      "id": "seafoam", "name": "Seafoam", "detail": "Pale green, round and calm",
+      "background": "#EEF7F3", "tile": "#D5EAE1", "text": "#12302A", "dim": "#466860", "accent": "#0F7F6B",
+      "dark": false, "lightPlayer": true, "font": "rounded", "radius": 24, "coverScale": 0.8, "coverX": 0.5, "coverY": 0.5, "titleSide": "middle", "titleSize": "large", "titleWraps": true,
+      "playButton": "bigRound", "seekBar": "dots", "pillMini": true, "outlineIcons": true, "home": "covers", "header": "centered", "bar": "floating"
+    },
+    {
+      "id": "just-words", "name": "Just words", "detail": "Pure black, no cover, one big title",
+      "background": "#000000", "tile": "#161616", "text": "#FFFFFF", "dim": "#A3A3A3", "accent": "#F2F2F2",
+      "dark": true, "coverTint": false, "noCover": true, "radius": 4, "titleFace": "modern", "titleSize": "huge", "titleWraps": true,
+      "playButton": "bare", "seekBar": "line", "home": "list", "library": "plain", "tabs": "line", "header": "split", "bar": "words", "headings": "small"
+    },
+    {
+      "id": "rose-garden", "name": "Rose garden", "detail": "Soft pink by day, dark rose by night",
+      "background": "#FFF3F3", "tile": "#F8DCDF", "text": "#3A1720", "dim": "#7A4A56", "accent": "#B8325A",
+      "dark": false, "font": "serif", "radius": 18, "titleFace": "fashion", "titleSize": "large", "titleWraps": true,
+      "playButton": "bigRound", "seekBar": "wave", "home": "covers", "header": "centered",
+      "otherLook": { "background": "#1F0D13", "tile": "#3A1A25", "text": "#FFE9EC", "dim": "#CDA0AB", "accent": "#FF7FA0" }
+    },
+    {
+      "id": "concrete", "name": "Concrete", "detail": "Grey walls and poster letters",
+      "background": "#2B2C2E", "tile": "#3C3E41", "text": "#F3F3F1", "dim": "#B9BABA", "accent": "#F4D03F",
+      "dark": true, "coverTint": false, "font": "narrow", "radius": 0, "oneShape": true, "titleFace": "poster", "titleSize": "huge", "titleCaps": true, "titleWraps": true, "wear": 0.35,
+      "playButton": "square", "seekBar": "line", "home": "feed", "rows": "roomy", "tabs": "chips", "header": "banner", "headings": "bold", "stripes": true
+    }
+  ]
+}

@@ -2142,6 +2142,48 @@ final class TouchTests: XCTestCase {
         again("A playlist")
     }
 
+    /// Themes > More themes: pick one, see it, add it, and it's in use and
+    /// among your own.
+    func testAThemeFromTheGallery() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight"]
+        app.launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        func keep(_ name: String) {
+            sleep(2)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        let more = app.buttons["themeGallery"].firstMatch
+        for _ in 0..<14 where !(more.exists && more.isHittable) { app.scrollOn() }
+        keep("gallery-row")
+        more.tapHere(in: app)
+        let paper = app.buttons["gallery-sunday-paper"]
+        XCTAssertTrue(paper.waitForExistence(timeout: 8), "the gallery is empty")
+        keep("gallery-1")
+        app.scrollOn()
+        keep("gallery-2")
+        app.scrollOn()
+        XCTAssertTrue(app.buttons["sendInTheme"].firstMatch.waitForExistence(timeout: 5), "no way to send one in")
+        keep("gallery-3")
+        for _ in 0..<6 where !paper.isHittable { app.scrollBack() }
+        paper.tap()
+        XCTAssertTrue(app.buttons["addTheme"].waitForExistence(timeout: 5), "the theme didn't open")
+        XCTAssertFalse(app.buttons["openThemeFile"].exists, "it asks for a file")
+        keep("gallery-pick")
+        app.buttons["addTheme"].tap()
+        let added = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'Added'"), object: paper)
+        XCTAssertEqual(XCTWaiter().wait(for: [added], timeout: 8), .completed, "not marked as added")
+        keep("gallery-added")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-own-' AND label BEGINSWITH 'Sunday paper'")).firstMatch
+        for _ in 0..<14 where !(mine.exists && mine.isHittable) { app.scrollBack() }
+        XCTAssertTrue(mine.exists, "the added theme isn't among your own")
+        XCTAssertTrue(mine.turnsSelected(), "the added theme isn't in use")
+    }
+
     // What the screen showed as a test failed.
     override func record(_ issue: XCTIssue) {
         // The newest iOS also reports things here that fail nothing: say what they are.

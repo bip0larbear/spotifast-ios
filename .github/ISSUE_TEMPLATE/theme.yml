@@ -1,0 +1,31 @@
+name: Send in a theme
+description: Share a theme you made, for the gallery in the app.
+title: "Theme: "
+labels: [theme]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        In the app: Settings > Themes, open your theme, then More > Share. Copy the text and paste it below.
+        Everything here is public. Pictures of yours are never part of a theme's text.
+  - type: textarea
+    id: theme
+    attributes:
+      label: The theme's text
+      render: json
+    validations:
+      required: true
+  - type: input
+    id: words
+    attributes:
+      label: A few words about it
+      description: Shown under its name, up to 80 letters.
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Before you send it
+      options:
+        - label: I made it, and its name isn't a company's or another app's.
+          required: true
+        - label: The words are easy to read on the background.
+          required: true

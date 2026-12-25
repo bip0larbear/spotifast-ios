@@ -34,6 +34,23 @@ struct ThemesView: View {
                 }
             }
             .padding(16)
+            NavigationLink { ThemeGallery() } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("More themes").font(.subheadline.weight(.semibold)).foregroundStyle(theme.text)
+                        Text("A gallery to pick from, and to send yours to.").font(.caption).foregroundStyle(theme.dim)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(theme.dim).accessibilityHidden(true)
+                }
+                .padding(14)
+                .background(theme.tile, in: RoundedRectangle(cornerRadius: theme.tileRadius, style: .continuous))
+            }
+            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("themeGallery")
+            .padding(.horizontal, 16).padding(.bottom, 12)
             Toggle(isOn: $newEditor) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Try the new theme editor").font(.subheadline.weight(.semibold)).foregroundStyle(theme.text)
@@ -531,8 +548,16 @@ struct AddThemeView: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     let add: (ThemeSpec) -> Void
+    /// One picked in the gallery: there's nothing to paste or open.
+    private let start: ThemeSpec?
     @State private var result: Result<ThemeFile.Result, ThemeFile.Problem>?
     @State private var picking = false
+
+    init(start: ThemeSpec? = nil, add: @escaping (ThemeSpec) -> Void) {
+        self.start = start
+        self.add = add
+        _result = State(initialValue: start.map { .success(ThemeFile.Result(spec: $0, ignored: [])) })
+    }
 
     private var found: ThemeFile.Result? {
         if case .success(let r) = result { return r }
@@ -543,6 +568,7 @@ struct AddThemeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    if start == nil {
                     Text("Paste a theme someone shared with you, or open a theme file. A theme is plain text: colours and the app's own parts, nothing else. A color.ini colour scheme works too. The app checks every theme and leaves out anything it doesn't know, so a theme can't reach your account, files or music. Still, only add themes from people you trust.")
                         .font(.subheadline).foregroundStyle(theme.dim)
                     HStack(spacing: 12) {
@@ -555,6 +581,7 @@ struct AddThemeView: View {
                         Chip(title: "Open a file") { picking = true }
                             .accessibilityIdentifier("openThemeFile")
                     }
+                    }
                     if let found, let look = found.spec.theme() {
                         HStack(alignment: .top, spacing: 14) {
                             // The real Now Playing in this theme, with your song.
@@ -564,6 +591,9 @@ struct AddThemeView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(found.spec.name).font(.headline).foregroundStyle(theme.text)
+                                if let detail = found.spec.detail, start != nil {
+                                    Text(detail).font(.subheadline).foregroundStyle(theme.text)
+                                }
                                 Text(found.spec.summary.isEmpty ? "Colours" : found.spec.summary)
                                     .font(.caption).foregroundStyle(theme.dim)
                                 if found.schemes.count > 1 {
@@ -593,7 +623,7 @@ struct AddThemeView: View {
                 .padding(20)
             }
             .background(theme.background.ignoresSafeArea())
-            .navigationTitle("Add a shared theme")
+            .navigationTitle(start?.name ?? "Add a shared theme")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { BarButton("Cancel") { dismiss() } }

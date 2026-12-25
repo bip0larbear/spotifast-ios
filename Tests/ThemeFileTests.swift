@@ -260,6 +260,57 @@ final class ThemeFileTests: XCTestCase {
         }
     }
 
+    /// The gallery inside the app: every theme loads whole, nothing in it is
+    /// left out, and its words can be read in both looks.
+    func testTheGalleryIsWholeAndReadable() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "gallery", withExtension: "json"), "the app has no gallery")
+        let data = try Data(contentsOf: url)
+        let raw = try XCTUnwrap((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["themes"] as? [[String: Any]])
+        let specs = Gallery.packed()
+        XCTAssertEqual(specs.count, raw.count, "a theme of the gallery was refused")
+        XCTAssertEqual(Set(specs.map(\.name)).count, specs.count, "two with one name")
+        func light(_ hex: String) -> Double {
+            let v = UInt32(hex.dropFirst(), radix: 16)!
+            let c = [16, 8, 0].map { s -> Double in
+                let x = Double(v >> UInt32(s) & 255) / 255
+                return x <= 0.03928 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+        }
+        func contrast(_ a: String, _ b: String) -> Double { (max(light(a), light(b)) + 0.05) / (min(light(a), light(b)) + 0.05) }
+        for (fields, spec) in zip(raw, specs) {
+            var fields = fields
+            fields[ThemeFile.marker] = 1
+            let text = try XCTUnwrap(String(data: JSONSerialization.data(withJSONObject: fields), encoding: .utf8))
+            guard case .success(let result) = ThemeFile.read(text) else { XCTFail("\(spec.name) can't be read"); continue }
+            XCTAssertEqual(result.ignored, [], spec.name)
+            XCTAssertNotNil(spec.theme(), spec.name)
+            XCTAssertFalse((spec.detail ?? "").isEmpty, "\(spec.name): nothing said about it")
+            var looks = [ThemeLook(background: spec.background, tile: spec.tile, text: spec.text, dim: spec.dim, accent: spec.accent, fadeTo: spec.fadeTo)]
+            if let other = spec.other { looks.append(other) }
+            for look in looks {
+                for back in [look.background, look.tile] {
+                    XCTAssertGreaterThanOrEqual(contrast(look.text, back), 4.5, "\(spec.name): text")
+                    XCTAssertGreaterThanOrEqual(contrast(look.dim, back), 4.5, "\(spec.name): small text")
+                }
+                XCTAssertGreaterThanOrEqual(contrast(look.accent, look.background), 3, "\(spec.name): buttons")
+            }
+        }
+    }
+
+    /// Added from the gallery it gets an id of its own, and is known again
+    /// even under another name.
+    func testAGalleryThemeIsKnownOnceAdded() throws {
+        let spec = try XCTUnwrap(Gallery.packed().first)
+        XCTAssertFalse(Gallery.isAdded(spec, in: []))
+        var mine = Gallery.own(spec).filled()
+        XCTAssertTrue(mine.id.hasPrefix("own-"))
+        mine.name = "Renamed"
+        XCTAssertTrue(Gallery.isAdded(spec, in: [mine]))
+        mine.accent = "#123456"
+        XCTAssertFalse(Gallery.isAdded(spec, in: [mine]), "changed since: not the same theme")
+    }
+
     /// A palette changes colours only.
     func testAPaletteKeepsTheLayout() {
         let before = ThemeSpec(from: .emberNight, id: "x", name: "Mine")
