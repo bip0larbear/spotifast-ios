@@ -193,3 +193,7 @@ Two of fifteen pass. Many options, few that change what a theme *says*:
 8. **Paper and grain**, for a worn look. (Artist.)
 9. Later: a gradient of two own colours, cover size, hiding player buttons,
    frames.
+
+Known, for the next round: Neon sign's rings are placed on the screen and its
+cover in the space it has, so on a small phone the cover sits a little high in
+the rings. A layer that follows the cover would fix it.

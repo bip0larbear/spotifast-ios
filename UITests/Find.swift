@@ -21,16 +21,33 @@ extension XCUIApplication {
     }
 }
 
+extension XCUIApplication {
+    /// One page on or back, and at rest: a tap while it still glides lands
+    /// on whatever has moved under it.
+    func scrollOn() { swipeUp(); usleep(500_000) }
+    func scrollBack() { swipeDown(); usleep(500_000) }
+}
+
 extension XCUIElement {
     /// Selected, or soon after: a slower phone draws it a moment later.
-    func turnsSelected(within seconds: TimeInterval = 3) -> Bool { turns("isSelected == true", seconds) }
+    func turnsSelected(within seconds: TimeInterval = 6) -> Bool { turns("isSelected == true", seconds) }
 
     /// Shows this value, now or soon after.
-    func turnsTo(_ value: String, within seconds: TimeInterval = 3) -> Bool { turns("value == '\(value)'", seconds) }
+    func turnsTo(_ value: String, within seconds: TimeInterval = 6) -> Bool { turns("value == '\(value)'", seconds) }
 
     private func turns(_ what: String, _ seconds: TimeInterval) -> Bool {
         let wait = XCTNSPredicateExpectation(predicate: NSPredicate(format: what), object: self)
         return XCTWaiter().wait(for: [wait], timeout: seconds) == .completed
+    }
+
+    /// Moves a slider there. One drag can stop short on a slow phone, so it
+    /// tries up to three times; a slider that springs back still fails.
+    func slide(to spot: CGFloat) {
+        for _ in 0..<3 {
+            adjust(toNormalizedSliderPosition: spot)
+            usleep(700_000)
+            if abs(normalizedSliderPosition - spot) < 0.08 { return }
+        }
     }
 
     /// Tap where it is, as a thumb would, when it's on screen (iOS's own

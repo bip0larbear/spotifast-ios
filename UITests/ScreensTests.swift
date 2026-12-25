@@ -85,7 +85,7 @@ final class ScreensTests: XCTestCase {
         sleep(1)
         shot("speed-sheet")
         let eq = app.buttons["Equalizer"].firstMatch
-        if !eq.isHittable { app.swipeUp() }
+        if !eq.isHittable { app.scrollOn() }
         tap(eq, "Equalizer row")
         sleep(1)
         shot("equalizer")

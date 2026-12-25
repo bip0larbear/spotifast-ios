@@ -82,7 +82,7 @@ final class SwipeSafetyTests: XCTestCase {
         app.buttons["speedButton"].tap()
         sleep(1)
         let eq = app.buttons["Equalizer"].firstMatch
-        if !eq.isHittable { app.swipeUp() }
+        if !eq.isHittable { app.scrollOn() }
         eq.tap()
         sleep(1)
         walk("Equalizer")

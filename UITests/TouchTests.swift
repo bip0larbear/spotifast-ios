@@ -51,7 +51,7 @@ final class TouchTests: XCTestCase {
     private func openLyrics() {
         openNowPlaying()
         let card = app.text("Lyrics").firstMatch
-        if !card.isHittable { app.swipeUp() }
+        if !card.isHittable { app.scrollOn() }
         card.tap()
         XCTAssertTrue(app.buttons["closeLyrics"].waitForExistence(timeout: 5), "full lyrics didn't open")
     }
@@ -195,7 +195,7 @@ final class TouchTests: XCTestCase {
         app.buttons["speedButton"].tap()
         let eq = app.buttons["Equalizer"].firstMatch
         XCTAssertTrue(eq.waitForExistence(timeout: 5), "no Equalizer in the speed sheet")
-        if !eq.isHittable { app.swipeUp() }
+        if !eq.isHittable { app.scrollOn() }
         eq.tap()
         checkBandsHoldTheSheet("from Now Playing")
     }
@@ -204,7 +204,7 @@ final class TouchTests: XCTestCase {
         app.buttons["settingsButton"].firstMatch.tap()
         let eq = app.buttons["Equalizer"].firstMatch
         XCTAssertTrue(eq.waitForExistence(timeout: 5), "no Equalizer in Settings")
-        if !eq.isHittable { app.swipeUp() }
+        if !eq.isHittable { app.scrollOn() }
         eq.tap()
         checkBandsHoldTheSheet("from Settings")
     }
@@ -375,7 +375,7 @@ final class TouchTests: XCTestCase {
     func testTheDayLogCanBeShared() {
         app.buttons["settingsButton"].tap()
         let developer = app.buttons["developerRow"]
-        for _ in 0..<12 where !(developer.exists && developer.isHittable) { app.swipeUp() }
+        for _ in 0..<12 where !(developer.exists && developer.isHittable) { app.scrollOn() }
         developer.tapHere(in: app)
         let share = app.descendants(matching: .any)["shareLog"].firstMatch
         XCTAssertTrue(share.waitForExistence(timeout: 5), "Developer didn't open")
@@ -597,7 +597,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["speedButton"].waitForExistence(timeout: 5))
         app.buttons["speedButton"].tap()
         let action = app.buttons["repeatPart"]
-        for _ in 0..<4 where !action.isHittable { app.swipeUp() }
+        for _ in 0..<4 where !action.isHittable { app.scrollOn() }
         XCTAssertTrue(action.isHittable, "no Repeat a part")
         action.tap()
         XCTAssertTrue(app.staticTexts["partFrom"].waitForExistence(timeout: 5), "nothing to set")
@@ -623,7 +623,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["speedButton"].waitForExistence(timeout: 5))
         app.buttons["speedButton"].tap()
         let row = app.buttons["songTrim"]
-        for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+        for _ in 0..<4 where !row.isHittable { app.scrollOn() }
         row.tap()
         XCTAssertTrue(app.staticTexts["trimFrom"].waitForExistence(timeout: 5), "nothing to set")
         XCTAssertFalse(app.buttons["trimOff"].exists)
@@ -650,7 +650,7 @@ final class TouchTests: XCTestCase {
         app.text(miniTitle).firstMatch.tapMini(in: app)
         XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))
         let card = app.buttons["lyricsCard"].firstMatch
-        for _ in 0..<4 where !card.isHittable { app.swipeUp() }
+        for _ in 0..<4 where !card.isHittable { app.scrollOn() }
         card.tap()
         let share = app.buttons["shareLyrics"]
         XCTAssertTrue(share.waitForExistence(timeout: 5), "no share button on the lyrics")
@@ -904,7 +904,7 @@ final class TouchTests: XCTestCase {
         keep("photo-soul")
         app.buttons["pictureMove"].tapHere(in: app)
         XCTAssertTrue(app.sliders["pictureZoom"].waitForExistence(timeout: 8), "the picture can't be moved")
-        app.sliders["pictureZoom"].adjust(toNormalizedSliderPosition: 0.6)
+        app.sliders["pictureZoom"].slide(to: 0.6)
         keep("photo-move")
         app.descendants(matching: .any)["pictureDone"].firstMatch.tap()
         XCTAssertTrue(app.buttons["saveTheme"].waitForExistence(timeout: 8))
@@ -933,7 +933,7 @@ final class TouchTests: XCTestCase {
         let size = app.sliders["coverSize"], cover = app.descendants(matching: .any)["canvas-cover"].firstMatch
         XCTAssertTrue(size.waitForExistence(timeout: 5), "no slider for the cover's size")
         let big = cover.frame
-        size.adjust(toNormalizedSliderPosition: 0.3); sleep(2)
+        size.slide(to: 0.3); sleep(2)
         let small = cover.frame
         XCTAssertLessThan(small.width, big.width * 0.8, "the cover didn't get smaller")
         func drag(_ part: XCUIElement, _ dx: CGFloat, _ dy: CGFloat) {
@@ -976,7 +976,7 @@ final class TouchTests: XCTestCase {
         let cover = app.descendants(matching: .any)["canvas-cover"].firstMatch
         XCTAssertTrue(app.sliders["coverSize"].waitForExistence(timeout: 5))
         let before = cover.frame.width
-        app.sliders["coverSize"].adjust(toNormalizedSliderPosition: 1); sleep(1)
+        app.sliders["coverSize"].slide(to: 1); sleep(1)
         XCTAssertGreaterThan(cover.frame.width, before, "the cover didn't grow past its space")
         func turn(_ id: String) {
             let slider = app.sliders[id]
@@ -984,7 +984,13 @@ final class TouchTests: XCTestCase {
                 let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.88))
                 from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -90)), withVelocity: 300, thenHoldForDuration: 0.2)
             }
-            slider.adjust(toNormalizedSliderPosition: 0.2); sleep(1)
+            // Gone past: half hidden behind the tools above the tray.
+            let tools = app.buttons["tool-start"].frame.maxY
+            for _ in 0..<4 where slider.frame.minY < tools + 12 {
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.75))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 60)), withVelocity: 300, thenHoldForDuration: 0.2)
+            }
+            slider.slide(to: 0.2); sleep(1)
             XCTAssertLessThan(slider.normalizedSliderPosition, 0.4, "\(id) sprang back")
         }
         turn("coverTurn")
@@ -1035,7 +1041,7 @@ final class TouchTests: XCTestCase {
         let wear = app.sliders["wearSlider"]
         XCTAssertTrue(wear.waitForExistence(timeout: 5), "no slider for the wear")
         reach(wear)
-        wear.adjust(toNormalizedSliderPosition: 0.95); sleep(1)
+        wear.slide(to: 0.95); sleep(1)
         app.buttons["tool-buttons"].tap()
         app.buttons["play-square"].tapHere(in: app); sleep(1)
         XCTAssertTrue(app.buttons["play-square"].isSelected)
@@ -1123,7 +1129,7 @@ final class TouchTests: XCTestCase {
     func testAppIconsCanBePicked() {
         app.buttons["settingsButton"].tap()
         let row = app.buttons["appIconRow"]
-        for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+        for _ in 0..<4 where !row.isHittable { app.scrollOn() }
         row.tap()
         for name in ["Green", "Midnight", "Ember", "Disc", "Gold"] {
             XCTAssertTrue(app.buttons["icon-\(name)"].waitForExistence(timeout: 5), name)
@@ -1132,7 +1138,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["icon-Green"].isSelected)
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "app-icons"; shot.lifetime = .keepAlways; add(shot)
-        for _ in 0..<5 where !app.buttons["icon-Christmas"].isHittable { app.swipeUp() }
+        for _ in 0..<5 where !app.buttons["icon-Christmas"].isHittable { app.scrollOn() }
         XCTAssertTrue(app.buttons["icon-Christmas"].isHittable)
         let more = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         more.name = "app-icons-more"; more.lifetime = .keepAlways; add(more)
@@ -1155,7 +1161,7 @@ final class TouchTests: XCTestCase {
         let row = app.buttons["topMusic"]
         // Above the mini player: behind the bars a tap lands on them.
         let bars = app.buttons["miniSave"].frame.minY - 12
-        for _ in 0..<6 where !row.isHittable || row.frame.maxY > bars { app.swipeUp() }
+        for _ in 0..<6 where !row.isHittable || row.frame.maxY > bars { app.scrollOn() }
         XCTAssertTrue(row.isHittable && row.frame.maxY <= bars, "no way to it on Home")
         row.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Top song 1 with'")).firstMatch.waitForExistence(timeout: 5), "no songs")
@@ -1206,7 +1212,7 @@ final class TouchTests: XCTestCase {
         inPlayer.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertTrue(inPlayer.turnsTo("0"), "it can't be switched off")
         let toggle = app.switches["lyricsActivity"]
-        for _ in 0..<5 where !toggle.isHittable { app.swipeUp() }
+        for _ in 0..<5 where !toggle.isHittable { app.scrollOn() }
         // Only the app file with widgets has it.
         try XCTSkipUnless(toggle.exists, "this build has no widgets")
         XCTAssertEqual(toggle.value as? String, "0")
@@ -1397,7 +1403,7 @@ final class TouchTests: XCTestCase {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "album-discs"; shot.lifetime = .keepAlways; add(shot)
         let foot = app.descendants(matching: .any)["albumFoot"].firstMatch
-        for _ in 0..<6 where !(foot.exists && foot.isHittable) { app.swipeUp() }
+        for _ in 0..<6 where !(foot.exists && foot.isHittable) { app.scrollOn() }
         XCTAssertTrue(foot.exists, "no release date at the end")
         let end = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         end.name = "album-foot"; end.lifetime = .keepAlways; add(end)
@@ -1423,7 +1429,7 @@ final class TouchTests: XCTestCase {
     func testStorageShowsItsSizeAndClears() {
         app.buttons["settingsButton"].tap()
         let clear = app.buttons["clearCache"]
-        for _ in 0..<6 where !(clear.exists && clear.isHittable) { app.swipeUp() }
+        for _ in 0..<6 where !(clear.exists && clear.isHittable) { app.scrollOn() }
         XCTAssertTrue(clear.waitForExistence(timeout: 3), "no Clear cache in Settings")
         XCTAssertTrue(app.descendants(matching: .any)["storageUsed"].exists, "no size shown")
         XCTAssertTrue(app.descendants(matching: .any)["songCacheSize"].exists, "no size to pick")
@@ -1447,7 +1453,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["phoneSignInOpen"].exists, "no way to open Spotify's page")
         app.buttons["Close"].tap()
         app.buttons["settingsButton"].tap()
-        for _ in 0..<5 where !app.buttons["phoneSignIn"].exists { app.swipeUp() }
+        for _ in 0..<5 where !app.buttons["phoneSignIn"].exists { app.scrollOn() }
         XCTAssertTrue(app.buttons["phoneSignIn"].waitForExistence(timeout: 5), "Settings has no phone sign-in")
     }
 
@@ -1523,10 +1529,10 @@ final class TouchTests: XCTestCase {
         follow.tap()
         XCTAssertTrue(app.buttons["Following"].waitForExistence(timeout: 3), "Follow didn't turn into Following")
         let more = app.buttons["popularMore"]
-        for _ in 0..<3 where !more.isHittable { app.swipeUp() }
+        for _ in 0..<3 where !more.isHittable { app.scrollOn() }
         XCTAssertTrue(more.exists, "no See more under Popular")
         let shelf = app.descendants(matching: .any)["shelf-Albums"]
-        for _ in 0..<5 where !shelf.exists { app.swipeUp() }
+        for _ in 0..<5 where !shelf.exists { app.scrollOn() }
         XCTAssertTrue(shelf.waitForExistence(timeout: 5), "no Albums row on the artist page")
     }
 
@@ -1579,7 +1585,7 @@ final class TouchTests: XCTestCase {
         app.buttons["themesRow"].tap()
         XCTAssertTrue(app.segmentedControls["appearancePicker"].waitForExistence(timeout: 5), "no Appearance switch")
         for family in ["ember", "studio"] {
-            for _ in 0..<5 where !app.buttons["theme-\(family)"].exists { app.swipeUp() }
+            for _ in 0..<5 where !app.buttons["theme-\(family)"].exists { app.scrollOn() }
             XCTAssertTrue(app.buttons["theme-\(family)"].exists, "\(family) isn't one tile")
         }
         for look in ["ember-night", "ember-day", "studio-night", "studio-day"] {
@@ -1793,7 +1799,7 @@ final class TouchTests: XCTestCase {
         print("editorMore hittable: \(app.buttons["editorMore"].isHittable)")
         app.buttons["editorMore"].tapHere(in: app)
         let delete = app.buttons["deleteTheme"]
-        XCTAssertTrue(delete.waitForExistence(timeout: 3), "no Delete under More")
+        XCTAssertTrue(delete.waitForExistence(timeout: 8), "no Delete under More")
         delete.tap()
         // The question comes once the menu has closed.
         XCTAssertTrue(app.buttons["Delete theme"].firstMatch.waitForExistence(timeout: 5), "deleted without asking")
@@ -1875,7 +1881,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["tool-title"].waitForExistence(timeout: 5), "editor didn't open")
         app.buttons["tool-title"].tap()
         let large = app.buttons["text-large"]
-        for _ in 0..<4 where !large.isHittable { app.buttons["font-default"].exists ? app.buttons["title-lyric"].swipeUp() : app.swipeUp() }
+        for _ in 0..<4 where !large.isHittable { app.buttons["font-default"].exists ? app.buttons["title-lyric"].swipeUp() : app.scrollOn() }
         XCTAssertTrue(large.waitForExistence(timeout: 3), "no text sizes")
         large.tap()
         XCTAssertTrue(large.isSelected, "the size wasn't picked")
@@ -1952,7 +1958,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["tool-more"].waitForExistence(timeout: 5))
         app.buttons["tool-more"].tap()
         let delete = app.buttons["deleteTheme"]
-        XCTAssertTrue(delete.waitForExistence(timeout: 3), "no Delete under More")
+        XCTAssertTrue(delete.waitForExistence(timeout: 8), "no Delete under More")
         delete.tap()
         // The question comes once the menu has closed.
         XCTAssertTrue(app.buttons["Delete theme"].firstMatch.waitForExistence(timeout: 5), "deleted without asking")
@@ -1971,12 +1977,12 @@ final class TouchTests: XCTestCase {
         app.buttons["themesRow"].tap()
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
         let row = app.switches["newThemeEditor"].firstMatch
-        for _ in 0..<12 where !(row.exists && row.isHittable) { app.swipeUp() }
+        for _ in 0..<12 where !(row.exists && row.isHittable) { app.scrollOn() }
         XCTAssertTrue(row.isHittable, "no switch on Themes")
         XCTAssertEqual(row.value as? String, "0", "the new editor is on by itself")
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertTrue(row.turnsTo("1"), "the switch stayed off")
-        for _ in 0..<12 where !app.buttons["newTheme"].isHittable { app.swipeDown() }
+        for _ in 0..<12 where !app.buttons["newTheme"].isHittable { app.scrollBack() }
         app.buttons["newTheme"].tap()
         XCTAssertTrue(app.buttons["tool-colours"].waitForExistence(timeout: 5), "the new editor didn't open")
     }

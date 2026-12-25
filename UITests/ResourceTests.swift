@@ -98,7 +98,7 @@ final class ResourceTests: XCTestCase {
         app.buttons["speedButton"].tap()
         sleep(1)
         let eq = app.buttons["Equalizer"].firstMatch
-        if !eq.isHittable { app.swipeUp() }
+        if !eq.isHittable { app.scrollOn() }
         eq.tap()
         sleep(1)
         let bands = app.otherElements["eqBands"].sliders
@@ -161,9 +161,9 @@ final class ResourceTests: XCTestCase {
             let tiles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-'"))
             for i in 0..<min(tiles.count, 12) {
                 let tile = tiles.element(boundBy: i)
-                if tile.exists, tile.isHittable { tile.tap() } else { app.swipeUp() }
+                if tile.exists, tile.isHittable { tile.tap() } else { app.scrollOn() }
             }
-            for _ in 0..<4 { app.swipeDown() }
+            for _ in 0..<4 { app.scrollBack() }
             checkAlive("theme switching round \(round + 1)")
             after.append(meter().memory)
         }
