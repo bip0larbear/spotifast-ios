@@ -1571,7 +1571,8 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Queue"].waitForExistence(timeout: 5))
         // Let the sheet finish rising: a pull while it's still moving doesn't count.
         sleep(1)
-        pullDown(from: app.navigationBars["Queue"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), by: 500)
+        // Past the middle: a sheet as tall as an iPad springs back from a shorter pull.
+        pullDown(from: app.navigationBars["Queue"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), by: app.frame.height * 0.75)
         XCTAssertTrue(gone(app.navigationBars["Queue"]), "pulling the queue down didn't close it")
     }
 
