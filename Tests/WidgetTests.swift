@@ -65,7 +65,11 @@ final class WidgetTests: XCTestCase {
     }
 
     /// The test before may still be reloading the same song's words.
+    override func tearDown() { UserDefaults.standard.removeObject(forKey: CarText.key) }
+
+    /// A wide display, so the test song's lines come whole.
     @MainActor private func load(_ lyrics: LyricsStore, _ model: AppModel) async {
+        UserDefaults.standard.set(CarText.widths.upperBound, forKey: CarText.key)
         await lyrics.load(model: model)
         for _ in 0..<100 where !lyrics.isFor(model.uri) { try? await Task.sleep(for: .milliseconds(50)) }
         XCTAssertTrue(lyrics.isFor(model.uri), "the words never came")
@@ -158,7 +162,7 @@ final class WidgetTests: XCTestCase {
         defer { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
         model.playing = true
         await load(lyrics, model)
-        guard let at = lyrics.lines.indices.dropLast().first(where: { (1...CarText.standard).contains(PlayerLine.width(lyrics.lines[$0].text)) && (1...CarText.standard).contains(PlayerLine.width(lyrics.lines[$0 + 1].text)) }) else { return XCTFail("no two lines") }
+        guard let at = lyrics.lines.indices.dropLast().first(where: { (1...CarText.widths.upperBound).contains(PlayerLine.width(lyrics.lines[$0].text)) && (1...CarText.widths.upperBound).contains(PlayerLine.width(lyrics.lines[$0 + 1].text)) }) else { return XCTFail("no two lines") }
         var player = PlayerLine()
         UserDefaults.standard.set(true, forKey: PlayerLine.key)
         XCTAssertTrue(player.follows(model, at: lyrics.lines[at].ms! + 1, inCar: false))
@@ -182,7 +186,7 @@ final class WidgetTests: XCTestCase {
         defer { center.nowPlayingInfo = before; keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
         model.playing = true
         await load(lyrics, model)
-        func short(_ n: Int) -> Bool { (1...CarText.standard).contains(PlayerLine.width(lyrics.lines[n].text)) }
+        func short(_ n: Int) -> Bool { (1...CarText.widths.upperBound).contains(PlayerLine.width(lyrics.lines[n].text)) }
         guard let at = lyrics.lines.indices.dropLast(2).first(where: { short($0) && short($0 + 1) && short($0 + 2) }) else { return XCTFail("no three lines") }
         let words: [String?] = lyrics.lines[at...(at + 2)].map { $0.text }
         func shown() -> [String?] {
@@ -255,6 +259,12 @@ final class WidgetTests: XCTestCase {
             XCTAssertEqual(pieces.joined(separator: " "), line)
             XCTAssertTrue(pieces.allSatisfy { $0.count <= 24 }, "\(pieces)")
         }
+        // Written with odd spaces, or nothing but them.
+        for room in CarText.widths {
+            let odd = "one" + String(repeating: " ", count: 90) + "two three four five six  seven"
+            XCTAssertEqual(PlayerLine.split(odd, room: room).joined(separator: " "), "one two three four five six seven")
+        }
+        XCTAssertTrue(PlayerLine.pieces(lines(String(repeating: " ", count: 80), lasting: 4000), at: 0).isEmpty)
         // One endless word parts too, without breaking up the others.
         let na = PlayerLine.split("oh " + String(repeating: "na-", count: 14) + " yeah", room: 24)
         XCTAssertTrue(na.allSatisfy { PlayerLine.width($0) <= 24 } && na.last!.hasSuffix("yeah"), "\(na)")

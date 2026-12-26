@@ -1249,9 +1249,9 @@ final class TouchTests: XCTestCase {
         let below = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         below.name = "lyrics-outside-more"; below.lifetime = .keepAlways; add(below)
         // The car's display: Custom brings a number to set.
-        let car = app.buttons["carDisplayWidth"].firstMatch
+        let car = app.descendants(matching: .any)["carDisplayWidth"].firstMatch
         app.scrollOn(to: car, pages: 4)
-        car.tap()
+        car.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
         app.buttons["Custom"].firstMatch.tap()
         XCTAssertTrue(app.steppers["carDisplayCustom"].waitForExistence(timeout: 5), "no number to set")
         let width = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

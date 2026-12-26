@@ -12,7 +12,7 @@ final class CarTextTests: XCTestCase {
     func testEveryFieldFitsEveryDisplay() {
         for width in CarText.widths {
             // As `follows` does it: lyrics come already cut into pieces.
-            let sung = PlayerLine.split("I been silly but not about the things you said to me", room: width)
+            let sung = PlayerLine.split("I been silly but not about the things you said to me, and to the others as well", room: width)
             for below in PlayerLine.Below.allCases {
                 for lyric in [nil, sung[0]] {
                     for after in [nil, sung[1]] {

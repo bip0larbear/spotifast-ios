@@ -345,8 +345,9 @@ struct PlayerLine {
 
     /// Nothing between lines: the song's own name then.
     nonisolated static func line(_ lines: [LyricLine], at index: Int?) -> String? {
-        guard let index, lines.indices.contains(index), !lines[index].text.isEmpty else { return nil }
-        return String(lines[index].text.prefix(200))
+        guard let index, lines.indices.contains(index) else { return nil }
+        let words = lines[index].text.prefix(200).split(whereSeparator: \.isWhitespace)
+        return words.isEmpty ? nil : words.joined(separator: " ")
     }
 
     /// What fits in Apple's player without scrolling: iOS scrolls a longer
@@ -382,11 +383,13 @@ struct PlayerLine {
 
     /// Between words, into as few pieces as fit, and of about one length.
     nonisolated static func split(_ text: String, room: Int) -> [String] {
+        let words = text.split(whereSeparator: \.isWhitespace)
+        let text = words.joined(separator: " ")
         guard room > 1, width(text) > room else { return [text] }
         // What stays together, and whether a space comes before it. A word too
         // long for one piece (or a language without spaces) parts between letters.
         var bits: [(text: String, spaced: Bool)] = []
-        for word in text.split(separator: " ") {
+        for word in words {
             if width(String(word)) <= room { bits.append((String(word), true)); continue }
             for (n, letter) in word.enumerated() { bits.append((String(letter), n == 0)) }
         }
@@ -400,7 +403,7 @@ struct PlayerLine {
         }
         // The least room that still makes that few pieces makes them alike.
         let fewest = filled(room).count
-        for size in max(1, width(text) / fewest)...room {
+        for size in min(room, max(1, width(text) / fewest))...room {
             let parts = filled(size)
             if parts.count == fewest, parts.allSatisfy({ width($0) <= room }) { return parts }
         }
