@@ -99,7 +99,8 @@ final class RotationTests: XCTestCase {
         sleep(1)
         func columns() -> Int {
             let tiles = app.buttonFrames(startingWith: "theme-")
-            return Set(tiles.prefix(12).map { Int($0.minX.rounded()) }).count
+            // Side by side in one row: iOS 26 lists rows below the edge a little larger than they are.
+            return Dictionary(grouping: tiles) { Int($0.minY.rounded()) }.values.map(\.count).max() ?? 0
         }
         let upright = columns()
         print("Grid columns upright: \(upright)")
