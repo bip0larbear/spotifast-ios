@@ -448,6 +448,40 @@ final class TouchTests: XCTestCase {
         }
     }
 
+    /// One tap on an item is enough in every kind of menu. iOS 26 rebuilds an
+    /// open menu and lost a tap that came just then (see `SteadyMenus`), so
+    /// the taps come at different moments after it opens.
+    func testMenusTakeTheFirstTap() {
+        app.buttons["tab-Library"].tap()
+        let list = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 2'")).firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        func choose(_ title: String, after wait: UInt32, _ what: String) {
+            let entry = app.buttons[title].firstMatch
+            XCTAssertTrue(entry.waitForExistence(timeout: 5), "\(what): no \(title)")
+            usleep(wait)
+            entry.tap()
+            XCTAssertTrue(entry.waitForNonExistence(timeout: 5), "\(what): the tap on \(title) was lost")
+            sleep(1)
+        }
+        let waits: [UInt32] = [0, 400_000, 900_000]
+        for wait in waits {
+            for title in ["Pin in Library", "Unpin from Library"] {
+                list.press(forDuration: 1.0)
+                choose(title, after: wait, "a playlist")
+            }
+        }
+        list.tap()
+        let song = app.text("Playlist 2 song 3 with a fairly long title")
+        XCTAssertTrue(song.waitForExistence(timeout: 5))
+        for wait in waits {
+            song.press(forDuration: 1.0)
+            choose("Add to queue", after: wait, "a song")
+            // The "…" at the end of the same row.
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width - 32, dy: song.frame.midY)).tap()
+            choose("Play next", after: wait, "a song's … button")
+        }
+    }
+
     /// Something pinned goes to the top of Library, and back when unpinned.
     func testPinningKeepsAPlaylistAtTheTop() {
         app.buttons["tab-Library"].tap()

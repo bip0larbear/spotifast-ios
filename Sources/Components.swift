@@ -346,6 +346,14 @@ private struct CleanSwitch: View {
     private var watching = false
     /// When a finger last touched the screen.
     private(set) var lastTouch = Date()
+    private weak var finger: UITouch?
+
+    /// A finger is in the middle of a tap (see `SteadyMenus`).
+    var tapping: Bool {
+        guard let finger else { return false }
+        let down = finger.phase != .ended && finger.phase != .cancelled
+        return SteadyMenus.tapping(fingerDown: down, for: Date().timeIntervalSince(lastTouch))
+    }
 
     func start() {
         guard !watching else { return }
@@ -373,7 +381,7 @@ private struct CleanSwitch: View {
 
     // A new touch starts clean.
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        if touch.phase == .began { moved = false; ControlDrag.active = false; lastTouch = Date() }
+        if touch.phase == .began { moved = false; ControlDrag.active = false; lastTouch = Date(); finger = touch }
         return true
     }
 

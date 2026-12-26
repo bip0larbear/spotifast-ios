@@ -19,6 +19,7 @@ struct SpotifastApp: App {
         Demo.startFresh()
         // Buttons act on a clean tap only; the watcher never blocks a scroll.
         TouchWatch.shared.start()
+        SteadyMenus.start()
         if !Demo.on { CrashNotes.shared.start(); LastRun.start(); DayLog.start(); DeviceNotes.shared.start(); LyricsActivity.shared.start(); PlayerLine.noteSettings(); LockCanvas.noteSettings() }
         let auth = SpotifyAuth()
         _auth = StateObject(wrappedValue: auth)
