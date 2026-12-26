@@ -471,7 +471,7 @@ final class TouchTests: XCTestCase {
             }
         }
         list.tap()
-        let song = app.text("Playlist 2 song 3 with a fairly long title")
+        let song = app.text("Playlist 2 song 1 with a fairly long title")
         XCTAssertTrue(song.waitForExistence(timeout: 5))
         for wait in waits {
             song.press(forDuration: 1.0)
