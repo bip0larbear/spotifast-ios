@@ -1256,8 +1256,14 @@ final class TouchTests: XCTestCase {
         app.buttons["Custom"].firstMatch.tap()
         // It opens below the row, maybe past the screen's foot.
         let number = app.descendants(matching: .any)["carDisplayCustom"].firstMatch
-        for _ in 0..<3 where !(number.exists && number.isHittable) { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(number.waitForExistence(timeout: 5), "no number to set")
+        for step in 0..<3 where !app.text("24 characters").firstMatch.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+            sleep(1)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "car-display-step-\(step)"; shot.lifetime = .keepAlways; add(shot)
+        }
+        print("Car display number: \(number.exists), \(app.steppers.count) steppers, text \(app.text("24 characters").firstMatch.exists)")
+        XCTAssertTrue(app.text("24 characters").firstMatch.waitForExistence(timeout: 5), "no number to set")
         app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'decrement'")).firstMatch.tap()
         XCTAssertTrue(app.text("23 characters").firstMatch.waitForExistence(timeout: 5), "the number doesn't change")
         let width = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

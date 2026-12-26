@@ -99,7 +99,8 @@ enum CarText {
 /// Settings: how much fits on the car's display.
 struct CarDisplaySection: View {
     @AppStorage(CarText.key) private var width = CarText.standard
-    @State private var custom = false
+    /// Kept, so a number of your own that equals one of the choices stays yours.
+    @AppStorage("carDisplayOwnWidth") private var custom = false
 
     private var isCustom: Bool { custom || !CarText.presets.contains { $0.width == width } }
 
