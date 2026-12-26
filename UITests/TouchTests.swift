@@ -550,6 +550,8 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(handles.element(boundBy: 3).waitForExistence(timeout: 5), "nothing to drag")
         XCTAssertFalse(app.navigationBars["Change order"].buttons["Save"].isEnabled, "Save with nothing changed")
         let save = app.navigationBars["Change order"].buttons["Save"]
+        // The sheet is still sliding in: its handles have no place yet.
+        sleep(2)
         // A busy test phone misses a drag now and then.
         for _ in 0..<3 where !save.isEnabled {
             handles.element(boundBy: 0).press(forDuration: 0.8, thenDragTo: handles.element(boundBy: 3), withVelocity: .slow, thenHoldForDuration: 0.6)
@@ -576,6 +578,7 @@ final class TouchTests: XCTestCase {
         func drags(_ place: String, _ times: Int) {
             let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
             XCTAssertTrue(handles.element(boundBy: 2).waitForExistence(timeout: 5), "\(place): nothing to drag")
+            sleep(2) // Still sliding in: the handles have no place yet.
             // By place, not by row: the list may scroll a little as a row is let go,
             // and a row off the screen can't be asked where it is.
             let origin = app.coordinate(withNormalizedOffset: .zero)
@@ -1352,15 +1355,20 @@ final class TouchTests: XCTestCase {
             let play = app.buttons["playPause"]
             XCTAssertTrue(play.waitForExistence(timeout: 5), "\(style): Now Playing didn't open")
             sleep(1)
-            /// The biggest step between one point and the next, down the left edge beside the buttons.
+            let area = play.frame, width = app.frame.width
+            /// The biggest step between one point and the next, down the left edge beside
+            /// the buttons. In a few places: one alone can fall between two bars.
             func step(_ name: String) -> Int {
                 let shot = XCUIScreen.main.screenshot(), kept = XCTAttachment(screenshot: shot)
                 kept.name = "visual-\(style)-\(name)"; kept.lifetime = .keepAlways; add(kept)
-                var last: Int?, most = 0
-                for y in stride(from: play.frame.minY - 20, to: play.frame.maxY + 30, by: 1) {
-                    guard let c = pixel(shot.image, CGPoint(x: 5, y: y), app.frame.width) else { continue }
-                    if let last { most = max(most, abs(c.1 - last)) }
-                    last = c.1
+                var most = 0
+                for x in stride(from: CGFloat(3), through: 13, by: 2) {
+                    var last: Int?
+                    for y in stride(from: area.minY - 20, to: area.maxY + 30, by: 1) {
+                        guard let c = pixel(shot.image, CGPoint(x: x, y: y), width) else { continue }
+                        if let last { most = max(most, abs(c.1 - last)) }
+                        last = c.1
+                    }
                 }
                 return most
             }
@@ -1970,10 +1978,12 @@ final class TouchTests: XCTestCase {
             shoot("looks-3-\(look.lowercased())")
             // iOS's own title goes with the look: dark on light, light on dark.
             let screen = XCUIScreen.main.screenshot().image, title = app.navigationBars.staticTexts["Themes"].frame
+            // Asked once: asking the app for every dot took minutes.
+            let width = app.frame.width
             var shades: [Int] = []
             for x in stride(from: title.minX, to: title.maxX, by: 1) {
                 for y in stride(from: title.minY, to: title.maxY, by: 1) {
-                    if let c = pixel(screen, CGPoint(x: x, y: y), app.frame.width) { shades.append((c.0 + c.1 + c.2) / 3) }
+                    if let c = pixel(screen, CGPoint(x: x, y: y), width) { shades.append((c.0 + c.1 + c.2) / 3) }
                 }
             }
             XCTAssertGreaterThan((shades.max() ?? 0) - (shades.min() ?? 0), 120, "\(look): the page's title can't be read")
@@ -2232,7 +2242,9 @@ final class TouchTests: XCTestCase {
         app.scrollOn()
         XCTAssertTrue(app.buttons["sendInTheme"].firstMatch.waitForExistence(timeout: 5), "no way to send one in")
         keep("gallery-3")
-        for _ in 0..<6 where !paper.isHittable { app.scrollBack() }
+        // All of it below the title bar: a press on its middle must not land on the bar.
+        let bar = app.navigationBars["More themes"].frame.maxY
+        for _ in 0..<6 where !paper.isHittable || paper.frame.minY < bar { app.scrollBack() }
         paper.tap()
         XCTAssertTrue(app.buttons["addTheme"].waitForExistence(timeout: 5), "the theme didn't open")
         XCTAssertFalse(app.buttons["openThemeFile"].exists, "it asks for a file")
