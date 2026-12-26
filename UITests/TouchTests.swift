@@ -656,9 +656,15 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(share.waitForExistence(timeout: 5), "no share button on the lyrics")
         share.tap()
         XCTAssertTrue(app.buttons["shareLyricsPicture"].waitForExistence(timeout: 5), "no picture to share")
-        let next = app.buttons["lyric-1"]
-        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        // It opens at the line being sung, wherever the song has got to.
+        let picked = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'lyric-' AND selected == true"))
+        XCTAssertTrue(picked.firstMatch.waitForExistence(timeout: 5), "no line picked")
+        let line = Int(picked.firstMatch.identifier.dropFirst("lyric-".count)) ?? 0
+        let next = app.buttons["lyric-\(line + 1)"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "no line after the picked one")
         next.tap()
+        XCTAssertTrue(next.turnsSelected(), "the next line wasn't added")
+        XCTAssertEqual(picked.count, 2, "two lines should be picked")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "lyrics-share"; shot.lifetime = .keepAlways; add(shot)
     }
