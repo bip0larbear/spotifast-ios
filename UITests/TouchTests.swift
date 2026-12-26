@@ -1248,6 +1248,14 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["albumPlaceInPlayer"].exists, "no choice for the album's place")
         let below = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         below.name = "lyrics-outside-more"; below.lifetime = .keepAlways; add(below)
+        // The car's display: Custom brings a number to set.
+        let car = app.buttons["carDisplayWidth"].firstMatch
+        app.scrollOn(to: car, pages: 4)
+        car.tap()
+        app.buttons["Custom"].firstMatch.tap()
+        XCTAssertTrue(app.steppers["carDisplayCustom"].waitForExistence(timeout: 5), "no number to set")
+        let width = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        width.name = "car-display"; width.lifetime = .keepAlways; add(width)
         for _ in 0..<4 where !inPlayer.isHittable { app.swipeDown(velocity: .slow) }
         inPlayer.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertTrue(inPlayer.turnsTo("0"), "it can't be switched off")

@@ -640,8 +640,14 @@ final class AppModel: ObservableObject {
     }
 
     func cycleRepeat() {
-        if controlsElsewhere { repeatElsewhere(); return }
-        repeatMode = (repeatMode + 1) % 3; updateLockScreen()
+        setRepeat((repeatMode + 1) % 3)
+    }
+
+    /// Here, or on the device this phone is working.
+    func setRepeat(_ mode: Int) {
+        if controlsElsewhere { repeatElsewhere(mode); return }
+        repeatMode = mode
+        updateLockScreen()
     }
 
     /// Stops the music after `minutes`, or when the song ends. Nil cancels.
@@ -1147,9 +1153,8 @@ final class AppModel: ObservableObject {
         Task { await SpotifyAPI.current?.setModesElsewhere(shuffle: !e.shuffle) }
     }
 
-    func repeatElsewhere() {
-        guard let e = elsewhere else { return }
-        let next = (e.repeatMode + 1) % 3
+    func repeatElsewhere(_ next: Int) {
+        guard let e = elsewhere, e.repeatMode != next else { return }
         elsewhere?.repeatMode = next
         Task { await SpotifyAPI.current?.setModesElsewhere(repeatMode: next) }
     }
@@ -1910,37 +1915,77 @@ final class AppModel: ObservableObject {
 
     /// Headphones and cars can send pause and play for one press; the second
     /// undid the first.
-    private func countsAsPress() -> Bool {
-        if outsideButton.counts(now: Date()) { return true }
+    private func countsAsPress(_ now: Date = Date()) -> Bool {
+        if outsideButton.counts(now: now) { return true }
         DayLog.note("Button outside the app", "the same press again: left out")
         return false
     }
+
+    /// Every button outside the app comes through here: the lock screen,
+    /// Control Center, CarPlay, the steering wheel, headphones, a Bluetooth car.
+    /// Each ends by telling the system the state it left, as the next press is
+    /// made from what the system shows: left untold, a button works only once.
+    func press(_ button: OutsideButton, now: Date = Date()) {
+        switch button {
+        case .play:
+            guard countsAsPress(now) else { return }
+            if controlsElsewhere { if elsewhere?.playing == false { playPauseElsewhere() } } else { resume() }
+        case .pause:
+            guard countsAsPress(now) else { return }
+            if controlsElsewhere { if elsewhere?.playing == true { playPauseElsewhere() } } else { pause() }
+        case .playPause:
+            guard countsAsPress(now) else { return }
+            togglePause()
+        case .next: next()
+        case .previous: previous()
+        case .move(let ms): seek(toMs: max(0, ms))
+        case .hold(let next, let down):
+            stopHold()
+            // One hold = one preset, however long it lasts (car stereos send
+            // "pressed" and "let go" late). A second "pressed" within 0.8 s is
+            // the same hold arriving twice, and is ignored.
+            guard down, now.timeIntervalSince(holdStarted) > 0.8 else { return }
+            holdStarted = now
+            stepPreset(forward: next)
+            DeviceNotes.note("Button outside the app", String(format: "held, speed now %g", speed))
+        case .speed(let asked):
+            guard !controlsElsewhere else { return }
+            let before = speed
+            setSpeed(rateButton.press(requested: asked, current: speed, rates: RemoteRules.rates(current: speed, presets: presetList.map(\.speed))))
+            DeviceNotes.note("Button outside the app", String(format: "speed: asked %g, was %g, now %g", asked, before, speed))
+            say(String(format: "Speed %g×", speed), icon: "speedometer")
+        case .shuffle(let kind):
+            if RemoteRules.shuffle(requested: kind, isOn: shuffle) != shuffle { toggleShuffle() }
+        case .repeats(let kind):
+            setRepeat(RemoteRules.repeatMode(requested: kind, current: repeatMode))
+        }
+        updateLockScreen()
+    }
+    private var rateButton = RateButton()
 
     /// Also for the widget, Siri and Shortcuts.
     func togglePauseFromOutside() { if countsAsPress() { togglePause() } }
 
     private func setUpLockScreen() {
         let center = MPRemoteCommandCenter.shared()
-        center.playCommand.addTarget { [weak self] _ in
-            guard let self else { return .commandFailed }
-            guard self.countsAsPress() else { return .success }
-            if self.controlsElsewhere { if self.elsewhere?.playing == false { self.playPauseElsewhere() } } else { self.resume() }
-            return .success
+        func on(_ command: MPRemoteCommand, _ button: @escaping (MPRemoteCommandEvent) -> OutsideButton?) {
+            command.addTarget { [weak self] event in
+                guard let self, let button = button(event) else { return .commandFailed }
+                self.press(button)
+                return .success
+            }
         }
-        center.pauseCommand.addTarget { [weak self] _ in
-            guard let self else { return .commandFailed }
-            guard self.countsAsPress() else { return .success }
-            if self.controlsElsewhere { if self.elsewhere?.playing == true { self.playPauseElsewhere() } } else { self.pause() }
-            return .success
-        }
-        center.togglePlayPauseCommand.addTarget { [weak self] _ in self?.togglePauseFromOutside(); return .success }
-        center.changePlaybackPositionCommand.addTarget { [weak self] event in
-            guard let self, let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
-            self.seek(toMs: max(0, event.positionTime * 1000))
-            return .success
-        }
-        center.previousTrackCommand.addTarget { [weak self] _ in self?.previous(); return .success }
-        center.nextTrackCommand.addTarget { [weak self] _ in self?.next(); return .success }
+        on(center.playCommand) { _ in .play }
+        on(center.pauseCommand) { _ in .pause }
+        on(center.togglePlayPauseCommand) { _ in .playPause }
+        on(center.previousTrackCommand) { _ in .previous }
+        on(center.nextTrackCommand) { _ in .next }
+        on(center.changePlaybackPositionCommand) { ($0 as? MPChangePlaybackPositionCommandEvent).map { .move(ms: $0.positionTime * 1000) } }
+        on(center.seekForwardCommand) { ($0 as? MPSeekCommandEvent).map { .hold(next: true, down: $0.type == .beginSeeking) } }
+        on(center.seekBackwardCommand) { ($0 as? MPSeekCommandEvent).map { .hold(next: false, down: $0.type == .beginSeeking) } }
+        on(center.changePlaybackRateCommand) { ($0 as? MPChangePlaybackRateCommandEvent).map { .speed(Double($0.playbackRate)) } }
+        on(center.changeShuffleModeCommand) { .shuffle(($0 as? MPChangeShuffleModeCommandEvent)?.shuffleType) }
+        on(center.changeRepeatModeCommand) { .repeats(($0 as? MPChangeRepeatModeCommandEvent)?.repeatType) }
         setUpExtraRemoteCommands()
     }
 
@@ -2021,8 +2066,10 @@ final class AppModel: ObservableObject {
 
     /// The title iOS holds isn't the one it was told: something cleared it.
     private var toldTitle: String?
+    /// The width of the car's display it was told for (Settings).
+    private var toldWidth = CarText.width
     private var systemLostIt: Bool {
-        toldTitle != nil && MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyTitle] as? String != toldTitle
+        toldWidth != CarText.width || toldTitle != nil && MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyTitle] as? String != toldTitle
     }
 
     /// The app was opened or left: the lock screen, Control Center, the car and
@@ -2038,12 +2085,15 @@ final class AppModel: ObservableObject {
 
     private func updateLockScreen() {
         // Speed is this phone's own: no button for it over another device.
-        MPRemoteCommandCenter.shared().changePlaybackRateCommand.isEnabled = !controlsElsewhere
+        let center = MPRemoteCommandCenter.shared(), width = CarText.width
+        if center.changePlaybackRateCommand.isEnabled == controlsElsewhere { center.changePlaybackRateCommand.isEnabled = !controlsElsewhere }
+        toldWidth = width
         if controlsElsewhere, let e = elsewhere {
             // Like Spotify: the lock screen shows and works the other device.
+            let words = CarText.elsewhere(name: e.track?.name ?? title, artist: e.track?.artists ?? artist, device: e.device, width: width)
             var info: [String: Any] = [
-                MPMediaItemPropertyTitle: e.track?.name ?? title,
-                MPMediaItemPropertyArtist: "\(e.track?.artists ?? artist) · on \(e.device)",
+                MPMediaItemPropertyTitle: words.title,
+                MPMediaItemPropertyArtist: words.artist,
                 MPMediaItemPropertyPlaybackDuration: e.durationMs / 1000,
                 MPNowPlayingInfoPropertyElapsedPlaybackTime: e.nowMs / 1000,
                 MPNowPlayingInfoPropertyPlaybackRate: e.playing ? 1.0 : 0.0,
@@ -2053,23 +2103,25 @@ final class AppModel: ObservableObject {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = info
             toldTitle = info[MPMediaItemPropertyTitle] as? String
             told = SystemClock(uri: e.uri, ms: e.nowMs, rate: e.playing ? 1 : 0, at: Date())
-            MPRemoteCommandCenter.shared().nextTrackCommand.isEnabled = true
+            center.nextTrackCommand.isEnabled = true
+            // Its shuffle and repeat too: a button steps from the mode shown.
+            showModes()
             return
         }
         let rate = systemRate
         told = SystemClock(uri: currentUri, ms: positionMs, rate: rate, at: Date())
-        let labels = PlayerLine.labels(title: lockTitle, artist: artist, line: playerLine.text, next: playerLine.next)
+        let words = CarText.fields(CarText.Song(name: title, speed: speedNote, reverb: reverb, artist: artist, album: albumName),
+                                   line: playerLine.text, next: playerLine.next, later: playerLine.later, below: playerLine.below, width: width)
         var info: [String: Any] = [
-            MPMediaItemPropertyTitle: labels.title,
-            MPMediaItemPropertyArtist: labels.artist,
-            MPMediaItemPropertyAlbumTitle: PlayerLine.album(reverb ? "\(albumName) · reverb" : albumName, title: lockTitle, artist: artist,
-                                                            line: playerLine.text, next: playerLine.next, later: playerLine.later, below: playerLine.below),
+            MPMediaItemPropertyTitle: words.title,
+            MPMediaItemPropertyArtist: words.artist,
+            MPMediaItemPropertyAlbumTitle: words.album,
             MPMediaItemPropertyPlaybackDuration: durationMs / 1000,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: positionMs / 1000,
-            MPNowPlayingInfoPropertyPlaybackRate: rate,
-            // CarPlay and the lock screen: this is music, and 1x is normal
-            // speed, so the car's speed button shows the real speed.
-            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
+            MPNowPlayingInfoPropertyPlaybackRate: RemoteRules.told(rate),
+            // The speed chosen is this song's normal one. Told 1, iOS takes
+            // any other speed for winding forward, and buttons stop working.
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: RemoteRules.told(speed),
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
         if queue.indices.contains(index) {
@@ -2080,24 +2132,23 @@ final class AppModel: ObservableObject {
         info.merge(LockCanvas.shared.info(for: uri)) { $1 }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         toldTitle = info[MPMediaItemPropertyTitle] as? String
-        let center = MPRemoteCommandCenter.shared()
         center.nextTrackCommand.isEnabled = canNext
         // Tell the lock screen and CarPlay which modes are on.
         showModes()
         // The car's speed button steps from the speed it is told; make sure
         // that speed is in its list, or it can't step from it.
-        let rates = RemoteRules.rates(current: speed, presets: presetList.map(\.speed))
-        if center.changePlaybackRateCommand.supportedPlaybackRates.map(\.doubleValue) != rates {
-            center.changePlaybackRateCommand.supportedPlaybackRates = rates.map { NSNumber(value: $0) }
-        }
+        let rates = systemRates
+        if center.changePlaybackRateCommand.supportedPlaybackRates != rates { center.changePlaybackRateCommand.supportedPlaybackRates = rates }
     }
 
-    /// The song name with its speed beside it, like the old web player: "Phlegm · 0.85×".
-    private var lockTitle: String {
-        let name = title.isEmpty ? "Spotifast" : title
-        guard abs(speed - 1) > 0.001 || reverb else { return name }
-        let number = String(format: "%.2f", speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression)
-        return "\(name) · \(number)×" + (reverb ? " + reverb" : "")
+    private var systemRates: [NSNumber] {
+        RemoteRules.rates(current: speed, presets: presetList.map(\.speed)).map { NSNumber(value: RemoteRules.told($0)) }
+    }
+
+    /// "0.85×", when the song isn't at its normal speed.
+    private var speedNote: String? {
+        guard abs(speed - 1) > 0.001 else { return nil }
+        return String(format: "%.2f", speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×"
     }
 
     nonisolated static func describe(_ error: Error) -> String {
@@ -2313,16 +2364,15 @@ extension AppModel {
         let target: SpeedPreset
         if let at = list.firstIndex(where: { abs($0.speed - speed) < 0.001 && $0.reverb == reverb }) {
             let next = forward ? at + 1 : at - 1
-            guard list.indices.contains(next) else {
-                say(forward ? "Last preset" : "First preset", icon: "speedometer")
-                return
-            }
-            target = list[next]
+            // Round from the last to the first: it stopped there, and in a car
+            // nothing says why. (With one preset there is nowhere to go.)
+            target = list[(next + list.count) % list.count]
         } else {
             // Not on a preset: go to the nearest one faster (Next) or slower (Previous).
             let faster = list.filter { $0.speed > speed + 0.001 }.min { $0.speed < $1.speed }
             let slower = list.filter { $0.speed < speed - 0.001 }.max { $0.speed < $1.speed }
-            guard let pick = forward ? faster : slower else { return }
+            let slowest = list.min { $0.speed < $1.speed }, fastest = list.max { $0.speed < $1.speed }
+            guard let pick = forward ? faster ?? slowest : slower ?? fastest else { return }
             target = pick
         }
         apply(target)
@@ -2352,55 +2402,13 @@ extension AppModel {
             }
         }
 
-        func holdSpeed(_ delta: Double) -> (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus {
-            return { [weak self] event in
-                guard let self, let e = event as? MPSeekCommandEvent else { return .commandFailed }
-                self.stopHold()
-                if e.type == .beginSeeking {
-                    // One hold = one preset, however long it lasts (car stereos send
-                    // "pressed" and "let go" late). A second "pressed" within 0.8 s is
-                    // the same hold arriving twice, and is ignored.
-                    guard Date().timeIntervalSince(self.holdStarted) > 0.8 else { return .success }
-                    self.holdStarted = Date()
-                    self.stepPreset(forward: delta > 0)
-                }
-                return .success
-            }
-        }
         center.seekForwardCommand.isEnabled = true
         center.seekBackwardCommand.isEnabled = true
-        center.seekForwardCommand.addTarget(handler: holdSpeed(0.05))
-        center.seekBackwardCommand.addTarget(handler: holdSpeed(-0.05))
-
         // CarPlay shows a speed button when this is on.
         center.changePlaybackRateCommand.isEnabled = true
-        center.changePlaybackRateCommand.supportedPlaybackRates = RemoteRules.rates(current: speed, presets: presetList.map(\.speed)).map { NSNumber(value: $0) }
-        center.changePlaybackRateCommand.addTarget { [weak self] event in
-            guard let self, let e = event as? MPChangePlaybackRateCommandEvent else { return .commandFailed }
-            // A car that sends the speed already playing means "the next one".
-            let target = RemoteRules.speed(requested: Double(e.playbackRate), current: self.speed,
-                                           rates: RemoteRules.rates(current: self.speed, presets: self.presetList.map(\.speed)))
-            self.setSpeed(target)
-            self.updateLockScreen()
-            self.say(String(format: "Speed %g×", self.speed), icon: "speedometer")
-            return .success
-        }
-
+        center.changePlaybackRateCommand.supportedPlaybackRates = systemRates
         center.changeShuffleModeCommand.isEnabled = true
-        center.changeShuffleModeCommand.addTarget { [weak self] event in
-            guard let self else { return .commandFailed }
-            let wanted = RemoteRules.shuffle(requested: (event as? MPChangeShuffleModeCommandEvent)?.shuffleType, isOn: self.shuffle)
-            if wanted != self.shuffle { self.toggleShuffle() }
-            self.updateLockScreen()
-            return .success
-        }
         center.changeRepeatModeCommand.isEnabled = true
-        center.changeRepeatModeCommand.addTarget { [weak self] event in
-            guard let self else { return .commandFailed }
-            self.repeatMode = RemoteRules.repeatMode(requested: (event as? MPChangeRepeatModeCommandEvent)?.repeatType, current: self.repeatMode)
-            self.updateLockScreen()
-            return .success
-        }
 
         // No like command: on the iPhone it takes the place of the Previous
         // button on the lock screen. Liking stays in the app and the menus.
@@ -2697,12 +2705,40 @@ enum RemoteRules {
         return Array(Set(rounded)).sorted()
     }
 
+    /// A speed as iOS is told it: iOS keeps it in less detail and gives back
+    /// 0.8500000238 for 0.85, which then isn't in the car's list.
+    static func told(_ rate: Double) -> Double { Double(Float(rate)) }
+
     /// The speed to play after the car asks for `requested`. Asking for the
     /// speed already playing means the next one up (round to the slowest).
     static func speed(requested: Double, current: Double, rates: [Double]) -> Double {
         let wanted = (requested * 100).rounded() / 100
         guard abs(wanted - current) < 0.005 else { return wanted }
         return rates.first { $0 > current + 0.005 } ?? rates.first ?? 1
+    }
+}
+
+/// A button outside the app, as the system names it.
+enum OutsideButton {
+    case play, pause, playPause, next, previous
+    case move(ms: Double)
+    /// Next or Previous held down, and let go.
+    case hold(next: Bool, down: Bool)
+    case speed(Double)
+    case shuffle(MPShuffleType?)
+    case repeats(MPRepeatType?)
+}
+
+/// The car's speed button: every press changes the speed, also from a car that
+/// goes on asking for the same one because it missed the last change.
+struct RateButton {
+    private var asked = 0.0, gave = 0.0
+
+    mutating func press(requested: Double, current: Double, rates: [Double]) -> Double {
+        let again = abs(requested - asked) < 0.005 && abs(gave - current) < 0.005
+        let next = RemoteRules.speed(requested: again ? current : requested, current: current, rates: rates)
+        asked = requested; gave = next
+        return next
     }
 }
 

@@ -61,6 +61,7 @@ struct SettingsView: View {
                     Text(model.playsExplicit ? "Turn off to skip songs Spotify marks as explicit." : "Songs Spotify marks as explicit are greyed out and skipped. Music you bring over from another device plays as it is.")
                 }
                 LyricsOutsideSection()
+                CarDisplaySection()
                 SoundQualitySection()
                 CanvasSection()
                 VisualizerSection()

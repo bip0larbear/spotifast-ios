@@ -298,10 +298,10 @@ struct PlayerLine {
             if lookup.asks(for: model.uri, known: known, now: now) { Task { await lyrics.load(model: model) } }
             if known, lyrics.synced {
                 let aimed = LyricsActivity.aim(ms, speed: model.speed, playing: true), at = lyrics.current(at: aimed)
-                let pieces = Self.pieces(lyrics.lines, at: at, speed: model.speed)
+                let pieces = Self.pieces(lyrics.lines, at: at)
                 if let now = pieces.lastIndex(where: { $0.ms <= aimed }) {
                     line = pieces[now].text
-                    var coming = Self.coming(lyrics.lines, pieces: pieces, now: now, at: at, speed: model.speed)[...]
+                    var coming = Self.coming(lyrics.lines, pieces: pieces, now: now, at: at)[...]
                     if UserDefaults.standard.bool(forKey: Self.nextKey) { after = coming.popFirst() }
                     if place == .lyric { third = coming.first }
                 }
@@ -312,10 +312,10 @@ struct PlayerLine {
     }
 
     /// The two pieces after this one, up to where the singing stops for a while.
-    nonisolated static func coming(_ lines: [LyricLine], pieces: [(ms: Double, text: String)], now: Int, at index: Int?, speed: Double) -> [String] {
+    nonisolated static func coming(_ lines: [LyricLine], pieces: [(ms: Double, text: String)], now: Int, at index: Int?, room: Int = CarText.lyric) -> [String] {
         var out = pieces.dropFirst(now + 1).map(\.text), line = (index ?? 0) + 1
         while out.count < 2 {
-            let more = Self.pieces(lines, at: line, speed: speed)
+            let more = Self.pieces(lines, at: line, room: room)
             if more.isEmpty { break }
             out += more.map(\.text)
             line += 1
@@ -352,21 +352,19 @@ struct PlayerLine {
     /// What fits in Apple's player without scrolling: iOS scrolls a longer
     /// line too slowly to sing along with, and nothing of ours can hurry it.
     nonisolated static let fits = 30
-    /// A piece on screen for less than this can't be read.
-    nonisolated static let shortest = 900.0
 
     /// The line in pieces that fit, each with its moment. Nobody says when each
-    /// word is sung, so a piece gets time by its length.
-    nonisolated static func pieces(_ lines: [LyricLine], at index: Int?, speed: Double = 1) -> [(ms: Double, text: String)] {
+    /// word is sung, so a piece gets time by its length. However fast the line,
+    /// each piece fits: what doesn't is cut off by the car and never seen.
+    nonisolated static func pieces(_ lines: [LyricLine], at index: Int?, room: Int = CarText.lyric) -> [(ms: Double, text: String)] {
         guard let index, let whole = line(lines, at: index) else { return [] }
         let start = lines[index].ms ?? 0, wide = width(whole)
-        guard wide > fits else { return [(start, whole)] }
+        guard wide > room else { return [(start, whole)] }
         // Sung at a slow pace at the longest: the wait after it isn't singing.
         let sung = Double(wide) * 170
         let next = index + 1 < lines.count ? lines[index + 1].ms : nil
         let lasts = min(sung, max(0, (next ?? start + sung) - start))
-        let most = Int(lasts / (shortest * max(0.25, speed)))
-        let parts = split(whole, most: most)
+        let parts = split(whole, room: room)
         let all = Double(parts.reduce(0) { $0 + width($1) })
         var before = 0.0
         return parts.map { part in
@@ -377,50 +375,36 @@ struct PlayerLine {
 
     /// Letters of Chinese, Japanese and Korean take the room of two.
     nonisolated static func width(_ text: String) -> Int {
-        text.reduce(0) { sum, letter in sum + ((letter.unicodeScalars.first?.value ?? 0) >= 0x1100 ? 2 : 1) }
+        text.reduce(0) { sum, letter in sum + ((letter.unicodeScalars.first?.value ?? 0) >= 0x1100 && !quotes.contains(letter) ? 2 : 1) }
     }
+    /// Signs of our own alphabet that stand far along in the list of letters.
+    private nonisolated static let quotes: Set<Character> = ["‘", "’", "“", "”", "…", "–", "—", "•"]
 
-    /// Between words, into as few pieces as fit and of about one length, but never more than `most`.
-    nonisolated static func split(_ text: String, most: Int) -> [String] {
-        let wide = width(text)
-        guard most > 1, wide > fits else { return [text] }
-        var words = text.split(separator: " ").map(String.init)
-        var joint = " "
-        if words.contains(where: { width($0) > fits }) {
-            // Written without spaces: between any two letters.
-            words = text.map(String.init); joint = ""
+    /// Between words, into as few pieces as fit, and of about one length.
+    nonisolated static func split(_ text: String, room: Int) -> [String] {
+        guard room > 1, width(text) > room else { return [text] }
+        // What stays together, and whether a space comes before it. A word too
+        // long for one piece (or a language without spaces) parts between letters.
+        var bits: [(text: String, spaced: Bool)] = []
+        for word in text.split(separator: " ") {
+            if width(String(word)) <= room { bits.append((String(word), true)); continue }
+            for (n, letter) in word.enumerated() { bits.append((String(letter), n == 0)) }
         }
-        func filled(_ room: Int) -> [String] {
+        func filled(_ size: Int) -> [String] {
             var out: [String] = []
-            for word in words {
-                if let last = out.last, width(last) + joint.count + width(word) <= room { out[out.count - 1] = last + joint + word } else { out.append(word) }
+            for bit in bits {
+                let joint = bit.spaced ? " " : ""
+                if let last = out.last, width(last) + joint.count + width(bit.text) <= size { out[out.count - 1] = last + joint + bit.text } else { out.append(bit.text) }
             }
             return out
         }
-        let count = min(most, filled(fits).count)
         // The least room that still makes that few pieces makes them alike.
-        for room in max(1, wide / count)...wide {
-            let parts = filled(room)
-            if parts.count <= count { return parts.map { $0.trimmingCharacters(in: .whitespaces) } }
+        let fewest = filled(room).count
+        for size in max(1, width(text) / fewest)...room {
+            let parts = filled(size)
+            if parts.count == fewest, parts.allSatisfy({ width($0) <= room }) { return parts }
         }
-        return [text]
-    }
-
-    /// Title and artist as Apple's player shows them.
-    nonisolated static func labels(title: String, artist: String, line: String?, next: String? = nil) -> (title: String, artist: String) {
-        guard let line else { return (title, artist) }
-        if let next { return (line, next) }
-        return (line, song(title, artist))
-    }
-
-    private nonisolated static func song(_ title: String, _ artist: String) -> String { artist.isEmpty ? title : "\(title) · \(artist)" }
-
-    /// What goes in the album's place. The song's name only when a lyric has
-    /// taken the second line too: otherwise it stands there already.
-    nonisolated static func album(_ album: String, title: String, artist: String, line: String?, next: String?, later: String?, below: Below) -> String {
-        guard line != nil, below != .album else { return album }
-        if below == .lyric, let later { return later }
-        return next == nil ? album : song(title, artist)
+        return filled(room)
     }
 }
 

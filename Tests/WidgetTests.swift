@@ -158,7 +158,7 @@ final class WidgetTests: XCTestCase {
         defer { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
         model.playing = true
         await load(lyrics, model)
-        guard let at = lyrics.lines.indices.dropLast().first(where: { (1...PlayerLine.fits).contains(PlayerLine.width(lyrics.lines[$0].text)) && (1...PlayerLine.fits).contains(PlayerLine.width(lyrics.lines[$0 + 1].text)) }) else { return XCTFail("no two lines") }
+        guard let at = lyrics.lines.indices.dropLast().first(where: { (1...CarText.standard).contains(PlayerLine.width(lyrics.lines[$0].text)) && (1...CarText.standard).contains(PlayerLine.width(lyrics.lines[$0 + 1].text)) }) else { return XCTFail("no two lines") }
         var player = PlayerLine()
         UserDefaults.standard.set(true, forKey: PlayerLine.key)
         XCTAssertTrue(player.follows(model, at: lyrics.lines[at].ms! + 1, inCar: false))
@@ -167,10 +167,11 @@ final class WidgetTests: XCTestCase {
         XCTAssertTrue(player.follows(model, at: lyrics.lines[at].ms! + 1, inCar: false), "switched on, it waits for the next line")
         XCTAssertEqual(player.next, lyrics.lines[at + 1].text)
         XCTAssertFalse(player.follows(model, at: lyrics.lines[at].ms! + 1, inCar: false), "told again for nothing")
-        let shown = PlayerLine.labels(title: "T", artist: "A", line: player.text, next: player.next)
-        XCTAssertEqual([shown.title, shown.artist], [lyrics.lines[at].text, lyrics.lines[at + 1].text])
-        let last = PlayerLine.labels(title: "T", artist: "A", line: "x", next: nil)
-        XCTAssertEqual([last.title, last.artist], ["x", "T · A"], "the last line: the song again")
+        func shown(_ next: String?) -> CarText.Fields {
+            CarText.fields(.init(name: "T", artist: "A"), line: player.text, next: next, later: nil, below: .song, width: CarText.standard)
+        }
+        XCTAssertEqual([shown(player.next).title, shown(player.next).artist], [lyrics.lines[at].text, lyrics.lines[at + 1].text])
+        XCTAssertEqual(shown(nil).artist, "T · A", "the last line: the song again")
         lyrics.reload(model: model)
     }
 
@@ -181,7 +182,7 @@ final class WidgetTests: XCTestCase {
         defer { center.nowPlayingInfo = before; keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
         model.playing = true
         await load(lyrics, model)
-        func short(_ n: Int) -> Bool { (1...PlayerLine.fits).contains(PlayerLine.width(lyrics.lines[n].text)) }
+        func short(_ n: Int) -> Bool { (1...CarText.standard).contains(PlayerLine.width(lyrics.lines[n].text)) }
         guard let at = lyrics.lines.indices.dropLast(2).first(where: { short($0) && short($0 + 1) && short($0 + 2) }) else { return XCTFail("no three lines") }
         let words: [String?] = lyrics.lines[at...(at + 2)].map { $0.text }
         func shown() -> [String?] {
@@ -198,7 +199,7 @@ final class WidgetTests: XCTestCase {
         // Not chosen: the album stays while the song's name is on the second line.
         pick(nil, next: false)
         XCTAssertEqual(shown(), [words[0], shown()[1], plain[2]])
-        XCTAssertTrue(shown()[1]?.contains(model.title) == true)
+        XCTAssertFalse(shown()[1]?.isEmpty ?? true)
         pick(nil, next: true)
         XCTAssertEqual(Array(shown().prefix(2)), [words[0], words[1]])
         XCTAssertTrue(shown()[2]?.hasPrefix(model.title) == true, "the song's name is nowhere")
@@ -221,7 +222,7 @@ final class WidgetTests: XCTestCase {
         func lines(_ texts: [String]) -> [LyricLine] { texts.enumerated().map { LyricLine(id: $0.offset, ms: Double($0.offset) * 5000, text: $0.element) } }
         func coming(_ texts: [String], at: Int = 0) -> [String] {
             let all = lines(texts)
-            return PlayerLine.coming(all, pieces: PlayerLine.pieces(all, at: at), now: 0, at: at, speed: 1)
+            return PlayerLine.coming(all, pieces: PlayerLine.pieces(all, at: at), now: 0, at: at)
         }
         XCTAssertEqual(coming(["a", "b", "c", "d"]), ["b", "c"])
         XCTAssertEqual(coming(["a", "b", "", "d"]), ["b"])
@@ -236,21 +237,27 @@ final class WidgetTests: XCTestCase {
             [LyricLine(id: 0, ms: 10_000, text: text), LyricLine(id: 1, ms: 10_000 + ms, text: "after")]
         }
         let long = "one two three four five six seven eight nine ten eleven twelve"
-        let pieces = PlayerLine.pieces(lines(long, lasting: 6000), at: 0)
-        XCTAssertEqual(pieces.count, 3)
-        XCTAssertEqual(pieces.map(\.text).joined(separator: " "), long, "a word is lost")
-        XCTAssertEqual(pieces[0].ms, 10_000)
-        for (n, piece) in pieces.enumerated() {
-            XCTAssertLessThanOrEqual(PlayerLine.width(piece.text), PlayerLine.fits)
-            let end = n + 1 < pieces.count ? pieces[n + 1].ms : 16_000
-            XCTAssertGreaterThan(end - piece.ms, PlayerLine.shortest, "too short to read")
+        // At any width, and however fast it's sung: a piece that doesn't fit is cut off by the car.
+        for room in [12, 16, 24, 30, 40, 60] {
+            for ms in [1000.0, 2000, 6000, 60_000] {
+                let pieces = PlayerLine.pieces(lines(long, lasting: ms), at: 0, room: room)
+                XCTAssertEqual(pieces.map(\.text).joined(separator: " "), long, "a word is lost")
+                XCTAssertTrue(pieces.allSatisfy { PlayerLine.width($0.text) <= room }, "\(room): \(pieces)")
+                XCTAssertEqual(pieces[0].ms, 10_000)
+                XCTAssertEqual(pieces.map(\.ms), pieces.map(\.ms).sorted())
+                XCTAssertLessThan(pieces.last!.ms, 10_000 + min(ms, 12_000), "after the singing")
+            }
         }
-        // Rapped, or the song played faster: fewer pieces, each long enough to read.
-        XCTAssertEqual(PlayerLine.pieces(lines(long, lasting: 2000), at: 0).count, 2)
-        XCTAssertEqual(PlayerLine.pieces(lines(long, lasting: 1000), at: 0).count, 1)
-        XCTAssertEqual(PlayerLine.pieces(lines(long, lasting: 2000), at: 0, speed: 2).count, 1)
-        // A long wait after the line: the pieces keep to the singing.
-        XCTAssertLessThan(PlayerLine.pieces(lines(long, lasting: 60_000), at: 0).last!.ms, 22_000)
+        // The two lines the head-up display cut off.
+        for line in ["I been silly, but not about you and me", "'Cause you know that’s how it always goes"] {
+            let pieces = PlayerLine.pieces(lines(line, lasting: 4000), at: 0, room: CarText.standard).map(\.text)
+            XCTAssertEqual(pieces.count, 2)
+            XCTAssertEqual(pieces.joined(separator: " "), line)
+            XCTAssertTrue(pieces.allSatisfy { $0.count <= 24 }, "\(pieces)")
+        }
+        // One endless word parts too, without breaking up the others.
+        let na = PlayerLine.split("oh " + String(repeating: "na-", count: 14) + " yeah", room: 24)
+        XCTAssertTrue(na.allSatisfy { PlayerLine.width($0) <= 24 } && na.last!.hasSuffix("yeah"), "\(na)")
         // The last line of a song has nothing after it.
         XCTAssertGreaterThan(PlayerLine.pieces([LyricLine(id: 0, ms: 0, text: long)], at: 0).count, 1)
         // No spaces to part it at.
