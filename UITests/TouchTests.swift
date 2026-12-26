@@ -1250,7 +1250,8 @@ final class TouchTests: XCTestCase {
         below.name = "lyrics-outside-more"; below.lifetime = .keepAlways; add(below)
         // The car's display: Custom brings a number to set.
         let car = app.descendants(matching: .any)["carDisplayWidth"].firstMatch
-        app.scrollOn(to: car, pages: 4)
+        // Slowly: a quick swipe goes right past it.
+        for _ in 0..<6 where !(car.exists && car.isHittable) { app.swipeUp(velocity: .slow) }
         car.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
         app.buttons["Custom"].firstMatch.tap()
         XCTAssertTrue(app.steppers["carDisplayCustom"].waitForExistence(timeout: 5), "no number to set")

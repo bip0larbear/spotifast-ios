@@ -1308,3 +1308,16 @@ fixes in order. Run them again after a change that people would notice.
 - Don't assume where a song has got to: a slow test Mac may be 20 lines further on.
 - To see what the app does during a rare failure, have a test branch write notes to a file in `/tmp`; an app
   in the Simulator can write there and the workflow can print it.
+
+## The car: text that fits, and buttons that work every time (build 224)
+
+- `CarText` makes every field iOS is told (title, artist, album; this phone's song and another
+  device's) fit Settings → Car display (24 to begin with, 12 to 60, or 0 = don't shorten). iOS sends
+  the same text to Bluetooth, CarPlay and the lock screen, so it counts there too.
+- Lyrics are split by `PlayerLine.pieces`, however fast the line: what doesn't fit is never seen.
+- Every outside button goes through `AppModel.press(_:)`, which tells the system the state it left.
+  Add new ones there, with a test in `OutsideButtonTests` that presses it again and again.
+- CarPlay's speed button looks the current speed up in `supportedPlaybackRates` by exact match and
+  does nothing when it isn't there (read from iOS 26's own code). So speeds are told through
+  `RemoteRules.told`, and the default rate is the speed chosen, as Apple's header asks.
+- Not yet tried in a real car.
