@@ -26,6 +26,34 @@ extension XCUIApplication {
     /// on whatever has moved under it.
     func scrollOn() { swipeUp(); usleep(500_000) }
     func scrollBack() { swipeDown(); usleep(500_000) }
+
+    /// On until this can be pressed, and clear of the bottom edge: a row that
+    /// only peeks in there counts as hittable, but the tap lands on iOS's home bar.
+    func scrollOn(to element: XCUIElement, pages: Int) {
+        for _ in 0..<pages where !(element.exists && element.isHittable) { scrollOn() }
+        guard element.exists, element.isHittable, element.frame.midY > frame.maxY - 60 else { return }
+        let from = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        let to = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        from.press(forDuration: 0.05, thenDragTo: to)
+        usleep(500_000)
+    }
+
+    /// Where every button with such an identifier is, read in one go: asking
+    /// one by one can time out on a page full of small previews.
+    func buttonFrames(startingWith prefix: String) -> [CGRect] {
+        for _ in 0..<3 {
+            guard let page = try? snapshot() else { sleep(1); continue }
+            var found: [CGRect] = []
+            var rest: [XCUIElementSnapshot] = [page]
+            while !rest.isEmpty {
+                let one = rest.removeFirst()
+                if one.elementType == .button, one.identifier.hasPrefix(prefix) { found.append(one.frame) }
+                rest.append(contentsOf: one.children)
+            }
+            if !found.isEmpty { return found }
+        }
+        return []
+    }
 }
 
 extension XCUIElement {

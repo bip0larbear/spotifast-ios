@@ -98,8 +98,8 @@ final class RotationTests: XCTestCase {
         app.buttons["themesRow"].tap()
         sleep(1)
         func columns() -> Int {
-            let tiles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-'")).allElementsBoundByIndex
-            return Set(tiles.prefix(12).map { Int($0.frame.minX.rounded()) }).count
+            let tiles = app.buttonFrames(startingWith: "theme-")
+            return Set(tiles.prefix(12).map { Int($0.minX.rounded()) }).count
         }
         let upright = columns()
         print("Grid columns upright: \(upright)")

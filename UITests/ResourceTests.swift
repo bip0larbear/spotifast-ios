@@ -98,7 +98,7 @@ final class ResourceTests: XCTestCase {
         app.buttons["speedButton"].tap()
         sleep(1)
         let eq = app.buttons["Equalizer"].firstMatch
-        if !eq.isHittable { app.scrollOn() }
+        app.scrollOn(to: eq, pages: 1)
         eq.tap()
         sleep(1)
         let bands = app.otherElements["eqBands"].sliders
