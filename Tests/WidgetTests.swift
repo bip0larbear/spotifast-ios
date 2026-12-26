@@ -172,7 +172,7 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(player.next, lyrics.lines[at + 1].text)
         XCTAssertFalse(player.follows(model, at: lyrics.lines[at].ms! + 1, inCar: false), "told again for nothing")
         func shown(_ next: String?) -> CarText.Fields {
-            CarText.fields(.init(name: "T", artist: "A"), line: player.text, next: next, later: nil, below: .song, width: CarText.standard)
+            CarText.fields(.init(name: "T", artist: "A"), line: player.text, next: next, later: nil, below: .song, width: CarText.widths.upperBound)
         }
         XCTAssertEqual([shown(player.next).title, shown(player.next).artist], [lyrics.lines[at].text, lyrics.lines[at + 1].text])
         XCTAssertEqual(shown(nil).artist, "T · A", "the last line: the song again")
