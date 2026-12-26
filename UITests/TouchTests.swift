@@ -1254,7 +1254,12 @@ final class TouchTests: XCTestCase {
         for _ in 0..<6 where !(car.exists && car.isHittable) { app.swipeUp(velocity: .slow) }
         car.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
         app.buttons["Custom"].firstMatch.tap()
-        XCTAssertTrue(app.steppers["carDisplayCustom"].waitForExistence(timeout: 5), "no number to set")
+        // It opens below the row, maybe past the screen's foot.
+        let number = app.descendants(matching: .any)["carDisplayCustom"].firstMatch
+        for _ in 0..<3 where !(number.exists && number.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(number.waitForExistence(timeout: 5), "no number to set")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'decrement'")).firstMatch.tap()
+        XCTAssertTrue(app.text("23 characters").firstMatch.waitForExistence(timeout: 5), "the number doesn't change")
         let width = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         width.name = "car-display"; width.lifetime = .keepAlways; add(width)
         for _ in 0..<4 where !inPlayer.isHittable { app.swipeDown(velocity: .slow) }
