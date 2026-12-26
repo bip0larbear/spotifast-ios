@@ -12,7 +12,8 @@ so update both when the plan changes).
   UniFFI 0.29. No PC is needed once the app has signed in.
 - Builds run on GitHub Actions macOS runners. He installs the `.ipa` with
   Sideloadly using a free Apple ID, so he has to reinstall every 7 days.
-- The repo is private: bip0larbear/spotifast-ios, branch `main`. Pushing to
+- The repo is public: bip0larbear/spotifast-ios, branch `main`. Run
+  `bash tools/privacy-check.sh` before every commit. Pushing to
   `main` is approved for this project. Push only working changes, in
   batches.
 - The Spotifast PC app lives at `the Spotifast PC folder`
@@ -1280,3 +1281,30 @@ fixes in order. Run them again after a change that people would notice.
   tap under it closes it.
 - Questions (`asks`, never `confirmationDialog`): an iPad squashed the sheet of a
   whole page to a line at the top; there it's a box in the middle.
+
+## Builds 218 to 222 (25 and 26 Dec)
+
+- **Theme gallery** (`ThemeGallery.swift`, `Sources/gallery.json`; Themes, "More themes"): eight themes to
+  look at and add. The page reads the list from `main` on GitHub when it opens, so a theme added to that
+  file shows up without a new build; the copy in the app is used offline. Themes sent in come through the
+  issue form (`.github/ISSUE_TEMPLATE/theme.yml`) and are read by hand. Not graded, so nothing in it is a
+  default.
+- **Crossfade** (`core/src/audio.rs`, `engine.rs`; off by default): not heard with real Spotify songs yet.
+- **The new theme editor** is still off: the judges' best round averaged about 7.3, and it needs more than
+  8.5. What they asked for next is in `THEME-EDITOR-GRADES.md`.
+- **Menus and lost taps** (`SteadyMenus.swift`, 222): iOS 26 rebuilds an open menu once, 0.7 to 2 seconds
+  after it opens. When the rebuild came just after the finger landed, the tap did nothing (about 1 in 25
+  on the test phones). The rebuild is now skipped while a tap is under way. With the fix: 120 taps, none
+  lost, five of them held. It isn't the app's own redraws: a menu that watches nothing did it as well.
+  Only on iOS 26; it wasn't seen on iOS 18.
+- **iPad**: its whole test group passed on 74b34b4 (before the gallery). Not called done until it passes on
+  the newest build, two apps side by side are checked and someone tries a real one.
+
+### Writing touch tests
+
+- Scroll with `app.scrollOn(to:pages:)`. A row that only peeks in at the bottom counts as hittable, but the
+  tap lands on iOS's home bar. Check what the mini player covers, too: things under it also count as hittable.
+- Read many frames with `buttonFrames(startingWith:)`, one look at the page; asking one by one can time out.
+- Don't assume where a song has got to: a slow test Mac may be 20 lines further on.
+- To see what the app does during a rare failure, have a test branch write notes to a file in `/tmp`; an app
+  in the Simulator can write there and the workflow can print it.
