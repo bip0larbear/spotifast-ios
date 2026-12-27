@@ -2125,7 +2125,7 @@ final class TouchTests: XCTestCase {
         }
         app.buttons["tool-layers"].tap(); sleep(1)
         shoot("editor-layers")
-        for set in ["sunrise", "poster", "retro", "stage", "sticker", "title", "border"] {
+        for set in ["sunrise", "poster", "retro", "title", "stage", "sticker", "border"] {
             let chip = app.buttons["layers-\(set)"]
             for _ in 0..<16 where !chip.isHittable { roll(-90) }
             XCTAssertTrue(chip.waitForExistence(timeout: 3), "no \(set)")

@@ -171,7 +171,9 @@ struct PhotoMood: Identifiable {
         PhotoMood(id: "poster", name: "Gig poster", look: .twoColours, fade: 0.55, face: .poster, size: .huge, caps: true, wraps: true, noCover: true),
         PhotoMood(id: "neon", name: "Neon sign", look: .mono, fade: 0.7, palette: "Neon", face: .script, size: .large, wraps: true, noCover: true,
                   play: .bigRound, side: .middle, seek: .dots, layers: [
-                    ThemeLayer(shape: "ring", x: 0.5, y: 0.24, size: 0.66, strength: 0.85), ThemeLayer(shape: "ring", x: 0.5, y: 0.24, size: 0.78, colour: "#3CE7FF", strength: 0.45)]),
+                    // Light from the sign round it, nothing across the face.
+                    ThemeLayer(shape: "glow", x: 0.05, y: 0.12, size: 1.5, strength: 0.7), ThemeLayer(shape: "glow", x: 1, y: 0.36, size: 1.4, colour: "#3CE7FF", strength: 0.5),
+                    ThemeLayer(shape: "frame", size: 0.24, front: true)]),
         PhotoMood(id: "diary", name: "Diary", look: .natural, fade: 0.8, palette: "Paper", bright: true, face: .hand, size: .large, wraps: true, grain: true, noCover: true,
                   play: .bare, layers: [ThemeLayer(shape: "stripe", x: 0.14, y: 0.15, size: 0.4, turn: -38, colour: "#F2C14E", strength: 0.8),
                                         ThemeLayer(shape: "stripe", x: 0.86, y: 0.15, size: 0.4, turn: 38, colour: "#F2C14E", strength: 0.8)]),
