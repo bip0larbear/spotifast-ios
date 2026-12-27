@@ -1023,6 +1023,7 @@ final class TouchTests: XCTestCase {
         app.buttons["tool-buttons"].tap()
         let row = app.descendants(matching: .any)["canvas-buttons"].firstMatch, before = row.frame
         app.sliders["buttonSize"].slide(to: 0.95); sleep(1)
+        XCTAssertGreaterThan(app.sliders["buttonSize"].normalizedSliderPosition, 0.8, "the slider sprang back")
         XCTAssertGreaterThan(row.frame.height, before.height * 1.15, "the buttons didn't grow")
         XCTAssertEqual(row.frame.width, before.width, accuracy: 6, "the buttons went past the edges")
         app.buttons["buttons-quiet"].tapHere(in: app)
@@ -1064,7 +1065,8 @@ final class TouchTests: XCTestCase {
         more.tapHere(in: app)
         XCTAssertTrue(volume.waitForExistence(timeout: 5), "More options showed nothing")
         XCTAssertTrue(metal.exists)
-        metal.tapHere(in: app)
+        // Further up the tray by now: XCTest scrolls to it.
+        metal.tap()
         XCTAssertTrue(metal.turnsSelected())
         app.buttons["tool-cover"].tap()
         XCTAssertTrue(app.buttons["cover-reflection"].waitForExistence(timeout: 5), "closed again in another tray")

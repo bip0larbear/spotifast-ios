@@ -21,7 +21,7 @@ final class ThemeFileTests: XCTestCase {
         XCTAssertLessThan(ThemeFile.text(for: spec).utf8.count, ThemeFile.maxBytes)
         // Only the app's shapes and colours, within reason.
         let bad = try ThemeFile.read(text.replacingOccurrences(of: "\"rays\"", with: "\"http\"").replacingOccurrences(of: "\"size\" : 1,", with: "\"size\" : 900,")).get()
-        XCTAssertEqual(bad.spec.layers?.count, 2)
+        XCTAssertEqual(bad.spec.layers?.count, 3)
         XCTAssertFalse(bad.ignored.isEmpty)
         XCTAssertLessThanOrEqual(bad.spec.layers?.map(\.size).max() ?? 9, 1.6)
     }

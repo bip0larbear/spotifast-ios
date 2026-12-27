@@ -1017,10 +1017,7 @@ struct ThemeEditor: View {
                         } action: { screen = .nowPlaying; change { $0.chrome = chrome.rawValue } }
                     }
                 }
-                slider("Size of the buttons", "Small", "Big", id: "buttonSize", 0...1, get: spec.buttonSize ?? 0.43) { v, s in
-                    // Their usual size is easy to hit.
-                    s.buttonSize = abs(v - 0.43) < 0.04 ? nil : v
-                }
+                slider("Size of the buttons", "Small", "Big", id: "buttonSize", 0...1, get: spec.buttonSize ?? 0.43) { v, s in s.buttonSize = v }
                 switches("Under them") {
                     toggle("Only small icons", "Speed, words, device and queue in one row, nothing below", "ellipsis.rectangle", id: "buttons-quiet", \.quiet, on: .nowPlaying)
                 }
