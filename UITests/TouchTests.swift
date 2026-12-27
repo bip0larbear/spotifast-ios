@@ -1022,10 +1022,19 @@ final class TouchTests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["canvas-seek"].exists, "the timeline is still there")
         app.buttons["tool-buttons"].tap()
         let row = app.descendants(matching: .any)["canvas-buttons"].firstMatch, before = row.frame
+        // Further down the tray: only there does a finger reach it.
+        func reach(_ part: XCUIElement) {
+            for _ in 0..<12 where !(part.isHittable && part.frame.maxY < app.frame.maxY - 30) {
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.92))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -80)), withVelocity: 300, thenHoldForDuration: 0.3)
+            }
+        }
+        reach(app.sliders["buttonSize"])
         app.sliders["buttonSize"].slide(to: 0.95); sleep(1)
         XCTAssertGreaterThan(app.sliders["buttonSize"].normalizedSliderPosition, 0.8, "the slider sprang back")
         XCTAssertGreaterThan(row.frame.height, before.height * 1.15, "the buttons didn't grow")
         XCTAssertEqual(row.frame.width, before.width, accuracy: 6, "the buttons went past the edges")
+        reach(app.buttons["buttons-quiet"])
         app.buttons["buttons-quiet"].tapHere(in: app)
         XCTAssertTrue(app.buttons["buttons-quiet"].turnsSelected())
         func keep(_ name: String) {
