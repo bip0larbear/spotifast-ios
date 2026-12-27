@@ -838,7 +838,9 @@ struct NowPlayingView: View {
 
     private var controls: some View { Boxed { controlsParts } }
     @ViewBuilder private var controlsParts: some View {
-        HStack {
+        // Bigger buttons take their room from the gaps: the page never gets wider.
+        let grown = theme.buttonScale > 1.01
+        HStack(spacing: grown ? 0 : nil) {
             // The phone-player frame has these two in the queue.
             if !handset {
                 Button { model.toggleShuffle() } label: {
@@ -848,15 +850,15 @@ struct NowPlayingView: View {
                 .accessibilityLabel("Shuffle")
                 .accessibilityValue(model.shuffle ? "On" : "Off")
             }
-            Spacer()
+            Spacer(minLength: grown ? 2 : nil)
             Button { model.previous() } label: { skipFace("backward.fill") }
-            Spacer()
+            Spacer(minLength: grown ? 2 : nil)
             Button { model.togglePause() } label: { playButton }
                 .accessibilityIdentifier("playPause")
-            Spacer()
+            Spacer(minLength: grown ? 2 : nil)
             Button { model.next() } label: { skipFace("forward.fill") }
                 .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)
-            Spacer()
+            Spacer(minLength: grown ? 2 : nil)
             if !handset {
                 Button { model.cycleRepeat() } label: {
                     ModeIcon(symbol: model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, color: theme.switchOn, off: ink)
@@ -868,6 +870,7 @@ struct NowPlayingView: View {
         }
         .font(.title3)
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+        .modifier(ButtonSize(scale: theme.buttonScale))
         .padding(.horizontal, 24).padding(.top, 10)
     }
 
@@ -1016,7 +1019,7 @@ struct NowPlayingView: View {
                 .padding(.bottom, theme.tapsArt && !wide ? 18 : 0) }
             }
             if !theme.tapsArt || wide {
-                controls.modifier(ButtonSize(scale: theme.buttonScale)).editorPart(.buttons, "canvas-buttons")
+                controls.editorPart(.buttons, "canvas-buttons")
                 // Another device's volume has its own slider below.
                 if theme.volumeBar, !model.mirroring { SystemVolume().padding(.horizontal, 28).padding(.top, short ? 4 : 14) }
                 if handset || quiet { handsetRow.editorPart(.buttons, "canvas-footer") } else { footer.editorPart(.buttons, "canvas-footer") }
@@ -1054,7 +1057,7 @@ private struct ScaledRow: Layout {
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let size = subviews.first?.sizeThatFits(inside(proposal)) ?? .zero
-        return CGSize(width: size.width * scale, height: size.height * scale)
+        return CGSize(width: min(size.width * scale, proposal.width ?? .infinity), height: size.height * scale)
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center,

@@ -1034,6 +1034,17 @@ final class TouchTests: XCTestCase {
         XCTAssertGreaterThan(app.sliders["buttonSize"].normalizedSliderPosition, 0.8, "the slider sprang back")
         XCTAssertGreaterThan(row.frame.height, before.height * 1.15, "the buttons didn't grow")
         XCTAssertEqual(row.frame.width, before.width, accuracy: 6, "the buttons went past the edges")
+        // At their biggest, in every style, nothing runs past the picture's edges.
+        let small = app.descendants(matching: .any)["canvas-title"].firstMatch.frame
+        for style in ["bigRound", "square", "white"] {
+            for _ in 0..<8 where !app.buttons["play-\(style)"].isHittable {
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.75))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 80)), withVelocity: 300, thenHoldForDuration: 0.3)
+            }
+            app.buttons["play-\(style)"].tapHere(in: app); sleep(1)
+            XCTAssertEqual(row.frame.width, before.width, accuracy: 6, "\(style): the buttons went past the edges")
+            XCTAssertEqual(app.descendants(matching: .any)["canvas-title"].firstMatch.frame.width, small.width, accuracy: 6, "\(style): the page got wider")
+        }
         reach(app.buttons["buttons-quiet"])
         app.buttons["buttons-quiet"].tapHere(in: app)
         XCTAssertTrue(app.buttons["buttons-quiet"].turnsSelected())
@@ -1052,7 +1063,8 @@ final class TouchTests: XCTestCase {
         let speed = app.buttons["speedButton"], queue = app.buttons["queueButton"], words = app.buttons["lyricsButton"]
         XCTAssertTrue(queue.waitForExistence(timeout: 8), "Now Playing didn't open")
         keep("made-bare-player")
-        for button in [speed, queue, words] { XCTAssertTrue(button.isHittable, "\(button) can't be reached") }
+        for button in [speed, queue, words, app.buttons["shuffleButton"], app.buttons["repeatButton"], app.buttons["playPause"]] {
+            XCTAssertTrue(app.frame.insetBy(dx: 4, dy: 0).contains(button.frame), "\(button) runs off the screen: \(button.frame)") XCTAssertTrue(button.isHittable, "\(button) can't be reached") }
         queue.tap()
         XCTAssertTrue(app.descendants(matching: .any)["queueList"].firstMatch.waitForExistence(timeout: 5) || app.staticTexts["Queue"].firstMatch.waitForExistence(timeout: 3), "the queue didn't open")
     }
