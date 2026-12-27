@@ -136,7 +136,7 @@ final class ThemeFileTests: XCTestCase {
         for look in Theme.builtIn + [Theme.disc.with { $0.discStyle = .vinyl }, Theme.midnight.with { $0.titleFace = .poster; $0.artistFace = .script; $0.titleSize = .huge; $0.titleCaps = true; $0.grain = true; $0.smallCover = true },
                                        Theme.midnight.with { $0.coverOwn = CoverPlace(scale: 0.5, x: 0.25, y: 1); $0.titleSpot = .onCover; $0.titleSide = .right; $0.titleWraps = true },
                                        Theme.midnight.with { $0.noCover = true; $0.lightPlayer = true },
-                                       Theme.midnight.with { $0.fadeTo = Color(red: 1, green: 0, blue: 0); $0.tabBar = Color.red.opacity(0.94); $0.grain = true; $0.wear = 0.75; $0.playButton = .square; $0.oneShape = true; $0.noSeek = true; $0.quiet = true; $0.buttonSize = 0.8; $0.seekPlace = 0.25; $0.buttonsPlace = 1; $0.coverInk = .main; $0.coverTurn = -9; $0.titleTurn = 4; $0.coverOwn = CoverPlace(scale: 1.25, x: 0.5, y: 0.5) }] {
+                                       Theme.midnight.with { $0.fadeTo = Color(red: 1, green: 0, blue: 0); $0.tabBar = Color.red.opacity(0.94); $0.grain = true; $0.wear = 0.75; $0.playButton = .words; $0.buttonsSide = .left; $0.oneShape = true; $0.noSeek = true; $0.quiet = true; $0.buttonSize = 0.8; $0.seekPlace = 0.25; $0.buttonsPlace = 1; $0.coverInk = .main; $0.coverTurn = -9; $0.titleTurn = 4; $0.coverOwn = CoverPlace(scale: 1.25, x: 0.5, y: 0.5) }] {
             var spec = ThemeSpec(from: look, id: "own-same", name: "Shared")
             // As round as the editor goes.
             if look.coverOwn != nil { spec.radius = 24 }

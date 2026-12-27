@@ -425,7 +425,16 @@ struct ThemePreview: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var playButton: some View {
+    @ViewBuilder private var playButton: some View {
+        switch look.playButton {
+        case .words: Text("PLAY").font(small(12)).foregroundStyle(look.switchOn).fixedSize().frame(height: 30)
+        case .outline: Image(systemName: "play.fill").font(.system(size: 10)).foregroundStyle(ink).frame(width: 28, height: 28).overlay(Circle().strokeBorder(ink, lineWidth: 1.5))
+        case .record: RecordFace(label: look.switchOn).frame(width: 32, height: 32).overlay(Image(systemName: "play.fill").font(.system(size: 7)).foregroundStyle(look.switchOn.ink(preferring: .white)))
+        default: plainPlay
+        }
+    }
+
+    private var plainPlay: some View {
         let square = look.playButton == .square, big = look.playButton == .bigRound || square
         let bare = look.playButton == .bare, metal = look.playButton == .metal
         return Image(systemName: "play.fill")

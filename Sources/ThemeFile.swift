@@ -76,6 +76,7 @@ enum ThemeFile {
         if let v = spec.coverInk { fields["coverInk"] = v }
         if let v = spec.titleSize { fields["titleSize"] = v }
         if let v = spec.titleSide { fields["titleSide"] = v }
+        if let v = spec.buttonsSide { fields["buttonsSide"] = v }
         if let v = spec.fadeTo { fields["fadeTo"] = v }
         if let v = spec.textSize { fields["textSize"] = v }
         if let v = spec.other {
@@ -177,7 +178,7 @@ enum ThemeFile {
     private static let places: [(String, WritableKeyPath<ThemeSpec, Double?>)] = [("coverScale", \.coverScale), ("coverX", \.coverX), ("coverY", \.coverY), ("wear", \.wear),
                                                                             ("coverTurn", \.coverTurn), ("titleTurn", \.titleTurn), ("buttonSize", \.buttonSize), ("seekPlace", \.seekPlace), ("buttonsPlace", \.buttonsPlace)]
 
-    private static let known: Set<String> = Set(["visualizer", "titleSpot", "menus", "chrome", "discStyle", "titleFace", "artistFace", "coverInk", "titleSize", "titleSide", "fadeTo", "textSize", otherLook, layersKey] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
+    private static let known: Set<String> = Set(["visualizer", "titleSpot", "menus", "chrome", "discStyle", "titleFace", "artistFace", "coverInk", "titleSize", "titleSide", "buttonsSide", "fadeTo", "textSize", otherLook, layersKey] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
                                                  "seekBar", "layout", "playButton", "glass"] + colourKeys)
 
     private static func read(fields: [String: Any], id: String, needsMarker: Bool) -> Swift.Result<Result, Problem> {
@@ -239,6 +240,7 @@ enum ThemeFile {
         spec.artistFace = pick("artistFace", from: TitleFace.allCases.map(\.rawValue))
         spec.titleSize = pick("titleSize", from: TitleSize.allCases.map(\.rawValue))
         spec.titleSide = pick("titleSide", from: TitleSide.allCases.map(\.rawValue))
+        spec.buttonsSide = pick("buttonsSide", from: TitleSide.allCases.map(\.rawValue))
         if let value = fields["fadeTo"] {
             // A colour of its own: it never follows the cover.
             if let s = value as? String, let colour = hex(s), colour != CoverRole.album { spec.fadeTo = colour } else { ignored.append("fadeTo (not a colour)") }

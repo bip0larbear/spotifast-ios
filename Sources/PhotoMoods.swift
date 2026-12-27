@@ -231,7 +231,7 @@ struct PhotoMood: Identifiable {
     /// goes round a list of its own, all of different lengths, and every
     /// print only ever meets colours that suit it.
     static func mix(_ n: Int, like feel: PhotoMood? = nil) -> PhotoMood {
-        let seeks: [SeekBarStyle] = [.line, .dots, .wave, .blocks, .mirror], plays: [PlayButtonStyle] = [.bigRound, .white, .square, .bare]
+        let seeks: [SeekBarStyle] = [.line, .dots, .wave, .blocks, .mirror], plays: [PlayButtonStyle] = [.bigRound, .white, .square, .bare, .outline, .record, .words]
         let n = abs(n), all = prints(like: feel?.id), print = all[n % all.count], face = faces[(n * 5 + 2) % faces.count]
         return PhotoMood(id: "mix-\(n)", name: "Mix \(n)", look: print.look, fade: print.fade, palette: print.palette, bright: print.bright, face: face.0, size: face.1, caps: face.2,
                          wraps: true, grain: print.look == .print, noCover: n % 4 != 3, play: plays[n % plays.count], side: n % 3 == 1 ? .middle : .left,
@@ -357,6 +357,9 @@ struct MoodPicture: View {
                 Group {
                     switch look.playButton {
                     case .square: RoundedRectangle(cornerRadius: 3).fill(look.switchOn)
+                    case .outline: Circle().strokeBorder(look.text, lineWidth: 1.5)
+                    case .record: RecordFace(label: look.switchOn)
+                    case .words: Text("PLAY").font(.system(size: 8, weight: .black)).foregroundStyle(look.switchOn).fixedSize()
                     case .bare: Image(systemName: "play.fill").font(.system(size: 12)).foregroundStyle(look.text)
                     default: Circle().fill(look.playButton == .bigRound ? look.switchOn : look.text)
                     }

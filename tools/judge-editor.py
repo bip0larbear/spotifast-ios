@@ -78,11 +78,11 @@ def main():
                      "Each: drag it in the picture; Size, Turn, Strength and (bars, blocks, circles) Height sliders; a colour of the theme or any other; what the words say and in which letters; a white edge like a sticker",
                      "Each: On top (over the cover and the buttons, which still work), On every page; Forward, Back, Copy, Remove",
                      "Ready sets: " + ", ".join(re.findall(r'LayerSet\(id: "\w+", name: "([^"]+)"', SOURCE))]
-        if tool == "buttons": found.append("Drag the buttons up or down in the picture, even over the cover, or use the slider")
+        if tool == "buttons": found += ["Drag the buttons up or down in the picture, even over the cover, or use the slider", "Drag them sideways, or pick Left, Middle, Right: Play sits at that side of its row, back and next beside it, shuffle and repeat at the other"]
         if tool == "seek": found.append("Drag the timeline up or down in the picture, even over the cover, or use the slider")
         if tool == "title": found.insert(3, "Whole page (beside those sizes): the title as big as the page, opens it in Stickers")
         if tool == "title": found = [f for f in found if f != "Whole page (on or off)"]
-        found = ["Play button, one of: White circle, Big coloured circle, Symbol only, Square" if f == "(Play button:)" else f.replace(", Chrome", "") for f in found]
+        found = ["Play button, one of: White circle, Big coloured circle, Symbol only, Square, Ring, Words (BACK, PLAY and NEXT in the letters of the titles), Record (a small record with a coloured label)" if f == "(Play button:)" else f.replace(", Chrome", "") for f in found]
         if tool == "cover": found += ["Size goes from small to past the edges of the screen", "Tilt: to the left or the right", "Printed in, one of: " + ", ".join(names("CoverInk"))]
         if tool == "title": found.append("Tilt of the title: to the left or the right")
         if tool in ("title", "cover"): found.append("Drag the title, or a cover made smaller, in the picture to move it")

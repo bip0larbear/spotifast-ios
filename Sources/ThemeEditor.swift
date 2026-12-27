@@ -130,6 +130,7 @@ extension ThemeSpec {
         pictureLit = look.picture == nil ? nil : look.pictureLit
         noSeek = look.noSeek; quiet = look.quiet; noTitle = look.noTitle ? true : nil; buttonSize = look.buttonSize
         seekPlace = look.seekPlace; buttonsPlace = look.buttonsPlace
+        buttonsSide = look.buttonsSide == .middle ? nil : look.buttonsSide.rawValue
         display = look.display
         volumeBar = look.volumeBar
         outlineIcons = look.outlineIcons
@@ -343,6 +344,7 @@ struct ThemeEditor: View {
                          moveTitle: { spot, side in change { $0.titleSpot = spot.rawValue; $0.titleSide = side.rawValue } },
                          moveCover: { place in change { $0.coverScale = place.scale; $0.coverX = place.x; $0.coverY = place.y; $0.smallCover = false } },
                          moveRow: { seek, by in change { if seek { $0.seekPlace = Theme.place($0.seekPlace, moved: by) } else { $0.buttonsPlace = Theme.place($0.buttonsPlace, moved: by) } } },
+                         movePlay: { side in change { $0.buttonsSide = side == .middle ? nil : side.rawValue } },
                          layerAt: tool == .layers ? layerAt : nil,
                          pickLayer: { layerAt = $0; lastWasMerge = false },
                          moveLayer: { at, x, y in change(merging: true) { $0.layer(at) { $0.x = x; $0.y = y } } },
@@ -1040,6 +1042,18 @@ struct ThemeEditor: View {
                         } action: { screen = .nowPlaying; change { $0.playButton = style.rawValue } }
                     }
                 }
+                extras("Where Play sits (or drag it in the picture)") {
+                    ForEach(TitleSide.allCases) { side in
+                        PictureChip(on: look.buttonsSide == side, label: side.name, id: "buttons-\(side.rawValue)") {
+                            HStack(spacing: 4) {
+                                if side == .left { Circle().frame(width: 18, height: 18) }
+                                Image(systemName: "backward.fill"); if side == .middle { Circle().frame(width: 18, height: 18) }; Image(systemName: "forward.fill")
+                                if side == .right { Circle().frame(width: 18, height: 18) }
+                            }
+                            .font(.system(size: 8))
+                        } action: { screen = .nowPlaying; change { $0.buttonsSide = side == .middle ? nil : side.rawValue } }
+                    }
+                }
                 extras("Buttons round the song") {
                     ForEach(PlayerChrome.allCases) { chrome in
                         PictureChip(on: look.chrome == chrome, label: chrome.name, id: "chrome-\(chrome.rawValue)") {
@@ -1585,6 +1599,8 @@ struct EditorCanvas: View {
     let moveCover: (CoverPlace) -> Void
     /// The timeline or the buttons, by a share of the screen's height.
     let moveRow: (_ seek: Bool, _ by: CGFloat) -> Void
+    /// Play to a side of its row.
+    let movePlay: (TitleSide) -> Void
     /// The layer being worked on; nil while another tray is open.
     var layerAt: Int?
     var pickLayer: (Int) -> Void = { _ in }
@@ -1703,6 +1719,11 @@ struct EditorCanvas: View {
             guard let place = look.coverPlace else { return }
             let room = parts.first { $0.id == PreviewPart.coverRoom }?.frame ?? CGRect(origin: .zero, size: CGSize(width: size.width * 0.87, height: size.height * 0.5))
             return moveCover(place.moved(by: move, in: room.size))
+        }
+        // Sideways it's Play that moves, along its row.
+        if part.id == "canvas-buttons", abs(move.width) > abs(move.height), abs(move.width) > size.width * 0.12 {
+            let all = TitleSide.allCases, now = all.firstIndex(of: look.buttonsSide) ?? 1
+            return movePlay(all[min(max(now + (move.width > 0 ? 1 : -1) * (abs(move.width) > size.width * 0.5 ? 2 : 1), 0), all.count - 1)])
         }
         if part.id == "canvas-seek" || part.id == "canvas-buttons" { return moveRow(part.id == "canvas-seek", move.height / size.height) }
         var spot = look.titleSpot, side = look.titleSide
@@ -1987,6 +2008,12 @@ struct PlayPicture: View {
         case .metal:
             Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(MetalFace.ink)
                 .frame(width: 32, height: 32).background { MetalFace() }
+        case .outline:
+            Image(systemName: "play.fill").font(.system(size: 13)).frame(width: 32, height: 32).overlay(Circle().strokeBorder(lineWidth: 2))
+        case .words:
+            Text("PLAY").font(.system(size: 14, weight: .black)).foregroundStyle(accent)
+        case .record:
+            RecordFace(label: accent).frame(width: 36, height: 36)
         case .square:
             Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(accent.ink(preferring: .white))
                 .frame(width: 32, height: 32).background(accent, in: RoundedRectangle(cornerRadius: min(radius / 2, 10), style: .continuous))

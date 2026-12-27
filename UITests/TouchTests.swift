@@ -1132,7 +1132,7 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(row.frame.width, before.width, accuracy: 6, "the buttons went past the edges")
         // At their biggest, in every style, nothing runs past the picture's edges.
         let small = app.descendants(matching: .any)["canvas-title"].firstMatch.frame
-        for style in ["bigRound", "square", "white"] {
+        for style in ["bigRound", "square", "outline", "words", "record", "white"] {
             for _ in 0..<8 where !app.buttons["play-\(style)"].isHittable {
                 let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.75))
                 from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 80)), withVelocity: 300, thenHoldForDuration: 0.3)
@@ -1141,6 +1141,15 @@ final class TouchTests: XCTestCase {
             XCTAssertEqual(row.frame.width, before.width, accuracy: 6, "\(style): the buttons went past the edges")
             XCTAssertEqual(app.descendants(matching: .any)["canvas-title"].firstMatch.frame.width, small.width, accuracy: 6, "\(style): the page got wider")
         }
+        // Play at the left of its row, and dragged back to the middle.
+        let left = app.buttons["buttons-left"], middle = app.buttons["buttons-middle"]
+        reach(left); left.tapHere(in: app)
+        XCTAssertTrue(left.turnsSelected(), "Play didn't go to the left"); sleep(1)
+        XCTAssertEqual(row.frame.width, before.width, accuracy: 6, "left: the buttons went past the edges")
+        let there = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: row.frame.midX, dy: row.frame.midY))
+        there.press(forDuration: 0.1, thenDragTo: there.withOffset(CGVector(dx: 40, dy: 0)), withVelocity: 200, thenHoldForDuration: 0.2)
+        XCTAssertTrue(middle.turnsSelected(), "Play can't be dragged sideways")
+        left.tapHere(in: app); XCTAssertTrue(left.turnsSelected())
         reach(app.buttons["buttons-quiet"])
         app.buttons["buttons-quiet"].tapHere(in: app)
         XCTAssertTrue(app.buttons["buttons-quiet"].turnsSelected())

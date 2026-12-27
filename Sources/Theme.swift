@@ -147,6 +147,8 @@ struct Theme: Identifiable, Equatable {
     /// 1 a little lower than usual; nil is their usual place.
     var seekPlace: Double? = nil
     var buttonsPlace: Double? = nil
+    /// Where Play sits; back and next stay together beside it.
+    var buttonsSide = TitleSide.middle
     static let usualPlace = 0.8, placeRoom = 0.5
     /// How far from the usual place, for the screen's height. Never up to the top bar.
     static func shift(_ place: Double?) -> CGFloat { place.map { CGFloat(min(max($0, 0), 1) - usualPlace) * placeRoom / usualPlace } ?? 0 }
@@ -458,6 +460,7 @@ struct ThemeSpec: Codable, Equatable {
     var buttonSize: Double? = nil
     var seekPlace: Double? = nil
     var buttonsPlace: Double? = nil
+    var buttonsSide: String? = nil
     var display: Bool? = nil
     var volumeBar: Bool? = nil
     var rowLines: Bool? = nil
@@ -588,6 +591,7 @@ struct ThemeSpec: Codable, Equatable {
                 t.noTitle = noTitle == true && layers?.contains { $0.kind == .title } == true
                 t.buttonSize = buttonSize
                 t.seekPlace = seekPlace; t.buttonsPlace = buttonsPlace
+                t.buttonsSide = TitleSide(rawValue: buttonsSide ?? "") ?? .middle
                 t.display = display ?? false
                 t.volumeBar = volumeBar ?? false
                 t.outlineIcons = parts.outlineIcons ?? false
@@ -713,10 +717,21 @@ enum PlayButtonStyle: String, CaseIterable, Identifiable {
     case metal
     /// A block in the theme's colour, its corners as round as the covers'.
     case square
+    /// A thin ring round the symbol.
+    case outline
+    /// BACK, PLAY and NEXT, in the titles' letters.
+    case words
+    /// A small record, its label in the theme's colour.
+    case record
+    /// What the older editor offers.
+    static let first: [PlayButtonStyle] = [.white, .bigRound, .bare, .metal, .square]
 
     var id: String { rawValue }
     var name: String {
         switch self {
+        case .outline: "Ring"
+        case .words: "Words"
+        case .record: "Record"
         case .white: "White circle"
         case .bigRound: "Big coloured circle"
         case .bare: "Symbol only"

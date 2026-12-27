@@ -398,7 +398,7 @@ struct ClassicThemeEditor: View {
         case .buttons:
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
-                    ForEach(PlayButtonStyle.allCases) { style in
+                    ForEach(PlayButtonStyle.first) { style in
                         ClassicChip(on: (spec.playButton ?? "white") == style.rawValue, label: style.name, id: "play-\(style.rawValue)") {
                             PlayPicture(style: style, accent: look.switchOn)
                         } action: { change { $0.playButton = style.rawValue } }

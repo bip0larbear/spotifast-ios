@@ -95,6 +95,26 @@ struct Reflected: ViewModifier {
     }
 }
 
+/// A small record with a coloured label, for the play button (`PlayButtonStyle.record`).
+struct RecordFace: View {
+    let label: Color
+    var body: some View {
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            ZStack {
+                Circle().fill(Color(white: 0.07))
+                ForEach([0.94, 0.82, 0.7], id: \.self) { part in
+                    Circle().strokeBorder(.white.opacity(0.16), lineWidth: max(0.5, side / 90)).frame(width: side * part, height: side * part)
+                }
+                Circle().fill(label).frame(width: side * 0.52, height: side * 0.52)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        // Seen on a black page too.
+        .overlay(Circle().strokeBorder(.white.opacity(0.14), lineWidth: 1))
+    }
+}
+
 /// A brushed metal button face (`PlayButtonStyle.metal`).
 struct MetalFace: View {
     var body: some View {

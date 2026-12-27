@@ -34,11 +34,12 @@ struct StarterLook: Identifiable {
             $0.noTitle = true
         },
         StarterLook(id: "neon", name: "Neon sign", palette: "Neon") {
-            $0.radius = 24; $0.coverScale = 0.46; $0.coverX = 0.5; $0.coverY = 0.5
+            // At the top of its space: there it's in the rings on every phone.
+            $0.radius = 24; $0.coverScale = 0.46; $0.coverX = 0.5; $0.coverY = 0
             $0.titleFace = "script"; $0.titleSize = "large"; $0.titleWraps = true; $0.titleSide = "middle"
             $0.playButton = "bigRound"; $0.seekBar = "dots"
-            $0.layers = [ThemeLayer(shape: "ring", x: 0.5, y: 0.285, size: 0.52, strength: 0.9),
-                         ThemeLayer(shape: "ring", x: 0.5, y: 0.285, size: 0.6, colour: "#3CE7FF", strength: 0.5)]
+            $0.layers = [ThemeLayer(shape: "ring", x: 0.5, y: 0.216, size: 0.52, strength: 0.9),
+                         ThemeLayer(shape: "ring", x: 0.5, y: 0.216, size: 0.6, colour: "#3CE7FF", strength: 0.5)]
         },
         StarterLook(id: "lamp", name: "By the lamp", palette: "Lamplight") {
             $0.font = "rounded"; $0.radius = 24; $0.coverScale = 0.62; $0.coverX = 0.5; $0.coverY = 0.5
@@ -107,7 +108,8 @@ enum NewMix {
             // Rings stand round the cover, so the title keeps to its one line.
             new.titleWraps = base.id != "neon"
             if base.id == "neon" { new.titleSize = TitleSize.regular.rawValue }
-            new.playButton = [PlayButtonStyle.bigRound, .square, .white, .bare][n / 2 % 4].rawValue
+            new.playButton = [PlayButtonStyle.bigRound, .square, .words, .bare, .record, .outline, .white][n % 7].rawValue
+            new.buttonsSide = [nil, TitleSide.left.rawValue, nil, nil, TitleSide.right.rawValue][n % 5]
             // The big block leaves room for a flat timeline only.
             if base.id == "loud" { new.seekBar = [SeekBarStyle.line, .blocks, .dots][n % 3].rawValue }
             else if new.seekBar != SeekBarStyle.arc.rawValue { new.seekBar = [SeekBarStyle.line, .blocks, .wave, .dots, .mirror][n % 5].rawValue }

@@ -843,32 +843,15 @@ struct NowPlayingView: View {
     @ViewBuilder private var controlsParts: some View {
         // Bigger buttons take their room from the gaps: the page never gets wider.
         let grown = theme.buttonScale > 1.01
+        let gap = Spacer(minLength: grown ? 2 : nil)
         HStack(spacing: grown ? 0 : nil) {
-            // The phone-player frame has these two in the queue.
-            if !handset {
-                Button { model.toggleShuffle() } label: {
-                    ModeIcon(symbol: "shuffle", on: model.shuffle, color: theme.switchOn, off: ink)
-                }
-                .accessibilityIdentifier("shuffleButton")
-                .accessibilityLabel("Shuffle")
-                .accessibilityValue(model.shuffle ? "On" : "Off")
-            }
-            Spacer(minLength: grown ? 2 : nil)
-            Button { model.previous() } label: { skipFace("backward.fill") }
-            Spacer(minLength: grown ? 2 : nil)
-            Button { model.togglePause() } label: { playButton }
-                .accessibilityIdentifier("playPause")
-            Spacer(minLength: grown ? 2 : nil)
-            Button { model.next() } label: { skipFace("forward.fill") }
-                .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)
-            Spacer(minLength: grown ? 2 : nil)
-            if !handset {
-                Button { model.cycleRepeat() } label: {
-                    ModeIcon(symbol: model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, color: theme.switchOn, off: ink)
-                }
-                .accessibilityIdentifier("repeatButton")
-                .accessibilityLabel("Repeat")
-                .accessibilityValue(["Off", "All", "One"][model.repeatMode])
+            switch theme.buttonsSide {
+            case .middle:
+                shuffleButton; gap; previousButton; gap; mainButton; gap; nextButton; gap; repeatButton
+            case .left:
+                mainButton; gap; previousButton; nextButton; gap; shuffleButton; repeatButton
+            case .right:
+                shuffleButton; repeatButton; gap; previousButton; nextButton; gap; mainButton
             }
         }
         .font(.title3)
@@ -877,8 +860,51 @@ struct NowPlayingView: View {
         .padding(.horizontal, 24).padding(.top, 10)
     }
 
+    // The phone-player frame has shuffle and repeat in the queue.
+    @ViewBuilder private var shuffleButton: some View {
+        if !handset {
+            Button { model.toggleShuffle() } label: {
+                ModeIcon(symbol: "shuffle", on: model.shuffle, color: theme.switchOn, off: ink)
+            }
+            .accessibilityIdentifier("shuffleButton")
+            .accessibilityLabel("Shuffle")
+            .accessibilityValue(model.shuffle ? "On" : "Off")
+        }
+    }
+
+    @ViewBuilder private var repeatButton: some View {
+        if !handset {
+            Button { model.cycleRepeat() } label: {
+                ModeIcon(symbol: model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, color: theme.switchOn, off: ink)
+            }
+            .accessibilityIdentifier("repeatButton")
+            .accessibilityLabel("Repeat")
+            .accessibilityValue(["Off", "All", "One"][model.repeatMode])
+        }
+    }
+
+    private var previousButton: some View { Button { model.previous() } label: { skipFace("backward.fill") } }
+    private var nextButton: some View {
+        Button { model.next() } label: { skipFace("forward.fill") }
+            .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)
+    }
+    private var mainButton: some View {
+        Button { model.togglePause() } label: { playButton }.accessibilityIdentifier("playPause")
+    }
+
+    /// A button that says what it does. As wide as it may be from the start, so
+    /// the row stays still when Play turns into Pause.
+    private func wordFace(_ word: String, _ size: CGFloat, _ colour: Color, least: CGFloat, most: CGFloat, high: CGFloat) -> some View {
+        Text(word).font(theme.titleFace.uiFont(size).map { Font($0) } ?? .system(size: size, weight: .black, design: theme.fontDesign))
+            .fontDesign(nil).lineLimit(1).minimumScaleFactor(0.45).foregroundStyle(colour)
+            .frame(minWidth: least, maxWidth: most).frame(height: high).contentShape(Rectangle())
+    }
+
     @ViewBuilder private func skipFace(_ symbol: String) -> some View {
-        if theme.playButton == .metal {
+        if theme.playButton == .words {
+            let back = symbol.hasPrefix("backward")
+            wordFace(back ? "BACK" : "NEXT", 17, ink, least: 40, most: 56, high: 56).accessibilityLabel(back ? "Previous" : "Next")
+        } else if theme.playButton == .metal {
             Image(systemName: symbol).font(.body).foregroundStyle(MetalFace.ink)
                 .frame(width: 48, height: 48).background { MetalFace() }.hitTarget(56)
         } else if theme.playButton == .square {
@@ -910,6 +936,27 @@ struct NowPlayingView: View {
     /// The play button in the theme's style.
     private var playButton: some View { Boxed { playButtonParts } }
     @ViewBuilder private var playButtonParts: some View {
+        switch theme.playButton {
+        case .words:
+            wordFace(model.audible ? "PAUSE" : "PLAY", 30, theme.switchOn, least: 70, most: 112, high: 68)
+                .opacity(model.loading ? 0 : 1).overlay { if model.loading { ProgressView().tint(theme.switchOn) } }
+                .accessibilityLabel(model.audible ? "Pause" : "Play")
+        case .outline where canvasLook?.hasOwnGround ?? true:
+            Circle().strokeBorder(ink, lineWidth: 3).frame(width: 74, height: 74)
+                .overlay { playSymbol(ink, 30) }.contentShape(Circle()).accessibilityLabel(model.audible ? "Pause" : "Play")
+        case .record:
+            RecordFace(label: theme.switchOn).frame(width: 84, height: 84)
+                .overlay { playSymbol(theme.switchOn.ink(preferring: .white), 19) }.contentShape(Circle()).accessibilityLabel(model.audible ? "Pause" : "Play")
+        default: plainPlayButton
+        }
+    }
+
+    @ViewBuilder private func playSymbol(_ colour: Color, _ size: CGFloat) -> some View {
+        if model.loading { ProgressView().tint(colour) }
+        else { Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.system(size: size)).foregroundStyle(colour) }
+    }
+
+    @ViewBuilder private var plainPlayButton: some View {
         let square = theme.playButton == .square || theme.oneShape && theme.playButton == .bigRound, big = theme.playButton == .bigRound || square, metal = theme.playButton == .metal
         // Right on a Canvas a plain icon gets lost: Spotify's white circle.
         let plainFits = canvasLook?.hasOwnGround ?? true
