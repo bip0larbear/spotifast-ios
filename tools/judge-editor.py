@@ -74,7 +74,8 @@ def main():
         if tool == "buttons": found.append("Drag the buttons up or down in the picture, even over the cover, or use the slider")
         if tool == "seek": found.append("Drag the timeline up or down in the picture, even over the cover, or use the slider")
         if tool == "title": found.insert(3, "Poster (beside those sizes): the title as big as the page, opens it in Stickers")
-        found = [f.replace(", Chrome", "") for f in found]
+        if tool == "title": found = [f for f in found if f != "Poster (on or off)"]
+        found = ["Play button, one of: White circle, Big coloured circle, Symbol only, Square" if f == "(Play button:)" else f.replace(", Chrome", "") for f in found]
         if tool == "cover": found += ["Size goes from small to past the edges of the screen", "Tilt: to the left or the right", "Printed in, one of: " + ", ".join(names("CoverInk"))]
         if tool == "title": found.append("Tilt of the title: to the left or the right")
         if tool in ("title", "cover"): found.append("Drag the title, or a cover made smaller, in the picture to move it")
