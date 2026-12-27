@@ -684,7 +684,7 @@ struct ThemeEditor: View {
     /// The long trays' parts by a short name, to go straight to one.
     private var jumps: [(name: String, part: String)] {
         switch tool {
-        case .title: [("Letters", "Letters of titles"), ("Size", "Size of titles"), ("Place", "Where the song's title goes"), ("Other words", "Letters everywhere else")]
+        case .title: [("Letters", "Letters of titles"), ("Whole page", "Size of titles"), ("Place", "Where the song's title goes"), ("Other words", "Letters everywhere else")]
             + (moreOpen ? [("Artist", "Letters of the artist's name"), ("Extras", "Extras")] : [])
         case .pages: [("Home", "Home"), ("Library", "Library"), ("Albums", "Playlist and album pages"), ("Rows", "Rows"), ("Bar", "Bottom bar")]
             + (moreOpen ? [("Titles", "Section titles"), ("Tabs", "Tabs over lists")] : [])

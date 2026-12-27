@@ -68,7 +68,7 @@ struct QuickTool: Identifiable {
     }
 
     private static func tilts(_ act: @escaping (inout ThemeSpec, Double) -> Void) -> [QuickTool] {
-        steps("Tilt", "rotate.left", "Tilt left", "rotate.right", "Tilt right") { way, spec in act(&spec, way) }
+        steps("Tilt", "arrow.counterclockwise", "Tilt left", "arrow.clockwise", "Tilt right") { way, spec in act(&spec, way) }
     }
 
     private static func places(_ act: @escaping (inout ThemeSpec, CGFloat) -> Void) -> [QuickTool] {

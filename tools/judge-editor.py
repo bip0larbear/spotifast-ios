@@ -44,19 +44,26 @@ def main():
     text = pathlib.Path("Sources/ThemeEditor.swift").read_text(encoding="utf-8")
     titles = dict(re.findall(r'case \.(\w+): "([^"]+)"', text[text.index("enum EditorTool"):].split("var icon")[0]))
     tray = text[text.index("private var tray:"):text.index("    /// An option kept as a name")]
-    lines = ["Every option in the theme editor, by tray (the row of icons under the picture).", ""]
+    lines = ["Every option in the theme editor, by tray (the row of icons under the picture).", "",
+             "Touch a part of the picture and its tray opens, with the steps for that part first, always in the same row right under the icons:",
+             "  - Cover: Size - +, Tilt left/right, Hide",
+             "  - Title: Size - +, Tilt left/right, then ways to jump to Letters, Whole page, Place, Other words",
+             "  - Timeline: Move up/down, Hide",
+             "  - Buttons: Size - +, Move up/down",
+             "  - A sticker: Size - +, Tilt left/right, Remove",
+             "Undo and Redo go back as far as you like.", ""]
     for part in re.split(r"\n        case \.", tray)[1:]:
         tool = part.split(":")[0]
         found = options(part)
-        if tool == "start": found = ["Your photo: a theme made from a photo of yours; the next screen shows the player with it: drag or pinch it, pick a mood, slide Darker (the photo stays bright at the top, dark behind the words), then Use this; or Change more for everything here. A face or a pet in the photo is kept in view", "With a photo, moods made of it: " + ", ".join(re.findall(r'PhotoMood\(id: "\w+", name: "([^"]+)"', SOURCE)),
-                                       "In that step, one tap each: New mix (a new tasteful mix of print, colours, letters, timeline, buttons and shapes, in the print and colours of the mood you picked; the last four stay in the row to choose from), the song's cover on or off, a lamp's soft light, a moon with stars, Paws, Hearts; each can be dragged where you want it", "With a photo: a Darker slider, Move and zoom, Hide the cover, Remove",
+        if tool == "start": found = ["New mix, at the top: a whole new look with every tap, for any theme, with or without a photo; Keep my: Colours, Letters, Stickers (each on or off) leaves those as you have them", "Your photo: a theme made from a photo of yours; the next screen shows the player with it: drag or pinch it, pick a mood, slide Darker (it dims the room round whoever is in the photo and behind the words, much less them), then Use this; or Change more for everything here. A face or a pet in the photo is kept in view", "With a photo, moods made of it: " + ", ".join(re.findall(r'PhotoMood\(id: "\w+", name: "([^"]+)"', SOURCE)),
+                                       "In that step, one tap each: New mix (a new tasteful mix of print, colours, letters, timeline, buttons and shapes, in prints and colours that go with the mood you picked, no shape over the face; the last four stay in the row to choose from), the song's cover on or off, a lamp's soft light, a moon with stars, Paws, Hearts; the moon and each star, paw or heart can be dragged where you want it", "With a photo: a Darker slider, Move and zoom, Hide the cover, Remove",
                                        "A finished look, then change its colours, cover or letters: " + ", ".join(re.findall(r'StarterLook\(id: "\w+", name: "([^"]+)"', SOURCE)), "Any ready theme"]
         if tool == "colours":
             start = SOURCE.index("enum ColourPart")
             named = [re.findall(r'case \.\w+: "([^"]+)"', half) for half in SOURCE[start:].split("var key:")[0].split("var paints")]
             found = [f"{n} ({p}): from the cover, any colour, or a row of ready ones" for n, p in zip(*named)]
             found.append("Ready sets: " + ", ".join(re.findall(r'Palette\(name: "([^"]+)", background: "', SOURCE)))
-        if tool == "background": found.insert(1, "Only a picture: like Your photo in Start, but your colours and letters stay; then a Darker slider, Move and zoom (with Put it back), Remove")
+        if tool == "background": found.insert(1, "Photo, same colours: like Your photo in Start, but your colours and letters stay; then a Darker slider, Move and zoom (with Put it back), Remove")
         if tool == "title":
             at = next(i for i, f in enumerate(found) if "Letters everywhere else" in f)
             found[at] = "Letters everywhere else, one of: Plain, Rounded, Book, Code, Narrow, Wide"
@@ -73,8 +80,8 @@ def main():
                      "Ready sets: " + ", ".join(re.findall(r'LayerSet\(id: "\w+", name: "([^"]+)"', SOURCE))]
         if tool == "buttons": found.append("Drag the buttons up or down in the picture, even over the cover, or use the slider")
         if tool == "seek": found.append("Drag the timeline up or down in the picture, even over the cover, or use the slider")
-        if tool == "title": found.insert(3, "Poster (beside those sizes): the title as big as the page, opens it in Stickers")
-        if tool == "title": found = [f for f in found if f != "Poster (on or off)"]
+        if tool == "title": found.insert(3, "Whole page (beside those sizes): the title as big as the page, opens it in Stickers")
+        if tool == "title": found = [f for f in found if f != "Whole page (on or off)"]
         found = ["Play button, one of: White circle, Big coloured circle, Symbol only, Square" if f == "(Play button:)" else f.replace(", Chrome", "") for f in found]
         if tool == "cover": found += ["Size goes from small to past the edges of the screen", "Tilt: to the left or the right", "Printed in, one of: " + ", ".join(names("CoverInk"))]
         if tool == "title": found.append("Tilt of the title: to the left or the right")
