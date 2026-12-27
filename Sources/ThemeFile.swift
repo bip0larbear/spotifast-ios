@@ -99,6 +99,7 @@ enum ThemeFile {
         if let v = layer.front { out["front"] = v }
         if let v = layer.pages { out["pages"] = v }
         if let v = layer.edge { out["edge"] = v }
+        if let v = layer.ink { out["ink"] = v }
         if let v = layer.tall { out["tall"] = short(v) }
         if let v = layer.face, ThemeLayer.written.contains(layer.kind) { out["face"] = v }
         if let v = layer.words, layer.kind == .words { out["words"] = clean(v, max: ThemeLayer.longest) }
@@ -121,7 +122,7 @@ enum ThemeFile {
         layer.x = number("x", layer.x); layer.y = number("y", layer.y); layer.size = number("size", layer.size)
         layer.turn = number("turn", 0); layer.strength = number("strength", 1)
         layer.front = fields["front"] as? Bool; layer.pages = fields["pages"] as? Bool
-        layer.edge = fields["edge"] as? Bool
+        layer.edge = fields["edge"] as? Bool; layer.ink = fields["ink"] as? Bool
         if fields["tall"] is NSNumber { layer.tall = number("tall", 1) }
         layer.face = (fields["face"] as? String).flatMap { TitleFace(rawValue: $0)?.rawValue }
         layer.words = (fields["words"] as? String).map { clean($0, max: ThemeLayer.longest) }
@@ -174,7 +175,7 @@ enum ThemeFile {
 
     /// The cover's size and place, and the wear: each from 0 to 1.
     private static let places: [(String, WritableKeyPath<ThemeSpec, Double?>)] = [("coverScale", \.coverScale), ("coverX", \.coverX), ("coverY", \.coverY), ("wear", \.wear),
-                                                                            ("coverTurn", \.coverTurn), ("titleTurn", \.titleTurn), ("buttonSize", \.buttonSize)]
+                                                                            ("coverTurn", \.coverTurn), ("titleTurn", \.titleTurn), ("buttonSize", \.buttonSize), ("seekPlace", \.seekPlace), ("buttonsPlace", \.buttonsPlace)]
 
     private static let known: Set<String> = Set(["visualizer", "titleSpot", "menus", "chrome", "discStyle", "titleFace", "artistFace", "coverInk", "titleSize", "titleSide", "fadeTo", "textSize", otherLook, layersKey] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
                                                  "seekBar", "layout", "playButton", "glass"] + colourKeys)

@@ -1019,10 +1019,14 @@ struct NowPlayingView: View {
                 .editorPart(.seek, "canvas-seek")
                 // Tap-to-play: from edge to edge of the card, over the art.
                 .padding(.horizontal, theme.tapsArt && !wide ? 6 : 24).padding(.top, short ? 6 : 16)
-                .padding(.bottom, theme.tapsArt && !wide ? 18 : 0) }
+                .padding(.bottom, theme.tapsArt && !wide ? 18 : 0)
+                .offset(y: wide || theme.tapsArt ? 0 : Theme.shift(theme.seekPlace) * PhoneShape.size.height)
+                // Moved over the title, it's still the one a finger finds.
+                .zIndex(theme.seekPlace == nil ? 0 : 1) }
             }
             if !theme.tapsArt || wide {
                 controls.editorPart(.buttons, "canvas-buttons")
+                    .offset(y: wide ? 0 : Theme.shift(theme.buttonsPlace) * PhoneShape.size.height).zIndex(theme.buttonsPlace == nil ? 0 : 2)
                 // Another device's volume has its own slider below.
                 if theme.volumeBar, !model.mirroring { SystemVolume().padding(.horizontal, 28).padding(.top, short ? 4 : 14) }
                 if handset || quiet { handsetRow.editorPart(.buttons, "canvas-footer") } else { footer.editorPart(.buttons, "canvas-footer") }

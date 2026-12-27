@@ -30,6 +30,17 @@ struct ThemeLayer: Codable, Equatable {
     var face: String?
     /// A white edge, like a sticker's.
     var edge: Bool?
+    /// Mixes with what's under it, like ink on paper.
+    var ink: Bool?
+    /// A cut-out printed in one colour, its own.
+    var mono: Bool?
+
+    /// The same thing, wherever it was put.
+    func like(_ other: ThemeLayer) -> Bool {
+        var moved = other
+        moved.x = x; moved.y = y
+        return moved == self
+    }
 
     static let most = 12
     static let sizes = 0.05...1.6
@@ -322,7 +333,9 @@ struct LayerView: View {
                 EllipticalGradient(stops: [.init(color: paint, location: 0), .init(color: paint.opacity(0.5), location: 0.35),
                                            .init(color: paint.opacity(0.14), location: 0.7), .init(color: paint.opacity(0), location: 1)])
             case .cutout:
-                if let image = layer.photo.flatMap({ OwnPicture.cut($0) }) { Image(uiImage: image).resizable() }
+                if let image = layer.photo.flatMap({ OwnPicture.cut($0) }) {
+                    if layer.mono == true { Image(uiImage: image).resizable().grayscale(1).contrast(1.25).colorMultiply(paint) } else { Image(uiImage: image).resizable() }
+                }
             default:
                 LayerOutline(kind: layer.kind).fill(paint)
             }
@@ -332,6 +345,8 @@ struct LayerView: View {
         .rotationEffect(.degrees(layer.kind == .frame ? 0 : layer.turn))
         .opacity(layer.strength)
         .position(x: box.midX, y: box.midY)
+        // Ink darkens paper and covers; on a dark page it would be gone, so there it's light instead.
+        .blendMode(layer.ink != true ? .normal : layer.front == true || look.lightPlaying || onPages && look.scheme == .light ? .multiply : .screen)
     }
 
     private var said: String {

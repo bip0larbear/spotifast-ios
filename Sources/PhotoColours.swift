@@ -143,6 +143,10 @@ struct PictureMover: View {
                 HStack {
                     BarButton("Cancel") { dismiss() }
                     Spacer()
+                    if spot != look.pictureSpot {
+                        BarButton("Put it back") { withAnimation(.easeInOut(duration: 0.2)) { spot = look.pictureSpot } }.accessibilityIdentifier("pictureBack")
+                        Spacer()
+                    }
                     BarButton("Done", bold: true) { done(spot, fade); dismiss() }.accessibilityIdentifier("pictureDone")
                 }
             }

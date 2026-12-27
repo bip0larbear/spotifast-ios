@@ -946,8 +946,9 @@ final class TouchTests: XCTestCase {
         keep("photo-soul")
         app.buttons["pictureMove"].tapHere(in: app)
         XCTAssertTrue(app.sliders["pictureZoom"].waitForExistence(timeout: 8), "the picture can't be moved")
-        app.sliders["pictureZoom"].slide(to: 0.6)
+        app.sliders["pictureZoom"].slide(to: 0.15)
         keep("photo-move")
+        XCTAssertTrue(app.descendants(matching: .any)["pictureBack"].firstMatch.exists, "no way to put it back")
         app.descendants(matching: .any)["pictureDone"].firstMatch.tap()
         XCTAssertTrue(app.buttons["saveTheme"].waitForExistence(timeout: 8))
         app.buttons["editorFullSize"].tap()
@@ -998,6 +999,8 @@ final class TouchTests: XCTestCase {
         let stage = app.descendants(matching: .any)["photoStage"].firstMatch
         let from = stage.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 40)))
+        // And back, clear of the title, for the pictures that follow.
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -40)))
         keep("photo-step-darker")
         // The other looks, small extras that stay from look to look, and a mix nobody chose.
         for mood in ["neon", "diary", "loud"] {
@@ -1013,9 +1016,15 @@ final class TouchTests: XCTestCase {
             mix.tapHere(in: app); sleep(3)
             keep("photo-step-mix-\(n)")
         }
-        XCTAssertTrue(app.buttons["photoMixBack"].waitForExistence(timeout: 3), "no way back to the last one")
-        app.buttons["photoMixBack"].tapHere(in: app)
+        let first = app.buttons["photoMood-mix-1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 3), "the first mix is gone")
+        first.tapHere(in: app); XCTAssertTrue(first.turnsSelected())
         XCTAssertTrue(moon.isSelected, "a mix took the moon away")
+        // The moon goes with the finger, and is still the same moon.
+        let sky = stage.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.16))
+        sky.press(forDuration: 0.05, thenDragTo: sky.withOffset(CGVector(dx: -30, dy: 25))); sleep(1)
+        XCTAssertTrue(moon.isSelected, "moved, it isn't the moon any more")
+        keep("photo-step-moon-moved")
         app.buttons["photoUse"].tap()
         let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-'")).firstMatch
         XCTAssertTrue(mine.waitForExistence(timeout: 10), "Use this didn't save it")
@@ -1070,6 +1079,11 @@ final class TouchTests: XCTestCase {
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = name; shot.lifetime = .keepAlways; add(shot)
         }
+        // Dragged up in the picture, the buttons stay there and still work.
+        let low = row.frame
+        let on = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: low.midX, dy: low.midY))
+        on.press(forDuration: 0.1, thenDragTo: on.withOffset(CGVector(dx: 0, dy: -45)), withVelocity: 200, thenHoldForDuration: 0.2); sleep(1)
+        XCTAssertLessThan(row.frame.midY, low.midY - 25, "the buttons didn't move up")
         keep("editor-bare-player")
         app.buttons["saveTheme"].tap()
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8))

@@ -143,6 +143,18 @@ struct Theme: Identifiable, Equatable {
     /// The biggest is what the smallest iPhone's width has room for.
     var buttonScale: CGFloat { buttonSize.map { 0.7 + 0.54 * CGFloat(min(max($0, 0), 1)) } ?? 1 }
     static let usualButtons = 0.3 / 0.54
+    /// Where the timeline and the buttons stand: 0 is far up, over the cover,
+    /// 1 a little lower than usual; nil is their usual place.
+    var seekPlace: Double? = nil
+    var buttonsPlace: Double? = nil
+    static let usualPlace = 0.8, placeRoom = 0.5
+    /// How far from the usual place, for the screen's height. Never up to the top bar.
+    static func shift(_ place: Double?) -> CGFloat { place.map { CGFloat(min(max($0, 0), 1) - usualPlace) * placeRoom / usualPlace } ?? 0 }
+    /// The place after a drag, for the screen's height. Close to the usual one it is that.
+    static func place(_ from: Double?, moved: CGFloat) -> Double? {
+        let to = min(max((from ?? usualPlace) + Double(moved) * usualPlace / placeRoom, 0), 1)
+        return abs(to - usualPlace) < 0.03 ? nil : to
+    }
     /// Title and song position in a pale display (Line seek bar).
     var display: Bool = false
     /// The phone's volume, under the buttons.
@@ -444,6 +456,8 @@ struct ThemeSpec: Codable, Equatable {
     var quiet: Bool? = nil
     var noTitle: Bool? = nil
     var buttonSize: Double? = nil
+    var seekPlace: Double? = nil
+    var buttonsPlace: Double? = nil
     var display: Bool? = nil
     var volumeBar: Bool? = nil
     var rowLines: Bool? = nil
@@ -573,6 +587,7 @@ struct ThemeSpec: Codable, Equatable {
                 // Never without a title anywhere.
                 t.noTitle = noTitle == true && layers?.contains { $0.kind == .title } == true
                 t.buttonSize = buttonSize
+                t.seekPlace = seekPlace; t.buttonsPlace = buttonsPlace
                 t.display = display ?? false
                 t.volumeBar = volumeBar ?? false
                 t.outlineIcons = parts.outlineIcons ?? false

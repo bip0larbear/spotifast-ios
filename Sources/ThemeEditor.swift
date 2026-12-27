@@ -129,6 +129,7 @@ extension ThemeSpec {
         reflection = look.reflection
         pictureLit = look.picture == nil ? nil : look.pictureLit
         noSeek = look.noSeek; quiet = look.quiet; noTitle = look.noTitle ? true : nil; buttonSize = look.buttonSize
+        seekPlace = look.seekPlace; buttonsPlace = look.buttonsPlace
         display = look.display
         volumeBar = look.volumeBar
         outlineIcons = look.outlineIcons
@@ -341,6 +342,7 @@ struct ThemeEditor: View {
                          },
                          moveTitle: { spot, side in change { $0.titleSpot = spot.rawValue; $0.titleSide = side.rawValue } },
                          moveCover: { place in change { $0.coverScale = place.scale; $0.coverX = place.x; $0.coverY = place.y; $0.smallCover = false } },
+                         moveRow: { seek, by in change { if seek { $0.seekPlace = Theme.place($0.seekPlace, moved: by) } else { $0.buttonsPlace = Theme.place($0.buttonsPlace, moved: by) } } },
                          layerAt: tool == .layers ? layerAt : nil,
                          pickLayer: { layerAt = $0; lastWasMerge = false },
                          moveLayer: { at, x, y in change(merging: true) { $0.layer(at) { $0.x = x; $0.y = y } } },
@@ -806,8 +808,8 @@ struct ThemeEditor: View {
             .padding(.vertical, 12)
         case .background:
             VStack(alignment: .leading, spacing: 12) {
-                extras("Your picture, behind everything") {
-                    PictureChip(on: spec.picture != nil, label: spec.picture == nil ? "Add a picture" : "Another picture", id: "bg-picture") {
+                extras("A picture behind everything; your colours stay") {
+                    PictureChip(on: spec.picture != nil, label: spec.picture == nil ? "Only a picture" : "Another picture", id: "bg-picture") {
                         Image(systemName: "photo.on.rectangle.angled").font(.title3)
                     } action: { pick(leading: false) }
                     if spec.picture != nil {
@@ -878,7 +880,8 @@ struct ThemeEditor: View {
                 if look.layout == .classic, !look.noCover {
                     tilt("Tilt", id: "coverTurn", get: spec.coverTurn) { $1.coverTurn = $0 }
                     extras("Printed in") {
-                        ForEach(CoverInk.allCases) { ink in
+                        // White words would print it in black and white once more.
+                        ForEach(CoverInk.allCases.filter { $0 != .words || look.coverInk == .words || look.text.colourful }) { ink in
                             PictureChip(on: look.coverInk == ink, label: ink.name, id: "ink-\(ink.rawValue)") {
                                 discArt.frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: 4))
                                     .modifier(CoverDress(theme: look.with { $0.coverInk = ink; $0.coverTurn = 0 }))
@@ -910,12 +913,20 @@ struct ThemeEditor: View {
                 }
                 extras("Size of titles") {
                     ForEach(TitleSize.allCases) { size in
-                        PictureChip(on: look.titleSize == size, label: size.name, id: "size-\(size.rawValue)") {
+                        PictureChip(on: look.titleSize == size && !look.noTitle, label: size.name, id: "size-\(size.rawValue)") {
                             Text("A").font(.system(size: 14 * size.scale, weight: .bold))
                         } action: {
                             // Few long titles fit on one line that big.
                             change { $0.titleSize = size.rawValue; if size != .regular, $0.titleTicker != true, $0.display != true { $0.titleWraps = true } }
                         }
+                    }
+                    // As big as the page: a layer, so its tools are those of the stickers.
+                    PictureChip(on: look.noTitle, label: "Poster", id: "size-poster") {
+                        LayerPicture(layer: ThemeLayer(shape: "title", colour: "text"), look: look)
+                    } action: {
+                        if let at = spec.layers?.firstIndex(where: { $0.kind == .title }) { layerAt = at }
+                        else if (spec.layers?.count ?? 0) < ThemeLayer.most { add([.fresh(.title)]) } else { return }
+                        withAnimation(.easeOut(duration: 0.15)) { tool = .layers }
                     }
                 }
                 switches("How they're written") {
@@ -986,6 +997,9 @@ struct ThemeEditor: View {
                 switches("Or none") {
                     toggle("Hide the timeline", "Only the cover, the title and the buttons", "eye.slash", id: "seek-none", \.noSeek, on: .nowPlaying)
                 }
+                if !look.tapsArt, !look.display, spec.noSeek != true {
+                    slider("Where it is (or drag it in the picture)", "Up", "Down", id: "seekPlace", 0...1, get: spec.seekPlace ?? Theme.usualPlace) { v, s in s.seekPlace = abs(v - Theme.usualPlace) < 0.03 ? nil : v }
+                }
                 if [.wave, .mirror].contains(look.seekBar), spec.noSeek != true { switches("Waveform") {
                     toggle("Slides past", "The waveform moves, not the mark", "waveform.path", id: "seek-scroll", \.waveScroll, on: .nowPlaying)
                     toggle("Lyrics over it", "Words float over the waveform", "text.bubble", id: "seek-lane", \.waveBubbles, on: .nowPlaying)
@@ -1023,6 +1037,9 @@ struct ThemeEditor: View {
                     }
                 }
                 slider("Size of the buttons", "Small", "Big", id: "buttonSize", 0...1, get: spec.buttonSize ?? Theme.usualButtons) { v, s in s.buttonSize = v }
+                if !look.tapsArt {
+                    slider("Where they are (or drag them in the picture)", "Up", "Down", id: "buttonsPlace", 0...1, get: spec.buttonsPlace ?? Theme.usualPlace) { v, s in s.buttonsPlace = abs(v - Theme.usualPlace) < 0.03 ? nil : v }
+                }
                 switches("Under them") {
                     toggle("Only small icons", "Speed, words, device and queue in one row, nothing below", "ellipsis.rectangle", id: "buttons-quiet", \.quiet, on: .nowPlaying)
                 }
@@ -1209,7 +1226,7 @@ struct ThemeEditor: View {
             }
         }
         slider("Strength", "Faint", "Solid", id: "layerStrength", ThemeLayer.strengths, get: layer.strength) { v, s in s.layer(at) { $0.strength = v } }
-        if layer.kind != .cutout { VStack(alignment: .leading, spacing: 8) {
+        if layer.kind != .cutout || layer.mono == true { VStack(alignment: .leading, spacing: 8) {
             Text("Colour").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
             HStack(spacing: 8) {
                 ForEach([ColourPart.accent, .text, .tile, .background]) { part in
@@ -1221,6 +1238,8 @@ struct ThemeEditor: View {
         }
         .padding(.horizontal, 16) }
         switches("How it lies") {
+            if layer.kind == .cutout { layerSwitch("One colour", "Printed in one ink, not as the photo", "circle.lefthalf.filled", id: "layerMono", at, \.mono) }
+            layerSwitch("Overprint", "Mixes with what's under it, like ink", "square.on.square.intersection.dashed", id: "layerInk", at, \.ink)
             if layer.kind != .frame { layerSwitch("White edge", "Like a sticker, with a soft shadow", "seal", id: "layerEdge", at, \.edge) }
             layerSwitch("On top", "Over the cover and the buttons, which still work", "square.3.layers.3d.top.filled", id: "layerFront", at, \.front)
             if layer.kind == .title {
@@ -1433,7 +1452,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .start: "Start"
         case .pages: "Pages"
         case .colours: "Colours"
-        case .background: "Backdrop"
+        case .background: "Behind"
         case .cover: "Cover"
         case .title: "Text"
         case .seek: "Time"
@@ -1480,6 +1499,8 @@ struct EditorCanvas: View {
     let pick: (EditorTool, String) -> Void
     let moveTitle: (TitleSpot, TitleSide) -> Void
     let moveCover: (CoverPlace) -> Void
+    /// The timeline or the buttons, by a share of the screen's height.
+    let moveRow: (_ seek: Bool, _ by: CGFloat) -> Void
     /// The layer being worked on; nil while another tray is open.
     var layerAt: Int?
     var pickLayer: (Int) -> Void = { _ in }
@@ -1599,6 +1620,7 @@ struct EditorCanvas: View {
             let room = parts.first { $0.id == PreviewPart.coverRoom }?.frame ?? CGRect(origin: .zero, size: CGSize(width: size.width * 0.87, height: size.height * 0.5))
             return moveCover(place.moved(by: move, in: room.size))
         }
+        if part.id == "canvas-seek" || part.id == "canvas-buttons" { return moveRow(part.id == "canvas-seek", move.height / size.height) }
         var spot = look.titleSpot, side = look.titleSide
         let y = part.frame.midY + move.height
         if abs(move.height) > size.height * 0.08 {
@@ -1617,6 +1639,7 @@ struct EditorCanvas: View {
 
     private func moves(_ part: PreviewPart) -> Bool {
         part.id == "canvas-title" || part.id == "canvas-cover" && look.coverPlace != nil
+            || screen == .nowPlaying && !look.tapsArt && (part.id == "canvas-buttons" || part.id == "canvas-seek" && !look.display)
     }
 
     private func touchable(_ part: PreviewPart, first: Bool) -> some View {
@@ -1634,7 +1657,8 @@ struct EditorCanvas: View {
             .accessibilityIdentifier(part.id)
             // One of each is enough to hear; every row can still be touched.
             .accessibilityHidden(!first)
-            .offset(x: part.frame.minX + shift.width, y: part.frame.minY + shift.height)
+            // These two only go up and down.
+            .offset(x: part.frame.minX + (part.id == "canvas-seek" || part.id == "canvas-buttons" ? 0 : shift.width), y: part.frame.minY + shift.height)
     }
 }
 

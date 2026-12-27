@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// A set of five colours that go together. Picking one in the editor changes
 /// a theme's colours and leaves its shapes and layout alone.
@@ -131,5 +131,14 @@ enum ColorIni {
         guard let v = UInt32(hex.dropFirst(), radix: 16) else { return true }
         let r = Double(v >> 16 & 255), g = Double(v >> 8 & 255), b = Double(v & 255)
         return (0.299 * r + 0.587 * g + 0.114 * b) < 140
+    }
+}
+
+extension Color {
+    /// More than a tint: not white, grey or black.
+    var colourful: Bool {
+        var s: CGFloat = 0, b: CGFloat = 0
+        UIColor(self).getHue(nil, saturation: &s, brightness: &b, alpha: nil)
+        return s * b > 0.18
     }
 }

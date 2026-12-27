@@ -175,6 +175,32 @@ final class ThemeLettersTests: XCTestCase {
         XCTAssertFalse(PhotoExtra.moon.isOn(spec))
     }
 
+    /// A mix of a mood you chose keeps its print and colours; a moved moon is still the moon.
+    func testAMixKeepsTheFeeling() throws {
+        let night = try XCTUnwrap(PhotoMood.all.first { $0.id == "night" })
+        var looks = Set<String>()
+        for n in 1...12 {
+            let mix = PhotoMood.mix(n, like: night)
+            XCTAssertEqual(mix.look, night.look); XCTAssertEqual(mix.palette, night.palette); XCTAssertEqual(mix.bright, night.bright)
+            looks.insert("\(mix.face) \(mix.seek) \(mix.play)")
+        }
+        XCTAssertGreaterThan(looks.count, 10)
+        var spec = ThemeSpec(from: .midnight, id: "x", name: "x")
+        PhotoExtra.moon.put(true, &spec)
+        for i in 0..<(spec.layers?.count ?? 0) { spec.layer(i) { $0.x -= 0.1; $0.y += 0.05 } }
+        XCTAssertTrue(PhotoExtra.moon.isOn(spec))
+        PhotoExtra.moon.put(false, &spec)
+        XCTAssertNil(spec.layers)
+    }
+
+    /// Dragged rows stay on the screen, clear of the top bar, and snap home.
+    func testRowsMoveWithinTheScreen() {
+        XCTAssertEqual(Theme.shift(nil), 0); XCTAssertEqual(Theme.shift(Theme.usualPlace), 0, accuracy: 0.001)
+        XCTAssertEqual(Theme.shift(0), -0.5, accuracy: 0.001); XCTAssertLessThan(Theme.shift(1), 0.13)
+        XCTAssertEqual(Theme.shift(Theme.place(nil, moved: -0.2)), -0.2, accuracy: 0.001)
+        XCTAssertNil(Theme.place(nil, moved: 0.01)); XCTAssertEqual(Theme.place(nil, moved: -3), 0); XCTAssertEqual(Theme.place(nil, moved: 3), 1)
+    }
+
     /// Names of any length fill the block and never leave it.
     func testBigTitlesFitTheirBlock() {
         let room = CGSize(width: 330, height: 240)

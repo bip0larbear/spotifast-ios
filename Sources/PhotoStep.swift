@@ -55,9 +55,12 @@ struct PhotoStep: View {
     /// Whether you hid or showed the cover yourself: then every mood keeps it so.
     @State private var ownCover: Bool?
     @State private var ownGlow: Bool?
-    /// How many others were asked for, and what was there before each.
-    @State private var mixes = 0
-    @State private var before: [ThemeSpec] = []
+    /// The last few mixes, the newest first, and the mood they were made of.
+    @State private var mixes: [PhotoMood] = []
+    @State private var made = 0
+    @State private var feel: PhotoMood?
+    /// The moon or whatever else is under the finger, and where everything was.
+    @State private var carried: (which: [Int], from: [ThemeLayer])?
     let image: UIImage
     let colours: (dark: Palette, bright: Palette)?
     let dress: (Theme) -> Theme
@@ -82,7 +85,7 @@ struct PhotoStep: View {
             .overlay {
                 VStack(spacing: 1) {
                     Text("Your photo").font(.headline).foregroundStyle(theme.text)
-                    Text("Drag or pinch it").font(.caption2).foregroundStyle(theme.dim)
+                    Text("Drag or pinch it, and what's on it").font(.caption2).foregroundStyle(theme.dim)
                 }
             }
             .padding(.horizontal, 12).frame(height: 44)
@@ -121,12 +124,24 @@ struct PhotoStep: View {
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 2)
                     .onChanged { g in
+                        if from == nil, carried == nil, let which = loose(at: CGPoint(x: g.startLocation.x / scale, y: g.startLocation.y / scale), in: room) {
+                            carried = (which, spec.layers ?? [])
+                        }
+                        if let carried {
+                            for i in carried.which {
+                                spec.layer(i) {
+                                    $0.x = carried.from[i].x + Double(g.translation.width / scale / room.width)
+                                    $0.y = carried.from[i].y + Double(g.translation.height / scale / room.height)
+                                }
+                            }
+                            return
+                        }
                         let start = from ?? look.pictureSpot
                         from = start
                         // The picture is drawn smaller than the phone: the photo stays under the finger.
                         put(start.moved(by: CGSize(width: g.translation.width / scale, height: g.translation.height / scale), picture: image.size, room: room), zoom: look.pictureSpot.zoom)
                     }
-                    .onEnded { _ in from = nil })
+                    .onEnded { _ in from = nil; carried = nil })
                 .simultaneousGesture(MagnifyGesture()
                     .onChanged { g in
                         let start = pinchedFrom ?? look.pictureSpot.zoom
@@ -142,6 +157,22 @@ struct PhotoStep: View {
         .layoutPriority(1)
     }
 
+    /// What a finger there takes with it: a moon with its stars, a lamp by its
+    /// bright middle, or anything of your own. Not a mood's stripes and light.
+    private func loose(at point: CGPoint, in room: CGSize) -> [Int]? {
+        let all = spec.layers ?? []
+        for i in all.indices.reversed() {
+            let extra = PhotoExtra.allCases.first { $0.layers.contains { $0.like(all[i]) } }
+            guard extra != nil || all[i].kind == .title || !PhotoMood.dressing.contains(where: { $0.like(all[i]) }) else { continue }
+            var there = all[i]
+            if there.kind == .glow { there.size = 0.24 } else { there.size = max(there.size, 0.14) }
+            guard ThemeLayer.at(point, in: [there], screen: room) != nil else { continue }
+            guard let extra else { return [i] }
+            return all.indices.filter { k in extra.layers.contains { $0.like(all[k]) } }
+        }
+        return nil
+    }
+
     private func put(_ spot: PictureSpot, zoom: Double) {
         let kept = PictureSpot(x: spot.x, y: spot.y, zoom: zoom)
         spec.pictureX = kept.x; spec.pictureY = kept.y; spec.pictureZoom = kept.zoom
@@ -150,7 +181,7 @@ struct PhotoStep: View {
     private var moods: some View {
         ScrollViewReader { reader in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) { ForEach(PhotoMood.all) { chip($0).id($0.id) } }.padding(.horizontal, 16)
+                HStack(spacing: 10) { ForEach(mixes + PhotoMood.all) { chip($0).id($0.id) } }.padding(.horizontal, 16)
             }
             // The one picked, and the next, stay in sight.
             .onChange(of: coming) { _, new in if let new { withAnimation { reader.scrollTo(new, anchor: .center) } } }
@@ -170,15 +201,10 @@ struct PhotoStep: View {
     private var touches: some View {
             HStack(spacing: 2) {
                 touch("New mix", "dice.fill", on: false, id: "photoMix") {
-                    before.append(spec)
-                    mixes += 1
-                    put(PhotoMood.mix(mixes), as: "photoMix")
-                }
-                if !before.isEmpty {
-                    touch("Back", "arrow.uturn.backward", on: false, id: "photoMixBack") {
-                        coming = nil
-                        if let last = before.popLast() { withAnimation(.easeInOut(duration: 0.2)) { spec = last } }
-                    }
+                    made += 1
+                    let mix = PhotoMood.mix(made, like: feel)
+                    mixes = Array(([mix] + mixes).prefix(4))
+                    put(mix, as: mix.id)
                 }
                 touch("Cover", "photo", on: spec.noCover != true, id: "photoHidesCover") {
                     let hide = spec.noCover != true
@@ -238,6 +264,8 @@ struct PhotoStep: View {
         same.layers = spec.layers
         let chosen = coming.map { $0 == mood.id } ?? (same == spec)
         return Button {
+            // As it is has no feeling to keep.
+            if !mixes.contains(where: { $0.id == mood.id }) { feel = mood.id == "plain" ? nil : mood }
             put(mood, as: mood.id)
         } label: {
             VStack(spacing: 5) {

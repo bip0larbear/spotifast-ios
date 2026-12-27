@@ -194,16 +194,17 @@ struct PhotoMood: Identifiable {
 
     /// Another way to dress the photo, never the same twice in a row. Each part
     /// goes round a list of its own, all of different lengths, and every
-    /// print only ever meets colours that suit it.
-    static func mix(_ n: Int) -> PhotoMood {
+    /// print only ever meets colours that suit it. A feeling you chose keeps
+    /// its print and its colours.
+    static func mix(_ n: Int, like feel: PhotoMood? = nil) -> PhotoMood {
         let prints: [(PictureLook, String?, Bool, Double)] = [
             (.natural, nil, false, 0.7), (.mono, "Neon", false, 0.7), (.natural, "Paper", true, 0.8), (.print, "Coffee", false, 0.65), (.twoColours, nil, false, 0.55),
             (.cosy, "Lamplight", false, 0.75), (.natural, nil, true, 0.75), (.mono, "Bold print", true, 0.8), (.natural, "Rose Pine", false, 0.7), (.print, "Soul", false, 0.65), (.mono, nil, false, 0.65)]
         let faces: [(TitleFace, TitleSize, Bool)] = [(.fashion, .huge, false), (.hand, .large, false), (.poster, .huge, true), (.soul, .large, false), (.wide, .large, true),
                                                      (.typewriter, .large, false), (.script, .large, false), (.engraved, .large, true), (.slab, .large, false), (.marker, .large, false), (.modern, .huge, false), (.chalk, .large, false), (.same, .huge, false)]
         let seeks: [SeekBarStyle] = [.line, .dots, .wave, .blocks, .mirror], plays: [PlayButtonStyle] = [.bigRound, .white, .square, .bare]
-        let n = abs(n), print = prints[n % prints.count], face = faces[(n * 5 + 2) % faces.count]
-        return PhotoMood(id: "mix-\(n)", name: "New mix", look: print.0, fade: print.3, palette: print.1, bright: print.2, face: face.0, size: face.1, caps: face.2,
+        let n = abs(n), print = feel.map { ($0.look, $0.palette, $0.bright, $0.fade) } ?? prints[n % prints.count], face = faces[(n * 5 + 2) % faces.count]
+        return PhotoMood(id: "mix-\(n)", name: "Mix \(n)", look: print.0, fade: print.3, palette: print.1, bright: print.2, face: face.0, size: face.1, caps: face.2,
                          wraps: true, grain: print.0 == .print, noCover: true, play: plays[n % plays.count], side: n % 3 == 1 ? .middle : .left,
                          seek: seeks[n % seeks.count], layers: mixLayers[(n * 3 + 1) % mixLayers.count])
     }
@@ -219,7 +220,7 @@ struct PhotoMood: Identifiable {
         spec.titleCaps = caps; spec.titleWraps = wraps; spec.grain = grain; spec.wear = nil
         spec.playButton = play.rawValue
         spec.titleTicker = false; spec.titleTags = false; spec.display = false; spec.waveScroll = false; spec.waveBubbles = false
-        let own = (spec.layers ?? []).filter { !Self.dressing.contains($0) }
+        let own = (spec.layers ?? []).filter { mine in !Self.dressing.contains { $0.like(mine) } }
         // Its own go under yours.
         let all = Array((layers + own).prefix(ThemeLayer.most))
         spec.layers = all.isEmpty ? nil : all
@@ -255,10 +256,10 @@ enum PhotoExtra: String, CaseIterable, Identifiable {
         }
     }
 
-    func isOn(_ spec: ThemeSpec) -> Bool { layers.allSatisfy { spec.layers?.contains($0) == true } }
+    func isOn(_ spec: ThemeSpec) -> Bool { layers.allSatisfy { one in spec.layers?.contains { $0.like(one) } == true } }
     func fits(_ spec: ThemeSpec) -> Bool { (spec.layers?.count ?? 0) + layers.count <= ThemeLayer.most }
     func put(_ on: Bool, _ spec: inout ThemeSpec) {
-        var all = (spec.layers ?? []).filter { !layers.contains($0) }
+        var all = (spec.layers ?? []).filter { mine in !layers.contains { $0.like(mine) } }
         if on, all.count + layers.count <= ThemeLayer.most { all += layers }
         spec.layers = all.isEmpty ? nil : all
     }
@@ -302,7 +303,8 @@ struct MoodPicture: View {
                 Circle().fill(look.playButton == .bigRound ? look.switchOn : look.text).frame(width: 14, height: 14).frame(maxWidth: .infinity)
             }
             .padding(8)
-            LayerArt(look: look, place: .overPlayer)
+            // Without its border: that looks like the one picked.
+            LayerArt(look: look.with { $0.layers.removeAll { $0.kind == .frame } }, place: .overPlayer)
         }
         .task(id: "\(look.picture ?? "") \(look.pictureLook.rawValue) \(look.background.hex) \(look.switchOn.hex)") {
             guard let id = look.picture else { return }
