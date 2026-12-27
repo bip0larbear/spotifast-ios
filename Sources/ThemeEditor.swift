@@ -1670,6 +1670,8 @@ struct EditorCanvas: View {
                 if held == nil {
                     // The smallest part under the finger, if it can go anywhere.
                     guard let part = shown.last(where: { $0.frame.contains(g.startLocation) }), moves(part) else { return }
+                    // The timeline only goes up and down: a swipe along it is no drag.
+                    if part.id == "canvas-seek", abs(g.translation.width) > abs(g.translation.height) { return }
                     held = part
                     pick(part.tool, part.id)
                 }

@@ -126,9 +126,16 @@ final class PreviewTests: XCTestCase {
                 let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.maxX - 60, dy: chip.frame.midY))
                 from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -160, dy: 0)), withVelocity: 300, thenHoldForDuration: 0.2)
             }
+            // Scrolled away in its tray, above or below: bring it back first.
+            let top = app.buttons["tool-title"].exists ? app.buttons["tool-title"].frame.maxY + 50 : 0
+            for _ in 0..<12 where chip.frame.minY < top || chip.frame.maxY > app.frame.maxY - 30 {
+                let up = chip.frame.minY < top
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: up ? 0.75 : 0.92))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: up ? 60 : -70)), withVelocity: 300, thenHoldForDuration: 0.3)
+            }
             chip.tapHere(in: app)
+            XCTAssertTrue(chip.turnsSelected(), "\(id) isn't lit")
             sleep(1)
-            XCTAssertTrue(chip.isSelected, "\(id) isn't lit")
             let after = preview("themePreview")
             if let after { keep(after, id) }
             if let before, let after {
