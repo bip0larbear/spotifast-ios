@@ -423,6 +423,12 @@ final class ThemeFileTests: XCTestCase {
         XCTAssertEqual(try ThemeFile.read(text.replacingOccurrences(of: "\"star\"", with: "\"cutout\"")).get().spec.layers ?? [], [])
         XCTAssertEqual(Set(spec.photos), ["back", "abc"])
         XCTAssertEqual(cut.frame(in: CGSize(width: 400, height: 800)).height, 400 * CGFloat(cut.size) * 1.5, accuracy: 0.1)
+        // Thin or wide, a new one is clear of the title on the smallest phone.
+        for tall in [0.3, 1, 1.5, 4] {
+            var new = ThemeLayer.fresh(.cutout)
+            new.tall = tall; new.size = min(new.size, ThemeLayer.clearOfTitle / tall)
+            XCTAssertLessThan(new.frame(in: CGSize(width: 375, height: 667)).maxY, 667 * 0.6, "\(tall)")
+        }
         // Saved and opened again on this phone, it's all there.
         XCTAssertEqual(try JSONDecoder().decode(ThemeSpec.self, from: JSONEncoder().encode(spec)).layers, spec.layers)
     }

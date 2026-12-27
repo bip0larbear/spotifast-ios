@@ -31,6 +31,8 @@ struct ThemeLayer: Codable, Equatable {
     static let strengths = 0.1...1.0
     static let turns = -180.0...180.0
     static let longest = 24
+    /// How high a new cut-out may be, for the screen's width: over the cover, not over the title.
+    static let clearOfTitle = 0.7
     static let colours = [ColourPart.accent, .text, .tile, .background].map(\.rawValue)
 
     var kind: LayerShape { LayerShape(rawValue: shape) ?? .circle }
@@ -59,7 +61,7 @@ struct ThemeLayer: Codable, Equatable {
         case .star, .heart, .bolt: ThemeLayer(shape: shape.rawValue, x: 0.82, y: 0.16, size: 0.24, turn: 12, front: true)
         case .words: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.17, size: 0.6, turn: -8, front: true, words: "Loud")
         case .frame: ThemeLayer(shape: shape.rawValue, size: 0.35, front: true)
-        case .cutout: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.36, size: 0.8, front: true)
+        case .cutout: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.35, size: 0.7, front: true)
         default: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.34, size: 1.05, strength: 0.7)
         }
     }

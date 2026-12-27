@@ -432,8 +432,7 @@ struct ThemeEditor: View {
             }
             var layer = ThemeLayer.fresh(.cutout)
             layer.photo = cut.id; layer.tall = cut.tall
-            // A tall one starts smaller, so all of it is on the screen.
-            layer.size = min(layer.size, 1.1 / cut.tall)
+            layer.size = min(layer.size, ThemeLayer.clearOfTitle / cut.tall)
             add([layer])
         }
     }
@@ -1118,8 +1117,8 @@ struct ThemeEditor: View {
             }
             if let at = layerAt, layers.indices.contains(at) { layerTools(layers[at], at) }
             if layers.count < ThemeLayer.most {
-                extras("From a photo of yours") {
-                    PictureChip(on: false, label: "Cut someone out", id: "add-cutout") {
+                extras("Someone or something out of a photo of yours") {
+                    PictureChip(on: false, label: "Cut-out", id: "add-cutout") {
                         Image(systemName: "person.crop.rectangle.badge.plus").font(.title3)
                     } action: { pick(leading: false, cutting: true) }
                 }
