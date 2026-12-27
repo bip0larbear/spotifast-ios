@@ -30,9 +30,23 @@ extension XCUIApplication {
     /// On until this can be pressed, and clear of the bottom edge: a row that
     /// only peeks in there counts as hittable, but the tap lands on iOS's home bar.
     func scrollOn(to element: XCUIElement, pages: Int) {
+        // A slow phone can tell where it is only after the next swipe: gone past, it's up there.
+        func passed() -> Bool { element.exists && !element.frame.isEmpty && element.frame.midY < frame.midY }
+        var overshot = false
         for _ in 0..<pages where !(element.exists && element.isHittable) {
-            // A slow phone can tell where it is only after the next swipe: gone past, it's up there.
-            if element.exists, !element.frame.isEmpty, element.frame.midY < frame.midY { scrollBack() } else { scrollOn() }
+            if passed() { overshot = true; break }
+            scrollOn()
+        }
+        // A flick can fly past it again on the way back: from here in short,
+        // slow drags, back first and then on over the same stretch and more.
+        if overshot {
+            for step in 0..<18 where !(element.exists && element.isHittable) {
+                let back = element.exists && !element.frame.isEmpty ? passed() : step < 6
+                let from = coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: back ? 0.4 : 0.7))
+                let to = coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: back ? 0.7 : 0.4))
+                from.press(forDuration: 0.05, thenDragTo: to, withVelocity: 400, thenHoldForDuration: 0.2)
+                usleep(300_000)
+            }
         }
         guard element.exists, element.isHittable, element.frame.midY > frame.maxY - 60 else { return }
         let from = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
