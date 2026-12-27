@@ -108,25 +108,57 @@ struct ThemeCodeSheet: View {
     }
 }
 
-/// A theme that came in by a code: shown first, added only by a tap.
-struct IncomingTheme: ViewModifier {
-    @EnvironmentObject private var model: AppModel
-    @AppStorage("theme") private var themeId = Theme.midnight.id
-    @Binding var pick: Pick?
+/// A theme that came in by a code: shown first, added only by a tap. It goes on
+/// top of whatever is open and closes nothing, so a theme being made isn't lost.
+@MainActor enum ThemeArrival {
+    private static weak var shown: UIViewController?
+    private static var waiting: Task<Void, Never>?
 
-    struct Pick: Identifiable {
-        let spec: ThemeSpec
-        var id: String { spec.id }
+    /// `page` is made once the app can show it: a code may have started the app,
+    /// and iOS drops a page that comes before the screen is ready.
+    static func show(_ page: @escaping () -> UIViewController) {
+        waiting?.cancel()
+        waiting = Task { @MainActor in
+            for _ in 0..<200 {
+                if let old = shown, old.presentingViewController != nil {
+                    if !old.isBeingDismissed { old.dismiss(animated: false) }
+                } else if let top = ready() {
+                    let next = page()
+                    shown = next
+                    top.present(next, animated: true)
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(300))
+                if Task.isCancelled { return }
+            }
+        }
     }
 
-    func body(content: Content) -> some View {
-        content.sheet(item: $pick) { pick in
-            AddThemeView(start: pick.spec) { spec in
-                CustomThemes.shared.save(spec)
-                themeId = spec.id
-                model.say("Added \(spec.name)", icon: "checkmark.circle.fill")
-            }
-            .cleanTaps()
+    /// The page in front, once nothing is coming, going or asking.
+    private static func ready() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }),
+              var top = (scene.windows.first(where: \.isKeyWindow) ?? scene.windows.first)?.rootViewController,
+              top.viewIfLoaded?.window != nil else { return nil }
+        while let next = top.presentedViewController {
+            if next.isBeingDismissed || next.isBeingPresented || next is UIAlertController { return nil }
+            top = next
+        }
+        return top
+    }
+}
+
+/// Shows it, keeps it on Add and puts it to use.
+struct IncomingTheme: View {
+    @EnvironmentObject private var model: AppModel
+    @AppStorage("theme") private var themeId = Theme.midnight.id
+    let spec: ThemeSpec
+
+    var body: some View {
+        AddThemeView(start: spec) { spec in
+            CustomThemes.shared.save(spec)
+            themeId = spec.id
+            model.say("Added \(spec.name)", icon: "checkmark.circle.fill")
         }
     }
 }

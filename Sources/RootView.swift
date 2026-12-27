@@ -26,8 +26,6 @@ struct RootView: View {
     @State private var tab: RootTab = .home
     @State private var showNow = false
     @State private var showSettings = false
-    /// Came in by a code; shown, not added yet.
-    @State private var newTheme: IncomingTheme.Pick?
     /// Tapping the tab you're on starts it over at its top, as in Spotify.
     @State private var resets: [RootTab: Int] = [:]
     /// Height of the mini player plus tab bar, for the lists' bottom room.
@@ -101,21 +99,21 @@ struct RootView: View {
             guard !testing else { return }
             if let link = WidgetLink(url) { follow(link) } else if ThemeCode.isOne(url) { show(ThemeCode.read(url)) }
         }
-        .modifier(IncomingTheme(pick: $newTheme))
         .task(id: auth.connected) { await library.load(api: api) }
     }
 }
 
 extension RootView {
-    /// A theme's code was scanned. What's open closes first: iOS drops a sheet
-    /// that comes while another is still going.
+    /// A theme's code was scanned.
     private func show(_ spec: ThemeSpec?) {
         guard let spec else { return model.say("That code isn’t a Spotifast theme", icon: "exclamationmark.triangle") }
-        let busy = showNow || showSettings || model.addTarget != nil || newTheme != nil
-        showNow = false; showSettings = false; model.addTarget = nil; newTheme = nil
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(busy ? 0.8 : 0.1))
-            newTheme = .init(spec: spec)
+        let theme = self.theme, model = self.model, auth = self.auth, api = self.api, library = self.library
+        ThemeArrival.show {
+            let page = UIHostingController(rootView: IncomingTheme(spec: spec).cleanTaps()
+                .environmentObject(model).environmentObject(auth).environmentObject(api).environmentObject(library)
+                .environment(\.theme, theme).tint(theme.text).lettered(theme))
+            page.overrideUserInterfaceStyle = theme.scheme == .light ? .light : .dark
+            return page
         }
     }
 

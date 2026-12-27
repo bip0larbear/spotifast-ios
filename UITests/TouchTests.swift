@@ -1238,13 +1238,28 @@ final class TouchTests: XCTestCase {
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = name; shot.lifetime = .keepAlways; add(shot)
         }
-        openNowPlaying()
+        /// As the Camera does it, with the app running.
+        func scan() {
+            XCUIDevice.shared.system.open(link)
+            let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+            if ask.waitForExistence(timeout: 3) { ask.tap() }
+        }
+        let addIt = app.buttons["addTheme"], page = app.navigationBars["Scanned sea"]
+        // The app wasn't running: the code starts it.
+        app.terminate()
         app.open(link)
-        let addIt = app.buttons["addTheme"]
-        XCTAssertTrue(addIt.waitForExistence(timeout: 10), "the scanned theme didn't show over Now Playing")
-        XCTAssertTrue(app.navigationBars["Scanned sea"].exists, "not the theme in the code")
+        XCTAssertTrue(addIt.waitForExistence(timeout: 15), "nothing showed when the code started the app")
+        XCTAssertTrue(page.exists, "not the theme in the code")
         keep("code-1-came-in")
-        app.navigationBars["Scanned sea"].buttons["Cancel"].tap()
+        page.buttons["Cancel"].tap()
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5), "Cancel didn't close it")
+        openNowPlaying()
+        scan()
+        XCTAssertTrue(addIt.waitForExistence(timeout: 10), "the scanned theme didn't show over Now Playing")
+        page.buttons["Cancel"].tap()
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["closeNowPlaying"].isHittable, "Now Playing was closed")
+        app.buttons["closeNowPlaying"].tap()
         XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 5))
         app.buttons["settingsButton"].tap()
         XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 5))
@@ -1252,12 +1267,10 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
         let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'more-'")).firstMatch
         XCTAssertFalse(mine.exists, "added without a tap on Add")
-        app.open(link)
+        scan()
         XCTAssertTrue(addIt.waitForExistence(timeout: 10), "the scanned theme didn't show over Settings")
         addIt.tap()
-        XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 5))
-        app.buttons["settingsButton"].tap()
-        app.buttons["themesRow"].tap()
+        // Themes is still open under it, with the new one in.
         XCTAssertTrue(mine.waitForExistence(timeout: 5), "Add didn't add it")
         mine.tap()
         XCTAssertTrue(app.buttons["Show a code to scan"].waitForExistence(timeout: 5), "no code for a theme of yours")

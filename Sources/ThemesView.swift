@@ -13,7 +13,11 @@ struct ThemesView: View {
     @ObservedObject private var custom = CustomThemes.shared
     @State private var editing: ThemeEdit?
     @State private var adding = false
-    @State private var coding: IncomingTheme.Pick?
+    @State private var coding: Coding?
+    private struct Coding: Identifiable {
+        let spec: ThemeSpec
+        var id: String { spec.id }
+    }
     @State private var deleting: Theme?
     @State private var renaming: Theme?
     @State private var newName = ""
