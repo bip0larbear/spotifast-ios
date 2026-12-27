@@ -1240,8 +1240,8 @@ final class TouchTests: XCTestCase {
         }
         openNowPlaying()
         app.open(link)
-        let add = app.buttons["addTheme"]
-        XCTAssertTrue(add.waitForExistence(timeout: 10), "the scanned theme didn't show over Now Playing")
+        let addIt = app.buttons["addTheme"]
+        XCTAssertTrue(addIt.waitForExistence(timeout: 10), "the scanned theme didn't show over Now Playing")
         XCTAssertTrue(app.navigationBars["Scanned sea"].exists, "not the theme in the code")
         keep("code-1-came-in")
         app.navigationBars["Scanned sea"].buttons["Cancel"].tap()
@@ -1253,8 +1253,8 @@ final class TouchTests: XCTestCase {
         let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'more-'")).firstMatch
         XCTAssertFalse(mine.exists, "added without a tap on Add")
         app.open(link)
-        XCTAssertTrue(add.waitForExistence(timeout: 10), "the scanned theme didn't show over Settings")
-        add.tap()
+        XCTAssertTrue(addIt.waitForExistence(timeout: 10), "the scanned theme didn't show over Settings")
+        addIt.tap()
         XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 5))
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
