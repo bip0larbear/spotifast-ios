@@ -1111,9 +1111,12 @@ final class TouchTests: XCTestCase {
         let row = app.descendants(matching: .any)["canvas-buttons"].firstMatch, before = row.frame
         // Further down the tray: only there does a finger reach it.
         func reach(_ part: XCUIElement) {
-            for _ in 0..<12 where !(part.isHittable && part.frame.maxY < app.frame.maxY - 30) {
-                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.92))
-                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -80)), withVelocity: 300, thenHoldForDuration: 0.3)
+            // Under the row of quick steps it's out of reach as well: then a little back.
+            let top = app.buttons["quick-Size-more"].frame.maxY + 6
+            for _ in 0..<14 where !(part.isHittable && part.frame.maxY < app.frame.maxY - 30 && part.frame.minY > top) {
+                let over = part.exists && part.frame.minY <= top
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: over ? 0.8 : 0.92))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: over ? 45 : -70)), withVelocity: 300, thenHoldForDuration: 0.3)
             }
         }
         reach(app.sliders["buttonSize"])

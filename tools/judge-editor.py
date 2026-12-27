@@ -51,7 +51,7 @@ def main():
              "  - Timeline: Move up/down, Hide",
              "  - Buttons: Size - +, Move up/down",
              "  - A sticker: Size - +, Tilt left/right, Remove",
-             "Undo and Redo go back as far as you like.", ""]
+             "Undo and Redo, up to 60 steps.", ""]
     for part in re.split(r"\n        case \.", tray)[1:]:
         tool = part.split(":")[0]
         found = options(part)
