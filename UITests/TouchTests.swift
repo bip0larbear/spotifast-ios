@@ -1034,6 +1034,10 @@ final class TouchTests: XCTestCase {
 
     /// A new look at every tap, for a theme without a photo; what you keep stays, Undo goes back.
     func testNewMixInTheEditor() {
+        func keep(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
         app.terminate()
         app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
         app.launch()
