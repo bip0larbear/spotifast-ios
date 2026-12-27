@@ -684,8 +684,7 @@ struct ThemeEditor: View {
     /// The long trays' parts by a short name, to go straight to one.
     private var jumps: [(name: String, part: String)] {
         switch tool {
-        case .title: [("Letters", "Letters of titles"), ("Whole page", "Size of titles"), ("Place", "Where the song's title goes"), ("Other words", "Letters everywhere else")]
-            + (moreOpen ? [("Artist", "Letters of the artist's name"), ("Extras", "Extras")] : [])
+        case .title: [("Place", "Where the song's title goes"), ("Other words", "Letters everywhere else")]
         case .pages: [("Home", "Home"), ("Library", "Library"), ("Albums", "Playlist and album pages"), ("Rows", "Rows"), ("Bar", "Bottom bar")]
             + (moreOpen ? [("Titles", "Section titles"), ("Tabs", "Tabs over lists")] : [])
         case .layers: spec.layers?.isEmpty == false ? [] : [("Your photo, the title", "Out of your photo, or the song's own name"), ("Ready sets", "Start from a ready set"), ("Shapes", "Or add a shape, then drag it in the picture")]
@@ -1159,6 +1158,7 @@ struct ThemeEditor: View {
                     .accessibilityIdentifier("mixKeep-\(part.rawValue)")
                 }
             }
+            if recentMixes.count > 1 { WrapRow(least: 74) { ForEach(recentMixes, id: \.n) { recentChip($0.n, $0.spec) } } }
         }
         .padding(.horizontal, 16)
     }
@@ -1167,14 +1167,38 @@ struct ThemeEditor: View {
         mixesMade += 1
         let n = mixesMade, new = NewMix.of(spec, n, keep: mixKeep, photo: photoColours?.dark, day: photoColours?.bright)
         screen = .nowPlaying
-        guard spec.picture != nil else { return change { $0 = new } }
+        guard spec.picture != nil else { change { $0 = new }; return keepMix(n) }
         let after = new.theme()
         Task {
             // Printed first, off the main thread, so the picture changes at once.
             _ = await Task.detached(priority: .userInitiated) { after?.ownPicture }.value
             guard mixesMade == n else { return }
             change { $0 = NewMix.of($0, n, keep: mixKeep, photo: photoColours?.dark, day: photoColours?.bright) }
+            keepMix(n)
         }
+    }
+
+    private func keepMix(_ n: Int) { recentMixes = Array(([(n, spec)] + recentMixes).prefix(4)) }
+
+    /// The last few, to go back to the best of them.
+    private func recentChip(_ n: Int, _ mix: ThemeSpec) -> some View {
+        let look = (mix.theme() ?? look).followingCover(model.hasTrack ? cover.color : Sample.cover?.color)
+        let chosen = spec == mix
+        return Button { screen = .nowPlaying; change { let name = $0.name; $0 = mix; $0.name = name } } label: {
+            VStack(spacing: 5) {
+                Group {
+                    if mix.picture != nil { MoodPicture(look: look) }
+                    else { ThemePreview(look: look).frame(width: 144, height: 220).scaleEffect(0.5).frame(width: 72, height: 110) }
+                }
+                .frame(width: 72, height: 110)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(chosen ? theme.text : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1))
+                Text("Mix \(n)").font(.caption2.weight(.semibold)).lineLimit(1).foregroundStyle(theme.text)
+            }
+        }
+        .accessibilityLabel("Mix \(n)").accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityIdentifier("recentMix-\(n)")
     }
 
     private var photoCard: some View { Boxed { photoCardParts } }
@@ -1249,7 +1273,7 @@ struct ThemeEditor: View {
             ForEach(LayerSet.all) { set in
                 PictureChip(on: spec.layers == set.layers, label: set.name, id: "layers-\(set.id)") {
                     ZStack { ForEach(Array(set.layers.enumerated()), id: \.offset) { _, layer in SetPicture(layer: layer, look: look) } }.clipped()
-                } action: { screen = .nowPlaying; change { $0.layers = set.layers }; layerAt = set.layers.count - 1 }
+                } action: { screen = .nowPlaying; change { $0.layers = set.layers; set.dress(&$0) }; layerAt = set.layers.count - 1 }
             }
         }
     }
@@ -1464,6 +1488,7 @@ struct ThemeEditor: View {
     }
     @State private var lastWasMerge = false
     @State private var mixKeep: Set<MixKeep> = []
+    @State private var recentMixes: [(n: Int, spec: ThemeSpec)] = []
     /// Goes on from the last time, so the first one is new too.
     @AppStorage("mixesMade") private var mixesMade = 0
     /// Which screen the canvas shows, to see the theme across the app.

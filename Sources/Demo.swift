@@ -69,6 +69,17 @@ enum Demo {
         return UIGraphicsImageRenderer(size: CGSize(width: 480, height: 680), format: format).image { dog($0.cgContext, at: .zero, scale: 1) }.cgImage
     }
 
+    /// The dog where it is in the photo, for a photo of that size.
+    static func alone(in size: CGSize) -> CGImage? {
+        guard drawsPhoto else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1; format.opaque = false
+        return UIGraphicsImageRenderer(size: size, format: format).image {
+            $0.cgContext.scaleBy(x: size.width / 900, y: size.height / 1600)
+            dog($0.cgContext, at: CGPoint(x: 210, y: 380), scale: 1)
+        }.cgImage
+    }
+
     /// 480 wide and 680 high.
     private static func dog(_ c: CGContext, at place: CGPoint, scale: CGFloat) {
         c.saveGState()

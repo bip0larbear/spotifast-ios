@@ -338,6 +338,8 @@ struct LayerView: View {
                 }
             default:
                 LayerOutline(kind: layer.kind).fill(paint)
+                    // Lights in the sky shine a little; as a sticker or as ink they don't.
+                    .shadow(color: [.moon, .star].contains(layer.kind) && layer.edge != true && layer.ink != true ? paint.opacity(0.75) : .clear, radius: box.width * 0.22)
             }
         }
         .frame(width: box.width, height: box.height)
@@ -464,6 +466,8 @@ struct LayerSet: Identifiable {
     let id: String
     let name: String
     let layers: [ThemeLayer]
+    /// What else it takes to look finished: a cover out of its way.
+    var dress: (inout ThemeSpec) -> Void = { _ in }
 
     /// Some in the theme's own colours, some in the colours they're known by.
     static let all = [
@@ -477,7 +481,7 @@ struct LayerSet: Identifiable {
         LayerSet(id: "retro", name: "Seventies", layers: [
             ThemeLayer(shape: "ring", x: 1, y: 0.1, size: 1.5, colour: "#C8452F"),
             ThemeLayer(shape: "ring", x: 1, y: 0.1, size: 1.1, colour: "#E8892B"),
-            ThemeLayer(shape: "ring", x: 1, y: 0.1, size: 0.7, colour: "#F2C14E")]),
+            ThemeLayer(shape: "ring", x: 1, y: 0.1, size: 0.7, colour: "#F2C14E")]) { $0.layout = PlayerLayout.classic.rawValue; $0.noCover = false; $0.smallCover = false; $0.coverScale = 0.56; $0.coverX = 0; $0.coverY = 1 },
         LayerSet(id: "stage", name: "Spotlights", layers: [
             ThemeLayer(shape: "triangle", x: 0.2, y: 0.28, size: 0.9, turn: -18, strength: 0.3),
             ThemeLayer(shape: "triangle", x: 0.8, y: 0.28, size: 0.9, turn: 18, strength: 0.3)]),
@@ -486,8 +490,8 @@ struct LayerSet: Identifiable {
             // On the cover's edge: lower down it hid the start of the title.
             ThemeLayer(shape: "heart", x: 0.13, y: 0.38, size: 0.17, turn: -16, colour: "#FF5C8A", front: true)]),
         LayerSet(id: "title", name: "Big title", layers: [
-            ThemeLayer(shape: "square", x: 0.5, y: 0.31, size: 1, strength: 0.92, front: true, tall: 0.86),
-            ThemeLayer(shape: "title", x: 0.5, y: 0.31, size: 0.9, colour: "background", front: true, tall: 0.78)]),
+            ThemeLayer(shape: "square", x: 0.5, y: 0.31, size: 1.1, front: true, tall: 0.76),
+            ThemeLayer(shape: "title", x: 0.5, y: 0.31, size: 0.9, colour: "background", front: true, tall: 0.82)]) { $0.noCover = true },
         LayerSet(id: "border", name: "Framed", layers: [ThemeLayer(shape: "frame", size: 0.35, front: true)]),
     ]
 }

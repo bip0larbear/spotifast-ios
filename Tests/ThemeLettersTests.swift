@@ -202,6 +202,28 @@ final class ThemeLettersTests: XCTestCase {
         XCTAssertNil(spec.layers)
     }
 
+    /// The lamp and the blur are for the room: whoever is in the photo keeps their colours.
+    func testWhoeverIsInThePhotoKeepsTheirColours() throws {
+        let side = 60, format = UIGraphicsImageRendererFormat()
+        format.scale = 1; format.opaque = false
+        let blue = UIColor(red: 0.2, green: 0.3, blue: 0.9, alpha: 1), middle = CGRect(x: 20, y: 20, width: 20, height: 20)
+        func draw(_ room: Bool) throws -> CGImage {
+            try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { c in
+                if room { blue.setFill(); c.fill(CGRect(x: 0, y: 0, width: side, height: side)) }
+                blue.setFill(); c.fill(middle)
+            }.cgImage)
+        }
+        let made = PictureLook.cosy.treat(try draw(true), dark: .black, light: .red, alone: try draw(false))
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let context = try XCTUnwrap(CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(made, in: CGRect(x: 0, y: 0, width: side, height: side))
+        func blueness(_ x: Int, _ y: Int) -> Int { Int(pixels[(y * side + x) * 4 + 2]) }
+        XCTAssertGreaterThan(blueness(30, 30), 185, "they were tinted")
+        XCTAssertLessThan(blueness(6, 30), blueness(30, 30) - 40, "the room wasn't lit")
+        XCTAssertEqual(made.width, side)
+    }
+
     /// No shape a mix brings lies over the face in the photo.
     func testMixesLeaveTheFaceAlone() {
         let face = PhotoMood.face

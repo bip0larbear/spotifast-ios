@@ -95,11 +95,22 @@ enum NewMix {
             new.lightPlayer = light ? true : new.lightPlayer
             let face = PhotoMood.faces[(n * 4 + 1) % PhotoMood.faces.count]
             new.titleFace = face.0.rawValue; new.titleCaps = face.2
+            // Whatever it's called, it comes out clear of the cover and the shapes.
+            switch base.id {
+            case "gig": new.coverScale = 0.86; new.coverY = 0.3; new.coverTurn = 0.35; new.titleTurn = nil
+            case "loud": new.layers = [ThemeLayer(shape: "square", x: 0.5, y: 0.27, size: 1.1, front: true, tall: 0.86),
+                                      ThemeLayer(shape: "title", x: 0.5, y: 0.28, size: 0.94, colour: "background", front: true, tall: 0.74)]
+            default: break
+            }
             // Huge only where the look has the room for it: elsewhere it runs into the cover.
             if new.titleSize == TitleSize.huge.rawValue { new.titleSize = face.1.rawValue }
-            new.titleWraps = true
+            // Rings stand round the cover, so the title keeps to its one line.
+            new.titleWraps = base.id != "neon"
+            if base.id == "neon" { new.titleSize = TitleSize.regular.rawValue }
             new.playButton = [PlayButtonStyle.bigRound, .square, .white, .bare][n / 2 % 4].rawValue
-            if new.seekBar != SeekBarStyle.arc.rawValue { new.seekBar = [SeekBarStyle.line, .blocks, .wave, .dots, .mirror][n % 5].rawValue }
+            // The big block leaves room for a flat timeline only.
+            if base.id == "loud" { new.seekBar = [SeekBarStyle.line, .blocks, .dots][n % 3].rawValue }
+            else if new.seekBar != SeekBarStyle.arc.rawValue { new.seekBar = [SeekBarStyle.line, .blocks, .wave, .dots, .mirror][n % 5].rawValue }
         }
         for part in keep { part.carry(from: spec, to: &new) }
         return new

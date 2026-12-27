@@ -144,11 +144,11 @@ final class PreviewTests: XCTestCase {
         app.buttons["tool-title"].tap(); sleep(1)
         before = preview("themePreview")
         // Huge titles go on below by themselves.
-        // Straight to a part further down, and back up.
+        // Straight to a part further down; opened again, the tray is at its top.
         XCTAssertFalse(app.buttons["title-top"].isHittable)
         app.buttons["jump-Place"].tap(); sleep(1)
         XCTAssertTrue(app.buttons["title-top"].isHittable, "Place didn't open")
-        app.buttons["jump-Letters"].tap(); sleep(1)
+        app.buttons["tool-cover"].tap(); sleep(1); app.buttons["tool-title"].tap(); sleep(1)
         before = preview("themePreview")
         for id in ["face-poster", "size-huge", "title-caps", "font-serif", "title-top", "title-onCover", "side-right", "title-tags"] { shows(id) }
         XCTAssertTrue(app.buttons["title-wraps"].isSelected, "a huge title is still cut off")

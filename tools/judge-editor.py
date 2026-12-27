@@ -47,7 +47,7 @@ def main():
     lines = ["Every option in the theme editor, by tray (the row of icons under the picture).", "",
              "Touch a part of the picture and its tray opens, with the steps for that part first, always in the same row right under the icons:",
              "  - Cover: Size - +, Tilt left/right, Hide",
-             "  - Title: Size - +, Tilt left/right, then ways to jump to Letters, Whole page, Place, Other words",
+             "  - Title: Size - +, Tilt left/right, then ways to jump to Place, Other words",
              "  - Timeline: Move up/down, Hide",
              "  - Buttons: Size - +, Move up/down",
              "  - A sticker: Size - +, Tilt left/right, Remove",
@@ -55,8 +55,8 @@ def main():
     for part in re.split(r"\n        case \.", tray)[1:]:
         tool = part.split(":")[0]
         found = options(part)
-        if tool == "start": found = ["New mix, at the top: a whole new look with every tap, for any theme, with or without a photo; Keep my: Colours, Letters, Stickers (each on or off) leaves those as you have them", "Your photo: a theme made from a photo of yours; the next screen shows the player with it: drag or pinch it, pick a mood, slide Darker (it dims the room round whoever is in the photo and behind the words, much less them), then Use this; or Change more for everything here. A face or a pet in the photo is kept in view", "With a photo, moods made of it: " + ", ".join(re.findall(r'PhotoMood\(id: "\w+", name: "([^"]+)"', SOURCE)),
-                                       "In that step, one tap each: New mix (a new tasteful mix of print, colours, letters, timeline, buttons and shapes, in prints and colours that go with the mood you picked, no shape over the face; the last four stay in the row to choose from), the song's cover on or off, a lamp's soft light, a moon with stars, Paws, Hearts; the moon and each star, paw or heart can be dragged where you want it", "With a photo: a Darker slider, Move and zoom, Hide the cover, Remove",
+        if tool == "start": found = ["New mix, at the top: a whole new look with every tap, for any theme, with or without a photo; Keep my: Colours, Letters, Stickers (each on or off) leaves those as you have them; the last four mixes stay in a row to go back to", "Your photo: a theme made from a photo of yours; the next screen shows the player with it: drag or pinch it, pick a mood, slide Darker (it dims the room round whoever is in the photo and behind the words, never them: in Cosy night the room gets the lamp's light and they keep their own colours, in Soft only the room is out of focus), then Use this; or Change more for everything here. A face or a pet in the photo is kept in view", "With a photo, moods made of it: " + ", ".join(re.findall(r'PhotoMood\(id: "\w+", name: "([^"]+)"', SOURCE)),
+                                       "In that step, one tap each: New mix (a new tasteful mix of print, colours, letters, timeline, buttons and shapes, in prints and colours that go with the mood you picked, no shape over the face; the last four stay in the row to choose from), the song's cover on or off, a lamp's soft light, a shining moon with stars, Paws, Hearts; the lamp's light, the moon and each star, paw or heart can be dragged where you want it", "With a photo: a Darker slider, Move and zoom, Hide the cover, Remove",
                                        "A finished look, then change its colours, cover or letters: " + ", ".join(re.findall(r'StarterLook\(id: "\w+", name: "([^"]+)"', SOURCE)), "Any ready theme"]
         if tool == "colours":
             start = SOURCE.index("enum ColourPart")

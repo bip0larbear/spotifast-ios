@@ -120,13 +120,17 @@ enum PictureLook: String, CaseIterable, Identifiable {
         }
     }
 
-    /// `dark` and `light` are the theme's own, for Two colours.
-    func treat(_ image: CGImage, dark: UIColor, light: UIColor) -> CGImage {
+    /// The light and the blur are the room's: whoever is in it stays as they are.
+    var sparesSubject: Bool { self == .cosy || self == .soft }
+
+    /// `dark` and `light` are the theme's own, for Two colours; `alone` is
+    /// whoever is in the picture, without the rest of it.
+    func treat(_ image: CGImage, dark: UIColor, light: UIColor, alone: CGImage? = nil) -> CGImage {
         let start = CIImage(cgImage: image), size = Double(max(image.width, image.height))
         func colour(_ i: CIImage, _ s: Double, _ b: Double, _ c: Double) -> CIImage {
             i.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: s, kCIInputBrightnessKey: b, kCIInputContrastKey: c])
         }
-        let done: CIImage
+        var done: CIImage
         switch self {
         case .natural: return image
         case .cosy:
@@ -138,6 +142,14 @@ enum PictureLook: String, CaseIterable, Identifiable {
         case .print: done = colour(start.applyingFilter("CISepiaTone", parameters: [kCIInputIntensityKey: 0.85]), 0.9, 0.02, 0.88)
         case .twoColours:
             done = colour(start, 0, 0, 1.15).applyingFilter("CIFalseColor", parameters: ["inputColor0": CIColor(color: dark), "inputColor1": CIColor(color: light)])
+        }
+        if sparesSubject, let alone {
+            let whole = CIImage(cgImage: alone), extent = whole.extent
+            let there = whole.transformed(by: CGAffineTransform(scaleX: start.extent.width / extent.width, y: start.extent.height / extent.height))
+            // A touch of the lamp on them too, or they'd look pasted in.
+            let lit = self == .cosy ? there.applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 1.03, y: 0, z: 0), "inputGVector": CIVector(x: 0, y: 0.97, z: 0), "inputBVector": CIVector(x: 0, y: 0, z: 0.88)]) : there
+            done = lit.composited(over: done)
         }
         return Self.context.createCGImage(done.cropped(to: start.extent), from: start.extent) ?? image
     }

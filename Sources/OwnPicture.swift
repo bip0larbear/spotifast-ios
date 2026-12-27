@@ -35,10 +35,11 @@ enum OwnPicture {
     /// The picture as the theme prints it. Made once, kept beside the photo.
     static func image(_ id: String, look: PictureLook, dark: Color, light: Color) -> UIImage? {
         guard look != .natural else { return image(id) }
-        let name = "\(id)~\(look.rawValue)" + (look == .twoColours ? "~\(dark.hex.dropFirst())\(light.hex.dropFirst())" : "")
+        // "2": printed again since whoever is in it keeps their own colours.
+        let name = "\(id)~\(look.rawValue)" + (look.sparesSubject ? "2" : "") + (look == .twoColours ? "~\(dark.hex.dropFirst())\(light.hex.dropFirst())" : "")
         if let kept = image(name) { return kept }
         guard let photo = image(id)?.cgImage else { return nil }
-        let made = UIImage(cgImage: look.treat(photo, dark: UIColor(dark), light: UIColor(light)))
+        let made = UIImage(cgImage: look.treat(photo, dark: UIColor(dark), light: UIColor(light), alone: look.sparesSubject ? alone(id) : nil))
         memory.setObject(made, forKey: name as NSString)
         if look != .twoColours { try? made.jpegData(compressionQuality: 0.82)?.write(to: file(name), options: .atomic) }
         return made
@@ -48,7 +49,7 @@ enum OwnPicture {
     static func small(_ id: String, look: PictureLook, dark: Color, light: Color) -> UIImage? {
         let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 360] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(file(id) as CFURL, nil), let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
-        return UIImage(cgImage: look.treat(thumb, dark: UIColor(dark), light: UIColor(light)))
+        return UIImage(cgImage: look.treat(thumb, dark: UIColor(dark), light: UIColor(light), alone: look.sparesSubject ? alone(id) : nil))
     }
 
     /// The picture's name for the theme, or nil if it can't be read.
@@ -104,10 +105,26 @@ enum OwnPicture {
         return (id, Double(size.height / size.width))
     }
 
-    private static func subject(of photo: CGImage) -> CGImage? {
+    /// Found once for a photo, also when there's nobody in it.
+    private static let found: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 2
+        return cache
+    }()
+
+    /// Who or what the photo is of, where it is in the photo, the rest see-through.
+    private static func alone(_ id: String) -> CGImage? {
+        if let kept = found.object(forKey: id as NSString) { return kept.cgImage }
+        guard let photo = image(id)?.cgImage else { return nil }
+        let one = Demo.alone(in: CGSize(width: photo.width, height: photo.height)) ?? subject(of: photo, whole: true)
+        found.setObject(one.map { UIImage(cgImage: $0) } ?? UIImage(), forKey: id as NSString)
+        return one
+    }
+
+    private static func subject(of photo: CGImage, whole: Bool = false) -> CGImage? {
         let request = VNGenerateForegroundInstanceMaskRequest(), handler = VNImageRequestHandler(cgImage: photo)
         guard (try? handler.perform([request])) != nil, let result = request.results?.first, !result.allInstances.isEmpty,
-              let cut = try? result.generateMaskedImage(ofInstances: result.allInstances, from: handler, croppedToInstancesExtent: true) else { return nil }
+              let cut = try? result.generateMaskedImage(ofInstances: result.allInstances, from: handler, croppedToInstancesExtent: !whole) else { return nil }
         let image = CIImage(cvPixelBuffer: cut)
         return CIContext().createCGImage(image, from: image.extent)
     }

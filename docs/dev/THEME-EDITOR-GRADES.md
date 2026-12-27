@@ -270,3 +270,18 @@ photo; no shape of a mix over the face (tested); small pictures show the upper
 part of the photo; the moon apart from its stars; New mix at the top of Start
 for any theme, with Keep my colours, letters, stickers; mixes of a mood differ
 in print and colours too. The artist's wish is open.
+
+## 2026-12-27, round 8
+
+Artist 8.4 (8.7, 8.0, 8.5, 8.4, 8.4), on the fence 8.54 (8.9, 8.2, 8.5, 8.8,
+8.3), first timer 8.3 (8.9, 7.8, 8.2, 8.5, 7.9). Not passed; the first time on
+the fence is above 8.5. With New mix for any theme and the row of quick steps.
+
+One wish each. Artist: play, previous and next moved, sized and drawn one by
+one ("the bottom third is the app's"). On the fence: every mix comes out
+finished, the last ones stay on show. First timer: light the room, don't tint
+the dog; a moon that shines.
+
+Built after it, not graded: the lamp and the blur leave whoever is in the photo
+alone, moon and stars shine, mixes keep titles off covers and rings, the last
+four mixes, sets that make room for themselves. The artist's wish is open.

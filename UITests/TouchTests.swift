@@ -1048,6 +1048,12 @@ final class TouchTests: XCTestCase {
         let mix = app.buttons["editorMix"]
         XCTAssertTrue(mix.waitForExistence(timeout: 8))
         for n in 1...4 { mix.tapHere(in: app); sleep(2); keep("editor-mix-\(n)") }
+        // The last few stay to go back to.
+        let recent = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recentMix-'"))
+        XCTAssertEqual(recent.count, 4)
+        recent.element(boundBy: 2).tapHere(in: app)
+        XCTAssertTrue(recent.element(boundBy: 2).turnsSelected(), "that mix didn't come back")
+        keep("editor-mix-back")
         app.buttons["mixKeep-colours"].tapHere(in: app)
         XCTAssertTrue(app.buttons["mixKeep-colours"].turnsSelected())
         mix.tapHere(in: app); sleep(2)
