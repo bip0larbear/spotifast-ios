@@ -138,7 +138,9 @@ struct Theme: Identifiable, Equatable {
     var quiet: Bool = false
     /// The buttons round the song, 0 to 1 from small to big; nil is their usual size.
     var buttonSize: Double? = nil
-    var buttonScale: CGFloat { buttonSize.map { 0.7 + 0.7 * CGFloat(min(max($0, 0), 1)) } ?? 1 }
+    /// The biggest is what the smallest iPhone's width has room for.
+    var buttonScale: CGFloat { buttonSize.map { 0.7 + 0.54 * CGFloat(min(max($0, 0), 1)) } ?? 1 }
+    static let usualButtons = 0.3 / 0.54
     /// Title and song position in a pale display (Line seek bar).
     var display: Bool = false
     /// The phone's volume, under the buttons.
