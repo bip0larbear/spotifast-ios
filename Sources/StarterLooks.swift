@@ -99,8 +99,8 @@ enum NewMix {
             // Whatever it's called, it comes out clear of the cover and the shapes.
             switch base.id {
             case "gig": new.coverScale = 0.86; new.coverY = 0.3; new.coverTurn = 0.35; new.titleTurn = nil
-            case "loud": new.layers = [ThemeLayer(shape: "square", x: 0.5, y: 0.27, size: 1.1, front: true, tall: 0.86),
-                                      ThemeLayer(shape: "title", x: 0.5, y: 0.28, size: 0.94, colour: "background", front: true, tall: 0.74)]
+            case "loud": new.layers = [ThemeLayer(shape: "square", x: 0.5, y: 0.255, size: 1.1, front: true, tall: 0.78),
+                                      ThemeLayer(shape: "title", x: 0.5, y: 0.27, size: 0.94, colour: "background", front: true, tall: 0.66)]
             default: break
             }
             // Huge only where the look has the room for it: elsewhere it runs into the cover.

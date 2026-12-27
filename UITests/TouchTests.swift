@@ -1101,6 +1101,11 @@ final class TouchTests: XCTestCase {
 
     /// The player's own parts: no timeline, small icons only, bigger buttons; every button still works.
     func testThePlayersPartsCanGo() {
+        func keep(_ name: String) {
+            sleep(1)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
         app.terminate()
         app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
         app.launch()
@@ -1132,12 +1137,11 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(row.frame.width, before.width, accuracy: 6, "the buttons went past the edges")
         // At their biggest, in every style, nothing runs past the picture's edges.
         let small = app.descendants(matching: .any)["canvas-title"].firstMatch.frame
-        for style in ["bigRound", "square", "outline", "words", "record", "white"] {
-            for _ in 0..<8 where !app.buttons["play-\(style)"].isHittable {
-                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.75))
-                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 80)), withVelocity: 300, thenHoldForDuration: 0.3)
-            }
-            app.buttons["play-\(style)"].tapHere(in: app); sleep(1)
+        for style in ["bigRound", "square", "outline", "white", "words", "record"] {
+            reach(app.buttons["play-\(style)"])
+            app.buttons["play-\(style)"].tapHere(in: app)
+            XCTAssertTrue(app.buttons["play-\(style)"].turnsSelected(), "\(style) wasn't picked"); sleep(1)
+            if style == "words" || style == "record" { keep("editor-play-\(style)") }
             XCTAssertEqual(row.frame.width, before.width, accuracy: 6, "\(style): the buttons went past the edges")
             XCTAssertEqual(app.descendants(matching: .any)["canvas-title"].firstMatch.frame.width, small.width, accuracy: 6, "\(style): the page got wider")
         }
@@ -1153,11 +1157,6 @@ final class TouchTests: XCTestCase {
         reach(app.buttons["buttons-quiet"])
         app.buttons["buttons-quiet"].tapHere(in: app)
         XCTAssertTrue(app.buttons["buttons-quiet"].turnsSelected())
-        func keep(_ name: String) {
-            sleep(1)
-            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-            shot.name = name; shot.lifetime = .keepAlways; add(shot)
-        }
         // Dragged up onto the cover in the picture, the buttons stay there and still work.
         let low = row.frame
         let on = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: low.midX, dy: low.midY))
