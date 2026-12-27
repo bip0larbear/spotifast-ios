@@ -129,7 +129,7 @@ final class SwipeSafetyTests: XCTestCase {
     func testThemeEditorMoreColours() { colours(half: 1) }
 
     private func colours(half: Int) {
-        app.launchArguments += ["-newThemeEditor", "YES"]
+        app.launchArguments += ["-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
         executionTimeAllowance = 600
         launch()
         app.buttons["settingsButton"].tap()

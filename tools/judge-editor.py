@@ -23,12 +23,13 @@ def names(enum):
 
 def options(block):
     out = []
-    pattern = (r'choices\("([^"]+)", (\w+)\.self|(?:extras|switches)\("([^"]+)"|(?:toggle|pageToggle)\("([^"]+)", "([^"]+)"|SwatchRow\(label: "([^"]+)"'
+    pattern = (r'choices\("([^"]+)", (\w+)\.self|(?:extras|switches)\("([^"]+)"|rare\("([^"]+)"|(?:toggle|pageToggle)\("([^"]+)", "([^"]+)"|SwatchRow\(label: "([^"]+)"'
                r'|(?:label: |layoutChip\()"([^"]+)", (?:id:|")|ForEach\((\w+)\.allCases\)|Label\("([^"]+)"|slider\("([^"]+)", "[^"]+", "[^"]+"|Button\("([^"]+)", role')
     for m in re.finditer(pattern, block):
-        title, enum, group, toggle, note, swatch, chip, every, label, spoken, button = m.groups()
+        title, enum, group, rare, toggle, note, swatch, chip, every, label, spoken, button = m.groups()
         if title: out.append(f"{title}, one of: {', '.join(names(enum))}")
         elif group: out.append(f"({group}:)")
+        elif rare: out.append(f"--- behind this tray's \"More options\" row: {rare}:")
         elif toggle: out.append(f"{toggle}: {note} (on or off)")
         elif swatch: out.append(f"{swatch}: a row of ready colours and a colour picker")
         elif every: out.append(f"One of: {', '.join(names(every))}")
@@ -47,7 +48,7 @@ def main():
     for part in re.split(r"\n        case \.", tray)[1:]:
         tool = part.split(":")[0]
         found = options(part)
-        if tool == "start": found = ["Your photo: a theme made from a photo of yours; first you drag it into place, zoom, and set how dark it is", "With a photo, moods made of it: " + ", ".join(re.findall(r'PhotoMood\(id: "\w+", name: "([^"]+)"', SOURCE)),
+        if tool == "start": found = ["Your photo: a theme made from a photo of yours; the next screen shows the player with it: drag or pinch it, pick a mood, slide Darker, then Use this; or Change more for everything here. A face or a pet in the photo is kept in view", "With a photo, moods made of it: " + ", ".join(re.findall(r'PhotoMood\(id: "\w+", name: "([^"]+)"', SOURCE)),
                                        "With a photo: a Darker slider, Move and zoom, Hide the cover, Remove",
                                        "A finished look, then change its colours, cover or letters: " + ", ".join(re.findall(r'StarterLook\(id: "\w+", name: "([^"]+)"', SOURCE)), "Any ready theme"]
         if tool == "colours":
@@ -75,7 +76,7 @@ def main():
     (out / "options.txt").write_text("\n".join(lines), encoding="utf-8")
     copied = 0
     for picture in sorted(pictures.rglob("*.png")):
-        name = re.search(r"(editor-\w[\w-]*|theme-list|full-size|copy-to-edit|mood-\w+|photo-theme|photo-no-cover|photo-place|photo-move|title-on-cover|made-[\w-]+)\.png$", picture.name)
+        name = re.search(r"(editor-\w[\w-]*|theme-list|full-size|copy-to-edit|mood-\w+|photo-theme|photo-no-cover|photo-place|photo-step-\w+|photo-move|title-on-cover|made-[\w-]+)\.png$", picture.name)
         if name:
             shutil.copyfile(picture, out / f"{name.group(1)}.png")
             copied += 1

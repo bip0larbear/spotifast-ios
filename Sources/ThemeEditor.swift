@@ -266,6 +266,11 @@ struct ThemeEditor: View {
     @State private var photoLeads = false
     @State private var photoColours: (dark: Palette, bright: Palette)?
     @State private var movePicture = false
+    /// The simple step after a photo is picked, and how it ended: nil is Cancel, true is "Use this".
+    @State private var photoStep = false
+    @State private var photoKeeps: Bool?
+    /// Options few people miss wait behind one row in each tray. Stays as you left it.
+    @AppStorage("editorMoreOptions") private var moreOpen = false
     /// The mood just touched, lit while its picture is being printed.
     @State private var moodComing: String?
     @State private var layerAt: Int?
@@ -365,6 +370,16 @@ struct ThemeEditor: View {
                 }
             }
         }
+        .fullScreenCover(isPresented: $photoStep, onDismiss: endPhoto) {
+            if let id = spec.picture, let image = OwnPicture.image(id) {
+                PhotoStep(spec: spec, image: image, colours: photoColours,
+                          dress: { $0.followingCover(model.hasTrack ? cover.color : Sample.cover?.color) }) { new, keeps in
+                    change { $0 = new }
+                    photoKeeps = keeps
+                }
+                .cleanTaps()
+            }
+        }
         .photosPicker(isPresented: $pickPicture, selection: $picked, matching: .images)
         .onChange(of: picked) { _, item in
             guard let item else { return }
@@ -386,19 +401,32 @@ struct ThemeEditor: View {
                 model.say("That picture couldn't be opened", icon: "exclamationmark.circle"); return
             }
             let colours = leads ? await Self.colours(of: id) : nil
+            // A face or a pet stays in the picture, clear of the buttons.
+            let subject = await Task.detached(priority: .userInitiated) { OwnPicture.image(id)?.cgImage.flatMap { PhotoSubject.find($0) } }.value
+            let spot = subject.flatMap { box in OwnPicture.image(id).map { PictureSpot(keeping: box, of: $0.size, in: PhoneShape.size) } }
+            if leads { photoColours = colours }
             change {
                 $0.picture = id
-                $0.pictureX = nil; $0.pictureY = nil; $0.pictureZoom = nil
+                $0.pictureX = spot?.x; $0.pictureY = spot?.y; $0.pictureZoom = nil
                 guard leads else { return }
                 PhotoMood.all[0].paint(&$0, photo: colours?.dark, day: colours?.bright)
             }
             // Full-screen art hides it on Now Playing: show a page that has it.
             if leads {
                 screen = .nowPlaying
-                // Where it goes comes first, as with a wallpaper. iOS's own picker has to be gone by then.
+                // iOS's own picker has to be gone by then.
                 try? await Task.sleep(for: .seconds(0.6))
-                movePicture = true
+                photoKeeps = nil
+                photoStep = true
             } else if screen == .nowPlaying, look.layout == .fullArt { screen = .home }
+        }
+    }
+
+    private func endPhoto() {
+        switch photoKeeps {
+        case nil: undo()
+        case true: save()
+        default: break
         }
     }
 
@@ -472,7 +500,7 @@ struct ThemeEditor: View {
     private func choices<Choice: ScreenChoice>(_ title: String, _ kind: Choice.Type, _ key: WritableKeyPath<ThemeSpec, String?>,
                                                _ id: String, on page: CanvasScreen) -> some View {
         extras(title) {
-            ForEach(Choice.allCases, id: \.self) { choice in
+            ForEach(Choice.allCases.filter { shows("\(id)-\($0.rawValue)", chosen: spec[keyPath: key] == $0.rawValue) }, id: \.self) { choice in
                 PictureChip(on: (spec[keyPath: key] ?? Choice.allCases[0].rawValue) == choice.rawValue, label: choice.name, id: "\(id)-\(choice.rawValue)") {
                     if let rows = choice as? RowStyle { RowsPicture(style: rows) } else if let bar = choice as? BarStyle { BarPicture(style: bar, look: look).scaleEffect(0.82).frame(width: 46, height: 22) } else { Image(systemName: choice.symbol).font(.title3) }
                 } action: { screen = page; change { $0[keyPath: key] = choice.rawValue } }
@@ -499,6 +527,32 @@ struct ThemeEditor: View {
         .padding(.horizontal, 16)
         .id("part-" + title)
     }
+
+    /// The tray's lesser options, behind one row that says what they are.
+    @ViewBuilder private func rare<Row: View>(_ what: String, on: [Bool] = [], @ViewBuilder _ row: () -> Row) -> some View {
+        let lit = on.filter { $0 }.count
+        Button { withAnimation(.easeOut(duration: 0.2)) { moreOpen.toggle() } } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(moreOpen ? "Fewer options" : "More options").font(.subheadline.weight(.semibold)).foregroundStyle(theme.text)
+                    if !moreOpen { Text(lit > 0 ? "\(what). \(lit) on" : what).font(.caption).foregroundStyle(theme.dim).multilineTextAlignment(.leading) }
+                }
+                Spacer(minLength: 8)
+                Image(systemName: moreOpen ? "chevron.up" : "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(theme.dim).accessibilityHidden(true)
+            }
+            .padding(.horizontal, 14).frame(minHeight: 52)
+            .background(theme.tile, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("moreOptions")
+        .padding(.horizontal, 16)
+        if moreOpen { row() }
+    }
+
+    /// One choice among others that few would miss; in sight when it's the one in use.
+    private func shows(_ id: String, chosen: Bool) -> Bool { moreOpen || chosen || !["bar-metal", "play-metal"].contains(id) }
 
     /// An on/off option: the whole row flips it. `on`: the page it shows on.
     private func toggle(_ label: String, _ note: String, _ symbol: String, id: String, _ key: WritableKeyPath<ThemeSpec, Bool?>, on page: CanvasScreen? = nil) -> some View {
@@ -595,10 +649,10 @@ struct ThemeEditor: View {
     /// The long trays' parts by a short name, to go straight to one.
     private var jumps: [(name: String, part: String)] {
         switch tool {
-        case .title: [("Letters", "Letters of titles"), ("Size", "Size of titles"), ("Artist", "Letters of the artist's name"), ("Rest", "Letters everywhere else"),
-                      ("Place", "Where the song's title goes"), ("Extras", "Extras")]
-        case .pages: [("Home", "Home"), ("Library", "Library"), ("Albums", "Playlist and album pages"), ("Rows", "Rows"),
-                      ("Titles", "Section titles"), ("Tabs", "Tabs over lists"), ("Foot", "Bottom bar")]
+        case .title: [("Letters", "Letters of titles"), ("Size", "Size of titles"), ("Place", "Where the song's title goes"), ("Rest", "Letters everywhere else")]
+            + (moreOpen ? [("Artist", "Letters of the artist's name"), ("Extras", "Extras")] : [])
+        case .pages: [("Home", "Home"), ("Library", "Library"), ("Albums", "Playlist and album pages"), ("Rows", "Rows"), ("Foot", "Bottom bar")]
+            + (moreOpen ? [("Titles", "Section titles"), ("Tabs", "Tabs over lists")] : [])
         default: []
         }
     }
@@ -698,6 +752,9 @@ struct ThemeEditor: View {
                 choices("Library", LibraryStyle.self, \.library, "library", on: .library)
                 choices("Playlist and album pages", HeaderStyle.self, \.header, "header", on: .album)
                 choices("Rows", RowStyle.self, \.rows, "rows", on: .library)
+                choices("Bottom bar", BarStyle.self, \.bar, "bar", on: .library)
+                rare("Lines, stripes and marks on rows, section titles, tabs, icons",
+                     on: [spec.rowLines, spec.stripes, spec.songLengths, spec.coverBars, spec.pillMini, spec.outlineIcons].map { $0 == true }) {
                 switches("On rows") {
                     toggle("Lines", "A thin line between songs", "rectangle.split.1x2", id: "rows-lines", \.rowLines, on: .album)
                     toggle("Stripes", "Every other row a little lighter", "line.3.horizontal", id: "rows-stripes", \.stripes, on: .album)
@@ -706,10 +763,10 @@ struct ThemeEditor: View {
                 }
                 choices("Section titles", HeadingStyle.self, \.headings, "headings", on: .home)
                 choices("Tabs over lists", TabsStyle.self, \.tabs, "tabs", on: .library)
-                choices("Bottom bar", BarStyle.self, \.bar, "bar", on: .library)
                 switches("Foot of the app") {
                     toggle("Round mini player", "The small player as a pill", "capsule", id: "bar-pill", \.pillMini, on: .library)
                     toggle("Thin icons", "Outlined, not filled in", "house", id: "bar-outline", \.outlineIcons, on: .library)
+                }
                 }
             }
             .padding(.vertical, 12)
@@ -796,6 +853,7 @@ struct ThemeEditor: View {
                     }
                 }
                 slider("Corners", "Square", "Round", id: "cornerSlider", 0...24, get: spec.radius ?? 6) { $1.radius = $0.rounded() }
+                rare("Corners everywhere, reflection, tap to play", on: [spec.oneShape, spec.reflection, spec.artDrift, spec.tapToPlay].map { $0 == true }) {
                 switches("Everywhere") {
                     toggle("Same corners everywhere", "The small player and the play buttons too", "square.on.square", id: "one-shape", \.oneShape, on: .album)
                 }
@@ -803,6 +861,7 @@ struct ThemeEditor: View {
                     toggle("Reflection", "The cover mirrored under itself", "square.bottomhalf.filled", id: "cover-reflection", \.reflection, on: .nowPlaying)
                     if look.layout == .fullArt { toggle("Slow zoom", "The full-screen cover drifts as it plays", "arrow.up.left.and.arrow.down.right", id: "cover-drift", \.artDrift, on: .nowPlaying) }
                     toggle("Tap cover to play", "The cover is the play button", "hand.tap", id: "cover-tap", \.tapToPlay, on: .nowPlaying)
+                }
                 }
             }
             .padding(.vertical, 12)
@@ -832,27 +891,6 @@ struct ThemeEditor: View {
                 if !look.display {
                     tilt("Tilt of the title", id: "titleTurn", get: spec.titleTurn) { $1.titleTurn = $0 }
                 }
-                extras("Letters of the artist's name") {
-                    ForEach(TitleFace.allCases) { face in
-                        PictureChip(on: look.artistFace == face, label: face.name, id: "artist-\(face.rawValue)") {
-                            Text("Aa").font(face.uiFont(18).map { Font($0) } ?? .system(size: 18, design: look.fontDesign)).lineLimit(1).fontDesign(nil)
-                        } action: { screen = .nowPlaying; change { $0.artistFace = face == .same ? nil : face.rawValue } }
-                    }
-                }
-                extras("Letters everywhere else") {
-                    ForEach(TextLetters.all) { letters in
-                        PictureChip(on: TextLetters.of(look).id == letters.id, label: letters.name, id: "font-\(letters.id)") {
-                            Text("Aa").font(.system(size: 22, weight: .bold, design: letters.design)).fontDesign(nil).fontWidth(letters.width)
-                        } action: { change { $0.font = letters.id } }
-                    }
-                }
-                extras("Size of all words") {
-                    ForEach(TextSize.allCases) { size in
-                        PictureChip(on: look.textSize == size, label: size.name, id: "text-\(size.rawValue)") {
-                            Text("A").font(.system(size: size.sample, weight: .bold))
-                        } action: { change { $0.textSize = size.rawValue } }
-                    }
-                }
                 extras("Where the song's title goes") {
                     ForEach(TitleSpot.allCases) { spot in
                         PictureChip(on: look.titleSpot == spot, label: spot.name, id: "title-\(spot.rawValue)") {
@@ -867,13 +905,39 @@ struct ThemeEditor: View {
                         } action: { screen = .nowPlaying; change { $0.titleSide = side.rawValue } }
                     }
                 }
+                extras("Letters everywhere else") {
+                    ForEach(TextLetters.all) { letters in
+                        PictureChip(on: TextLetters.of(look).id == letters.id, label: letters.name, id: "font-\(letters.id)") {
+                            Text("Aa").font(.system(size: 22, weight: .bold, design: letters.design)).fontDesign(nil).fontWidth(letters.width)
+                        } action: { change { $0.font = letters.id } }
+                    }
+                }
+                switches("While it plays") {
+                    toggle("Line being sung", "The words, as they're sung", "quote.bubble", id: "title-lyric", \.liveLyric, on: .nowPlaying)
+                }
+                if spec.liveLyric == true { LyricNote().padding(.horizontal, 16) }
+                rare("The artist's own letters, size of all words, strips, a ticker, a pale screen",
+                     on: [(spec.artistFace ?? "same") != "same", spec.titleTags == true, spec.titleTicker == true, spec.display == true]) {
+                extras("Letters of the artist's name") {
+                    ForEach(TitleFace.allCases) { face in
+                        PictureChip(on: look.artistFace == face, label: face.name, id: "artist-\(face.rawValue)") {
+                            Text("Aa").font(face.uiFont(18).map { Font($0) } ?? .system(size: 18, design: look.fontDesign)).lineLimit(1).fontDesign(nil)
+                        } action: { screen = .nowPlaying; change { $0.artistFace = face == .same ? nil : face.rawValue } }
+                    }
+                }
+                extras("Size of all words") {
+                    ForEach(TextSize.allCases) { size in
+                        PictureChip(on: look.textSize == size, label: size.name, id: "text-\(size.rawValue)") {
+                            Text("A").font(.system(size: size.sample, weight: .bold))
+                        } action: { change { $0.textSize = size.rawValue } }
+                    }
+                }
                 switches("Extras") {
                     toggle("On black strips", "Title and artist on black labels", "tag", id: "title-tags", \.titleTags, on: .nowPlaying)
                     toggle("Long ones roll past", "Without stopping, like a news ticker", "arrow.left.and.right", id: "title-ticker", \.titleTicker, on: .nowPlaying)
                     toggle("In a pale screen", "Like an old music player's display", "rectangle.inset.filled", id: "title-display", \.display, on: .nowPlaying)
-                    toggle("Line being sung", "The words, as they're sung", "quote.bubble", id: "title-lyric", \.liveLyric, on: .nowPlaying)
                 }
-                if spec.liveLyric == true { LyricNote().padding(.horizontal, 16) }
+                }
             }
             .padding(.vertical, 12)
         case .seek:
@@ -908,7 +972,7 @@ struct ThemeEditor: View {
         case .buttons:
             VStack(alignment: .leading, spacing: 12) {
                 extras("Play button") {
-                    ForEach(PlayButtonStyle.allCases) { style in
+                    ForEach(PlayButtonStyle.allCases.filter { shows("play-\($0.rawValue)", chosen: spec.playButton == $0.rawValue) }) { style in
                         PictureChip(on: (spec.playButton ?? "white") == style.rawValue, label: style.name, id: "play-\(style.rawValue)") {
                             PlayPicture(style: style, accent: look.switchOn, radius: look.coverRadius)
                         } action: { screen = .nowPlaying; change { $0.playButton = style.rawValue } }
@@ -921,9 +985,11 @@ struct ThemeEditor: View {
                         } action: { screen = .nowPlaying; change { $0.chrome = chrome.rawValue } }
                     }
                 }
+                rare("Volume slider, big menus", on: [spec.volumeBar == true, spec.bigMenus == true]) {
                 switches("Extras") {
                     toggle("Volume", "A volume slider under the buttons", "speaker.wave.2", id: "buttons-volume", \.volumeBar, on: .nowPlaying)
                     toggle("Big menus", "“…” opens a sheet with big rows", "rectangle.bottomhalf.inset.filled", id: "buttons-sheet", Self.bigMenus)
+                }
                 }
             }
             .padding(.vertical, 12)

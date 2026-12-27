@@ -177,4 +177,22 @@ final class ThemeLettersTests: XCTestCase {
         disc.settle(from: small)
         XCTAssertEqual(disc.smallCover, false)
     }
+
+    /// A face or a pet stays on the screen, whatever the photo's shape.
+    func testThePhotosSubjectStaysInView() {
+        let room = CGSize(width: 390, height: 844)
+        for (picture, subject) in [(CGSize(width: 1800, height: 1200), CGRect(x: 0.75, y: 0.3, width: 0.2, height: 0.3)),
+                                   (CGSize(width: 1800, height: 1200), CGRect(x: 0.02, y: 0.6, width: 0.15, height: 0.2)),
+                                   (CGSize(width: 800, height: 3000), CGRect(x: 0.4, y: 0.8, width: 0.2, height: 0.1)),
+                                   (CGSize(width: 1170, height: 2532), CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.2))] {
+            let spot = PictureSpot(keeping: subject, of: picture, in: room), frame = spot.frame(of: picture, in: room)
+            let middle = CGPoint(x: frame.minX + subject.midX * frame.width, y: frame.minY + subject.midY * frame.height)
+            XCTAssertTrue(CGRect(origin: .zero, size: room).contains(middle), "\(picture): the subject is off the screen")
+            XCTAssertTrue(frame.insetBy(dx: -1, dy: -1).contains(CGRect(origin: .zero, size: room)), "\(picture): the photo doesn't fill the screen")
+        }
+        // Room to choose: it goes to the middle.
+        let wide = CGSize(width: 1800, height: 1200), face = CGRect(x: 0.6, y: 0.3, width: 0.1, height: 0.2)
+        let frame = PictureSpot(keeping: face, of: wide, in: room).frame(of: wide, in: room)
+        XCTAssertEqual(frame.minX + face.midX * frame.width, room.width / 2, accuracy: 1)
+    }
 }
