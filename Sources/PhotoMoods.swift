@@ -130,9 +130,9 @@ enum PictureLook: String, CaseIterable, Identifiable {
         switch self {
         case .natural: return image
         case .cosy:
-            done = colour(start, 0.95, 0.02, 1.02).applyingFilter("CIColorMatrix", parameters: [
+            done = colour(start, 1, 0.05, 1.04).applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: 1.04, y: 0.04, z: 0), "inputGVector": CIVector(x: 0.05, y: 0.8, z: 0), "inputBVector": CIVector(x: 0.02, y: 0.06, z: 0.5)])
-                .applyingFilter("CIVignette", parameters: [kCIInputIntensityKey: 1.6, kCIInputRadiusKey: 2])
+                .applyingFilter("CIVignette", parameters: [kCIInputIntensityKey: 0.7, kCIInputRadiusKey: 2])
         case .soft: done = start.clampedToExtent().applyingGaussianBlur(sigma: size / 70)
         case .mono: done = start.applyingFilter("CIPhotoEffectNoir")
         case .print: done = colour(start.applyingFilter("CISepiaTone", parameters: [kCIInputIntensityKey: 0.85]), 0.9, 0.02, 0.88)
@@ -183,29 +183,46 @@ struct PhotoMood: Identifiable {
 
     /// Every layer a mood brings: gone again with it. Yours stay.
     static let dressing = all.flatMap(\.layers) + mixLayers.flatMap { $0 }
-    private static let mixLayers: [[ThemeLayer]] = [
+    /// Where a face stands: `PictureSpot(keeping:)` puts it there. No shape of
+    /// a mix goes over it.
+    static let face = CGRect(x: 0.24, y: 0.14, width: 0.52, height: 0.24)
+    static let mixLayers: [[ThemeLayer]] = [
         [], PhotoExtra.glow.layers,
-        [ThemeLayer(shape: "half", x: 0.5, y: 0.43, size: 1.5, turn: 0, strength: 0.28, tall: 0.5)],
-        [ThemeLayer(shape: "ring", x: 1, y: 0.1, size: 1.1, strength: 0.7), ThemeLayer(shape: "ring", x: 1, y: 0.1, size: 0.75, colour: "text", strength: 0.4)],
-        [ThemeLayer(shape: "stripe", x: 0.5, y: 0.13, size: 1.6, turn: -9, strength: 0.75)],
+        [ThemeLayer(shape: "half", x: 0.5, y: 0.6, size: 1.5, turn: 0, strength: 0.28, tall: 0.5)],
+        [ThemeLayer(shape: "ring", x: 1.0, y: 0.02, size: 0.46, strength: 0.7), ThemeLayer(shape: "ring", x: 1.0, y: 0.02, size: 0.28, colour: "text", strength: 0.4)],
+        [ThemeLayer(shape: "stripe", x: 0.96, y: 0.04, size: 0.7, turn: 42, strength: 0.75)],
         [ThemeLayer(shape: "frame", size: 0.3, front: true)],
-        [ThemeLayer(shape: "dots", x: 0.85, y: 0.18, size: 0.8, colour: "text", strength: 0.22)],
+        [ThemeLayer(shape: "dots", x: 0.02, y: 0.03, size: 0.42, colour: "text", strength: 0.3)],
     ]
+
+    typealias Print = (look: PictureLook, palette: String?, bright: Bool, fade: Double)
+    /// Prints that belong together, so a mix of a cosy mood is a cosy one and
+    /// still not the same picture again.
+    static func prints(like feel: String?) -> [Print] {
+        switch feel {
+        case "night", "print", "soft":
+            [(.cosy, "Lamplight", false, 0.75), (.print, "Soul", false, 0.65), (.natural, nil, false, 0.7), (.print, "Coffee", false, 0.65)]
+        case "day", "diary":
+            [(.natural, nil, true, 0.75), (.natural, "Paper", true, 0.8), (.mono, "Bold print", true, 0.8)]
+        case "poster", "neon", "loud":
+            [(.twoColours, nil, false, 0.55), (.mono, "Neon", false, 0.7), (.natural, nil, false, 0.7), (.mono, nil, false, 0.65), (.twoColours, "Neon", false, 0.55)]
+        default:
+            [(.natural, nil, false, 0.7), (.mono, "Neon", false, 0.7), (.natural, "Paper", true, 0.8), (.print, "Coffee", false, 0.65), (.twoColours, nil, false, 0.55),
+             (.cosy, "Lamplight", false, 0.75), (.natural, nil, true, 0.75), (.mono, "Bold print", true, 0.8), (.natural, "Rose Pine", false, 0.7), (.print, "Soul", false, 0.65), (.mono, nil, false, 0.65)]
+        }
+    }
+
+    static let faces: [(TitleFace, TitleSize, Bool)] = [(.fashion, .huge, false), (.hand, .large, false), (.poster, .huge, true), (.soul, .large, false), (.wide, .large, true),
+                                                        (.typewriter, .large, false), (.script, .large, false), (.engraved, .large, true), (.slab, .large, false), (.marker, .large, false), (.modern, .huge, false), (.chalk, .large, false), (.same, .huge, false)]
 
     /// Another way to dress the photo, never the same twice in a row. Each part
     /// goes round a list of its own, all of different lengths, and every
-    /// print only ever meets colours that suit it. A feeling you chose keeps
-    /// its print and its colours.
+    /// print only ever meets colours that suit it.
     static func mix(_ n: Int, like feel: PhotoMood? = nil) -> PhotoMood {
-        let prints: [(PictureLook, String?, Bool, Double)] = [
-            (.natural, nil, false, 0.7), (.mono, "Neon", false, 0.7), (.natural, "Paper", true, 0.8), (.print, "Coffee", false, 0.65), (.twoColours, nil, false, 0.55),
-            (.cosy, "Lamplight", false, 0.75), (.natural, nil, true, 0.75), (.mono, "Bold print", true, 0.8), (.natural, "Rose Pine", false, 0.7), (.print, "Soul", false, 0.65), (.mono, nil, false, 0.65)]
-        let faces: [(TitleFace, TitleSize, Bool)] = [(.fashion, .huge, false), (.hand, .large, false), (.poster, .huge, true), (.soul, .large, false), (.wide, .large, true),
-                                                     (.typewriter, .large, false), (.script, .large, false), (.engraved, .large, true), (.slab, .large, false), (.marker, .large, false), (.modern, .huge, false), (.chalk, .large, false), (.same, .huge, false)]
         let seeks: [SeekBarStyle] = [.line, .dots, .wave, .blocks, .mirror], plays: [PlayButtonStyle] = [.bigRound, .white, .square, .bare]
-        let n = abs(n), print = feel.map { ($0.look, $0.palette, $0.bright, $0.fade) } ?? prints[n % prints.count], face = faces[(n * 5 + 2) % faces.count]
-        return PhotoMood(id: "mix-\(n)", name: "Mix \(n)", look: print.0, fade: print.3, palette: print.1, bright: print.2, face: face.0, size: face.1, caps: face.2,
-                         wraps: true, grain: print.0 == .print, noCover: true, play: plays[n % plays.count], side: n % 3 == 1 ? .middle : .left,
+        let n = abs(n), all = prints(like: feel?.id), print = all[n % all.count], face = faces[(n * 5 + 2) % faces.count]
+        return PhotoMood(id: "mix-\(n)", name: "Mix \(n)", look: print.look, fade: print.fade, palette: print.palette, bright: print.bright, face: face.0, size: face.1, caps: face.2,
+                         wraps: true, grain: print.look == .print, noCover: n % 4 != 3, play: plays[n % plays.count], side: n % 3 == 1 ? .middle : .left,
                          seek: seeks[n % seeks.count], layers: mixLayers[(n * 3 + 1) % mixLayers.count])
     }
 
@@ -275,13 +292,38 @@ extension Theme {
 struct PictureVeil: View {
     let look: Theme
     let base: Color
+    /// How far down the light falls: where `PictureSpot(keeping:)` puts a face.
+    var lit: CGFloat = 0.26
     var body: some View {
         let f = look.pictureFade
         if look.pictureLit {
-            LinearGradient(stops: [.init(color: base.opacity(f * 0.5), location: 0), .init(color: base.opacity(f * 0.12), location: 0.13),
-                                   .init(color: base.opacity(f * 0.15), location: 0.32), .init(color: base.opacity(f), location: 0.5),
+            LinearGradient(stops: [.init(color: base.opacity(f * 0.4), location: 0), .init(color: base.opacity(f * 0.06), location: 0.13),
+                                   .init(color: base.opacity(f * 0.1), location: 0.32), .init(color: base.opacity(f), location: 0.5),
                                    .init(color: base.opacity(min(1, f + 0.12)), location: 1)], startPoint: .top, endPoint: .bottom)
+                // Darker is for the room round whoever is in the photo, not for them.
+                .overlay {
+                    GeometryReader { geo in
+                        RadialGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: 0.42), .init(color: base.opacity(f * 0.7), location: 1)],
+                                       center: UnitPoint(x: 0.5, y: lit), startRadius: 0, endRadius: geo.size.width * 0.8)
+                    }
+                }
         } else { base.opacity(f) }
+    }
+}
+
+/// The upper part of your picture as it lies on the phone, for a small tile: a
+/// tile is shorter than a phone, and filling it cut the eyes off.
+struct PicturePeek: View {
+    let image: UIImage
+    var spot = PictureSpot()
+    var body: some View {
+        Color.clear.overlay(alignment: .top) {
+            GeometryReader { geo in
+                let phone = PhoneShape.size
+                PictureFill(image: image, spot: spot).frame(width: geo.size.width, height: max(geo.size.height, geo.size.width * phone.height / phone.width))
+            }
+        }
+        .clipped().accessibilityHidden(true)
     }
 }
 
@@ -293,14 +335,21 @@ struct MoodPicture: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             look.background
-            if let image { PictureFill(image: image, spot: look.pictureSpot).overlay(PictureVeil(look: look, base: look.background)) }
+            if let image { PicturePeek(image: image, spot: look.pictureSpot).overlay(PictureVeil(look: look, base: look.background, lit: 0.42)) }
             LayerArt(look: look, place: .behindPlayer)
             VStack(alignment: .leading, spacing: 5) {
                 if !look.noCover { RoundedRectangle(cornerRadius: 3).fill(look.tile).frame(width: 20, height: 20) }
                 Text(look.noTitle ? " " : look.titleCaps ? "SONG" : "Song").foregroundStyle(look.text).lineLimit(1).minimumScaleFactor(0.5).fontDesign(nil)
                     .font(look.titleFace.uiFont(12 * look.titleSize.scale).map { Font($0) } ?? .system(size: 12, weight: .bold, design: look.fontDesign))
                 Capsule().fill(look.switchOn).frame(width: 34, height: 3)
-                Circle().fill(look.playButton == .bigRound ? look.switchOn : look.text).frame(width: 14, height: 14).frame(maxWidth: .infinity)
+                Group {
+                    switch look.playButton {
+                    case .square: RoundedRectangle(cornerRadius: 3).fill(look.switchOn)
+                    case .bare: Image(systemName: "play.fill").font(.system(size: 12)).foregroundStyle(look.text)
+                    default: Circle().fill(look.playButton == .bigRound ? look.switchOn : look.text)
+                    }
+                }
+                .frame(width: 14, height: 14).frame(maxWidth: .infinity)
             }
             .padding(8)
             // Without its border: that looks like the one picked.

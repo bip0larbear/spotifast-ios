@@ -189,7 +189,8 @@ final class ThemeLettersTests: XCTestCase {
         var looks = Set<String>()
         for n in 1...12 {
             let mix = PhotoMood.mix(n, like: night)
-            XCTAssertEqual(mix.look, night.look); XCTAssertEqual(mix.palette, night.palette); XCTAssertEqual(mix.bright, night.bright)
+            XCTAssertFalse(mix.bright); XCTAssertTrue(mix.palette == nil || ["Lamplight", "Soul", "Coffee"].contains(mix.palette), mix.palette ?? "")
+            XCTAssertNotEqual(mix.look, PhotoMood.mix(n + 1, like: night).look, "two alike in a row")
             looks.insert("\(mix.face) \(mix.seek) \(mix.play)")
         }
         XCTAssertGreaterThan(looks.count, 10)
@@ -199,6 +200,42 @@ final class ThemeLettersTests: XCTestCase {
         XCTAssertTrue(PhotoExtra.moon.isOn(spec))
         PhotoExtra.moon.put(false, &spec)
         XCTAssertNil(spec.layers)
+    }
+
+    /// No shape a mix brings lies over the face in the photo.
+    func testMixesLeaveTheFaceAlone() {
+        let face = PhotoMood.face
+        for room in [CGSize(width: 390, height: 844), CGSize(width: 375, height: 667)] {
+            // Light and a border round the screen don't hide anything.
+            for layer in PhotoMood.mixLayers.flatMap({ $0 }) where layer.kind != .glow && layer.kind != .frame {
+                for x in stride(from: face.minX, through: face.maxX, by: 0.04) {
+                    for y in stride(from: face.minY, through: face.maxY, by: 0.04) {
+                        XCTAssertNil(ThemeLayer.at(CGPoint(x: x * room.width, y: y * room.height), in: [layer], screen: room), "\(layer.shape) at \(x), \(y) on \(room)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// A mix without a photo hangs together, can be read, and keeps what you say.
+    func testMixesOfAnyTheme() throws {
+        func light(_ colour: Color) -> CGFloat { var w: CGFloat = 0; UIColor(colour).getWhite(&w, alpha: nil); return w }
+        let start = ThemeSpec(from: .midnight, id: "own-x", name: "Mine")
+        var last = start, seen = Set<String>()
+        for n in 1...60 {
+            let new = NewMix.of(last, n, keep: [])
+            XCTAssertEqual(new.id, "own-x"); XCTAssertEqual(new.name, "Mine")
+            XCTAssertNotEqual(new.background + (new.titleFace ?? ""), last.background + (last.titleFace ?? ""), "mix \(n) is the one before")
+            var settled = new; settled.settle(from: last)
+            XCTAssertEqual(settled, new, "mix \(n) asks for things that can't go together")
+            let look = try XCTUnwrap(new.theme())
+            XCTAssertGreaterThan(abs(light(look.text) - light(look.background)), 0.45, "mix \(n)")
+            seen.insert("\(new.background) \(new.titleFace ?? "") \(new.layout) \(new.playButton ?? "")")
+            let kept = NewMix.of(last, n, keep: Set(MixKeep.allCases))
+            XCTAssertEqual(kept.background, last.background); XCTAssertEqual(kept.titleFace, last.titleFace); XCTAssertEqual(kept.layers, last.layers)
+            last = new
+        }
+        XCTAssertGreaterThan(seen.count, 50)
     }
 
     /// Dragged rows stay on the screen, clear of the top bar, and snap home.

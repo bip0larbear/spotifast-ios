@@ -1022,7 +1022,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(moon.isSelected, "a mix took the moon away")
         // The moon goes with the finger, and is still the same moon.
         let sky = stage.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.16))
-        sky.press(forDuration: 0.05, thenDragTo: sky.withOffset(CGVector(dx: -30, dy: 25))); sleep(1)
+        sky.press(forDuration: 0.05, thenDragTo: sky.withOffset(CGVector(dx: -4, dy: 42))); sleep(1)
         XCTAssertTrue(moon.isSelected, "moved, it isn't the moon any more")
         keep("photo-step-moon-moved")
         app.buttons["photoUse"].tap()
@@ -1030,6 +1030,28 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(mine.waitForExistence(timeout: 10), "Use this didn't save it")
         XCTAssertTrue(mine.isSelected, "it isn't the theme in use")
         keep("photo-step-used")
+    }
+
+    /// A new look at every tap, for a theme without a photo; what you keep stays, Undo goes back.
+    func testNewMixInTheEditor() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].firstMatch.tap()
+        let mix = app.buttons["editorMix"]
+        XCTAssertTrue(mix.waitForExistence(timeout: 8))
+        for n in 1...4 { mix.tapHere(in: app); sleep(2); keep("editor-mix-\(n)") }
+        app.buttons["mixKeep-colours"].tapHere(in: app)
+        XCTAssertTrue(app.buttons["mixKeep-colours"].turnsSelected())
+        mix.tapHere(in: app); sleep(2)
+        keep("editor-mix-kept")
+        XCTAssertTrue(app.buttons["Undo"].firstMatch.isEnabled, "no way back")
+        app.buttons["Undo"].firstMatch.tapHere(in: app)
+        XCTAssertTrue(app.buttons["Redo"].firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Redo"].firstMatch.isEnabled, "Undo did nothing")
     }
 
     /// The player's own parts: no timeline, small icons only, bigger buttons; every button still works.

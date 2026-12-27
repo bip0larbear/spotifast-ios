@@ -729,6 +729,7 @@ struct ThemeEditor: View {
         switch tool {
         case .start:
             VStack(alignment: .leading, spacing: 14) {
+                mixRow
                 if spec.picture != nil {
                     // The photo itself first, then what it's dressed as.
                     pictureTools
@@ -809,7 +810,7 @@ struct ThemeEditor: View {
         case .background:
             VStack(alignment: .leading, spacing: 12) {
                 extras("A picture behind everything; your colours stay") {
-                    PictureChip(on: spec.picture != nil, label: spec.picture == nil ? "Only a picture" : "Another picture", id: "bg-picture") {
+                    PictureChip(on: spec.picture != nil, label: spec.picture == nil ? "Photo, same colours" : "Another photo", id: "bg-picture") {
                         Image(systemName: "photo.on.rectangle.angled").font(.title3)
                     } action: { pick(leading: false) }
                     if spec.picture != nil {
@@ -921,7 +922,7 @@ struct ThemeEditor: View {
                         }
                     }
                     // As big as the page: a layer, so its tools are those of the stickers.
-                    PictureChip(on: look.noTitle, label: "Poster", id: "size-poster") {
+                    PictureChip(on: look.noTitle, label: "Whole page", id: "size-poster") {
                         LayerPicture(layer: ThemeLayer(shape: "title", colour: "text"), look: look)
                     } action: {
                         if let at = spec.layers?.firstIndex(where: { $0.kind == .title }) { layerAt = at }
@@ -1121,6 +1122,50 @@ struct ThemeEditor: View {
 
     /// Your photo as the whole idea of the theme: behind it, with colours to
     /// match and the cover out of its way.
+    /// A whole new look at every tap; what's lit stays as it is.
+    private var mixRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { Haptics.tick(); mixIt() } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "dice.fill").font(.title3)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("New mix").font(.subheadline.weight(.bold))
+                        Text("A whole new look with every tap").font(.caption).opacity(0.8)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 50)
+                .background(look.switchOn, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .foregroundStyle(look.switchOn.ink(preferring: .white))
+            }
+            .accessibilityIdentifier("editorMix")
+            HStack(spacing: 8) {
+                Text("Keep my").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
+                ForEach(MixKeep.allCases) { part in
+                    Chip(title: part.name, on: mixKeep.contains(part)) {
+                        if mixKeep.remove(part) == nil { mixKeep.insert(part) }
+                    }
+                    .accessibilityIdentifier("mixKeep-\(part.rawValue)")
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private func mixIt() {
+        mixesMade += 1
+        let n = mixesMade, new = NewMix.of(spec, n, keep: mixKeep, photo: photoColours?.dark, day: photoColours?.bright)
+        screen = .nowPlaying
+        guard spec.picture != nil else { return change { $0 = new } }
+        let after = new.theme()
+        Task {
+            // Printed first, off the main thread, so the picture changes at once.
+            _ = await Task.detached(priority: .userInitiated) { after?.ownPicture }.value
+            guard mixesMade == n else { return }
+            change { $0 = NewMix.of($0, n, keep: mixKeep, photo: photoColours?.dark, day: photoColours?.bright) }
+        }
+    }
+
     private var photoCard: some View { Boxed { photoCardParts } }
     @ViewBuilder private var photoCardParts: some View {
         Button { pick(leading: true) } label: {
@@ -1129,7 +1174,7 @@ struct ThemeEditor: View {
                     .fill(LinearGradient(colors: [Color(red: 1, green: 0.62, blue: 0.35), Color(red: 0.78, green: 0.25, blue: 0.5), Color(red: 0.25, green: 0.13, blue: 0.4)], startPoint: .top, endPoint: .bottom))
                     .overlay {
                         if let id = spec.picture, let image = OwnPicture.image(id) {
-                            PictureFill(image: image, spot: look.pictureSpot).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            PicturePeek(image: image, spot: look.pictureSpot).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         } else {
                             VStack(spacing: 8) {
                                 Image(systemName: "photo.badge.plus").font(.title.weight(.semibold))
@@ -1407,6 +1452,9 @@ struct ThemeEditor: View {
         withAnimation(.easeInOut(duration: 0.2)) { spec = next }
     }
     @State private var lastWasMerge = false
+    @State private var mixKeep: Set<MixKeep> = []
+    /// Goes on from the last time, so the first one is new too.
+    @AppStorage("mixesMade") private var mixesMade = 0
     /// Which screen the canvas shows, to see the theme across the app.
     @State private var screen: CanvasScreen = .nowPlaying
 
@@ -1764,6 +1812,8 @@ private struct LayerPicture: View {
             RoundedRectangle(cornerRadius: 5).strokeBorder(look.colour(of: layer), lineWidth: 4).frame(width: 22, height: 34)
         } else {
             LayerView(layer: chip, look: look, screen: CGSize(width: 56, height: 44)).frame(width: 56, height: 44)
+                // Dark letters are for a block behind them: here they get one too.
+                .background(look.colour(of: layer).isDim ? look.text.opacity(0.85) : .clear, in: RoundedRectangle(cornerRadius: 6))
         }
     }
     private var chip: ThemeLayer {

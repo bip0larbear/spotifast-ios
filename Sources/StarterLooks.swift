@@ -54,3 +54,53 @@ struct StarterLook: Identifiable {
         },
     ]
 }
+
+/// What a new mix leaves as you have it.
+enum MixKeep: String, CaseIterable, Identifiable {
+    case colours, letters, stickers
+    var id: String { rawValue }
+    var name: String { switch self { case .colours: "Colours"; case .letters: "Letters"; case .stickers: "Stickers" } }
+
+    func carry(from old: ThemeSpec, to new: inout ThemeSpec) {
+        switch self {
+        case .colours:
+            new.background = old.background; new.tile = old.tile; new.text = old.text; new.dim = old.dim; new.accent = old.accent
+            new.dark = old.dark; new.coverTint = old.coverTint; new.fadeTo = old.fadeTo; new.lightPlayer = old.lightPlayer; new.other = old.other
+            new.pictureLook = old.pictureLook; new.pictureFade = old.pictureFade
+        case .letters:
+            new.font = old.font; new.titleFace = old.titleFace; new.artistFace = old.artistFace; new.titleSize = old.titleSize
+            new.titleCaps = old.titleCaps; new.titleWraps = old.titleWraps; new.textSize = old.textSize
+        case .stickers:
+            new.layers = old.layers; new.noTitle = old.noTitle
+        }
+    }
+}
+
+/// A whole new look at a tap, for any theme: with a photo, another way to
+/// dress it; without, one of the finished looks in other colours, letters and
+/// buttons, so it always hangs together.
+enum NewMix {
+    static func of(_ spec: ThemeSpec, _ n: Int, keep: Set<MixKeep>, photo: Palette? = nil, day: Palette? = nil) -> ThemeSpec {
+        var new: ThemeSpec
+        if spec.picture != nil {
+            new = spec
+            PhotoMood.mix(n).paint(&new, photo: photo, day: day)
+        } else {
+            let n = abs(n), base = StarterLook.all[n % StarterLook.all.count]
+            new = base.spec(id: spec.id, name: spec.name)
+            let light = new.lightPlayer == true
+            // The look's own colours every other round, or it's only ever itself.
+            let sets = Palette.all.filter { $0.dark != light }
+            sets[(n * 5 + 3) % sets.count].paint(&new)
+            new.lightPlayer = light ? true : new.lightPlayer
+            let face = PhotoMood.faces[(n * 4 + 1) % PhotoMood.faces.count]
+            new.titleFace = face.0.rawValue; new.titleCaps = face.2
+            if new.titleSize != nil { new.titleSize = face.1.rawValue }
+            new.titleWraps = true
+            new.playButton = [PlayButtonStyle.bigRound, .square, .white, .bare][n / 2 % 4].rawValue
+            if new.seekBar != SeekBarStyle.arc.rawValue { new.seekBar = [SeekBarStyle.line, .blocks, .wave, .dots, .mirror][n % 5].rawValue }
+        }
+        for part in keep { part.carry(from: spec, to: &new) }
+        return new
+    }
+}

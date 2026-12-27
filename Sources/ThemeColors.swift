@@ -65,7 +65,7 @@ enum ColourPart: String, CaseIterable, Identifiable {
     var paints: String {
         switch self {
         case .background: "Behind every page"
-        case .accent: "What's playing, lit buttons, the seek bar"
+        case .accent: "What's playing, lit buttons, the timeline"
         case .text: "Titles and names"
         case .dim: "Artists, small text and quiet icons"
         case .tile: "Cards, chips and the search box"
@@ -135,6 +135,13 @@ enum ColorIni {
 }
 
 extension Color {
+    /// Too dark to be seen on a dark chip.
+    var isDim: Bool {
+        var w: CGFloat = 0
+        UIColor(self).getWhite(&w, alpha: nil)
+        return w < 0.2
+    }
+
     /// More than a tint: not white, grey or black.
     var colourful: Bool {
         var s: CGFloat = 0, b: CGFloat = 0

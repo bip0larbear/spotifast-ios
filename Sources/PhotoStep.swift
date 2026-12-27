@@ -59,8 +59,8 @@ struct PhotoStep: View {
     @State private var mixes: [PhotoMood] = []
     @State private var made = 0
     @State private var feel: PhotoMood?
-    /// The moon or whatever else is under the finger, and where everything was.
-    @State private var carried: (which: [Int], from: [ThemeLayer])?
+    /// The moon or whatever else is under the finger, and where it was.
+    @State private var carried: (which: Int, from: ThemeLayer)?
     let image: UIImage
     let colours: (dark: Palette, bright: Palette)?
     let dress: (Theme) -> Theme
@@ -125,14 +125,12 @@ struct PhotoStep: View {
                 .gesture(DragGesture(minimumDistance: 2)
                     .onChanged { g in
                         if from == nil, carried == nil, let which = loose(at: CGPoint(x: g.startLocation.x / scale, y: g.startLocation.y / scale), in: room) {
-                            carried = (which, spec.layers ?? [])
+                            carried = (which, spec.layers?[which] ?? ThemeLayer(shape: "moon"))
                         }
                         if let carried {
-                            for i in carried.which {
-                                spec.layer(i) {
-                                    $0.x = carried.from[i].x + Double(g.translation.width / scale / room.width)
-                                    $0.y = carried.from[i].y + Double(g.translation.height / scale / room.height)
-                                }
+                            spec.layer(carried.which) {
+                                $0.x = carried.from.x + Double(g.translation.width / scale / room.width)
+                                $0.y = carried.from.y + Double(g.translation.height / scale / room.height)
                             }
                             return
                         }
@@ -157,9 +155,9 @@ struct PhotoStep: View {
         .layoutPriority(1)
     }
 
-    /// What a finger there takes with it: a moon with its stars, a lamp by its
-    /// bright middle, or anything of your own. Not a mood's stripes and light.
-    private func loose(at point: CGPoint, in room: CGSize) -> [Int]? {
+    /// What a finger there takes with it: the moon, one of its stars, a lamp by
+    /// its bright middle, or anything of your own. Not a mood's stripes and light.
+    private func loose(at point: CGPoint, in room: CGSize) -> Int? {
         let all = spec.layers ?? []
         for i in all.indices.reversed() {
             let extra = PhotoExtra.allCases.first { $0.layers.contains { $0.like(all[i]) } }
@@ -167,8 +165,7 @@ struct PhotoStep: View {
             var there = all[i]
             if there.kind == .glow { there.size = 0.24 } else { there.size = max(there.size, 0.14) }
             guard ThemeLayer.at(point, in: [there], screen: room) != nil else { continue }
-            guard let extra else { return [i] }
-            return all.indices.filter { k in extra.layers.contains { $0.like(all[k]) } }
+            return i
         }
         return nil
     }

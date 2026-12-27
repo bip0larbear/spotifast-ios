@@ -240,3 +240,33 @@ Two of fifteen pass. Many options, few that change what a theme *says*:
 Known, for the next round: Neon sign's rings are placed on the screen and its
 cover in the space it has, so on a small phone the cover sits a little high in
 the rings. A layer that follows the cover would fix it.
+
+## 2026-12-27, rounds 6 and 7
+
+Averages of five grades; each judge has to be above 8.5. Fresh judges each round.
+
+| | Artist | On the fence | First timer |
+|---|---|---|---|
+| Round 6 | 8.4 | 8.2 | 8.6 |
+| Round 7 | 8.4 | 8.2 | 8.4 |
+
+Not passed, so the new editor stays behind its switch. Round 7 by part, in the
+order first minute, finding things, words and pictures, creative reach, wanting
+to come back: artist 8.8, 7.9, 8.2, 8.6, 8.4; on the fence 9.0, 7.8, 8.3, 8.4,
+7.7; first timer 9.1, 8.2, 8.4, 8.6, 7.9. What holds it back is finding things
+and coming back, not reach: more options won't do it.
+
+Their one wish each:
+
+- **First timer**: keep my dog lit while the room round him goes dark, and his
+  face whole everywhere: in mixes, by the moon, in the theme's small picture.
+- **On the fence**: New mix everywhere, with or without a photo, each one
+  clearly different, never over a face, and keeping what I like.
+- **Artist**: every piece of the player moved, sized and turned anywhere, with
+  its controls beside it.
+
+Built after round 7 (not graded yet): the light falls on whoever is in the
+photo; no shape of a mix over the face (tested); small pictures show the upper
+part of the photo; the moon apart from its stars; New mix at the top of Start
+for any theme, with Keep my colours, letters, stickers; mixes of a mood differ
+in print and colours too. The artist's wish is open.
