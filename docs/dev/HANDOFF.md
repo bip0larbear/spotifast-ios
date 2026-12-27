@@ -1328,7 +1328,8 @@ fixes in order. Run them again after a change that people would notice.
 zlib (about 400 characters). The iPhone's Camera opens it, so the app never asks for the camera. It is a scheme of
 its own, the only one registered with iOS: a link from outside can't be one of the app's widget or sign-in links.
 What comes in goes through `ThemeFile.read`, is shown, and is added only by a tap on Add. `ThemeArrival` shows it
-on top of anything open and closes nothing, once the app is ready (a code can start the app). Past 1400 characters there is no code but a line that says so. Not in the theme editors: a
+on top of anything open and closes nothing, once the app is ready (a code can start the app).
+In tests open links with `XCUIDevice.shared.system.open`: `XCUIApplication.open` never hands the link over. Past 1400 characters there is no code but a line that says so. Not in the theme editors: a
 change there needs the judges first.
 
 The car fixes of 224/225 and fast skips are confirmed by the owner on the real car and phone (27 Dec).

@@ -1238,7 +1238,7 @@ final class TouchTests: XCTestCase {
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = name; shot.lifetime = .keepAlways; add(shot)
         }
-        /// As the Camera does it, with the app running.
+        /// As the Camera does it, by way of iOS. `app.open` starts the app without the link.
         func scan() {
             XCUIDevice.shared.system.open(link)
             let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
@@ -1247,12 +1247,15 @@ final class TouchTests: XCTestCase {
         let addIt = app.buttons["addTheme"], page = app.navigationBars["Scanned sea"]
         // The app wasn't running: the code starts it.
         app.terminate()
-        app.open(link)
+        scan()
         XCTAssertTrue(addIt.waitForExistence(timeout: 15), "nothing showed when the code started the app")
         XCTAssertTrue(page.exists, "not the theme in the code")
         keep("code-1-came-in")
         page.buttons["Cancel"].tap()
         XCTAssertTrue(page.waitForNonExistence(timeout: 5), "Cancel didn't close it")
+        // iOS started it without the made-up music.
+        app.terminate()
+        app.launch()
         openNowPlaying()
         scan()
         XCTAssertTrue(addIt.waitForExistence(timeout: 10), "the scanned theme didn't show over Now Playing")
