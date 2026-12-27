@@ -85,7 +85,7 @@ struct PhotoStep: View {
             .overlay {
                 VStack(spacing: 1) {
                     Text("Your photo").font(.headline).foregroundStyle(theme.text)
-                    Text("Drag or pinch it, and what's on it").font(.caption2).foregroundStyle(theme.dim)
+                    Text("Drag or pinch anything").font(.caption2).foregroundStyle(theme.dim)
                 }
             }
             .padding(.horizontal, 12).frame(height: 44)

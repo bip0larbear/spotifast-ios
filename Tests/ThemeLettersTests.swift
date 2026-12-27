@@ -175,6 +175,14 @@ final class ThemeLettersTests: XCTestCase {
         XCTAssertFalse(PhotoExtra.moon.isOn(spec))
     }
 
+    /// Everything the app puts on a theme is a size it may be: otherwise the
+    /// first touch changes it, and it isn't known as the moon any more.
+    func testReadyMadeStickersAreWithinTheLimits() {
+        for layer in PhotoMood.dressing + PhotoExtra.allCases.flatMap(\.layers) {
+            XCTAssertEqual(layer.tidy(), layer, "\(layer.shape) \(layer.size)")
+        }
+    }
+
     /// A mix of a mood you chose keeps its print and colours; a moved moon is still the moon.
     func testAMixKeepsTheFeeling() throws {
         let night = try XCTUnwrap(PhotoMood.all.first { $0.id == "night" })
