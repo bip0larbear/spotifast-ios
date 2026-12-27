@@ -489,6 +489,74 @@ struct ExplicitMark: View {
     }
 }
 
+/// A drag across a row in a list. Only sideways: one that starts up or down
+/// is the list's alone. (SwiftUI's own drag looks at every direction, and on
+/// a busy phone it took about one scroll in ten that began on a song.)
+struct SidewaysDrag: ViewModifier {
+    let on: Bool
+    let moved: (CGFloat) -> Void
+    /// False when iOS took the touch away: then nothing is done.
+    let ended: (Bool) -> Void
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 18, *) {
+            content.gesture(SidewaysPan(on: on, moved: moved, ended: ended))
+        } else {
+            content.simultaneousGesture(
+                DragGesture(minimumDistance: 24)
+                    .onChanged { value in
+                        guard on, abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
+                        moved(value.translation.width)
+                    }
+                    .onEnded { _ in if on { ended(true) } })
+        }
+    }
+}
+
+@available(iOS 18, *)
+private struct SidewaysPan: UIGestureRecognizerRepresentable {
+    let on: Bool
+    let moved: (CGFloat) -> Void
+    let ended: (Bool) -> Void
+
+    final class Judge: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let pan = g as? UIPanGestureRecognizer else { return true }
+            let way = pan.translation(in: pan.view), speed = pan.velocity(in: pan.view)
+            let across = abs(way.x) + abs(speed.x) * 0.02, along = abs(way.y) + abs(speed.y) * 0.02
+            return across > along * 1.5
+        }
+        // iOS 26 goes back a page by a swipe anywhere: on a song, its own swipe
+        // comes first. From the screen's edge, back works as always.
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            other is UIPanGestureRecognizer && !(other is UIScreenEdgePanGestureRecognizer) && !(other.view is UIScrollView) && other.name != "touchWatch"
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Judge { Judge() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        pan.isEnabled = on
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
+        if pan.isEnabled != on { pan.isEnabled = on }
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        switch pan.state {
+        case .began, .changed: moved(pan.translation(in: pan.view).x)
+        case .ended: ended(true)
+        case .cancelled, .failed: ended(false)
+        default: break
+        }
+    }
+}
+
 struct TrackRow: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
@@ -515,29 +583,23 @@ struct TrackRow: View {
             .background(ground ?? theme.background)
             .offset(x: slide)
             .background { actionBackdrop }
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 24)
-                    .onChanged { value in
-                        guard swipes, abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
-                        // Renewed while the finger moves, so a swipe that is cancelled
-                        // (the list scrolls, a menu opens) can't block taps for good.
-                        model.swipeUntil = Date().addingTimeInterval(1.5)
-                        slide = max(-140, min(value.translation.width, 140))
-                        let nowArmed = abs(slide) >= reach
-                        if nowArmed != armed {
-                            armed = nowArmed
-                            if nowArmed { Haptics.strong() } else { Haptics.tick() }
-                        }
-                    }
-                    .onEnded { _ in
-                        guard swipes else { return }
-                        let result = slide
-                        model.swipeUntil = Date().addingTimeInterval(0.4)
-                        withAnimation(.spring(duration: 0.28)) { slide = 0 }
-                        armed = false
-                        if result >= reach { queueIt() } else if result <= -reach { likeIt() }
-                    }
-            )
+            .modifier(SidewaysDrag(on: swipes, moved: { across in
+                // Renewed while the finger moves, so a swipe that is cancelled
+                // (the list scrolls, a menu opens) can't block taps for good.
+                model.swipeUntil = Date().addingTimeInterval(1.5)
+                slide = max(-140, min(across, 140))
+                let nowArmed = abs(slide) >= reach
+                if nowArmed != armed {
+                    armed = nowArmed
+                    if nowArmed { Haptics.strong() } else { Haptics.tick() }
+                }
+            }, ended: { counts in
+                let result = counts ? slide : 0
+                model.swipeUntil = Date().addingTimeInterval(0.4)
+                withAnimation(.spring(duration: 0.28)) { slide = 0 }
+                armed = false
+                if result >= reach { queueIt() } else if result <= -reach { likeIt() }
+            }))
             .pressMenu { menu }
     }
 
