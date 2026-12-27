@@ -2280,9 +2280,14 @@ final class TouchTests: XCTestCase {
         app.buttons["add-title"].tapHere(in: app)
         let block = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'canvas-layer' AND label == 'Song title'")).firstMatch
         XCTAssertTrue(block.waitForExistence(timeout: 5), "the title isn't on the theme")
+        let first = block.frame
+        // Its size is in sight at once, on every phone.
+        app.buttons["quick-Size-less"].tapHere(in: app); sleep(1)
+        XCTAssertLessThan(block.frame.width, first.width * 0.95, "the quick step didn't shrink it")
         let before = block.frame
         XCTAssertTrue(app.sliders["layerSize"].waitForExistence(timeout: 5))
-        for _ in 0..<8 where !app.sliders["layerSize"].isHittable {
+        // By the home bar it counts as there, but a finger can't drag it.
+        for _ in 0..<8 where !(app.sliders["layerSize"].isHittable && app.sliders["layerSize"].frame.maxY < app.frame.maxY - 60) {
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.92))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -80)), withVelocity: 300, thenHoldForDuration: 0.3)
         }
