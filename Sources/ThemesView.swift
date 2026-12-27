@@ -634,6 +634,8 @@ struct AddThemeView: View {
                             .accessibilityIdentifier("themeProblem")
                     }
                 }
+                // Full width, or with few words the page is narrower than its sheet.
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
             }
             .background(theme.background.ignoresSafeArea())
