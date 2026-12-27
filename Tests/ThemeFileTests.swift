@@ -408,4 +408,22 @@ final class ThemeFileTests: XCTestCase {
             _ = ThemeFile.read(text)
         }
     }
+
+    /// A cut-out stays on this phone: not in a shared theme, read from none, and its picture is kept while used.
+    func testACutOutStaysOnThisPhone() throws {
+        var spec = ThemeSpec(from: .midnight, id: "own-x", name: "Mine")
+        var cut = ThemeLayer.fresh(.cutout)
+        cut.photo = "abc"; cut.tall = 1.5
+        spec.layers = [ThemeLayer(shape: "star"), cut]
+        spec.picture = "back"
+        let text = ThemeFile.text(for: spec)
+        XCTAssertFalse(text.contains("cutout")); XCTAssertFalse(text.contains("abc"))
+        let back = try ThemeFile.read(text).get()
+        XCTAssertEqual(back.spec.layers?.map(\.shape), ["star"])
+        XCTAssertEqual(try ThemeFile.read(text.replacingOccurrences(of: "\"star\"", with: "\"cutout\"")).get().spec.layers ?? [], [])
+        XCTAssertEqual(Set(spec.photos), ["back", "abc"])
+        XCTAssertEqual(cut.frame(in: CGSize(width: 400, height: 800)).height, 400 * CGFloat(cut.size) * 1.5, accuracy: 0.1)
+        // Saved and opened again on this phone, it's all there.
+        XCTAssertEqual(try JSONDecoder().decode(ThemeSpec.self, from: JSONEncoder().encode(spec)).layers, spec.layers)
+    }
 }

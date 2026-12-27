@@ -66,6 +66,7 @@ def main():
         if tool == "layers":
             shapes = SOURCE[SOURCE.index("enum LayerShape"):].split("/// How high")[0]
             found = ["Add up to 12: " + ", ".join(re.findall(r'case \.\w+: "([^"]+)"', shapes)),
+                     "Cut someone out: pick a photo of yours, and the person, pet or thing in it is laid on the theme without the rest of the photo",
                      "Each: drag it in the picture; Size, Turn and Strength sliders; a colour of the theme or any other; what the words say",
                      "Each: On top (over the cover and the buttons, which still work), On every page; Forward, Back, Copy, Remove",
                      "Ready sets: " + ", ".join(re.findall(r'LayerSet\(id: "\w+", name: "([^"]+)"', SOURCE))]

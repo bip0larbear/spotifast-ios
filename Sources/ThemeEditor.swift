@@ -15,7 +15,7 @@ final class CustomThemes: ObservableObject {
            let saved = try? JSONDecoder().decode([ThemeSpec].self, from: data) {
             specs = saved.map { $0.filled() }
         }
-        let used = Set(specs.compactMap(\.picture))
+        let used = Set(specs.flatMap(\.photos))
         Task.detached(priority: .background) { OwnPicture.tidy(keeping: used) }
     }
 
@@ -266,6 +266,8 @@ struct ThemeEditor: View {
     @State private var photoLeads = false
     @State private var photoColours: (dark: Palette, bright: Palette)?
     @State private var movePicture = false
+    /// The photo being picked is for a cut-out, not for the backdrop.
+    @State private var photoCuts = false
     /// The simple step after a photo is picked, and how it ended: nil is Cancel, true is "Use this".
     @State private var photoStep = false
     @State private var photoKeeps: Bool?
@@ -394,6 +396,7 @@ struct ThemeEditor: View {
     }
 
     private func use(_ data: Data) {
+        if photoCuts { return cutOut(data) }
         let leads = photoLeads
         Task {
             // Off the main thread: a photo can be 50 megapixels.
@@ -419,6 +422,19 @@ struct ThemeEditor: View {
                 photoKeeps = nil
                 photoStep = true
             } else if screen == .nowPlaying, look.layout == .fullArt { screen = .home }
+        }
+    }
+
+    private func cutOut(_ data: Data) {
+        Task {
+            guard let cut = await Task.detached(priority: .userInitiated, operation: { OwnPicture.cutOut(data) }).value else {
+                model.say("Nothing in it stands out enough. Try one with a clear subject.", icon: "exclamationmark.circle"); return
+            }
+            var layer = ThemeLayer.fresh(.cutout)
+            layer.photo = cut.id; layer.tall = cut.tall
+            // A tall one starts smaller, so all of it is on the screen.
+            layer.size = min(layer.size, 1.1 / cut.tall)
+            add([layer])
         }
     }
 
@@ -1056,8 +1072,8 @@ struct ThemeEditor: View {
         .accessibilityIdentifier("mood-\(mood.id)")
     }
 
-    private func pick(leading: Bool) {
-        photoLeads = leading
+    private func pick(leading: Bool, cutting: Bool = false) {
+        photoLeads = leading; photoCuts = cutting
         if let sample = Demo.picture { use(sample) } else { pickPicture = true }
     }
 
@@ -1102,6 +1118,11 @@ struct ThemeEditor: View {
             }
             if let at = layerAt, layers.indices.contains(at) { layerTools(layers[at], at) }
             if layers.count < ThemeLayer.most {
+                extras("From a photo of yours") {
+                    PictureChip(on: false, label: "Cut someone out", id: "add-cutout") {
+                        Image(systemName: "person.crop.rectangle.badge.plus").font(.title3)
+                    } action: { pick(leading: false, cutting: true) }
+                }
                 if layers.isEmpty { layerSets("Start from a ready set") }
                 extras(layers.isEmpty ? "Or add a shape, then drag it in the picture" : "Add another") {
                     ForEach(LayerShape.allCases) { shape in
@@ -1146,7 +1167,7 @@ struct ThemeEditor: View {
             }
         }
         slider("Strength", "Faint", "Solid", id: "layerStrength", ThemeLayer.strengths, get: layer.strength) { v, s in s.layer(at) { $0.strength = v } }
-        VStack(alignment: .leading, spacing: 8) {
+        if layer.kind != .cutout { VStack(alignment: .leading, spacing: 8) {
             Text("Colour").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
             HStack(spacing: 8) {
                 ForEach([ColourPart.accent, .text, .tile, .background]) { part in
@@ -1156,7 +1177,7 @@ struct ThemeEditor: View {
             }
             SwatchRow(label: "Layer", hex: Binding(get: { look.colour(of: layer).hex }, set: { new in change { $0.layer(at) { $0.colour = new } } }), fromCover: false)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 16) }
         switches("Where it lies") {
             layerSwitch("On top", "Over the cover and the buttons, which still work", "square.3.layers.3d.top.filled", id: "layerFront", at, \.front)
             layerSwitch("On every page", "Behind Home, Library and albums too", "rectangle.stack", id: "layerPages", at, \.pages)
@@ -1678,7 +1699,7 @@ private struct LayerPicture: View {
     private var chip: ThemeLayer {
         var l = layer
         l.x = 0.5; l.y = 0.5; l.strength = 1
-        l.size = Double(min(45, 33 / l.kind.tall) / 56)
+        l.size = Double(min(45, 33 / l.tallness) / 56)
         return l
     }
 }

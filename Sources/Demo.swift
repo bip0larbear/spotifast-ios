@@ -35,16 +35,53 @@ enum Demo {
         return url.absoluteString
     }()
 
-    /// Stands in for the photo picker, with `-demoPicture`.
+    /// Stands in for the photo picker, with `-demoPicture`: a dog in a room at night, drawn here.
     static var picture: Data? {
-        guard on, ProcessInfo.processInfo.arguments.contains("-demoPicture") else { return nil }
+        guard drawsPhoto else { return nil }
         return UIGraphicsImageRenderer(size: CGSize(width: 900, height: 1600)).image { context in
-            let colours = [UIColor.systemTeal.cgColor, UIColor.systemIndigo.cgColor, UIColor.systemOrange.cgColor] as CFArray
-            guard let blend = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colours, locations: [0, 0.5, 1]) else { return }
-            context.cgContext.drawLinearGradient(blend, start: .zero, end: CGPoint(x: 900, y: 1600), options: [])
-            UIColor.white.withAlphaComponent(0.8).setFill()
-            for n in 0..<7 { context.cgContext.fillEllipse(in: CGRect(x: 90 + n * 110, y: 130 + n * 210, width: 120, height: 120)) }
+            let c = context.cgContext
+            func glow(_ colours: [UIColor], _ middle: CGPoint, _ far: CGFloat) {
+                guard let blend = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colours.map(\.cgColor) as CFArray, locations: nil) else { return }
+                c.drawRadialGradient(blend, startCenter: middle, startRadius: 0, endCenter: middle, endRadius: far, options: .drawsAfterEndLocation)
+            }
+            glow([UIColor(red: 0.72, green: 0.45, blue: 0.24, alpha: 1), UIColor(red: 0.13, green: 0.09, blue: 0.13, alpha: 1)], CGPoint(x: 170, y: 330), 1200)
+            // A lamp, a window at night, and the sofa.
+            UIColor(red: 1, green: 0.87, blue: 0.6, alpha: 1).setFill()
+            c.addLines(between: [CGPoint(x: 100, y: 210), CGPoint(x: 240, y: 210), CGPoint(x: 290, y: 380), CGPoint(x: 50, y: 380)]); c.fillPath()
+            UIColor(red: 0.12, green: 0.18, blue: 0.34, alpha: 1).setFill(); c.fill(CGRect(x: 600, y: 110, width: 230, height: 330))
+            UIColor(red: 0.95, green: 0.93, blue: 0.8, alpha: 1).setFill(); c.fillEllipse(in: CGRect(x: 720, y: 160, width: 60, height: 60))
+            UIColor(red: 0.3, green: 0.22, blue: 0.3, alpha: 1).setFill()
+            c.addPath(UIBezierPath(roundedRect: CGRect(x: -60, y: 900, width: 1020, height: 800), cornerRadius: 90).cgPath); c.fillPath()
+            dog(c, at: CGPoint(x: 210, y: 380), scale: 1)
         }.jpegData(compressionQuality: 0.9)
+    }
+
+    private static var drawsPhoto: Bool { on && ProcessInfo.processInfo.arguments.contains("-demoPicture") }
+
+    /// The dog alone. A test phone can't find the subject of a photo itself.
+    static var cutOut: CGImage? {
+        guard drawsPhoto else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1; format.opaque = false
+        return UIGraphicsImageRenderer(size: CGSize(width: 480, height: 680), format: format).image { dog($0.cgContext, at: .zero, scale: 1) }.cgImage
+    }
+
+    /// 480 wide and 680 high.
+    private static func dog(_ c: CGContext, at place: CGPoint, scale: CGFloat) {
+        c.saveGState()
+        c.translateBy(x: place.x, y: place.y); c.scaleBy(x: scale, y: scale)
+        func oval(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ g: CGFloat, _ b: CGFloat) {
+            UIColor(red: r, green: g, blue: b, alpha: 1).setFill(); c.fillEllipse(in: CGRect(x: x, y: y, width: w, height: h))
+        }
+        oval(60, 290, 360, 390, 0.78, 0.52, 0.27); oval(145, 350, 190, 300, 0.97, 0.9, 0.78)
+        oval(90, 600, 130, 78, 0.97, 0.9, 0.78); oval(260, 600, 130, 78, 0.97, 0.9, 0.78)
+        oval(80, 30, 320, 320, 0.82, 0.56, 0.3)
+        oval(8, 60, 120, 260, 0.45, 0.27, 0.15); oval(352, 60, 120, 260, 0.45, 0.27, 0.15)
+        oval(155, 180, 170, 150, 0.98, 0.93, 0.84)
+        oval(145, 130, 46, 52, 0.1, 0.07, 0.06); oval(289, 130, 46, 52, 0.1, 0.07, 0.06)
+        oval(156, 138, 15, 15, 1, 1, 1); oval(300, 138, 15, 15, 1, 1, 1)
+        oval(206, 190, 68, 48, 0.12, 0.08, 0.08); oval(212, 266, 56, 62, 0.93, 0.45, 0.45)
+        c.restoreGState()
     }
 
     /// A picture of our own on every song, with `-demoArt`: sun over hills.

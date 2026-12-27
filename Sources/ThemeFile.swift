@@ -83,7 +83,7 @@ enum ThemeFile {
             look["fadeTo"] = v.fadeTo
             fields[otherLook] = look
         }
-        if let layers = spec.layers, !layers.isEmpty { fields[layersKey] = layers.map(written) }
+        if case let layers = (spec.layers ?? []).filter({ $0.kind != .cutout }), !layers.isEmpty { fields[layersKey] = layers.map(written) }
         for (key, path) in places { if let v = spec[keyPath: path] { fields[key] = v } }
         for page in ThemeSpec.pages { if let v = spec[keyPath: page.spec] { fields[page.name] = v } }
         for (key, path) in flags { if let v = spec[keyPath: path] { fields[key] = v } }
@@ -104,7 +104,7 @@ enum ThemeFile {
 
     /// One layer of a shared theme, or nil if it isn't one of the app's shapes and colours.
     private static func layer(_ value: Any) -> ThemeLayer? {
-        guard let fields = value as? [String: Any], let shape = fields["shape"] as? String, LayerShape(rawValue: shape) != nil else { return nil }
+        guard let fields = value as? [String: Any], let shape = fields["shape"] as? String, LayerShape.allCases.contains(where: { $0.rawValue == shape }) else { return nil }
         var layer = ThemeLayer(shape: shape)
         if let named = fields["colour"] as? String {
             if ThemeLayer.colours.contains(named) { layer.colour = named }

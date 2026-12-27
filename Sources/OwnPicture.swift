@@ -1,6 +1,7 @@
 import ImageIO
 import SwiftUI
 import UIKit
+import Vision
 
 /// Your own picture behind a theme of yours. Made smaller and written again
 /// without its details (place, camera) when picked, and kept only on this
@@ -63,6 +64,52 @@ enum OwnPicture {
             try jpeg.write(to: file(id), options: .atomic)
         } catch { return nil }
         return id
+    }
+
+    /// Cut-outs have a memory of their own: a theme can have a few at once.
+    private static let cuts: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = ThemeLayer.most
+        return cache
+    }()
+    static let longestCut = 1000
+
+    static func cut(_ id: String) -> UIImage? {
+        if let kept = cuts.object(forKey: id as NSString) { return kept }
+        guard let raw = UIImage(contentsOfFile: folder.appendingPathComponent(id + ".png").path) else { return nil }
+        let ready = raw.preparingForDisplay() ?? raw
+        cuts.setObject(ready, forKey: id as NSString)
+        return ready
+    }
+
+    /// Who or what stands out in a photo, without the rest of it; nil if nothing does.
+    /// Found on the phone, as when you hold a photo in Photos.
+    static func cutOut(_ data: Data) -> (id: String, tall: Double)? {
+        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                       kCGImageSourceThumbnailMaxPixelSize: longest] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let photo = CGImageSourceCreateThumbnailAtIndex(source, 0, options),
+              let found = Demo.cutOut ?? subject(of: photo), found.width > 8, found.height > 8 else { return nil }
+        // Small enough to be drawn with a page, sharp enough for the whole width of the screen.
+        let scale = min(1, CGFloat(longestCut) / CGFloat(max(found.width, found.height)))
+        let size = CGSize(width: CGFloat(found.width) * scale, height: CGFloat(found.height) * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1; format.opaque = false
+        let png = UIGraphicsImageRenderer(size: size, format: format).pngData { _ in UIImage(cgImage: found).draw(in: CGRect(origin: .zero, size: size)) }
+        let id = UUID().uuidString.lowercased()
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try png.write(to: folder.appendingPathComponent(id + ".png"), options: .atomic)
+        } catch { return nil }
+        return (id, Double(size.height / size.width))
+    }
+
+    private static func subject(of photo: CGImage) -> CGImage? {
+        let request = VNGenerateForegroundInstanceMaskRequest(), handler = VNImageRequestHandler(cgImage: photo)
+        guard (try? handler.perform([request])) != nil, let result = request.results?.first, !result.allInstances.isEmpty,
+              let cut = try? result.generateMaskedImage(ofInstances: result.allInstances, from: handler, croppedToInstancesExtent: true) else { return nil }
+        let image = CIImage(cvPixelBuffer: cut)
+        return CIContext().createCGImage(image, from: image.extent)
     }
 
     /// Removes pictures no theme uses any more. Not new ones: a theme being

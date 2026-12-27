@@ -127,8 +127,12 @@ struct PhotoStep: View {
     }
 
     private var moods: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) { ForEach(PhotoMood.all) { chip($0) } }.padding(.horizontal, 16)
+        ScrollViewReader { reader in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) { ForEach(PhotoMood.all) { chip($0).id($0.id) } }.padding(.horizontal, 16)
+            }
+            // The one picked, and the next, stay in sight.
+            .onChange(of: coming) { _, new in if let new { withAnimation { reader.scrollTo(new, anchor: .center) } } }
         }
         .frame(height: 102)
     }

@@ -22,6 +22,9 @@ struct ThemeLayer: Codable, Equatable {
     var pages: Bool?
     /// What `words` says.
     var words: String?
+    /// A cut-out's picture, kept on this phone only, and how high it is for its width.
+    var photo: String?
+    var tall: Double?
 
     static let most = 12
     static let sizes = 0.05...1.6
@@ -31,6 +34,7 @@ struct ThemeLayer: Codable, Equatable {
     static let colours = [ColourPart.accent, .text, .tile, .background].map(\.rawValue)
 
     var kind: LayerShape { LayerShape(rawValue: shape) ?? .circle }
+    var tallness: CGFloat { kind == .cutout ? CGFloat(min(max(tall ?? 1, 0.1), 6)) : kind.tall }
 
     /// Every number within what the editor's sliders allow.
     func tidy() -> ThemeLayer {
@@ -44,7 +48,7 @@ struct ThemeLayer: Codable, Equatable {
     /// The room it takes on a screen, before it's turned.
     func frame(in screen: CGSize) -> CGRect {
         if kind == .frame { return CGRect(origin: .zero, size: screen) }
-        let wide = CGFloat(size) * screen.width, high = wide * kind.tall
+        let wide = CGFloat(size) * screen.width, high = wide * tallness
         return CGRect(x: CGFloat(x) * screen.width - wide / 2, y: CGFloat(y) * screen.height - high / 2, width: wide, height: high)
     }
 
@@ -55,6 +59,7 @@ struct ThemeLayer: Codable, Equatable {
         case .star, .heart, .bolt: ThemeLayer(shape: shape.rawValue, x: 0.82, y: 0.16, size: 0.24, turn: 12, front: true)
         case .words: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.17, size: 0.6, turn: -8, front: true, words: "Loud")
         case .frame: ThemeLayer(shape: shape.rawValue, size: 0.35, front: true)
+        case .cutout: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.36, size: 0.8, front: true)
         default: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.34, size: 1.05, strength: 0.7)
         }
     }
@@ -91,6 +96,10 @@ struct ThemeLayer: Codable, Equatable {
 
 enum LayerShape: String, CaseIterable, Identifiable {
     case circle, ring, square, triangle, star, heart, bolt, rays, stripe, stripes, dots, frame, words
+    /// Somebody or something out of a photo of yours. Not among the shapes
+    /// to pick from, and never in a shared theme: photos stay on the phone.
+    case cutout
+    static let allCases: [LayerShape] = [.circle, .ring, .square, .triangle, .star, .heart, .bolt, .rays, .stripe, .stripes, .dots, .frame, .words]
 
     var id: String { rawValue }
     var name: String {
@@ -108,6 +117,7 @@ enum LayerShape: String, CaseIterable, Identifiable {
         case .dots: "Print dots"
         case .frame: "Border"
         case .words: "Words"
+        case .cutout: "Cut-out"
         }
     }
     /// How high it is for its width.
@@ -177,7 +187,7 @@ enum LayerShape: String, CaseIterable, Identifiable {
                 }
             }
             return p
-        case .frame, .words: return Path(box)
+        case .frame, .words, .cutout: return Path(box)
         }
     }
 }
@@ -243,6 +253,8 @@ struct LayerView: View {
                     .strokeBorder(paint, lineWidth: CGFloat(layer.size) * screen.width * 0.12)
             case .words:
                 Text(said).font(Font(letters(in: box.size))).foregroundStyle(paint).fontDesign(nil).fontWidth(nil).lineLimit(1).fixedSize()
+            case .cutout:
+                if let image = layer.photo.flatMap({ OwnPicture.cut($0) }) { Image(uiImage: image).resizable() }
             default:
                 LayerOutline(kind: layer.kind).fill(paint)
             }
@@ -303,6 +315,9 @@ struct LayerSet: Identifiable {
 }
 
 extension ThemeSpec {
+    /// The names of all its photos, so none in use is thrown away.
+    var photos: [String] { [picture].compactMap { $0 } + (layers ?? []).compactMap(\.photo) }
+
     /// Changes one layer, if it's still there.
     mutating func layer(_ at: Int, _ edit: (inout ThemeLayer) -> Void) {
         guard var all = layers, all.indices.contains(at) else { return }

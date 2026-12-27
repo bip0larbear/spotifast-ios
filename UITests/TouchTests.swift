@@ -2021,7 +2021,7 @@ final class TouchTests: XCTestCase {
             shot.name = name; shot.lifetime = .keepAlways; add(shot)
         }
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "midnight", "-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoPicture", "-theme", "midnight", "-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 5))
@@ -2060,6 +2060,16 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(layer.frame.midY, before.midY, accuracy: 3, "one Undo should put it back")
         app.buttons["editorRedo"].tap()
         shoot("editor-layer-star")
+        // Somebody out of a photo, on top of it all.
+        app.buttons["tool-colours"].tap(); app.buttons["tool-layers"].tap(); sleep(1)
+        let cut = app.buttons["add-cutout"]
+        for _ in 0..<16 where !cut.isHittable { roll(-90) }
+        cut.tapHere(in: app)
+        let dog = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'canvas-layer' AND label == 'Cut-out'")).firstMatch
+        XCTAssertTrue(dog.waitForExistence(timeout: 10), "the cut-out isn't on the theme")
+        XCTAssertGreaterThan(dog.frame.height, dog.frame.width, "the cut-out lost its shape")
+        sleep(1)
+        shoot("editor-layers-cutout")
         app.buttons["editorFullSize"].tap(); sleep(3)
         shoot("editor-layers-full")
         app.descendants(matching: .any)["fullPreview"].firstMatch.tap()
