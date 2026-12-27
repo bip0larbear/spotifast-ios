@@ -358,7 +358,7 @@ struct ThemeEditor: View {
             toolBar
             ScrollViewReader { reader in
                 VStack(spacing: 0) {
-                    if !jumps.isEmpty { jumpRow(reader) }
+                    if !jumps.isEmpty || !quick.isEmpty { jumpRow(reader) }
                     if tool == .start, template?.hasPrefix("look-") == true { nextRow }
                     ScrollView(.vertical, showsIndicators: false) { tray }
                         // Each tray opens at its top.
@@ -705,9 +705,20 @@ struct ThemeEditor: View {
         .padding(.horizontal, 16).frame(height: 48)
     }
 
+    private var quick: [QuickTool] { QuickTool.all(for: tool, look: look, layer: layerAt) }
+
+    /// The touched part's own steps first, then the way to the rest of its tray.
     private func jumpRow(_ reader: ScrollViewProxy) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
+                if !quick.isEmpty {
+                    QuickRow(tools: quick, works: { one in var next = spec; one.act(&next); return next != spec }) { one in
+                        if tool != .layers { screen = .nowPlaying }
+                        change { one.act(&$0) }
+                        if one.id == "remove" { layerAt = spec.layers.map { min(layerAt ?? 0, $0.count - 1) } }
+                    }
+                    .padding(.trailing, 8)
+                }
                 ForEach(jumps, id: \.part) { jump in
                     Button { withAnimation(.easeInOut(duration: 0.25)) { reader.scrollTo("part-" + jump.part, anchor: .top) } } label: {
                         Text(jump.name).font(.caption.weight(.semibold)).foregroundStyle(theme.text)
@@ -721,7 +732,7 @@ struct ThemeEditor: View {
             }
             .padding(.horizontal, 16)
         }
-        .frame(height: 40)
+        .frame(height: 44)
     }
 
     private var tray: some View { Boxed { trayParts } }

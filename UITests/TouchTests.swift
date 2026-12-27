@@ -1058,6 +1058,41 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["Redo"].firstMatch.isEnabled, "Undo did nothing")
     }
 
+    /// Touch a part of the picture: its steps are right under it, and they work.
+    func testQuickStepsUnderThePicture() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launch()
+        func keep(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].firstMatch.tap()
+        let undo = app.buttons["editorUndo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 8))
+        for (part, steps) in [("cover", ["Size-less", "Size-less", "Size-less", "Tilt-left", "Tilt-left"]), ("title", ["Size-more", "Tilt-less"]), ("seek", ["Move-less"]), ("buttons", ["Size-more", "Move-less"])] {
+            let there = app.descendants(matching: .any)["canvas-\(part)"].firstMatch
+            XCTAssertTrue(there.waitForExistence(timeout: 6), part)
+            there.tapHere(in: app)
+            for step in steps {
+                let button = app.buttons["quick-\(step == "Tilt-left" ? "Tilt-less" : step)"]
+                XCTAssertTrue(button.waitForExistence(timeout: 5), "\(part) has no \(step)")
+                button.tapHere(in: app); usleep(500_000)
+            }
+            keep("editor-quick-\(part)")
+        }
+        XCTAssertTrue(undo.isEnabled)
+        app.descendants(matching: .any)["canvas-seek"].firstMatch.tapHere(in: app)
+        let hide = app.buttons["quick-hide"]
+        XCTAssertTrue(hide.waitForExistence(timeout: 5)); hide.tapHere(in: app)
+        XCTAssertTrue(hide.turnsSelected(), "the timeline is still there")
+        hide.tapHere(in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["canvas-seek"].firstMatch.waitForExistence(timeout: 5), "it didn't come back")
+    }
+
     /// The player's own parts: no timeline, small icons only, bigger buttons; every button still works.
     func testThePlayersPartsCanGo() {
         app.terminate()

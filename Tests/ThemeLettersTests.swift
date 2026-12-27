@@ -238,6 +238,35 @@ final class ThemeLettersTests: XCTestCase {
         XCTAssertGreaterThan(seen.count, 50)
     }
 
+    /// Every quick step changes its part, there and back again, and can't go past the end.
+    func testQuickStepsGoThereAndBack() throws {
+        var start = ThemeSpec(from: .midnight, id: "x", name: "x")
+        start.layers = [ThemeLayer.fresh(.star)]
+        for tool in [EditorTool.cover, .title, .seek, .buttons, .layers] {
+            func tools(_ spec: ThemeSpec) throws -> [QuickTool] { QuickTool.all(for: tool, look: try XCTUnwrap(spec.theme()), layer: 0) }
+            let ids = try tools(start).map(\.id)
+            XCTAssertFalse(ids.isEmpty, "\(tool)"); XCTAssertEqual(Set(ids).count, ids.count, "\(tool)")
+            for id in ids {
+                var spec = start
+                for _ in 0..<40 {
+                    guard let one = try tools(spec).first(where: { $0.id == id }) else { break }
+                    let old = spec
+                    one.act(&spec); spec.settle(from: old)
+                    // Titles start at their smallest.
+                    if old == start, !(tool == .title && id == "Size-less") { XCTAssertNotEqual(spec, start, "\(tool) \(id) did nothing") }
+                    XCTAssertNotNil(spec.theme()); XCTAssertEqual(spec.layers, spec.layers?.map { $0.tidy() }, "\(id) went past the end")
+                    if id == "hide" { break }
+                }
+            }
+            // Hidden, it can be shown again.
+            if ids.contains("hide") {
+                var spec = start
+                for _ in 0..<2 { let old = spec; try XCTUnwrap(tools(spec).first { $0.id == "hide" }).act(&spec); spec.settle(from: old) }
+                XCTAssertEqual(try XCTUnwrap(spec.theme()).noCover, false); XCTAssertEqual(try XCTUnwrap(spec.theme()).noSeek, false)
+            }
+        }
+    }
+
     /// Dragged rows stay on the screen, clear of the top bar, and snap home.
     func testRowsMoveWithinTheScreen() {
         XCTAssertEqual(Theme.shift(nil), 0); XCTAssertEqual(Theme.shift(Theme.usualPlace), 0, accuracy: 0.001)
