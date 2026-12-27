@@ -104,9 +104,9 @@ case "$SHARD" in
   light-edges)
     group small-light-edges light 45 ThemeEdgeTests ;;
   touch-swipe-a)
-    group small-touch-1 small 30 $(touch_part 1 3) RotationTests
-    group small-touch-2 small 30 $(touch_part 2 3)
-    group small-touch-3 small 30 $(touch_part 3 3)
+    group small-touch-1 small 40 $(touch_part 1 3) RotationTests
+    group small-touch-2 small 35 $(touch_part 2 3)
+    group small-touch-3 small 35 $(touch_part 3 3)
     group small-swipe-a small 20 SwipeSafetyTests/testHome SwipeSafetyTests/testSettings SwipeSafetyTests/testEqualizer ;;
   swipe-b)
     group small-scroll small 13 ScrollFromButtonTests

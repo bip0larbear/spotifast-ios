@@ -550,11 +550,9 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(handles.element(boundBy: 3).waitForExistence(timeout: 5), "nothing to drag")
         XCTAssertFalse(app.navigationBars["Change order"].buttons["Save"].isEnabled, "Save with nothing changed")
         let save = app.navigationBars["Change order"].buttons["Save"]
-        // The sheet is still sliding in: its handles have no place yet.
-        sleep(2)
         // A busy test phone misses a drag now and then.
         for _ in 0..<3 where !save.isEnabled {
-            handles.element(boundBy: 0).press(forDuration: 0.8, thenDragTo: handles.element(boundBy: 3), withVelocity: .slow, thenHoldForDuration: 0.6)
+            app.place(of: handles.element(boundBy: 0)).press(forDuration: 0.8, thenDragTo: app.place(of: handles.element(boundBy: 3)), withVelocity: .slow, thenHoldForDuration: 0.6)
             sleep(1)
             XCTAssertEqual(app.state, .runningForeground, "the app closed while a song was dragged")
         }
@@ -578,14 +576,9 @@ final class TouchTests: XCTestCase {
         func drags(_ place: String, _ times: Int) {
             let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
             XCTAssertTrue(handles.element(boundBy: 2).waitForExistence(timeout: 5), "\(place): nothing to drag")
-            sleep(2) // Still sliding in: the handles have no place yet.
             // By place, not by row: the list may scroll a little as a row is let go,
             // and a row off the screen can't be asked where it is.
-            let origin = app.coordinate(withNormalizedOffset: .zero)
-            let spots = (0...2).map { n -> XCUICoordinate in
-                let frame = handles.element(boundBy: n).frame
-                return origin.withOffset(CGVector(dx: frame.midX, dy: frame.midY))
-            }
+            let spots = (0...2).map { app.place(of: handles.element(boundBy: $0)) }
             for time in 1...times {
                 // Slow, quick, and let go at once: iOS starts and stops a drag each time.
                 let quick = time % 3
@@ -1386,13 +1379,15 @@ final class TouchTests: XCTestCase {
     func testAVisualizerIsPickedInSettings() {
         app.buttons["settingsButton"].tap()
         let picker = app.buttons["visualizer"]
-        for _ in 0..<10 where !picker.isHittable { app.swipeUp(velocity: .slow) }
+        app.scrollOn(to: picker, pages: 14)
         XCTAssertFalse(app.switches["visualizerMini"].exists)
         picker.tap()
         let choice = app.buttons["Neon wave"]
         XCTAssertTrue(choice.waitForExistence(timeout: 5))
         choice.tap()
         let mini = app.switches["visualizerMini"]
+        // It comes in under the picker, which may be the last row on the screen.
+        if !mini.waitForExistence(timeout: 3) { app.scrollOn(to: mini, pages: 2) }
         XCTAssertTrue(mini.waitForExistence(timeout: 5), "no switch for the mini player")
         XCTAssertEqual(mini.value as? String, "0")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

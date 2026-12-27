@@ -38,6 +38,20 @@ extension XCUIApplication {
         usleep(500_000)
     }
 
+    /// Where this is, to press by place. Now and then iOS can't say for a moment
+    /// (a handle of a list that was just shown is at infinity): ask again.
+    func place(of element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUICoordinate {
+        var spot = element.frame
+        for _ in 0..<20 where spot.isEmpty || spot.isInfinite || !spot.midX.isFinite || !spot.midY.isFinite {
+            usleep(500_000)
+            spot = element.frame
+        }
+        let known = !spot.isEmpty && spot.midX.isFinite && spot.midY.isFinite
+        XCTAssertTrue(known, "never got a place on the screen", file: file, line: line)
+        return coordinate(withNormalizedOffset: .zero)
+            .withOffset(known ? CGVector(dx: spot.midX, dy: spot.midY) : CGVector(dx: 1, dy: 1))
+    }
+
     /// Where every button with such an identifier is, read in one go: asking
     /// one by one can time out on a page full of small previews.
     func buttonFrames(startingWith prefix: String) -> [CGRect] {

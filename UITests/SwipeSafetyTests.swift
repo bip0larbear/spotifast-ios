@@ -330,6 +330,14 @@ final class SwipeSafetyTests: XCTestCase {
             drag(from: CGPoint(x: grab.midX, y: grab.midY), by: CGVector(dx: 0, dy: 40 - grab.midY))
             return
         }
+        // Nothing of the page is left: a slow test phone held a row so long that iOS
+        // opened its menu. A tap beside it closes that.
+        let here = Set(all.map { $0.identifier.isEmpty ? $0.label : $0.identifier })
+        if attempt == 1, !firstSeen.isEmpty, here.isDisjoint(with: firstSeen.keys) {
+            origin.withOffset(CGVector(dx: screen.width - 6, dy: screen.height * 0.75)).tap()
+            sleep(1)
+            return
+        }
         let mid = CGPoint(x: screen.midX, y: screen.midY)
         guard let e = all.first(where: { ($0.identifier.isEmpty ? $0.label : $0.identifier) == name }) else {
             // Not on the page at all: a list dropped it after it scrolled away.
