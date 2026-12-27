@@ -168,7 +168,7 @@ struct PhotoMood: Identifiable {
     var font = "default"
     var face = TitleFace.same
     var size = TitleSize.regular
-    var caps = false, wraps = false, grain = false, noCover = false
+    var caps = false, wraps = true, grain = false, noCover = true
     var play = PlayButtonStyle.white
     var side = TitleSide.left
     var seek = SeekBarStyle.line
@@ -180,16 +180,16 @@ struct PhotoMood: Identifiable {
         PhotoMood(id: "day", name: "Bright day", look: .natural, fade: 0.75, bright: true, font: "rounded"),
         PhotoMood(id: "soft", name: "Soft", look: .soft, fade: 0.55, font: "rounded"),
         PhotoMood(id: "print", name: "Old print", look: .print, fade: 0.65, palette: "Soul", face: .soul, size: .large, wraps: true, grain: true, play: .bigRound),
-        PhotoMood(id: "poster", name: "Gig poster", look: .twoColours, fade: 0.55, face: .poster, size: .huge, caps: true, wraps: true, noCover: true),
-        PhotoMood(id: "neon", name: "Neon sign", look: .mono, fade: 0.7, palette: "Neon", face: .script, size: .large, wraps: true, noCover: true,
+        PhotoMood(id: "poster", name: "Gig poster", look: .twoColours, fade: 0.55, face: .poster, size: .huge, caps: true, wraps: true),
+        PhotoMood(id: "neon", name: "Neon sign", look: .mono, fade: 0.7, palette: "Neon", face: .script, size: .large, wraps: true,
                   play: .bigRound, side: .middle, seek: .dots, layers: [
                     // Light from the sign round it, nothing across the face.
                     ThemeLayer(shape: "glow", x: 0.05, y: 0.12, size: 1.5, strength: 0.7), ThemeLayer(shape: "glow", x: 1, y: 0.36, size: 1.4, colour: "#3CE7FF", strength: 0.5),
                     ThemeLayer(shape: "frame", size: 0.24, front: true)]),
-        PhotoMood(id: "diary", name: "Diary", look: .natural, fade: 0.8, palette: "Paper", bright: true, face: .hand, size: .large, wraps: true, grain: true, noCover: true,
+        PhotoMood(id: "diary", name: "Diary", look: .natural, fade: 0.8, palette: "Paper", bright: true, face: .hand, size: .large, wraps: true, grain: true,
                   play: .bare, layers: [ThemeLayer(shape: "stripe", x: 0.14, y: 0.15, size: 0.4, turn: -38, colour: "#F2C14E", strength: 0.8),
                                         ThemeLayer(shape: "stripe", x: 0.86, y: 0.15, size: 0.4, turn: 38, colour: "#F2C14E", strength: 0.8)]),
-        PhotoMood(id: "loud", name: "Big words", look: .mono, fade: 0.6, face: .poster, caps: true, noCover: true, play: .bigRound, layers: [
+        PhotoMood(id: "loud", name: "Big words", look: .mono, fade: 0.6, face: .poster, caps: true, play: .bigRound, layers: [
                     ThemeLayer(shape: "title", x: 0.5, y: 0.43, size: 0.94, colour: "accent", front: true, tall: 0.36)]),
     ]
 
@@ -213,7 +213,8 @@ struct PhotoMood: Identifiable {
     static func prints(like feel: String?) -> [Print] {
         switch feel {
         case "night", "print", "soft":
-            [(.cosy, "Lamplight", false, 0.75), (.print, "Soul", false, 0.65), (.natural, nil, false, 0.7), (.print, "Coffee", false, 0.65)]
+            // Whoever is in it keeps their own colours in all of these.
+            [(.cosy, "Lamplight", false, 0.75), (.natural, nil, false, 0.7), (.soft, "Coffee", false, 0.6), (.cosy, "Soul", false, 0.7), (.soft, "Lamplight", false, 0.6)]
         case "day", "diary":
             [(.natural, nil, true, 0.75), (.natural, "Paper", true, 0.8), (.mono, "Bold print", true, 0.8)]
         case "poster", "neon", "loud":
@@ -233,7 +234,7 @@ struct PhotoMood: Identifiable {
     static func mix(_ n: Int, like feel: PhotoMood? = nil) -> PhotoMood {
         let seeks: [SeekBarStyle] = [.line, .dots, .wave, .blocks, .mirror], plays: [PlayButtonStyle] = [.bigRound, .white, .square, .bare, .outline, .record, .words]
         let n = abs(n), all = prints(like: feel?.id), print = all[n % all.count], face = faces[(n * 5 + 2) % faces.count]
-        return PhotoMood(id: "mix-\(n)", name: "Mix \(n)", look: print.look, fade: print.fade, palette: print.palette, bright: print.bright, face: face.0, size: face.1, caps: face.2,
+        return PhotoMood(id: "mix-\(n)", name: "Mix \(n)", look: print.look, fade: print.fade, palette: print.palette, bright: print.bright, face: face.0, size: .large, caps: face.2,
                          wraps: true, grain: print.look == .print, noCover: n % 4 != 3, play: plays[n % plays.count], side: n % 3 == 1 ? .middle : .left,
                          seek: seeks[n % seeks.count], layers: mixLayers[(n * 3 + 1) % mixLayers.count])
     }
@@ -347,6 +348,7 @@ struct MoodPicture: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             look.background
+            if look.picture != nil, image == nil { ProgressView().tint(look.text).frame(maxWidth: .infinity, maxHeight: .infinity) }
             if let image { PicturePeek(image: image, spot: look.pictureSpot).overlay(PictureVeil(look: look, base: look.background, lit: 0.42)) }
             LayerArt(look: look, place: .behindPlayer)
             VStack(alignment: .leading, spacing: 5) {

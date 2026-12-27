@@ -47,10 +47,20 @@ enum OwnPicture {
 
     /// The same, thumbnail sized.
     static func small(_ id: String, look: PictureLook, dark: Color, light: Color) -> UIImage? {
+        let name = "\(id) \(look.rawValue) \(look == .twoColours ? dark.hex + light.hex : "")" as NSString
+        if let kept = thumbs.object(forKey: name) { return kept }
         let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 360] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(file(id) as CFURL, nil), let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
-        return UIImage(cgImage: look.treat(thumb, dark: UIColor(dark), light: UIColor(light), alone: look.sparesSubject ? alone(id) : nil))
+        let made = UIImage(cgImage: look.treat(thumb, dark: UIColor(dark), light: UIColor(light), alone: look.sparesSubject ? alone(id) : nil))
+        thumbs.setObject(made, forKey: name)
+        return made
     }
+    /// Printed once each: a row of moods is drawn again at every tap.
+    private static let thumbs: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 24
+        return cache
+    }()
 
     /// The picture's name for the theme, or nil if it can't be read.
     static func keep(_ data: Data) -> String? {

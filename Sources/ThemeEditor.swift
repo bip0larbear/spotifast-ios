@@ -686,7 +686,7 @@ struct ThemeEditor: View {
     /// The long trays' parts by a short name, to go straight to one.
     private var jumps: [(name: String, part: String)] {
         switch tool {
-        case .title: [("Place", "Where the song's title goes"), ("Other words", "Letters everywhere else")]
+        case .title: [("Place", "Where the song's title goes"), ("All text", "Letters everywhere else")]
         case .pages: [("Home", "Home"), ("Library", "Library"), ("Albums", "Playlist and album pages"), ("Rows", "Rows"), ("Bar", "Bottom bar")]
             + (moreOpen ? [("Titles", "Section titles"), ("Tabs", "Tabs over lists")] : [])
         case .layers: spec.layers?.isEmpty == false ? [] : [("Your photo, the title", "Out of your photo, or the song's own name"), ("Ready sets", "Start from a ready set"), ("Shapes", "Or add a shape, then drag it in the picture")]
@@ -748,11 +748,10 @@ struct ThemeEditor: View {
                     extras("Your photo, in a mood", least: 74) { ForEach(PhotoMood.all) { moodChip($0) } }
                     pictureNote
                 }
-                extras("Start from a photo of yours, or a finished look", least: 74) {
-                    photoCard
+                extras("Or a finished look", least: 74) {
                     ForEach(StarterLook.all) { lookChip($0) }
                 }
-                extras("Or from any theme", least: 74) {
+                extras("Or any theme", least: 74) {
                     ForEach(Theme.everything.filter { ThemeSpec.kept($0.id) != spec.id }) { templateChip($0) }
                 }
                 Text("Touch any part of the picture above to change that part.").font(.caption).foregroundStyle(theme.dim).padding(.horizontal, 16)
@@ -821,10 +820,10 @@ struct ThemeEditor: View {
             .padding(.vertical, 12)
         case .background:
             VStack(alignment: .leading, spacing: 12) {
-                extras("A picture behind everything; your colours stay") {
-                    PictureChip(on: spec.picture != nil, label: spec.picture == nil ? "Photo, same colours" : "Another photo", id: "bg-picture") {
+                extras("A photo behind everything") {
+                    PictureChip(on: spec.picture != nil, label: spec.picture == nil ? "Your photo" : "Another photo", id: "bg-picture") {
                         Image(systemName: "photo.on.rectangle.angled").font(.title3)
-                    } action: { pick(leading: false) }
+                    } action: { pick(leading: spec.picture == nil) }
                     if spec.picture != nil {
                         ForEach(PictureLook.allCases) { style in
                             PictureChip(on: look.pictureLook == style, label: style.name, id: "print-\(style.rawValue)") {
@@ -1114,7 +1113,7 @@ struct ThemeEditor: View {
     private func moodChip(_ mood: PhotoMood) -> some View {
         var own = spec
         mood.paint(&own, photo: photoColours?.dark, day: photoColours?.bright)
-        let chosen = moodComing.map { $0 == mood.id } ?? (own == spec)
+        let chosen = own == spec
         return Button {
             let after = own.theme()
             moodComing = mood.id
@@ -1148,33 +1147,45 @@ struct ThemeEditor: View {
     /// match and the cover out of its way.
     /// A whole new look at every tap; what's lit stays as it is.
     private var mixRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button { Haptics.tick(); mixIt() } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "dice.fill").font(.title3)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("New mix").font(.subheadline.weight(.bold))
-                        Text("A whole new look with every tap").font(.caption).opacity(0.8)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 50)
-                .background(look.switchOn, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .foregroundStyle(look.switchOn.ink(preferring: .white))
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                photoCard
+                startButton("New mix", "A new look with every tap", "dice.fill") { look.switchOn } _: { Haptics.tick(); mixIt() }
+                    .foregroundStyle(look.switchOn.ink(preferring: .white))
+                    .accessibilityIdentifier("editorMix")
             }
-            .accessibilityIdentifier("editorMix")
-            HStack(spacing: 8) {
-                Text("Keep my").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
-                ForEach(MixKeep.allCases) { part in
-                    Chip(title: part.name, on: mixKeep.contains(part)) {
-                        if mixKeep.remove(part) == nil { mixKeep.insert(part) }
+            if !recentMixes.isEmpty {
+                WrapRow(least: 58) { ForEach(recentMixes, id: \.n) { recentChip($0.n, $0.spec) } }
+                Text("Keep these in the next mix").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
+                WrapRow(least: 96) {
+                    ForEach(MixKeep.allCases) { part in
+                        let on = mixKeep.contains(part)
+                        Button { if on { mixKeep.remove(part) } else { mixKeep.insert(part) } } label: {
+                            Label(part.name, systemImage: on ? "lock.fill" : "lock.open").font(.caption.weight(.semibold)).lineLimit(1)
+                                .frame(maxWidth: .infinity, minHeight: 36)
+                                .background(on ? theme.text : theme.tile, in: Capsule())
+                                .foregroundStyle(on ? theme.background : theme.text)
+                        }
+                        .accessibilityLabel("Keep my \(part.name.lowercased())").accessibilityAddTraits(on ? .isSelected : [])
+                        .accessibilityIdentifier("mixKeep-\(part.rawValue)")
                     }
-                    .accessibilityIdentifier("mixKeep-\(part.rawValue)")
                 }
             }
-            if recentMixes.count > 1 { WrapRow(least: 74) { ForEach(recentMixes, id: \.n) { recentChip($0.n, $0.spec) } } }
         }
         .padding(.horizontal, 16)
+    }
+
+    /// One of the two ways to begin, side by side and as big as each other.
+    private func startButton<Fill: ShapeStyle>(_ title: String, _ note: String, _ symbol: String, _ fill: () -> Fill, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            VStack(alignment: .leading, spacing: 3) {
+                Image(systemName: symbol).font(.title3.weight(.semibold))
+                Text(title).font(.subheadline.weight(.bold))
+                Text(note).font(.caption2.weight(.medium)).opacity(0.9).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
+            .background(fill(), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
     }
 
     private func mixIt() {
@@ -1192,7 +1203,7 @@ struct ThemeEditor: View {
         }
     }
 
-    private func keepMix(_ n: Int) { recentMixes = Array(([(n, spec)] + recentMixes).prefix(4)) }
+    private func keepMix(_ n: Int) { recentMixes = Array(([(n, spec)] + recentMixes).prefix(5)) }
 
     /// The last few, to go back to the best of them.
     private func recentChip(_ n: Int, _ mix: ThemeSpec) -> some View {
@@ -1202,13 +1213,12 @@ struct ThemeEditor: View {
             VStack(spacing: 5) {
                 Group {
                     if mix.picture != nil { MoodPicture(look: look) }
-                    else { ThemePreview(look: look).frame(width: 144, height: 220).scaleEffect(0.5).frame(width: 72, height: 110) }
+                    else { ThemePreview(look: look).frame(width: 144, height: 220).scaleEffect(0.39).frame(width: 56, height: 86) }
                 }
-                .frame(width: 72, height: 110)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .frame(width: 56, height: 86)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .strokeBorder(chosen ? theme.text : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1))
-                Text("Mix \(n)").font(.caption2.weight(.semibold)).lineLimit(1).foregroundStyle(theme.text)
             }
         }
         .accessibilityLabel("Mix \(n)").accessibilityAddTraits(chosen ? .isSelected : [])
@@ -1217,26 +1227,10 @@ struct ThemeEditor: View {
 
     private var photoCard: some View { Boxed { photoCardParts } }
     @ViewBuilder private var photoCardParts: some View {
-        Button { pick(leading: true) } label: {
-            VStack(spacing: 6) {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(LinearGradient(colors: [Color(red: 1, green: 0.62, blue: 0.35), Color(red: 0.78, green: 0.25, blue: 0.5), Color(red: 0.25, green: 0.13, blue: 0.4)], startPoint: .top, endPoint: .bottom))
-                    .overlay {
-                        if let id = spec.picture, let image = OwnPicture.image(id) {
-                            PicturePeek(image: image, spot: look.pictureSpot).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        } else {
-                            VStack(spacing: 8) {
-                                Image(systemName: "photo.badge.plus").font(.title.weight(.semibold))
-                                Text("You, a pet, a place").font(.system(size: 10, weight: .bold)).multilineTextAlignment(.center)
-                            }
-                            .foregroundStyle(.white).padding(4)
-                        }
-                    }
-                    .frame(width: 72, height: 110)
-                Text("Your photo").font(.caption2.weight(.semibold)).lineLimit(1).frame(width: 78).foregroundStyle(theme.text)
-            }
-        }
-        .accessibilityLabel("Your photo")
+        startButton(spec.picture == nil ? "Your photo" : "Another photo", "You, a pet, a place", "photo.badge.plus") {
+            LinearGradient(colors: [Color(red: 0.93, green: 0.45, blue: 0.3), Color(red: 0.66, green: 0.2, blue: 0.45), Color(red: 0.25, green: 0.13, blue: 0.4)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        } _: { pick(leading: true) }
+        .foregroundStyle(.white)
         .accessibilityHint("Makes a theme from a photo: behind every page, with colours to match")
         .accessibilityIdentifier("start-photo")
     }
@@ -1553,7 +1547,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .background: "Behind"
         case .cover: "Cover"
         case .title: "Text"
-        case .seek: "Time"
+        case .seek: "Timeline"
         case .buttons: "Buttons"
         }
     }
@@ -1580,7 +1574,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .background: "Background"
         case .cover: "Cover"
         case .title: "Text"
-        case .seek: "Seek bar"
+        case .seek: "Timeline"
         case .buttons: "Buttons"
         }
     }

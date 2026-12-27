@@ -870,6 +870,9 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["tool-background"].waitForExistence(timeout: 8))
         app.buttons["tool-background"].tap()
         app.buttons["bg-picture"].tapHere(in: app)
+        // The same simple step as from Start.
+        XCTAssertTrue(app.buttons["photoMore"].waitForExistence(timeout: 12), "no step for the photo")
+        app.buttons["photoMore"].tap()
         XCTAssertTrue(app.sliders["pictureFade"].waitForExistence(timeout: 8), "no picture came")
         func keep(_ name: String) {
             sleep(1)
@@ -920,20 +923,21 @@ final class TouchTests: XCTestCase {
         // More of the photo, and back.
         let hides = app.buttons["pictureHidesCover"]
         XCTAssertTrue(hides.isHittable, "the photo's own buttons are out of sight")
-        hides.tap(); XCTAssertEqual(hides.label, "Show the cover")
-        keep("photo-no-cover")
+        XCTAssertEqual(hides.label, "Show the cover")
         hides.tap(); XCTAssertEqual(hides.label, "Hide the cover")
+        keep("photo-with-cover")
+        hides.tap(); XCTAssertEqual(hides.label, "Show the cover")
         // Finished moods made of the photo, each a tap away.
         for mood in ["night", "day", "print", "poster", "plain"] {
             let chip = app.buttons["mood-\(mood)"]
             XCTAssertTrue(chip.waitForExistence(timeout: 8), "no \(mood)")
-            chip.tapHere(in: app); sleep(4)
-            XCTAssertTrue(chip.isSelected, "\(mood) wasn't put on")
+            chip.tapHere(in: app)
+            XCTAssertTrue(chip.turnsSelected(within: 25), "\(mood) wasn't put on")
             keep("mood-\(mood)")
         }
         app.buttons["tool-cover"].tap()
-        XCTAssertTrue(app.buttons["layout-small"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["layout-small"].isSelected, "the cover is still in the photo's way")
+        XCTAssertTrue(app.buttons["layout-none"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["layout-none"].isSelected, "the cover is still in the photo's way")
         // Letters with character, big and in capitals, over a worn page.
         app.buttons["tool-title"].tap()
         for id in ["face-soul", "size-huge", "title-caps", "artist-script"] {
@@ -958,7 +962,7 @@ final class TouchTests: XCTestCase {
         // Undo takes back the whole photo in one step too.
         for _ in 0..<20 where app.buttons["editorUndo"].isEnabled { app.buttons["editorUndo"].tap() }
         app.buttons["tool-cover"].tap()
-        XCTAssertFalse(app.buttons["layout-small"].isSelected, "Undo kept the photo's layout")
+        XCTAssertFalse(app.buttons["layout-none"].isSelected, "Undo kept the photo's layout")
     }
 
     /// The short way: a photo, a mood, a little darker, "Use this", and it's on.
@@ -984,16 +988,18 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(chip.waitForExistence(timeout: 5), "no \(mood)")
             if !chip.isHittable { app.buttons["photoMood-night"].swipeLeft() }
             chip.tapHere(in: app)
-            XCTAssertTrue(chip.turnsSelected(), "\(mood) wasn't put on"); sleep(3)
+            XCTAssertTrue(chip.turnsSelected(within: 25), "\(mood) wasn't put on"); sleep(3)
             keep("photo-step-\(mood)")
         }
-        // Hidden by hand, the cover stays hidden in every mood.
+        // Shown by hand, the cover stays in every mood.
         let hides = app.buttons["photoHidesCover"]
-        XCTAssertTrue(hides.isSelected); hides.tap(); XCTAssertFalse(hides.isSelected)
+        XCTAssertFalse(hides.isSelected); hides.tap(); XCTAssertTrue(hides.turnsSelected())
         app.buttons["photoMood-soft"].tapHere(in: app)
-        XCTAssertTrue(app.buttons["photoMood-soft"].turnsSelected()); XCTAssertFalse(hides.isSelected, "the mood brought the cover back")
-        keep("photo-step-no-cover")
-        app.buttons["photoMood-print"].tapHere(in: app); XCTAssertTrue(app.buttons["photoMood-print"].turnsSelected())
+        XCTAssertTrue(app.buttons["photoMood-soft"].turnsSelected(within: 25)); XCTAssertTrue(hides.isSelected, "the mood took the cover away")
+        keep("photo-step-with-cover")
+        hides.tap(); XCTAssertFalse(hides.isSelected)
+        keep("photo-step-soft")
+        app.buttons["photoMood-print"].tapHere(in: app); XCTAssertTrue(app.buttons["photoMood-print"].turnsSelected(within: 25))
         darker.slide(to: 0.8)
         XCTAssertTrue(app.buttons["photoMood-print"].isSelected, "darker isn't the same mood any more")
         let stage = app.descendants(matching: .any)["photoStage"].firstMatch
@@ -1007,18 +1013,19 @@ final class TouchTests: XCTestCase {
             let chip = app.buttons["photoMood-\(mood)"]
             for _ in 0..<4 where !chip.isHittable || chip.frame.maxX > app.frame.maxX { app.buttons["photoMood-print"].exists && app.buttons["photoMood-print"].isHittable ? app.buttons["photoMood-print"].swipeLeft() : app.buttons["photoMood-neon"].swipeLeft() }
             chip.tapHere(in: app)
-            XCTAssertTrue(chip.turnsSelected(), "\(mood) wasn't put on"); sleep(3)
+            XCTAssertTrue(chip.turnsSelected(within: 25), "\(mood) wasn't put on"); sleep(3)
             keep("photo-step-\(mood)")
         }
         let moon = app.buttons["photoExtra-moon"], mix = app.buttons["photoMix"]
-        moon.tapHere(in: app); XCTAssertTrue(moon.turnsSelected(), "no moon")
+        moon.tapHere(in: app); XCTAssertTrue(moon.turnsSelected(within: 25), "no moon")
         for n in 1...3 {
-            mix.tapHere(in: app); sleep(3)
+            mix.tapHere(in: app)
+            XCTAssertTrue(app.buttons["photoMood-mix-\(n)"].turnsSelected(within: 25), "mix \(n) isn't there"); sleep(1)
             keep("photo-step-mix-\(n)")
         }
         let first = app.buttons["photoMood-mix-1"]
         XCTAssertTrue(first.waitForExistence(timeout: 3), "the first mix is gone")
-        first.tapHere(in: app); XCTAssertTrue(first.turnsSelected())
+        first.tapHere(in: app); XCTAssertTrue(first.turnsSelected(within: 25))
         XCTAssertTrue(moon.isSelected, "a mix took the moon away")
         // The moon goes with the finger, and is still the same moon.
         let sky = stage.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.16))

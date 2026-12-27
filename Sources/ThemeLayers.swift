@@ -348,7 +348,13 @@ struct LayerView: View {
         .opacity(layer.strength)
         .position(x: box.midX, y: box.midY)
         // Ink darkens paper and covers; on a dark page it would be gone, so there it's light instead.
-        .blendMode(layer.ink != true ? .normal : layer.front == true || look.lightPlaying || onPages && look.scheme == .light ? .multiply : .screen)
+        .blendMode(blend)
+    }
+
+    private var blend: BlendMode {
+        if layer.ink == true { return layer.front == true || look.lightPlaying || onPages && look.scheme == .light ? .multiply : .screen }
+        // Light on a photo brightens what's bright and leaves black eyes black: laid over it, it was fog.
+        return layer.kind == .glow && layer.front != true && look.picture != nil ? .overlay : .normal
     }
 
     private var said: String {

@@ -259,7 +259,8 @@ struct PhotoStep: View {
         same.pictureFade = spec.pictureFade
         // And so it is with a moon on it.
         same.layers = spec.layers
-        let chosen = coming.map { $0 == mood.id } ?? (same == spec)
+        // What you see is what's picked: a new one is lit once it's there.
+        let chosen = same == spec
         return Button {
             // As it is has no feeling to keep.
             if !mixes.contains(where: { $0.id == mood.id }) { feel = mood.id == "plain" ? nil : mood }
@@ -270,6 +271,7 @@ struct PhotoStep: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(chosen ? theme.text : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1))
+                    .overlay { if coming == mood.id { ProgressView().tint(.white).padding(8).background(.black.opacity(0.55), in: Circle()) } }
                 Text(mood.name).font(.caption2.weight(.semibold)).lineLimit(1).foregroundStyle(theme.text)
             }
         }

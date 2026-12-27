@@ -255,6 +255,11 @@ final class ThemeLettersTests: XCTestCase {
             seen.insert("\(new.background) \(new.titleFace ?? "") \(new.layout) \(new.playButton ?? "")")
             let kept = NewMix.of(last, n, keep: Set(MixKeep.allCases))
             XCTAssertEqual(kept.background, last.background); XCTAssertEqual(kept.titleFace, last.titleFace); XCTAssertEqual(kept.layers, last.layers)
+            for part in MixKeep.allCases {
+                let one = NewMix.of(last, n, keep: [part])
+                var settled = one; settled.settle(from: last)
+                XCTAssertEqual(settled, one, "mix \(n) keeping \(part.name) asks for things that can't go together")
+            }
             last = new
         }
         XCTAssertGreaterThan(seen.count, 50)

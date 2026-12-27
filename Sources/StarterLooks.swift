@@ -58,9 +58,9 @@ struct StarterLook: Identifiable {
 
 /// What a new mix leaves as you have it.
 enum MixKeep: String, CaseIterable, Identifiable {
-    case colours, letters, stickers
+    case colours, letters, cover, timeline, buttons, stickers
     var id: String { rawValue }
-    var name: String { switch self { case .colours: "Colours"; case .letters: "Letters"; case .stickers: "Stickers" } }
+    var name: String { switch self { case .colours: "Colours"; case .letters: "Letters"; case .cover: "Cover"; case .timeline: "Timeline"; case .buttons: "Buttons"; case .stickers: "Stickers" } }
 
     func carry(from old: ThemeSpec, to new: inout ThemeSpec) {
         switch self {
@@ -71,6 +71,16 @@ enum MixKeep: String, CaseIterable, Identifiable {
         case .letters:
             new.font = old.font; new.titleFace = old.titleFace; new.artistFace = old.artistFace; new.titleSize = old.titleSize
             new.titleCaps = old.titleCaps; new.titleWraps = old.titleWraps; new.textSize = old.textSize
+        case .cover:
+            new.layout = old.layout; new.discStyle = old.discStyle; new.radius = old.radius; new.noCover = old.noCover; new.smallCover = old.smallCover
+            new.coverScale = old.coverScale; new.coverX = old.coverX; new.coverY = old.coverY; new.coverTurn = old.coverTurn; new.coverInk = old.coverInk
+            new.reflection = old.reflection
+        case .timeline:
+            new.seekBar = old.seekBar; new.noSeek = old.noSeek; new.seekPlace = old.seekPlace; new.display = old.display
+            new.waveScroll = old.waveScroll; new.waveBubbles = old.waveBubbles
+        case .buttons:
+            new.playButton = old.playButton; new.buttonSize = old.buttonSize; new.buttonsPlace = old.buttonsPlace; new.buttonsSide = old.buttonsSide
+            new.chrome = old.chrome; new.quiet = old.quiet
         case .stickers:
             new.layers = old.layers; new.noTitle = old.noTitle
         }
@@ -87,7 +97,9 @@ enum NewMix {
             new = spec
             PhotoMood.mix(n).paint(&new, photo: photo, day: day)
         } else {
-            let n = abs(n), base = StarterLook.all[n % StarterLook.all.count]
+            let n = abs(n), bases = StarterLook.all.filter { !keep.contains(.cover) || !["loud", "neon", "record"].contains($0.id) }
+            // With your own cover, only looks whose shapes don't need one of theirs.
+            let base = bases[n % bases.count]
             new = base.spec(id: spec.id, name: spec.name)
             let light = new.lightPlayer == true
             // The look's own colours every other round, or it's only ever itself.
@@ -107,7 +119,7 @@ enum NewMix {
             if new.titleSize == TitleSize.huge.rawValue { new.titleSize = face.1.rawValue }
             // Rings stand round the cover, so the title keeps to its one line.
             new.titleWraps = base.id != "neon"
-            if base.id == "neon" { new.titleSize = TitleSize.regular.rawValue }
+            if base.id == "neon" { new.titleSize = TitleSize.regular.rawValue; new.titleTicker = true }
             new.playButton = [PlayButtonStyle.bigRound, .square, .words, .bare, .record, .outline, .white][n % 7].rawValue
             new.buttonsSide = [nil, TitleSide.left.rawValue, nil, nil, TitleSide.right.rawValue][n % 5]
             // The big block leaves room for a flat timeline only.
@@ -115,6 +127,10 @@ enum NewMix {
             else if new.seekBar != SeekBarStyle.arc.rawValue { new.seekBar = [SeekBarStyle.line, .blocks, .wave, .dots, .mirror][n % 5].rawValue }
         }
         for part in keep { part.carry(from: spec, to: &new) }
+        // The round timeline goes with a disc only.
+        if new.seekBar == SeekBarStyle.arc.rawValue, new.layout != PlayerLayout.disc.rawValue {
+            new.seekBar = SeekBarStyle.line.rawValue
+        }
         return new
     }
 }

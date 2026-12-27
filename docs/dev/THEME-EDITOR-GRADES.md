@@ -285,3 +285,15 @@ the dog; a moon that shines.
 Built after it, not graded: the lamp and the blur leave whoever is in the photo
 alone, moon and stars shine, mixes keep titles off covers and rings, the last
 four mixes, sets that make room for themselves. The artist's wish is open.
+
+## 2026-12-27, round 9
+
+Artist 8.54 (8.8, 8.2, 8.6, 8.6, 8.5), the first pass; on the fence 8.38 (8.8,
+8.0, 8.3, 8.8, 8.0); first timer 8.46 (8.8, 8.0, 8.5, 8.7, 8.3). Not passed: all
+three in one round. With word, ring and record buttons and Play to a side.
+
+Built after it, not graded: Your photo and New mix side by side, locks for
+every part of a mix, five mixes to go back to, the lamp's light no longer a fog
+over the photo, no cover on a photo unless asked for, long titles on more
+lines, a mood lit only once it's there, Timeline for Time, one way to add a
+photo. Open: type setting (arch, outline, spacing), different art per page.
