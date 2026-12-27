@@ -1225,6 +1225,49 @@ final class TouchTests: XCTestCase {
         }
     }
 
+    /// A friend's code opens the theme to look at, whatever is on the screen; it is
+    /// yours only after Add, and then has a code of its own.
+    func testAThemeComesInByItsCode() {
+        app.terminate()
+        // No "-theme": it would win over the theme added here.
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh"]
+        app.launch()
+        let link = URL(string: "spotifast-theme://add/Hc3BDsIgDAbgVzH1ymEyQohHdLyAvkCFqmSOGWBqYnx3y27t9_9Nv1Cec41XLPV8p4lgvxOQsA1w8pgShU0hBAEX9OMtz0sKHG07LaW0zDU-aIVjr1TXgD61wWCcdoYhxKntxtnetgv0ntJakcNBWc2UMcSl8G8poBCNFjPnb3wR_P4")!
+        func keep(_ name: String) {
+            sleep(1)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        openNowPlaying()
+        app.open(link)
+        let add = app.buttons["addTheme"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "the scanned theme didn't show over Now Playing")
+        XCTAssertTrue(app.navigationBars["Scanned sea"].exists, "not the theme in the code")
+        keep("code-1-came-in")
+        app.navigationBars["Scanned sea"].buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 5))
+        app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 5))
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'more-'")).firstMatch
+        XCTAssertFalse(mine.exists, "added without a tap on Add")
+        app.open(link)
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "the scanned theme didn't show over Settings")
+        add.tap()
+        XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 5))
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(mine.waitForExistence(timeout: 5), "Add didn't add it")
+        mine.tap()
+        XCTAssertTrue(app.buttons["Show a code to scan"].waitForExistence(timeout: 5), "no code for a theme of yours")
+        app.buttons["Show a code to scan"].tap()
+        XCTAssertTrue(app.images["themeCode"].waitForExistence(timeout: 5), "no code shown")
+        XCTAssertTrue(app.buttons["shareThemeCode"].exists)
+        keep("code-2-to-scan")
+        app.buttons["Done"].firstMatch.tap()
+    }
+
     /// Lyrics on the Lock Screen is there to switch on, and off by itself.
     func testLyricsOnTheLockScreenAreOffByDefault() throws {
         app.buttons["settingsButton"].tap()

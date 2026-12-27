@@ -51,6 +51,11 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIBackgroundModes: [audio]
+        # A theme scanned with the Camera (see ThemeCode). Only these links open
+        # the app from outside.
+        CFBundleURLTypes:
+          - CFBundleURLName: app.spotifast.theme
+            CFBundleURLSchemes: [spotifast-theme]
         NSSupportsLiveActivities: true
         # A line of a song lasts a few seconds.
         NSSupportsLiveActivitiesFrequentUpdates: true

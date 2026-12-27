@@ -54,7 +54,7 @@ app: **built** means the code and its tests are written; the release notes say w
 | 7 | Your own picture as the background | Pi Music Player, asked for on Spotify's forum | many | medium | built: in the editor, under Back; stays on the phone, never in a shared theme |
 | 8 | A light and a dark look in one theme of your own | Apple Music and the phone itself | some | medium | built: in the editor, under More; copies of Ember and Studio keep both |
 | 9 | Text size and more fonts | Namida | some | medium | built: small, normal or large words, and narrow and wide letters, all the phone's own |
-| 10 | Share a theme as a code to scan | few | some | small | later |
+| 10 | Share a theme as a code to scan | few | some | small | built: in the "…" of a theme of yours; the iPhone's Camera opens it, and nothing is added without a tap |
 | 11 | A gallery of shared themes | Spicetify's Marketplace, spotifast-mobile | some | medium | built: Themes, then More themes; one public file, looked through by hand; people send theirs in on GitHub |
 | 12 | Visualizers | Plexamp | some | large | built, off by default: drawn only while on screen |
 | 13 | App icon to match the theme | Marvis Pro (40 and more) | some | medium | built: 30 icons, all the app's own mark in another material, grouped, in Settings under Appearance; following the theme is off until switched on |

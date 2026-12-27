@@ -1,0 +1,132 @@
+import CoreImage.CIFilterBuiltins
+import SwiftUI
+
+/// A theme as a code to scan. The iPhone's own Camera reads it and opens the
+/// app, so the app never asks for the camera. The code holds the theme itself,
+/// squeezed: nothing is sent anywhere. What comes in is read by `ThemeFile` like
+/// any shared theme (data only, known parts only), and is only shown until you tap Add.
+enum ThemeCode {
+    /// Its own scheme, so a link from outside can never be one of the app's other links.
+    static let scheme = "spotifast-theme"
+    /// More than this makes dots too fine to scan off a phone.
+    static let longest = 1400
+
+    /// The link in the code, or nil if the theme has too many parts for one.
+    static func link(for spec: ThemeSpec) -> URL? {
+        guard let fields = try? JSONSerialization.jsonObject(with: Data(ThemeFile.text(for: spec).utf8)),
+              let plain = try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys, .withoutEscapingSlashes]),
+              let small = try? (plain as NSData).compressed(using: .zlib) as Data else { return nil }
+        let word = small.base64EncodedString().replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        let link = "\(scheme)://add/\(word)"
+        return link.count <= longest ? URL(string: link) : nil
+    }
+
+    static func isOne(_ url: URL) -> Bool { url.scheme?.lowercased() == scheme }
+
+    /// The theme in a link, or nil for anything that isn't one.
+    static func read(_ url: URL) -> ThemeSpec? {
+        guard isOne(url), url.host() == "add", url.absoluteString.utf8.count <= longest, url.pathComponents.count == 2 else { return nil }
+        var word = url.lastPathComponent.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while word.count % 4 != 0 { word += "=" }
+        guard let small = Data(base64Encoded: word), !small.isEmpty,
+              let plain = try? (small as NSData).decompressed(using: .zlib) as Data,
+              plain.count <= ThemeFile.maxBytes, let text = String(data: plain, encoding: .utf8),
+              text.first == "{", case .success(let found) = ThemeFile.read(text) else { return nil }
+        return found.spec
+    }
+
+    /// Black dots on white with the white edge a camera looks for, in any theme.
+    static func picture(_ link: URL, side: CGFloat = 900) -> UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(link.absoluteString.utf8)
+        filter.correctionLevel = "L"
+        guard let dots = filter.outputImage, let image = CIContext().createCGImage(dots, from: dots.extent) else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1; format.opaque = true
+        // Whole pixels for every dot, so none is blurred.
+        let edge = 4, dot = max(1, Int(side) / (image.width + 2 * edge)), full = CGFloat((image.width + 2 * edge) * dot)
+        return UIGraphicsImageRenderer(size: CGSize(width: full, height: full), format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: full, height: full))
+            context.cgContext.interpolationQuality = .none
+            let inner = CGFloat(image.width * dot)
+            UIImage(cgImage: image).draw(in: CGRect(x: CGFloat(edge * dot), y: CGFloat(edge * dot), width: inner, height: inner))
+        }
+    }
+}
+
+/// Themes, "…" on one of yours, "Show a code to scan".
+struct ThemeCodeSheet: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    let spec: ThemeSpec
+    private let code: UIImage?
+
+    init(spec: ThemeSpec) {
+        self.spec = spec
+        code = ThemeCode.link(for: spec).flatMap { ThemeCode.picture($0) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    if let code {
+                        Image(uiImage: code).resizable().interpolation(.none).scaledToFit()
+                            .frame(maxWidth: 340)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .accessibilityLabel("Code for \(spec.name)")
+                            .accessibilityIdentifier("themeCode")
+                        Text("On the other phone, open the Camera, point it at this code and tap the link. That phone needs Spotifast too.")
+                            .font(.subheadline).foregroundStyle(theme.text)
+                        Text("Holds the colours and parts only. Never your picture, account or music.")
+                            .font(.caption).foregroundStyle(theme.dim)
+                        ShareLink(item: Image(uiImage: code), preview: SharePreview(spec.name, image: Image(uiImage: code))) {
+                            Label("Share the picture", systemImage: "square.and.arrow.up").font(.subheadline.weight(.semibold))
+                                .foregroundStyle(theme.text)
+                                .padding(.horizontal, 16).frame(minHeight: 44)
+                                .background(theme.tile, in: Capsule())
+                        }
+                        .accessibilityIdentifier("shareThemeCode")
+                    } else {
+                        Text("This theme has too many parts to fit in a code. Open it with Edit and use Share theme instead.")
+                            .font(.subheadline).foregroundStyle(theme.text)
+                            .accessibilityIdentifier("themeCodeTooBig")
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(20)
+            }
+            .background(theme.background.ignoresSafeArea())
+            .navigationTitle(spec.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { dismiss() } } }
+        }
+        .tint(theme.text)
+    }
+}
+
+/// A theme that came in by a code: shown first, added only by a tap.
+struct IncomingTheme: ViewModifier {
+    @EnvironmentObject private var model: AppModel
+    @AppStorage("theme") private var themeId = Theme.midnight.id
+    @Binding var pick: Pick?
+
+    struct Pick: Identifiable {
+        let spec: ThemeSpec
+        var id: String { spec.id }
+    }
+
+    func body(content: Content) -> some View {
+        content.sheet(item: $pick) { pick in
+            AddThemeView(start: pick.spec) { spec in
+                CustomThemes.shared.save(spec)
+                themeId = spec.id
+                model.say("Added \(spec.name)", icon: "checkmark.circle.fill")
+            }
+            .cleanTaps()
+        }
+    }
+}

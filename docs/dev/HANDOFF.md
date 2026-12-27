@@ -1321,3 +1321,14 @@ fixes in order. Run them again after a change that people would notice.
   does nothing when it isn't there (read from iOS 26's own code). So speeds are told through
   `RemoteRules.told`, and the default rate is the speed chosen, as Apple's header asks.
 - Not yet tried in a real car.
+
+## A theme as a code to scan (build 226)
+
+`Sources/ThemeCode.swift`. The code is a link, `spotifast-theme://add/…`, holding the theme's text squeezed with
+zlib (about 400 characters). The iPhone's Camera opens it, so the app never asks for the camera. It is a scheme of
+its own, the only one registered with iOS: a link from outside can't be one of the app's widget or sign-in links.
+What comes in goes through `ThemeFile.read`, is shown, and is added only by a tap on Add. `IncomingTheme` shows it
+over anything open. Past 1400 characters there is no code but a line that says so. Not in the theme editors: a
+change there needs the judges first.
+
+The car fixes of 224/225 and fast skips are confirmed by the owner on the real car and phone (27 Dec).

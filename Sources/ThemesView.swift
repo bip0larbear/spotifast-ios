@@ -13,6 +13,7 @@ struct ThemesView: View {
     @ObservedObject private var custom = CustomThemes.shared
     @State private var editing: ThemeEdit?
     @State private var adding = false
+    @State private var coding: IncomingTheme.Pick?
     @State private var deleting: Theme?
     @State private var renaming: Theme?
     @State private var newName = ""
@@ -98,6 +99,7 @@ struct ThemesView: View {
             Button("Rename") { custom.rename(item.id, to: newName) }
             Button("Cancel", role: .cancel) {}
         }
+        .sheet(item: $coding) { ThemeCodeSheet(spec: $0.spec).cleanTaps() }
         .sheet(isPresented: $adding) {
             AddThemeView { spec in
                 CustomThemes.shared.save(spec)
@@ -148,6 +150,10 @@ struct ThemesView: View {
             }
         } label: { Label(own ? "Duplicate" : "Make a copy to edit", systemImage: "plus.square.on.square") }
         if own {
+            if let spec = custom.spec(item.id) {
+                Button { afterMenu { coding = .init(spec: spec) } } label: { Label("Show a code to scan", systemImage: "qrcode") }
+                    .accessibilityIdentifier("showThemeCode")
+            }
             Button(role: .destructive) { deleting = item } label: { Label("Delete", systemImage: "trash") }
                 .accessibilityIdentifier("deleteThemeAction")
         }
@@ -570,6 +576,8 @@ struct AddThemeView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     if start == nil {
                     Text("Paste a theme someone shared with you, or open a theme file. A theme is plain text: colours and the app's own parts, nothing else. A color.ini colour scheme works too. The app checks every theme and leaves out anything it doesn't know, so a theme can't reach your account, files or music. Still, only add themes from people you trust.")
+                        .font(.subheadline).foregroundStyle(theme.dim)
+                    Text("Is it a code? Point your \(ThisDevice.name)’s Camera at it and tap the link.")
                         .font(.subheadline).foregroundStyle(theme.dim)
                     HStack(spacing: 12) {
                         PasteButton(payloadType: String.self) { strings in
