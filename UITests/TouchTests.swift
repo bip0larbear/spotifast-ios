@@ -1079,10 +1079,10 @@ final class TouchTests: XCTestCase {
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = name; shot.lifetime = .keepAlways; add(shot)
         }
-        // Dragged up in the picture, the buttons stay there and still work.
+        // Dragged up onto the cover in the picture, the buttons stay there and still work.
         let low = row.frame
         let on = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: low.midX, dy: low.midY))
-        on.press(forDuration: 0.1, thenDragTo: on.withOffset(CGVector(dx: 0, dy: -45)), withVelocity: 200, thenHoldForDuration: 0.2); sleep(1)
+        on.press(forDuration: 0.1, thenDragTo: on.withOffset(CGVector(dx: 0, dy: -90)), withVelocity: 200, thenHoldForDuration: 0.2); sleep(1)
         XCTAssertLessThan(row.frame.midY, low.midY - 25, "the buttons didn't move up")
         keep("editor-bare-player")
         app.buttons["saveTheme"].tap()
