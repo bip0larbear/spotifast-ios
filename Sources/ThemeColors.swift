@@ -23,6 +23,12 @@ struct Palette: Identifiable {
 
     /// Pure black first (OLED screens turn those pixels off), then the open
     /// colour schemes people know from other apps.
+    /// The ones named for what they look like first; colour sets known from code editors last.
+    static let friendly: [Palette] = {
+        let known: Set<String> = ["Mocha", "Dracula", "Nord", "Gruvbox", "Tokyo Night", "Rose Pine", "Latte"]
+        return all.filter { !known.contains($0.name) } + all.filter { known.contains($0.name) }
+    }()
+
     static let all: [Palette] = [
         Palette(name: "Pure black", background: "#000000", tile: "#141414", text: "#FFFFFF", dim: "#A0A0A0", accent: "#1ED760"),
         Palette(name: "Lamplight", background: "#1C120C", tile: "#35231A", text: "#FFEBD2", dim: "#C9A888", accent: "#FFA94D"),

@@ -130,9 +130,9 @@ enum PictureLook: String, CaseIterable, Identifiable {
         switch self {
         case .natural: return image
         case .cosy:
-            done = colour(start, 0.9, -0.04, 1).applyingFilter("CIColorMatrix", parameters: [
+            done = colour(start, 0.95, 0.02, 1.02).applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: 1.04, y: 0.04, z: 0), "inputGVector": CIVector(x: 0.05, y: 0.8, z: 0), "inputBVector": CIVector(x: 0.02, y: 0.06, z: 0.5)])
-                .applyingFilter("CIVignette", parameters: [kCIInputIntensityKey: 1.2, kCIInputRadiusKey: 2])
+                .applyingFilter("CIVignette", parameters: [kCIInputIntensityKey: 1.6, kCIInputRadiusKey: 2])
         case .soft: done = start.clampedToExtent().applyingGaussianBlur(sigma: size / 70)
         case .mono: done = start.applyingFilter("CIPhotoEffectNoir")
         case .print: done = colour(start.applyingFilter("CISepiaTone", parameters: [kCIInputIntensityKey: 0.85]), 0.9, 0.02, 0.88)
@@ -160,13 +160,12 @@ struct PhotoMood: Identifiable {
     var play = PlayButtonStyle.white
 
     static let all = [
-        PhotoMood(id: "plain", name: "As it is", look: .natural),
-        PhotoMood(id: "photo", name: "No cover", look: .natural, noCover: true),
-        PhotoMood(id: "night", name: "Cosy night", look: .cosy, fade: 0.55, palette: "Lamplight", font: "rounded", play: .bigRound),
-        PhotoMood(id: "day", name: "Bright day", look: .natural, fade: 0.6, bright: true, font: "rounded"),
-        PhotoMood(id: "soft", name: "Soft", look: .soft, font: "rounded"),
-        PhotoMood(id: "print", name: "Old print", look: .print, palette: "Soul", face: .soul, size: .large, wraps: true, grain: true, play: .bigRound),
-        PhotoMood(id: "poster", name: "Gig poster", look: .twoColours, face: .poster, size: .huge, caps: true, wraps: true, noCover: true),
+        PhotoMood(id: "plain", name: "As it is", look: .natural, fade: 0.6),
+        PhotoMood(id: "night", name: "Cosy night", look: .cosy, fade: 0.75, palette: "Lamplight", font: "rounded", play: .bigRound),
+        PhotoMood(id: "day", name: "Bright day", look: .natural, fade: 0.75, bright: true, font: "rounded"),
+        PhotoMood(id: "soft", name: "Soft", look: .soft, fade: 0.55, font: "rounded"),
+        PhotoMood(id: "print", name: "Old print", look: .print, fade: 0.65, palette: "Soul", face: .soul, size: .large, wraps: true, grain: true, play: .bigRound),
+        PhotoMood(id: "poster", name: "Gig poster", look: .twoColours, fade: 0.55, face: .poster, size: .huge, caps: true, wraps: true, noCover: true),
     ]
 
     func paint(_ spec: inout ThemeSpec, photo: Palette?, day: Palette?) {
@@ -174,7 +173,7 @@ struct PhotoMood: Identifiable {
         colours?.paint(&spec)
         spec.lightPlayer = colours?.dark == false
         spec.pictureLook = look.rawValue
-        spec.pictureFade = fade
+        spec.pictureFade = fade; spec.pictureLit = true
         spec.font = font
         spec.titleFace = face.rawValue; spec.titleSize = size.rawValue
         spec.titleCaps = caps; spec.titleWraps = wraps; spec.grain = grain; spec.wear = nil
@@ -197,6 +196,21 @@ extension Theme {
     var ownPicture: UIImage? { picture.flatMap { OwnPicture.image($0, look: pictureLook, dark: background, light: switchOn) } }
 }
 
+/// What keeps words readable over your picture on Now Playing: an even veil,
+/// or one that leaves the top of the photo as bright as it was taken.
+struct PictureVeil: View {
+    let look: Theme
+    let base: Color
+    var body: some View {
+        let f = look.pictureFade
+        if look.pictureLit {
+            LinearGradient(stops: [.init(color: base.opacity(f * 0.5), location: 0), .init(color: base.opacity(f * 0.12), location: 0.13),
+                                   .init(color: base.opacity(f * 0.15), location: 0.36), .init(color: base.opacity(f), location: 0.56),
+                                   .init(color: base.opacity(min(1, f + 0.12)), location: 1)], startPoint: .top, endPoint: .bottom)
+        } else { base.opacity(f) }
+    }
+}
+
 /// A theme made of your photo, drawn small.
 struct MoodPicture: View {
     let look: Theme
@@ -205,10 +219,10 @@ struct MoodPicture: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             look.background
-            if let image { PictureFill(image: image, spot: look.pictureSpot).overlay(look.background.opacity(look.pictureFade)) }
+            if let image { PictureFill(image: image, spot: look.pictureSpot).overlay(PictureVeil(look: look, base: look.background)) }
             VStack(alignment: .leading, spacing: 5) {
                 if !look.noCover { RoundedRectangle(cornerRadius: 3).fill(look.tile).frame(width: 20, height: 20) }
-                Text(look.titleCaps ? "SONG" : "Song").foregroundStyle(look.text).lineLimit(1).fontDesign(nil)
+                Text(look.titleCaps ? "SONG" : "Song").foregroundStyle(look.text).lineLimit(1).minimumScaleFactor(0.5).fontDesign(nil)
                     .font(look.titleFace.uiFont(12 * look.titleSize.scale).map { Font($0) } ?? .system(size: 12, weight: .bold, design: look.fontDesign))
                 Capsule().fill(look.switchOn).frame(width: 34, height: 3)
                 Circle().fill(look.playButton == .bigRound ? look.switchOn : look.text).frame(width: 14, height: 14).frame(maxWidth: .infinity)

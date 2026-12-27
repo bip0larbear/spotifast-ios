@@ -48,8 +48,8 @@ def main():
     for part in re.split(r"\n        case \.", tray)[1:]:
         tool = part.split(":")[0]
         found = options(part)
-        if tool == "start": found = ["Your photo: a theme made from a photo of yours; the next screen shows the player with it: drag or pinch it, pick a mood, slide Darker, then Use this; or Change more for everything here. A face or a pet in the photo is kept in view", "With a photo, moods made of it: " + ", ".join(re.findall(r'PhotoMood\(id: "\w+", name: "([^"]+)"', SOURCE)),
-                                       "With a photo: a Darker slider, Move and zoom, Hide the cover, Remove",
+        if tool == "start": found = ["Your photo: a theme made from a photo of yours; the next screen shows the player with it: drag or pinch it, pick a mood, slide Darker (the photo stays bright at the top, dark behind the words), then Use this; or Change more for everything here. A face or a pet in the photo is kept in view", "With a photo, moods made of it: " + ", ".join(re.findall(r'PhotoMood\(id: "\w+", name: "([^"]+)"', SOURCE)),
+                                       "In that step, Hide the cover", "With a photo: a Darker slider, Move and zoom, Hide the cover, Remove",
                                        "A finished look, then change its colours, cover or letters: " + ", ".join(re.findall(r'StarterLook\(id: "\w+", name: "([^"]+)"', SOURCE)), "Any ready theme"]
         if tool == "colours":
             start = SOURCE.index("enum ColourPart")
@@ -67,7 +67,7 @@ def main():
             shapes = SOURCE[SOURCE.index("enum LayerShape"):].split("/// How high")[0]
             found = ["Add up to 12: " + ", ".join(re.findall(r'case \.\w+: "([^"]+)"', shapes)),
                      "Cut-out: pick a photo of yours, and the person, pet or thing in it is laid on the theme without the rest of the photo",
-                     "Each: drag it in the picture; Size, Turn and Strength sliders; a colour of the theme or any other; what the words say",
+                     "Each: drag it in the picture; Size, Turn, Strength and (bars, blocks, circles) Height sliders; a colour of the theme or any other; what the words say and in which letters; a white edge like a sticker",
                      "Each: On top (over the cover and the buttons, which still work), On every page; Forward, Back, Copy, Remove",
                      "Ready sets: " + ", ".join(re.findall(r'LayerSet\(id: "\w+", name: "([^"]+)"', SOURCE))]
         if tool == "cover": found += ["Size goes from small to past the edges of the screen", "Tilt: to the left or the right", "Printed in, one of: " + ", ".join(names("CoverInk"))]
@@ -77,7 +77,7 @@ def main():
     (out / "options.txt").write_text("\n".join(lines), encoding="utf-8")
     copied = 0
     for picture in sorted(pictures.rglob("*.png")):
-        name = re.search(r"(editor-\w[\w-]*|theme-list|full-size|copy-to-edit|mood-\w+|photo-theme|photo-no-cover|photo-place|photo-step-\w+|photo-move|title-on-cover|made-[\w-]+)\.png$", picture.name)
+        name = re.search(r"(editor-\w[\w-]*|theme-list|full-size|copy-to-edit|mood-\w+|photo-theme|photo-no-cover|photo-place|photo-step-[\w-]+|photo-move|title-on-cover|made-[\w-]+)\.png$", picture.name)
         if name:
             shutil.copyfile(picture, out / f"{name.group(1)}.png")
             copied += 1

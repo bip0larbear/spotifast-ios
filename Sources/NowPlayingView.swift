@@ -132,9 +132,9 @@ struct NowPlayingView: View {
                             lowerStack(wide: false).background { visualizer }.modifier(CanvasGround(look: canvasLook)).modifier(Faded(on: $bare))
                             if theme.tapsArt { uploadRow.modifier(Faded(on: $bare)) } else { Spacer(minLength: 4) }
                         }
-                        .frame(height: max(420, geo.size.height - (theme.tapsArt || handset ? 0 : Self.lyricsPeek)))
+                        .frame(height: max(420, geo.size.height - (theme.tapsArt || handset || quiet ? 0 : Self.lyricsPeek)))
                         // Some themes open the words from a button instead.
-                        if !theme.tapsArt, !handset { LyricsPreview(clock: model.clock) { showLyrics = true }
+                        if !theme.tapsArt, !handset, !quiet { LyricsPreview(clock: model.clock) { showLyrics = true }
                             // Under the panel it lies right on the video.
                             .background(.black.opacity(canvasLook == .panel ? 0.45 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .padding(.horizontal, 12).padding(.bottom, 24)
@@ -170,8 +170,8 @@ struct NowPlayingView: View {
             }
             // The Lyrics card gets the words; a theme without the card still
             // shows the line being sung.
-            .task(id: "\(model.uri) \(handset || theme.tapsArt) \(theme.liveLyric) \(video != nil)") {
-                if handset || theme.tapsArt, theme.liveLyric || video != nil { await LyricsStore.shared.load(model: model) }
+            .task(id: "\(model.uri) \(handset || quiet || theme.tapsArt) \(theme.liveLyric) \(video != nil)") {
+                if handset || quiet || theme.tapsArt, theme.liveLyric || video != nil { await LyricsStore.shared.load(model: model) }
             }
             // Left alone, only the top bar and one row at the bottom stay, as in
             // Spotify; the next song keeps it that way when it has a video too.
@@ -210,7 +210,7 @@ struct NowPlayingView: View {
                     .offset(x: drag)
                     .ignoresSafeArea()
             } else if let image = theme.ownPicture {
-                PictureFill(image: image, spot: theme.pictureSpot).overlay(floor.opacity(theme.pictureFade)).ignoresSafeArea()
+                PictureFill(image: image, spot: theme.pictureSpot).overlay(PictureVeil(look: theme, base: floor)).ignoresSafeArea()
             } else {
                 LinearGradient(colors: [base, floor], startPoint: .top, endPoint: .init(x: 0.5, y: faded ? 1 : 0.8))
                     .ignoresSafeArea()
@@ -704,6 +704,9 @@ struct NowPlayingView: View {
         .editorPart(.buttons, "canvas-footer")
     }
 
+    /// The card look keeps "…" in its lower row, so it can't do without it.
+    private var quiet: Bool { theme.quiet && theme.chrome == .standard }
+
     private var roundSpeed: some View {
         let off = abs(model.speed - 1) > 0.001
         let text = String(format: "%.2f", model.speed).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
@@ -1006,17 +1009,17 @@ struct NowPlayingView: View {
             }
             if theme.display, theme.titleSpot == .belowCover || wide { displayPanel } else {
             if theme.titleSpot == .belowCover || wide { titleRow }
-            ScrubBar(clock: model.clock)
+            if !theme.noSeek { ScrubBar(clock: model.clock)
                 .editorPart(.seek, "canvas-seek")
                 // Tap-to-play: from edge to edge of the card, over the art.
                 .padding(.horizontal, theme.tapsArt && !wide ? 6 : 24).padding(.top, short ? 6 : 16)
-                .padding(.bottom, theme.tapsArt && !wide ? 18 : 0)
+                .padding(.bottom, theme.tapsArt && !wide ? 18 : 0) }
             }
             if !theme.tapsArt || wide {
-                controls.editorPart(.buttons, "canvas-buttons")
+                controls.modifier(ButtonSize(scale: theme.buttonScale)).editorPart(.buttons, "canvas-buttons")
                 // Another device's volume has its own slider below.
                 if theme.volumeBar, !model.mirroring { SystemVolume().padding(.horizontal, 28).padding(.top, short ? 4 : 14) }
-                if handset { handsetRow.editorPart(.buttons, "canvas-footer") } else { footer.editorPart(.buttons, "canvas-footer") }
+                if handset || quiet { handsetRow.editorPart(.buttons, "canvas-footer") } else { footer.editorPart(.buttons, "canvas-footer") }
             }
             // Using the phone as a remote: the device's volume, and a way
             // to bring the song back here.
@@ -1034,6 +1037,29 @@ struct NowPlayingView: View {
     private var darkTheme: Theme { theme.onDark }
 
     private var floor: Color { theme.scheme == .dark || light ? theme.foot : Color(white: 0.07) }
+}
+
+/// The buttons round the song, smaller or bigger than usual, still from edge to edge.
+struct ButtonSize: ViewModifier {
+    let scale: CGFloat
+    func body(content: Content) -> some View {
+        if abs(scale - 1) < 0.01 { content } else { ScaledRow(scale: scale) { content.scaleEffect(scale) } }
+    }
+}
+
+private struct ScaledRow: Layout {
+    let scale: CGFloat
+    private func inside(_ proposal: ProposedViewSize) -> ProposedViewSize {
+        ProposedViewSize(width: proposal.width.map { $0 / scale }, height: proposal.height.map { $0 / scale })
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(inside(proposal)) ?? .zero
+        return CGSize(width: size.width * scale, height: size.height * scale)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center,
+                              proposal: ProposedViewSize(width: bounds.width / scale, height: bounds.height / scale))
+    }
 }
 
 /// The bar under the cover: drag to seek.

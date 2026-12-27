@@ -131,6 +131,14 @@ struct Theme: Identifiable, Equatable {
     var stripes: Bool = false
     /// Now Playing's cover stands on a shiny floor (Big cover layout).
     var reflection: Bool = false
+    /// Your picture as bright as it is, dark only behind the words and buttons.
+    var pictureLit: Bool = false
+    /// Now Playing without its timeline, and with small icons in place of the speed, the device and the words.
+    var noSeek: Bool = false
+    var quiet: Bool = false
+    /// The buttons round the song, 0 to 1 from small to big; nil is their usual size.
+    var buttonSize: Double? = nil
+    var buttonScale: CGFloat { buttonSize.map { 0.7 + 0.7 * CGFloat(min(max($0, 0), 1)) } ?? 1 }
     /// Title and song position in a pale display (Line seek bar).
     var display: Bool = false
     /// The phone's volume, under the buttons.
@@ -427,6 +435,10 @@ struct ThemeSpec: Codable, Equatable {
     /// Nil means no for these.
     var stripes: Bool? = nil
     var reflection: Bool? = nil
+    var pictureLit: Bool? = nil
+    var noSeek: Bool? = nil
+    var quiet: Bool? = nil
+    var buttonSize: Double? = nil
     var display: Bool? = nil
     var volumeBar: Bool? = nil
     var rowLines: Bool? = nil
@@ -550,6 +562,10 @@ struct ThemeSpec: Codable, Equatable {
                 t.coverBars = parts.coverBars ?? false
                 t.stripes = stripes ?? false
                 t.reflection = reflection ?? false
+                t.pictureLit = pictureLit ?? false
+                t.noSeek = noSeek ?? false
+                t.quiet = quiet ?? false
+                t.buttonSize = buttonSize
                 t.display = display ?? false
                 t.volumeBar = volumeBar ?? false
                 t.outlineIcons = parts.outlineIcons ?? false

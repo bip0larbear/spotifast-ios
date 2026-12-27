@@ -127,6 +127,8 @@ extension ThemeSpec {
         coverBars = look.coverBars
         stripes = look.stripes
         reflection = look.reflection
+        pictureLit = look.picture == nil ? nil : look.pictureLit
+        noSeek = look.noSeek; quiet = look.quiet; buttonSize = look.buttonSize
         display = look.display
         volumeBar = look.volumeBar
         outlineIcons = look.outlineIcons
@@ -162,6 +164,12 @@ extension ThemeSpec {
         if display == true, old.display != true { titleWraps = false }
         // Now Playing shows one of them.
         if picture != nil, old.picture != picture { artBlur = false }
+        // The card look keeps "…" in the row this takes away.
+        if quiet == true, old.quiet != true, chrome == PlayerChrome.uploadPage.rawValue { chrome = PlayerChrome.standard.rawValue }
+        else if quiet == true, chrome == PlayerChrome.uploadPage.rawValue { quiet = false }
+        // Words sung over the wave, and the old display, are part of the timeline.
+        if noSeek == true, old.noSeek != true { display = false; waveScroll = false; waveBubbles = false; if seekBar == SeekBarStyle.arc.rawValue { seekBar = SeekBarStyle.line.rawValue } }
+        else if noSeek == true, old.noSeek == true, seekBar != old.seekBar || display == true || waveScroll == true || waveBubbles == true { noSeek = false }
         dropHidden()
     }
 
@@ -203,9 +211,12 @@ extension ThemeSpec {
 
     /// A short line under the name, from the parts chosen.
     var summary: String {
-        let parts = [PlayerLayout(rawValue: layout ?? "")?.name, SeekBarStyle(rawValue: seekBar ?? "")?.name,
-                     glass == true ? "glass" : nil]
-        return parts.compactMap { $0 }.joined(separator: ", ")
+        let cover = layout != nil && layout != PlayerLayout.classic.rawValue ? PlayerLayout(rawValue: layout ?? "")?.name
+            : noCover == true ? "no cover" : smallCover == true || (coverScale ?? 1) < 0.95 ? "small cover" : "big cover"
+        let parts = [picture == nil ? nil : "Your photo", cover, layers?.isEmpty == false ? "stickers" : nil,
+                     seekBar == nil || seekBar == SeekBarStyle.line.rawValue ? nil : SeekBarStyle(rawValue: seekBar ?? "")?.name.lowercased(), glass == true ? "glass" : nil]
+        let all = parts.compactMap { $0 }.joined(separator: ", ")
+        return all.prefix(1).uppercased() + all.dropFirst()
     }
 }
 
@@ -345,7 +356,8 @@ struct ThemeEditor: View {
                     if tool == .start, template?.hasPrefix("look-") == true { nextRow }
                     ScrollView(.vertical, showsIndicators: false) { tray }
                         // Each tray opens at its top.
-                        .id(tool)
+                        // So does Stickers when one is added: its own tools come first.
+                        .id(tool == .layers ? "layers \(spec.layers?.count ?? 0)" : tool.rawValue)
                 }
             }
                 .frame(height: max(230, PhoneShape.size.height * 0.36))
@@ -405,12 +417,14 @@ struct ThemeEditor: View {
             }
             let colours = leads ? await Self.colours(of: id) : nil
             // A face or a pet stays in the picture, clear of the buttons.
-            let subject = await Task.detached(priority: .userInitiated) { OwnPicture.image(id)?.cgImage.flatMap { PhotoSubject.find($0) } }.value
+            let subject = await Task.detached(priority: .userInitiated) { Demo.subject ?? OwnPicture.image(id)?.cgImage.flatMap { PhotoSubject.find($0) } }.value
             let spot = subject.flatMap { box in OwnPicture.image(id).map { PictureSpot(keeping: box, of: $0.size, in: PhoneShape.size) } }
             if leads { photoColours = colours }
             change {
                 $0.picture = id
-                $0.pictureX = spot?.x; $0.pictureY = spot?.y; $0.pictureZoom = nil
+                $0.pictureX = spot?.x; $0.pictureY = spot?.y; $0.pictureZoom = spot?.zoom
+                // Only a photo that leads keeps its light: elsewhere the words can be anywhere.
+                $0.pictureLit = nil
                 guard leads else { return }
                 PhotoMood.all[0].paint(&$0, photo: colours?.dark, day: colours?.bright)
             }
@@ -664,9 +678,9 @@ struct ThemeEditor: View {
     /// The long trays' parts by a short name, to go straight to one.
     private var jumps: [(name: String, part: String)] {
         switch tool {
-        case .title: [("Letters", "Letters of titles"), ("Size", "Size of titles"), ("Place", "Where the song's title goes"), ("Rest", "Letters everywhere else")]
+        case .title: [("Letters", "Letters of titles"), ("Size", "Size of titles"), ("Place", "Where the song's title goes"), ("Other words", "Letters everywhere else")]
             + (moreOpen ? [("Artist", "Letters of the artist's name"), ("Extras", "Extras")] : [])
-        case .pages: [("Home", "Home"), ("Library", "Library"), ("Albums", "Playlist and album pages"), ("Rows", "Rows"), ("Foot", "Bottom bar")]
+        case .pages: [("Home", "Home"), ("Library", "Library"), ("Albums", "Playlist and album pages"), ("Rows", "Rows"), ("Bar", "Bottom bar")]
             + (moreOpen ? [("Titles", "Section titles"), ("Tabs", "Tabs over lists")] : [])
         default: []
         }
@@ -734,7 +748,7 @@ struct ThemeEditor: View {
                 if readyColours {
                     WrapRow(least: 66) {
                         if let photoColours { paletteChip(photoColours.dark); paletteChip(photoColours.bright) }
-                        ForEach(Palette.all) { paletteChip($0) }
+                        ForEach(Palette.friendly) { paletteChip($0) }
                     }
                     .padding(.horizontal, 16)
                 } else {
@@ -964,7 +978,10 @@ struct ThemeEditor: View {
                         } action: { screen = .nowPlaying; change { $0.seekBar = style.rawValue } }
                     }
                 }
-                if [.wave, .mirror].contains(look.seekBar) { switches("Waveform") {
+                switches("Or none") {
+                    toggle("Hide the timeline", "Only the cover, the title and the buttons", "eye.slash", id: "seek-none", \.noSeek, on: .nowPlaying)
+                }
+                if [.wave, .mirror].contains(look.seekBar), spec.noSeek != true { switches("Waveform") {
                     toggle("Slides past", "The waveform moves, not the mark", "waveform.path", id: "seek-scroll", \.waveScroll, on: .nowPlaying)
                     toggle("Lyrics over it", "Words float over the waveform", "text.bubble", id: "seek-lane", \.waveBubbles, on: .nowPlaying)
                 }
@@ -1000,7 +1017,14 @@ struct ThemeEditor: View {
                         } action: { screen = .nowPlaying; change { $0.chrome = chrome.rawValue } }
                     }
                 }
-                rare("Volume slider, big menus", on: [spec.volumeBar == true, spec.bigMenus == true]) {
+                slider("Size of the buttons", "Small", "Big", id: "buttonSize", 0...1, get: spec.buttonSize ?? 0.43) { v, s in
+                    // Their usual size is easy to hit.
+                    s.buttonSize = abs(v - 0.43) < 0.04 ? nil : v
+                }
+                switches("Under them") {
+                    toggle("Only small icons", "Speed, words, device and queue in one row, nothing below", "ellipsis.rectangle", id: "buttons-quiet", \.quiet, on: .nowPlaying)
+                }
+                rare("Volume slider, big menus", on: [spec.volumeBar == true]) {
                 switches("Extras") {
                     toggle("Volume", "A volume slider under the buttons", "speaker.wave.2", id: "buttons-volume", \.volumeBar, on: .nowPlaying)
                     toggle("Big menus", "“…” opens a sheet with big rows", "rectangle.bottomhalf.inset.filled", id: "buttons-sheet", Self.bigMenus)
@@ -1157,8 +1181,18 @@ struct ThemeEditor: View {
             .background(theme.tile, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .submitLabel(.done).padding(.horizontal, 16)
             .accessibilityIdentifier("layerWords")
+            extras("Their letters") {
+                ForEach(TitleFace.allCases) { face in
+                    PictureChip(on: (layer.face ?? TitleFace.same.rawValue) == face.rawValue, label: face == .same ? "Same as titles" : face.name, id: "layerFace-\(face.rawValue)") {
+                        Text("Aa").font((face == .same ? look.titleFace : face).uiFont(22).map { Font($0) } ?? .system(size: 22, weight: .black)).lineLimit(1).fontDesign(nil)
+                    } action: { change { $0.layer(at) { $0.face = face == .same ? nil : face.rawValue } } }
+                }
+            }
         }
         slider(layer.kind == .frame ? "Thickness" : "Size", "Small", "Big", id: "layerSize", ThemeLayer.sizes, get: layer.size) { v, s in s.layer(at) { $0.size = v } }
+        if ThemeLayer.stretched.contains(layer.kind) {
+            slider("Height", "Flat", "Tall", id: "layerTall", ThemeLayer.heights, get: Double(layer.tallness)) { v, s in s.layer(at) { $0.tall = v } }
+        }
         if layer.kind != .frame {
             slider("Turn", "Left", "Right", id: "layerTurn", ThemeLayer.turns, get: layer.turn) { v, s in
                 // Straight is easy to hit.
@@ -1177,7 +1211,8 @@ struct ThemeEditor: View {
             SwatchRow(label: "Layer", hex: Binding(get: { look.colour(of: layer).hex }, set: { new in change { $0.layer(at) { $0.colour = new } } }), fromCover: false)
         }
         .padding(.horizontal, 16) }
-        switches("Where it lies") {
+        switches("How it lies") {
+            if layer.kind != .frame { layerSwitch("White edge", "Like a sticker, with a soft shadow", "seal", id: "layerEdge", at, \.edge) }
             layerSwitch("On top", "Over the cover and the buttons, which still work", "square.3.layers.3d.top.filled", id: "layerFront", at, \.front)
             layerSwitch("On every page", "Behind Home, Library and albums too", "rectangle.stack", id: "layerPages", at, \.pages)
         }
@@ -1382,14 +1417,14 @@ enum EditorTool: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .layers: "Layers"
+        case .layers: "Stickers"
         case .start: "Start"
         case .pages: "Pages"
         case .colours: "Colours"
         case .background: "Backdrop"
         case .cover: "Cover"
         case .title: "Text"
-        case .seek: "Timeline"
+        case .seek: "Time"
         case .buttons: "Buttons"
         }
     }

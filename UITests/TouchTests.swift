@@ -978,7 +978,7 @@ final class TouchTests: XCTestCase {
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = name; shot.lifetime = .keepAlways; add(shot)
         }
-        for mood in ["photo", "night", "day", "print"] {
+        for mood in ["plain", "night", "day", "print"] {
             let chip = app.buttons["photoMood-\(mood)"]
             XCTAssertTrue(chip.waitForExistence(timeout: 5), "no \(mood)")
             if !chip.isHittable { app.buttons["photoMood-night"].swipeLeft() }
@@ -986,6 +986,13 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(chip.turnsSelected(), "\(mood) wasn't put on")
             keep("photo-step-\(mood)")
         }
+        // Hidden by hand, the cover stays hidden in every mood.
+        let hides = app.buttons["photoHidesCover"]
+        hides.tap(); XCTAssertEqual(hides.label, "Show the cover")
+        app.buttons["photoMood-soft"].tapHere(in: app)
+        XCTAssertTrue(app.buttons["photoMood-soft"].turnsSelected()); XCTAssertEqual(hides.label, "Show the cover", "the mood brought the cover back")
+        keep("photo-step-no-cover")
+        app.buttons["photoMood-print"].tapHere(in: app); XCTAssertTrue(app.buttons["photoMood-print"].turnsSelected())
         darker.slide(to: 0.8)
         XCTAssertTrue(app.buttons["photoMood-print"].isSelected, "darker isn't the same mood any more")
         let stage = app.descendants(matching: .any)["photoStage"].firstMatch
@@ -997,6 +1004,47 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(mine.waitForExistence(timeout: 10), "Use this didn't save it")
         XCTAssertTrue(mine.isSelected, "it isn't the theme in use")
         keep("photo-step-used")
+    }
+
+    /// The player's own parts: no timeline, small icons only, bigger buttons; every button still works.
+    func testThePlayersPartsCanGo() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launch()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["tool-seek"].waitForExistence(timeout: 8))
+        app.buttons["tool-seek"].tap()
+        app.buttons["seek-none"].tapHere(in: app)
+        XCTAssertTrue(app.buttons["seek-none"].turnsSelected())
+        XCTAssertFalse(app.descendants(matching: .any)["canvas-seek"].exists, "the timeline is still there")
+        app.buttons["tool-buttons"].tap()
+        let row = app.descendants(matching: .any)["canvas-buttons"].firstMatch, before = row.frame
+        app.sliders["buttonSize"].slide(to: 0.95); sleep(1)
+        XCTAssertGreaterThan(row.frame.height, before.height * 1.15, "the buttons didn't grow")
+        XCTAssertEqual(row.frame.width, before.width, accuracy: 6, "the buttons went past the edges")
+        app.buttons["buttons-quiet"].tapHere(in: app)
+        XCTAssertTrue(app.buttons["buttons-quiet"].turnsSelected())
+        func keep(_ name: String) {
+            sleep(1)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        keep("editor-bare-player")
+        app.buttons["saveTheme"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8))
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying"]
+        app.launch()
+        app.descendants(matching: .any)["miniPlayer"].firstMatch.tapHere(in: app)
+        let speed = app.buttons["speedButton"], queue = app.buttons["queueButton"], words = app.buttons["lyricsButton"]
+        XCTAssertTrue(queue.waitForExistence(timeout: 8), "Now Playing didn't open")
+        keep("made-bare-player")
+        for button in [speed, queue, words] { XCTAssertTrue(button.isHittable, "\(button) can't be reached") }
+        queue.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["queueList"].firstMatch.waitForExistence(timeout: 5) || app.staticTexts["Queue"].firstMatch.waitForExistence(timeout: 3), "the queue didn't open")
     }
 
     /// The lesser options wait behind one row, and stay in sight once opened.
@@ -1819,9 +1867,9 @@ final class TouchTests: XCTestCase {
 
     /// A picture of every tray, for the people in tools/judge-editor.md.
     func testEditorTrays() {
-        // As anyone first sees it: "More options" closed, then open.
+        // As anyone first sees it: "More options" closed, a song on.
         app.terminate()
-        app.launchArguments += ["-newThemeEditor", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 8))
@@ -2058,7 +2106,7 @@ final class TouchTests: XCTestCase {
         // It slides back.
         app.buttons["editorUndo"].tap(); sleep(1)
         XCTAssertEqual(layer.frame.midY, before.midY, accuracy: 3, "one Undo should put it back")
-        app.buttons["editorRedo"].tap()
+        app.buttons["editorRedo"].tap(); sleep(1)
         shoot("editor-layer-star")
         // Somebody out of a photo, on top of it all.
         app.buttons["tool-colours"].tap(); app.buttons["tool-layers"].tap(); sleep(1)

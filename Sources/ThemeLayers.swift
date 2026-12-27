@@ -22,9 +22,14 @@ struct ThemeLayer: Codable, Equatable {
     var pages: Bool?
     /// What `words` says.
     var words: String?
-    /// A cut-out's picture, kept on this phone only, and how high it is for its width.
+    /// A cut-out's picture, kept on this phone only.
     var photo: String?
+    /// How high it is for its width; nil is the shape's own.
     var tall: Double?
+    /// The letters of `words`; nil is the titles'.
+    var face: String?
+    /// A white edge, like a sticker's.
+    var edge: Bool?
 
     static let most = 12
     static let sizes = 0.05...1.6
@@ -32,11 +37,14 @@ struct ThemeLayer: Codable, Equatable {
     static let turns = -180.0...180.0
     static let longest = 24
     /// How high a new cut-out may be, for the screen's width: over the cover, not over the title.
-    static let clearOfTitle = 0.7
+    static let clearOfTitle = 0.6
+    static let heights = 0.05...3.0
+    /// Shapes that can be stretched into bars and slabs.
+    static let stretched: Set<LayerShape> = [.circle, .square, .triangle, .stripe, .half]
     static let colours = [ColourPart.accent, .text, .tile, .background].map(\.rawValue)
 
     var kind: LayerShape { LayerShape(rawValue: shape) ?? .circle }
-    var tallness: CGFloat { kind == .cutout ? CGFloat(min(max(tall ?? 1, 0.1), 6)) : kind.tall }
+    var tallness: CGFloat { tall.map { CGFloat($0) } ?? kind.tall }
 
     /// Every number within what the editor's sliders allow.
     func tidy() -> ThemeLayer {
@@ -44,6 +52,8 @@ struct ThemeLayer: Codable, Equatable {
         func hold(_ v: Double, _ r: ClosedRange<Double>) -> Double { min(max(v, r.lowerBound), r.upperBound) }
         t.x = hold(x, 0...1); t.y = hold(y, 0...1)
         t.size = hold(size, Self.sizes); t.turn = hold(turn, Self.turns); t.strength = hold(strength, Self.strengths)
+        // Words and borders have one shape only; a cut-out keeps its photo's.
+        t.tall = kind == .cutout ? hold(tall ?? 1, 0.1...6) : Self.stretched.contains(kind) ? tall.map { hold($0, Self.heights) } : nil
         return t
     }
 
@@ -58,10 +68,10 @@ struct ThemeLayer: Codable, Equatable {
     /// title and not over it; the rest big enough to show round the cover.
     static func fresh(_ shape: LayerShape) -> ThemeLayer {
         switch shape {
-        case .star, .heart, .bolt: ThemeLayer(shape: shape.rawValue, x: 0.82, y: 0.16, size: 0.24, turn: 12, front: true)
+        case .star, .heart, .bolt, .moon, .cloud, .flower, .paw: ThemeLayer(shape: shape.rawValue, x: 0.82, y: 0.16, size: 0.24, turn: 12, front: true)
         case .words: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.17, size: 0.6, turn: -8, front: true, words: "Loud")
         case .frame: ThemeLayer(shape: shape.rawValue, size: 0.35, front: true)
-        case .cutout: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.35, size: 0.7, front: true)
+        case .cutout: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.31, size: 0.7, front: true)
         default: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.34, size: 1.05, strength: 0.7)
         }
     }
@@ -97,11 +107,11 @@ struct ThemeLayer: Codable, Equatable {
 }
 
 enum LayerShape: String, CaseIterable, Identifiable {
-    case circle, ring, square, triangle, star, heart, bolt, rays, stripe, stripes, dots, frame, words
+    case circle, ring, square, triangle, star, heart, bolt, rays, stripe, stripes, dots, frame, words, moon, cloud, flower, paw, half
     /// Somebody or something out of a photo of yours. Not among the shapes
     /// to pick from, and never in a shared theme: photos stay on the phone.
     case cutout
-    static let allCases: [LayerShape] = [.circle, .ring, .square, .triangle, .star, .heart, .bolt, .rays, .stripe, .stripes, .dots, .frame, .words]
+    static let allCases: [LayerShape] = [.circle, .ring, .square, .triangle, .star, .heart, .bolt, .rays, .moon, .cloud, .flower, .paw, .half, .stripe, .stripes, .dots, .frame, .words]
 
     var id: String { rawValue }
     var name: String {
@@ -120,6 +130,11 @@ enum LayerShape: String, CaseIterable, Identifiable {
         case .frame: "Border"
         case .words: "Words"
         case .cutout: "Cut-out"
+        case .moon: "Moon"
+        case .cloud: "Cloud"
+        case .flower: "Flower"
+        case .paw: "Paw"
+        case .half: "Half circle"
         }
     }
     /// How high it is for its width.
@@ -129,6 +144,8 @@ enum LayerShape: String, CaseIterable, Identifiable {
         case .stripes: 0.5
         case .words: 0.34
         case .bolt: 1.4
+        case .half: 0.5
+        case .cloud: 0.62
         default: 1
         }
     }
@@ -189,6 +206,33 @@ enum LayerShape: String, CaseIterable, Identifiable {
                 }
             }
             return p
+        case .moon: return Path(ellipseIn: box).subtracting(Path(ellipseIn: box.offsetBy(dx: box.width * 0.34, dy: -box.height * 0.12)))
+        case .cloud:
+            var p = Path()
+            for (x, y, wide, high) in [(0.0, 0.42, 0.42, 0.58), (0.2, 0.0, 0.46, 0.9), (0.5, 0.2, 0.36, 0.75), (0.62, 0.46, 0.38, 0.54)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+                p.addEllipse(in: CGRect(origin: at(x, y), size: CGSize(width: wide * box.width, height: high * box.height)))
+            }
+            p.addRect(CGRect(origin: at(0.2, 0.6), size: CGSize(width: 0.62 * box.width, height: 0.4 * box.height)))
+            return p
+        case .flower:
+            var p = Path()
+            for i in 0..<6 {
+                let petal = round(Double(i) * .pi / 3, 0.62), wide = box.width * 0.38
+                p.addEllipse(in: CGRect(x: at(petal.0, 0).x - wide / 2, y: at(0, petal.1).y - wide / 2, width: wide, height: wide))
+            }
+            // Its middle is open, so it reads as a flower.
+            return p.union(Path(ellipseIn: box.insetBy(dx: box.width * 0.26, dy: box.height * 0.26)))
+                .subtracting(Path(ellipseIn: box.insetBy(dx: box.width * 0.4, dy: box.height * 0.4)))
+        case .paw:
+            var p = Path()
+            for (x, y, wide, high) in [(0.02, 0.34, 0.2, 0.28), (0.24, 0.06, 0.22, 0.32), (0.54, 0.06, 0.22, 0.32), (0.78, 0.34, 0.2, 0.28), (0.22, 0.46, 0.56, 0.48)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+                p.addEllipse(in: CGRect(origin: at(x, y), size: CGSize(width: wide * box.width, height: high * box.height)))
+            }
+            return p
+        case .half:
+            var p = Path()
+            p.addEllipse(in: CGRect(x: box.minX, y: box.minY, width: box.width, height: box.height * 2))
+            return p.intersection(Path(box))
         case .frame, .words, .cutout: return Path(box)
         }
     }
@@ -262,6 +306,7 @@ struct LayerView: View {
             }
         }
         .frame(width: box.width, height: box.height)
+        .modifier(StickerEdge(width: layer.edge == true ? max(1, box.width * 0.02) : 0))
         .rotationEffect(.degrees(layer.kind == .frame ? 0 : layer.turn))
         .opacity(layer.strength)
         .position(x: box.midX, y: box.midY)
@@ -274,10 +319,24 @@ struct LayerView: View {
 
     /// As wide as its box, whatever it says; not taller either.
     private func letters(in box: CGSize) -> UIFont {
-        func font(_ size: CGFloat) -> UIFont { look.titleFace.uiFont(size) ?? UIFont.systemFont(ofSize: size, weight: .black) }
+        let face = layer.face.flatMap { TitleFace(rawValue: $0) } ?? look.titleFace
+        func font(_ size: CGFloat) -> UIFont { face.uiFont(size) ?? UIFont.systemFont(ofSize: size, weight: .black) }
         let room = (said as NSString).size(withAttributes: [.font: font(100)])
         guard room.width > 0, room.height > 0 else { return font(20) }
         return font(max(1, 100 * min(box.width / room.width, box.width * 0.5 / room.height)))
+    }
+}
+
+/// Cut out of white paper, with a soft shadow under it.
+private struct StickerEdge: ViewModifier {
+    let width: CGFloat
+    func body(content: Content) -> some View {
+        if width > 0 {
+            content
+                .shadow(color: .white, radius: 0, x: width, y: 0).shadow(color: .white, radius: 0, x: -width, y: 0)
+                .shadow(color: .white, radius: 0, x: 0, y: width).shadow(color: .white, radius: 0, x: 0, y: -width)
+                .shadow(color: .black.opacity(0.35), radius: width, y: width)
+        } else { content }
     }
 }
 
@@ -295,16 +354,16 @@ struct LayerSet: Identifiable {
     /// Some in the theme's own colours, some in the colours they're known by.
     static let all = [
         LayerSet(id: "sunrise", name: "Sunrise", layers: [
-            ThemeLayer(shape: "rays", x: 0.5, y: 0.34, size: 1.6, colour: "#FF9F43", strength: 0.35),
-            ThemeLayer(shape: "circle", x: 0.5, y: 0.34, size: 1, colour: "#FFC145")]),
+            ThemeLayer(shape: "rays", x: 0.5, y: 0.27, size: 1.6, colour: "#FF9F43", strength: 0.35),
+            ThemeLayer(shape: "circle", x: 0.5, y: 0.27, size: 0.8, colour: "#FFC145")]),
         LayerSet(id: "poster", name: "Gig poster", layers: [
             ThemeLayer(shape: "stripe", x: 0.5, y: 0.2, size: 1.6, turn: -14),
             ThemeLayer(shape: "stripe", x: 0.5, y: 0.5, size: 1.6, turn: -14, strength: 0.6),
             ThemeLayer(shape: "dots", x: 0.8, y: 0.86, size: 0.9, colour: "text", strength: 0.25)]),
         LayerSet(id: "retro", name: "Seventies", layers: [
-            ThemeLayer(shape: "ring", x: 1, y: 0.92, size: 1.5, colour: "#C8452F"),
-            ThemeLayer(shape: "ring", x: 1, y: 0.92, size: 1.1, colour: "#E8892B"),
-            ThemeLayer(shape: "ring", x: 1, y: 0.92, size: 0.7, colour: "#F2C14E")]),
+            ThemeLayer(shape: "ring", x: 1, y: 0.1, size: 1.5, colour: "#C8452F"),
+            ThemeLayer(shape: "ring", x: 1, y: 0.1, size: 1.1, colour: "#E8892B"),
+            ThemeLayer(shape: "ring", x: 1, y: 0.1, size: 0.7, colour: "#F2C14E")]),
         LayerSet(id: "stage", name: "Spotlights", layers: [
             ThemeLayer(shape: "triangle", x: 0.2, y: 0.28, size: 0.9, turn: -18, strength: 0.3),
             ThemeLayer(shape: "triangle", x: 0.8, y: 0.28, size: 0.9, turn: 18, strength: 0.3)]),

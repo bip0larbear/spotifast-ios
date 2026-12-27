@@ -8,12 +8,12 @@ import XCTest
 final class ThemeFileTests: XCTestCase {
     func testLayersAreSharedAndCheckedOnTheWayIn() throws {
         var spec = ThemeSpec(from: .midnight, id: "t", name: "Layers")
-        spec.layers = LayerSet.all[0].layers + [ThemeLayer(shape: "words", turn: -12, colour: "#FF0000", front: true, words: "Loud")]
+        spec.layers = LayerSet.all[0].layers + [ThemeLayer(shape: "words", turn: -12, colour: "#FF0000", front: true, words: "Loud", face: "poster", edge: true), ThemeLayer(shape: "square", tall: 0.25)]
         let text = ThemeFile.text(for: spec)
         let back = try ThemeFile.read(text).get()
         XCTAssertEqual(back.ignored, [])
         XCTAssertEqual(back.spec.layers, spec.layers)
-        XCTAssertEqual(back.spec.theme()?.layers.count, 3)
+        XCTAssertEqual(back.spec.theme()?.layers.count, 4)
         // Full, it still fits in what the app agrees to read.
         spec.layers = Array(repeating: ThemeLayer(shape: "words", x: 0.123, y: 0.456, turn: -123.456, colour: "#FF0000", strength: 0.789, front: true, pages: true,
                                                   words: String(repeating: "W", count: 24)), count: ThemeLayer.most)
@@ -136,7 +136,7 @@ final class ThemeFileTests: XCTestCase {
         for look in Theme.builtIn + [Theme.disc.with { $0.discStyle = .vinyl }, Theme.midnight.with { $0.titleFace = .poster; $0.artistFace = .script; $0.titleSize = .huge; $0.titleCaps = true; $0.grain = true; $0.smallCover = true },
                                        Theme.midnight.with { $0.coverOwn = CoverPlace(scale: 0.5, x: 0.25, y: 1); $0.titleSpot = .onCover; $0.titleSide = .right; $0.titleWraps = true },
                                        Theme.midnight.with { $0.noCover = true; $0.lightPlayer = true },
-                                       Theme.midnight.with { $0.fadeTo = Color(red: 1, green: 0, blue: 0); $0.tabBar = Color.red.opacity(0.94); $0.grain = true; $0.wear = 0.75; $0.playButton = .square; $0.oneShape = true; $0.coverInk = .main; $0.coverTurn = -9; $0.titleTurn = 4; $0.coverOwn = CoverPlace(scale: 1.25, x: 0.5, y: 0.5) }] {
+                                       Theme.midnight.with { $0.fadeTo = Color(red: 1, green: 0, blue: 0); $0.tabBar = Color.red.opacity(0.94); $0.grain = true; $0.wear = 0.75; $0.playButton = .square; $0.oneShape = true; $0.noSeek = true; $0.quiet = true; $0.buttonSize = 0.8; $0.coverInk = .main; $0.coverTurn = -9; $0.titleTurn = 4; $0.coverOwn = CoverPlace(scale: 1.25, x: 0.5, y: 0.5) }] {
             var spec = ThemeSpec(from: look, id: "own-same", name: "Shared")
             // As round as the editor goes.
             if look.coverOwn != nil { spec.radius = 24 }

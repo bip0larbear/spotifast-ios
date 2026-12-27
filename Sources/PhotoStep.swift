@@ -25,10 +25,20 @@ enum PhotoSubject {
 extension PictureSpot {
     /// The subject in the middle and in the upper third, clear of the title and the buttons.
     init(keeping subject: CGRect, of picture: CGSize, in room: CGSize) {
-        let size = PictureSpot().frame(of: picture, in: room).size
-        let spareX = room.width - size.width, spareY = room.height - size.height
-        self.init(x: abs(spareX) > 1 ? (room.width * 0.5 - subject.midX * size.width) / spareX : 0.5,
-                  y: abs(spareY) > 1 ? (room.height * 0.33 - subject.midY * size.height) / spareY : 0.5)
+        let high = room.height * 0.26
+        var best = PictureSpot(), miss = CGFloat.infinity
+        // A little closer when there's no room to move it, never so close that it's cut off.
+        for zoom in [1, 1.15, 1.3] {
+            let size = PictureSpot(zoom: zoom).frame(of: picture, in: room).size
+            if zoom > 1, subject.width * size.width > room.width * 0.9 { break }
+            let spareX = room.width - size.width, spareY = room.height - size.height
+            let spot = PictureSpot(x: abs(spareX) > 1 ? (room.width * 0.5 - subject.midX * size.width) / spareX : 0.5,
+                                   y: abs(spareY) > 1 ? (high - subject.midY * size.height) / spareY : 0.5, zoom: zoom)
+            let there = spot.frame(of: picture, in: room)
+            let off = abs(there.minY + subject.midY * there.height - high)
+            if off < miss - room.height * 0.02 { best = spot; miss = off }
+        }
+        self = best
     }
 }
 
@@ -42,6 +52,8 @@ struct PhotoStep: View {
     @State private var pinchedFrom: Double?
     /// The mood just touched, lit while its picture is being printed.
     @State private var coming: String?
+    /// Whether you hid or showed the cover yourself: then every mood keeps it so.
+    @State private var ownCover: Bool?
     let image: UIImage
     let colours: (dark: Palette, bright: Palette)?
     let dress: (Theme) -> Theme
@@ -66,7 +78,18 @@ struct PhotoStep: View {
             .overlay { Text("Your photo").font(.headline).foregroundStyle(theme.text) }
             .padding(.horizontal, 12).frame(height: 44)
             stage
-            Text("Drag the photo to move it. Pinch to zoom.").font(.caption).foregroundStyle(theme.dim)
+            HStack {
+                Text("Drag or pinch the photo").font(.caption).foregroundStyle(theme.dim)
+                Spacer(minLength: 8)
+                Button(spec.noCover == true ? "Show the cover" : "Hide the cover") {
+                    let hide = spec.noCover != true
+                    ownCover = hide
+                    withAnimation(.easeInOut(duration: 0.2)) { spec.noCover = hide; spec.smallCover = !hide }
+                }
+                .font(.caption.weight(.semibold)).foregroundStyle(theme.text).frame(minHeight: 32)
+                .accessibilityIdentifier("photoHidesCover")
+            }
+            .padding(.horizontal, 20)
             moods
             HStack(spacing: 10) {
                 Text("Clear").font(.caption).foregroundStyle(theme.dim)
@@ -140,6 +163,7 @@ struct PhotoStep: View {
     private func painted(_ mood: PhotoMood) -> ThemeSpec {
         var own = spec
         mood.paint(&own, photo: colours?.dark, day: colours?.bright)
+        if let ownCover { own.noCover = ownCover; own.smallCover = !ownCover }
         return own
     }
 

@@ -58,6 +58,9 @@ enum Demo {
 
     private static var drawsPhoto: Bool { on && ProcessInfo.processInfo.arguments.contains("-demoPicture") }
 
+    /// Where its head is: finding it needs a real phone too.
+    static var subject: CGRect? { drawsPhoto ? CGRect(x: 0.24, y: 0.256, width: 0.515, height: 0.2) : nil }
+
     /// The dog alone. A test phone can't find the subject of a photo itself.
     static var cutOut: CGImage? {
         guard drawsPhoto else { return nil }
