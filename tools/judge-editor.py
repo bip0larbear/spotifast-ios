@@ -49,7 +49,7 @@ def main():
         tool = part.split(":")[0]
         found = options(part)
         if tool == "start": found = ["Your photo: a theme made from a photo of yours; the next screen shows the player with it: drag or pinch it, pick a mood, slide Darker (the photo stays bright at the top, dark behind the words), then Use this; or Change more for everything here. A face or a pet in the photo is kept in view", "With a photo, moods made of it: " + ", ".join(re.findall(r'PhotoMood\(id: "\w+", name: "([^"]+)"', SOURCE)),
-                                       "In that step, one tap each: Another one (a new tasteful mix of print, colours, letters, timeline, buttons and shapes; Back returns to the last), the song's cover on or off, Lamp light, Moon and stars, Paws, Hearts", "With a photo: a Darker slider, Move and zoom, Hide the cover, Remove",
+                                       "In that step, one tap each: Another one (a new tasteful mix of print, colours, letters, timeline, buttons and shapes; Back returns to the last), the song's cover on or off, a lamp's soft light, a moon with stars, Paws, Hearts", "With a photo: a Darker slider, Move and zoom, Hide the cover, Remove",
                                        "A finished look, then change its colours, cover or letters: " + ", ".join(re.findall(r'StarterLook\(id: "\w+", name: "([^"]+)"', SOURCE)), "Any ready theme"]
         if tool == "colours":
             start = SOURCE.index("enum ColourPart")

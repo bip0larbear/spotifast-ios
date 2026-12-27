@@ -168,8 +168,7 @@ struct PhotoStep: View {
 
     /// Small things, each one tap on or off, and a new mix of everything.
     private var touches: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: 2) {
                 touch("Another one", "dice.fill", on: false, id: "photoMix") {
                     before.append(spec)
                     mixes += 1
@@ -181,7 +180,7 @@ struct PhotoStep: View {
                         if let last = before.popLast() { withAnimation(.easeInOut(duration: 0.2)) { spec = last } }
                     }
                 }
-                touch("Song's cover", "photo", on: spec.noCover != true, id: "photoHidesCover") {
+                touch("Cover", "photo", on: spec.noCover != true, id: "photoHidesCover") {
                     let hide = spec.noCover != true
                     ownCover = hide
                     withAnimation(.easeInOut(duration: 0.2)) { spec.noCover = hide; spec.smallCover = !hide }
@@ -195,18 +194,18 @@ struct PhotoStep: View {
                     .disabled(!on && !extra.fits(spec)).opacity(!on && !extra.fits(spec) ? 0.4 : 1)
                 }
             }
-            .padding(.horizontal, 16)
-        }
-        .frame(height: 44)
+            .padding(.horizontal, 10)
     }
 
     private func touch(_ name: String, _ symbol: String, on: Bool, id: String, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
-            Label(name, systemImage: symbol).font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize()
-                .foregroundStyle(on ? theme.background : theme.text)
-                .padding(.horizontal, 12).frame(height: 34)
-                .background(on ? theme.text : theme.tile, in: Capsule())
-                .frame(height: 44).contentShape(Rectangle())
+            VStack(spacing: 3) {
+                Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(on ? theme.background : theme.text)
+                    .frame(width: 44, height: 32).background(on ? theme.text : theme.tile, in: Capsule())
+                Text(name).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(theme.text)
+            }
+            .frame(maxWidth: .infinity, minHeight: 50).contentShape(Rectangle())
         }
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier(id)

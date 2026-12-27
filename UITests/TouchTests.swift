@@ -1004,13 +1004,11 @@ final class TouchTests: XCTestCase {
             let chip = app.buttons["photoMood-\(mood)"]
             for _ in 0..<4 where !chip.isHittable || chip.frame.maxX > app.frame.maxX { app.buttons["photoMood-print"].exists && app.buttons["photoMood-print"].isHittable ? app.buttons["photoMood-print"].swipeLeft() : app.buttons["photoMood-neon"].swipeLeft() }
             chip.tapHere(in: app)
-            XCTAssertTrue(chip.turnsSelected(), "\(mood) wasn't put on")
+            XCTAssertTrue(chip.turnsSelected(), "\(mood) wasn't put on"); sleep(3)
             keep("photo-step-\(mood)")
         }
         let moon = app.buttons["photoExtra-moon"], mix = app.buttons["photoMix"]
-        for _ in 0..<4 where !moon.isHittable || moon.frame.maxX > app.frame.maxX { hides.swipeLeft() }
         moon.tapHere(in: app); XCTAssertTrue(moon.turnsSelected(), "no moon")
-        for _ in 0..<4 where !mix.isHittable { moon.swipeRight() }
         for n in 1...3 {
             mix.tapHere(in: app); sleep(3)
             keep("photo-step-mix-\(n)")
@@ -2184,8 +2182,8 @@ final class TouchTests: XCTestCase {
         app.buttons["themesRow"].tap()
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
         app.buttons["newTheme"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["look-loud"].waitForExistence(timeout: 8))
-        let loud = app.buttons["look-loud"]
+        XCTAssertTrue(app.buttons["template-look-loud"].waitForExistence(timeout: 8))
+        let loud = app.buttons["template-look-loud"]
         for _ in 0..<6 where !loud.isHittable {
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -90)))

@@ -176,7 +176,7 @@ struct PhotoMood: Identifiable {
                   play: .bare, layers: [ThemeLayer(shape: "stripe", x: 0.14, y: 0.15, size: 0.4, turn: -38, colour: "#F2C14E", strength: 0.8),
                                         ThemeLayer(shape: "stripe", x: 0.86, y: 0.15, size: 0.4, turn: 38, colour: "#F2C14E", strength: 0.8)]),
         PhotoMood(id: "loud", name: "Big words", look: .mono, fade: 0.6, face: .poster, caps: true, noCover: true, play: .bigRound, layers: [
-                    ThemeLayer(shape: "title", x: 0.5, y: 0.47, size: 0.94, colour: "accent", front: true, tall: 0.42)]),
+                    ThemeLayer(shape: "title", x: 0.5, y: 0.43, size: 0.94, colour: "accent", front: true, tall: 0.36)]),
     ]
 
     /// Every layer a mood brings: gone again with it. Yours stay.
@@ -196,7 +196,7 @@ struct PhotoMood: Identifiable {
     static func mix(_ n: Int) -> PhotoMood {
         let prints: [(PictureLook, String?, Bool, Double)] = [
             (.natural, nil, false, 0.7), (.mono, "Neon", false, 0.7), (.natural, "Paper", true, 0.8), (.print, "Coffee", false, 0.65), (.twoColours, nil, false, 0.55),
-            (.cosy, "Lamplight", false, 0.75), (.natural, nil, true, 0.75), (.mono, "Bold print", true, 0.8), (.natural, "Forest", false, 0.7), (.print, "Soul", false, 0.65), (.mono, nil, false, 0.65)]
+            (.cosy, "Lamplight", false, 0.75), (.natural, nil, true, 0.75), (.mono, "Bold print", true, 0.8), (.natural, "Rose Pine", false, 0.7), (.print, "Soul", false, 0.65), (.mono, nil, false, 0.65)]
         let faces: [(TitleFace, TitleSize, Bool)] = [(.fashion, .huge, false), (.hand, .large, false), (.poster, .huge, true), (.soul, .large, false), (.wide, .large, true),
                                                      (.typewriter, .large, false), (.script, .large, false), (.engraved, .large, true), (.slab, .large, false), (.marker, .large, false), (.modern, .huge, false), (.chalk, .large, false), (.same, .huge, false)]
         let seeks: [SeekBarStyle] = [.line, .dots, .wave, .blocks, .mirror], plays: [PlayButtonStyle] = [.bigRound, .white, .square, .bare]
@@ -238,7 +238,7 @@ struct PhotoMood: Identifiable {
 enum PhotoExtra: String, CaseIterable, Identifiable {
     case glow, moon, paws, hearts
     var id: String { rawValue }
-    var name: String { switch self { case .glow: "Lamp light"; case .moon: "Moon and stars"; case .paws: "Paws"; case .hearts: "Hearts" } }
+    var name: String { switch self { case .glow: "Lamp"; case .moon: "Moon"; case .paws: "Paws"; case .hearts: "Hearts" } }
     var symbol: String { switch self { case .glow: "lamp.table.fill"; case .moon: "moon.stars.fill"; case .paws: "pawprint.fill"; case .hearts: "heart.fill" } }
     /// Near the edges, clear of a face in the middle and of the title.
     var layers: [ThemeLayer] {
@@ -276,7 +276,7 @@ struct PictureVeil: View {
         let f = look.pictureFade
         if look.pictureLit {
             LinearGradient(stops: [.init(color: base.opacity(f * 0.5), location: 0), .init(color: base.opacity(f * 0.12), location: 0.13),
-                                   .init(color: base.opacity(f * 0.15), location: 0.36), .init(color: base.opacity(f), location: 0.56),
+                                   .init(color: base.opacity(f * 0.15), location: 0.32), .init(color: base.opacity(f), location: 0.5),
                                    .init(color: base.opacity(min(1, f + 0.12)), location: 1)], startPoint: .top, endPoint: .bottom)
         } else { base.opacity(f) }
     }

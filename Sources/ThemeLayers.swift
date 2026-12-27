@@ -402,7 +402,11 @@ struct NameBlock: View {
                 best = zip(rows, sizes).map { Line(words: $0.0, size: max(1, 100 * $1 * fit), height: rise * $1 * fit) }
             }
         }
-        return best
+        // iOS spaces small letters wider than big ones: measured again at their own size.
+        return best.map { line in
+            let real = (line.words as NSString).size(withAttributes: [.font: font(face, line.size)]).width
+            return real > room.width ? Line(words: line.words, size: max(1, line.size * room.width / real * 0.99), height: line.height) : line
+        }
     }
 
     /// `count` lines as even as the words allow.
@@ -467,7 +471,7 @@ struct LayerSet: Identifiable {
             // On the cover's edge: lower down it hid the start of the title.
             ThemeLayer(shape: "heart", x: 0.13, y: 0.38, size: 0.17, turn: -16, colour: "#FF5C8A", front: true)]),
         LayerSet(id: "title", name: "Big title", layers: [
-            ThemeLayer(shape: "square", x: 0.5, y: 0.31, size: 1.02, strength: 0.92, front: true, tall: 0.86),
+            ThemeLayer(shape: "square", x: 0.5, y: 0.31, size: 1, strength: 0.92, front: true, tall: 0.86),
             ThemeLayer(shape: "title", x: 0.5, y: 0.31, size: 0.9, colour: "background", front: true, tall: 0.78)]),
         LayerSet(id: "border", name: "Framed", layers: [ThemeLayer(shape: "frame", size: 0.35, front: true)]),
     ]

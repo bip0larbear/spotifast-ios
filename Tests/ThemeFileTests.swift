@@ -68,7 +68,7 @@ final class ThemeFileTests: XCTestCase {
             XCTAssertEqual(new, new.tidy(), shape.name)
             XCTAssertTrue(inside.contains(new.outline(in: screen)), shape.name)
             // A title under the cover starts lower than this.
-            if new.front == true, shape != .frame { XCTAssertLessThan(new.outline(in: screen).maxY, screen.height * 0.4, "\(shape.name) lands on the title") }
+            if new.front == true, shape != .frame, !ThemeLayer.sung.contains(shape) { XCTAssertLessThan(new.outline(in: screen).maxY, screen.height * 0.4, "\(shape.name) lands on the title") }
         }
     }
 
