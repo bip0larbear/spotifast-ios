@@ -46,6 +46,24 @@ static STARVING: AtomicBool = AtomicBool::new(false);
 /// Times the sound ran dry and came back: gaps heard mid-song.
 static GAPS: AtomicU64 = AtomicU64::new(0);
 
+/// After a gap the sound waits for this much before it goes on. It used to go
+/// on with the first scrap that came in and ran dry again at once: one slow
+/// moment was heard as two or three stops.
+const ENOUGH: usize = RATE as usize * CHANNELS;
+/// But no longer than this once some sound is there: a slow trickle, or the
+/// last moment of a song, is played as it is.
+const HOLD_MOST: u64 = RATE as u64 * 3 / 2;
+/// Frames held back since the first sound after a gap came in.
+static HELD: AtomicU64 = AtomicU64::new(0);
+/// Silent frames in the gap going on, and in the last one that ended.
+static DRY: AtomicU64 = AtomicU64::new(0);
+static LAST_GAP: AtomicU64 = AtomicU64::new(0);
+
+/// How long the last gap was silent.
+pub fn last_gap_ms() -> u64 {
+    LAST_GAP.load(Ordering::Relaxed) * 1000 / u64::from(RATE)
+}
+
 pub fn gaps() -> u64 {
     GAPS.load(Ordering::Relaxed)
 }
@@ -250,7 +268,16 @@ pub unsafe extern "C" fn spotifast_render(out: *mut f32, frames: u32) -> u32 {
     let heard = &mut *heard;
     let consumer = &mut heard.now;
     // Whole frames only, so left and right never swap.
-    let ready = consumer.occupied_len() / CHANNELS * CHANNELS;
+    let mut ready = consumer.occupied_len() / CHANNELS * CHANNELS;
+    if STARVING.load(Ordering::Relaxed) {
+        if ready > 0 && ready < ENOUGH && HELD.load(Ordering::Relaxed) < HOLD_MOST {
+            HELD.fetch_add(u64::from(frames), Ordering::Relaxed);
+            ready = 0;
+        }
+        if ready == 0 {
+            DRY.fetch_add(u64::from(frames), Ordering::Relaxed);
+        }
+    }
     let got = consumer.pop_slice(&mut out[..ready.min(wanted)]);
     out[got..].fill(0.0);
     let frames_got = (got / CHANNELS) as u32;
@@ -297,12 +324,15 @@ fn soften(out: &mut [f32], got: usize, wanted: usize, had_sound: bool) {
     if STARVING.load(Ordering::Relaxed) && frames > 0 {
         // The sound is back: count the gap and ease in.
         STARVING.store(false, Ordering::Relaxed);
+        LAST_GAP.store(DRY.load(Ordering::Relaxed), Ordering::Relaxed);
         GAPS.fetch_add(1, Ordering::Relaxed);
         fade(out, frames, true);
     }
     if got < wanted && had_sound && !STARVING.load(Ordering::Relaxed) {
         // Ran dry: ease out what there is instead of cutting off.
         STARVING.store(true, Ordering::Relaxed);
+        HELD.store(0, Ordering::Relaxed);
+        DRY.store(((wanted - got) / CHANNELS) as u64, Ordering::Relaxed);
         fade(out, frames, false);
     }
 }
@@ -352,6 +382,49 @@ mod tests {
         assert_eq!(back[0], 0.0, "the sound comes back from silence");
         assert!(back[220 * CHANNELS] > 0.4 && back[220 * CHANNELS] < 0.6, "halfway in at 5 ms");
         assert_eq!(back[500 * CHANNELS], 1.0, "full after 10 ms");
+    }
+
+    /// Sound that comes back in scraps is one gap, not several; a last scrap
+    /// that nothing follows is still heard, and a skip never waits.
+    #[test]
+    fn sound_back_in_scraps_is_one_gap() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let mut sink = RingSink::new();
+        let mut converter = Converter::new(None);
+        flush();
+        let before = gaps();
+        sink.write(AudioPacket::Samples(vec![0.5; 2000]), &mut converter).unwrap();
+        render(500);
+        render(2000);
+        for _ in 0..10 {
+            sink.write(AudioPacket::Samples(vec![0.5; 2000]), &mut converter).unwrap();
+            assert!(render(2000).iter().all(|x| *x == 0.0), "went on with a scrap");
+        }
+        assert_eq!(gaps(), before, "the gap isn't over yet");
+        sink.write(AudioPacket::Samples(vec![0.5; ENOUGH]), &mut converter).unwrap();
+        assert_eq!(render(2000)[3000], 0.5, "enough is there and it still waits");
+        assert_eq!(gaps(), before + 1);
+        assert_eq!(last_gap_ms(), 21_500 * 1000 / u64::from(RATE));
+        flush();
+        // The last moment of a song.
+        sink.write(AudioPacket::Samples(vec![0.5; 2000]), &mut converter).unwrap();
+        render(500);
+        render(2000);
+        sink.write(AudioPacket::Samples(vec![0.5; 2000]), &mut converter).unwrap();
+        let mut waited = 0;
+        while render(1000)[1500] == 0.0 {
+            waited += 1000;
+            assert!(waited <= HOLD_MOST + 1000, "the song's end was never heard");
+        }
+        flush();
+        // A skip in the middle of a gap.
+        sink.write(AudioPacket::Samples(vec![0.5; 2000]), &mut converter).unwrap();
+        render(500);
+        render(2000);
+        flush();
+        sink.write(AudioPacket::Samples(vec![0.25; 2000]), &mut converter).unwrap();
+        assert_eq!(render(500)[0], 0.25, "the next song waited");
+        flush();
     }
 
     /// The ending of one song under the start of the next: no dip, no gap, never

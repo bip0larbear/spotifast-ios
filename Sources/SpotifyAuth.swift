@@ -7,6 +7,8 @@ import UIKit
 enum WebError: LocalizedError {
     case notConnected
     case failed(String)
+    /// The other device doesn't answer to Spotify (yet).
+    case noDevice
 
     static let notAllowed = "Spotify won't allow that here."
 
@@ -14,6 +16,7 @@ enum WebError: LocalizedError {
         switch self {
         case .notConnected: return "The library isn't connected yet. Open Settings and connect it."
         case .failed(let message): return message
+        case .noDevice: return "That device isn't answering. Open Spotify on it and try again."
         }
     }
 }

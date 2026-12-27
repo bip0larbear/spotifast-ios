@@ -257,6 +257,7 @@ final class AppModel: ObservableObject {
     /// Short gaps heard mid-song, newest first, each with its likely cause.
     @Published private(set) var gapLog: [String] = []
     private var gapsSeen: UInt64 = 0
+    private var droppedAt: Date?
     private var offlineSince: Date?
     /// No internet for a few seconds now: the bar above the tabs says so. A
     /// blink (Wi-Fi to cellular) says nothing.
@@ -570,8 +571,10 @@ final class AppModel: ObservableObject {
     func addToQueue(_ track: Track) {
         if controlsElsewhere, let e = elsewhere {
             // Using the phone as a remote: it goes in that device's queue.
-            Task { await SpotifyAPI.current?.addToQueueThere([track]) }
-            say("Added to the queue on \(e.device)", icon: "text.badge.plus")
+            Task {
+                if await SpotifyAPI.current?.addToQueueThere([track]) == 1 { say("Added to the queue on \(e.device)", icon: "text.badge.plus") }
+                else { say("\(e.device) didn't take that song. Try again.", icon: "exclamationmark.circle") }
+            }
             return
         }
         guard playsExplicit || track.explicit != true else { say("Explicit songs are off in Settings", icon: "e.square"); return }
@@ -1159,6 +1162,25 @@ final class AppModel: ObservableObject {
         Task { await SpotifyAPI.current?.setModesElsewhere(repeatMode: next) }
     }
 
+    /// Your queued songs follow the song to another device. Any that don't
+    /// arrive are still queued here, and you're told.
+    func sendQueue(_ songs: [Track], to device: SpotifyDevice?) {
+        guard !songs.isEmpty else { return }
+        Task {
+            let sent = await SpotifyAPI.current?.addToQueueThere(songs, device: device) ?? 0
+            guard sent < songs.count else { return }
+            DayLog.note("Queue not taken along", "\(sent) of \(songs.count)")
+            let left = songs.count - sent
+            say("\(left) queued song\(left == 1 ? "" : "s") didn't go along. \(left == 1 ? "It's" : "They're") still in your queue here.", icon: "exclamationmark.circle")
+        }
+    }
+
+    /// Another device didn't do what you asked: say so, and show how it really is.
+    func elsewhereRefused(_ error: Error) {
+        say(Self.plain(error), icon: "exclamationmark.circle")
+        watchElsewhere()
+    }
+
     /// The other device's volume, 0–100 (a slider; sent when it settles).
     func setVolumeElsewhere(_ percent: Int) {
         guard elsewhere != nil else { return }
@@ -1276,7 +1298,7 @@ final class AppModel: ObservableObject {
             await api.pauseThere(remote.device)
             await continueHere(remote, api: api)
         } else if let e = elsewhere {
-            await api.setPlayingElsewhere(false)
+            await api.setPlayingElsewhere(false, quietly: true)
             if !takeInQueue(e.uri, from: e.nowMs, track: e.track) { play(link: e.uri, from: e.nowMs) }
         }
         elsewhere = nil
@@ -1460,6 +1482,7 @@ final class AppModel: ObservableObject {
             say(status, icon: "exclamationmark.circle")
             if canNext { next() } else { playing = false; needsLoad = true }
         case .disconnected:
+            droppedAt = Date()
             DayLog.note("Spotify's connection dropped", [playing ? "while playing" : "", engine?.lastDrop() ?? "", connectionName].filter { !$0.isEmpty }.joined(separator: ", "))
             if playing { log(gap: "Spotify's connection dropped: signing in again", at: Date()) }
             // Resume this song where it was once the connection is back.
@@ -1490,8 +1513,7 @@ final class AppModel: ObservableObject {
             say("Playing on another device", icon: "desktopcomputer")
             handedOff(uri: uri, atMs: at, to: nil)
             // Your queued songs go along to the PC's queue.
-            let queued = queuedHere
-            if !queued.isEmpty { Task { await SpotifyAPI.current?.addToQueueThere(queued) } }
+            sendQueue(queuedHere, to: nil)
         }
         updateLockScreen()
     }
@@ -2569,12 +2591,15 @@ extension AppModel {
                                   reconnecting: reconnecting, movedAt: signal.movedAt)
         // The gap first, then what it leads to: the log read the other way
         // round, as if the lower quality had made the gap.
-        log(gap: "\(new == 1 ? "Gap" : "\(new) gaps"): \(cause)", at: now)
+        // For the log: how long, where in the song, and whether it followed a drop.
+        var about = [String(format: "%.1f s silent", Double(engine?.lastGapMs() ?? 0) / 1000), "\(Int(heardNow() / 1000)) s into the song"]
+        if let droppedAt, now.timeIntervalSince(droppedAt) < 60 { about.append("\(Int(now.timeIntervalSince(droppedAt))) s after Spotify's connection dropped") }
+        log(gap: "\(new == 1 ? "Gap" : "\(new) gaps"): \(cause)", at: now, about: about.joined(separator: ", "))
         if cause == GapCause.tooSlow { signal.ranDry(now: now); applyQuality() }
     }
 
-    private func log(gap text: String, at now: Date) {
-        DayLog.note("Sound", "\(text) (\(connectionName))")
+    private func log(gap text: String, at now: Date, about: String = "") {
+        DayLog.note("Sound", "\(text) (\(connectionName))\(about.isEmpty ? "" : ", " + about)")
         gapLog.insert("\(now.formatted(date: .omitted, time: .shortened)) · \(text)", at: 0)
         if gapLog.count > 8 { gapLog.removeLast(gapLog.count - 8) }
     }

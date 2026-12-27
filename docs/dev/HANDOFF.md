@@ -685,6 +685,15 @@ a likely cause (`GapCause`: headphones/output changed in the last 5 s,
 offline, else slow download). A Bluetooth codec switch stops AVAudioEngine
 and restarts it (`AudioOut.restart`); that gap can't be avoided, only named.
 
+After a gap the sound waits for a second's worth before it goes on (`ENOUGH`,
+at most `HOLD_MOST`): one slow moment was two or three stops (build 225's log).
+The day log says how long each gap was, where in the song, and whether
+Spotify's connection had just dropped.
+
+Things asked of another device (`SpotifyAPI.ask`, `oneByOne`) say so when they
+don't happen. Queued songs wait up to 7 s for a device that isn't ready; it
+used to be one refused request for each song, and the songs were gone.
+
 ## Saved ticks on rows; modern album, artist, playlist pages (owner, 22 Dec)
 
 Every `TrackRow` shows `SavedMark` (tick on `menus == .sheet` themes, heart

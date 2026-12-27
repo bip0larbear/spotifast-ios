@@ -140,6 +140,7 @@ final class SpotifyAPI: ObservableObject {
             let why = (json["error"] as? Json.Dict)?["message"] as? String ?? ""
             switch status {
             case 403: throw WebError.failed("\(WebError.notAllowed) \(why)")
+            case 404 where path.hasPrefix("/me/player"): throw WebError.noDevice
             case 404: throw WebError.failed("Spotify couldn't find that. It may have been removed.")
             case 500...599: throw WebError.failed("Spotify is having trouble right now. Try again in a moment.")
             default: throw WebError.failed("Spotify answered \(status). \(why)")
@@ -729,9 +730,11 @@ extension SpotifyAPI {
     }
 
     /// Pauses or plays whatever device is playing now.
-    func setPlayingElsewhere(_ on: Bool) async {
+    /// `quietly`: on the way to playing here, where a device already stopped is fine.
+    func setPlayingElsewhere(_ on: Bool, quietly: Bool = false) async {
         if Demo.on { return }
-        _ = try? await send("PUT", on ? "/me/player/play" : "/me/player/pause")
+        let path = on ? "/me/player/play" : "/me/player/pause"
+        if quietly { _ = try? await send("PUT", path) } else { await ask("PUT", path) }
     }
 
     /// What plays next on the device playing now: the songs you queued
@@ -745,41 +748,66 @@ extension SpotifyAPI {
     }
 
     /// Adds songs to the end of the queue on the device playing now (or the
-    /// one named), in order.
-    func addToQueueThere(_ tracks: [Track], device: SpotifyDevice? = nil) async {
-        if Demo.on { return }
-        for track in tracks {
+    /// one named), in order. Tells how many got there.
+    @discardableResult
+    func addToQueueThere(_ tracks: [Track], device: SpotifyDevice? = nil) async -> Int {
+        if Demo.on { return tracks.count }
+        return await Self.oneByOne(tracks) { track in
             var path = "/me/player/queue?uri=\(track.uri.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? track.uri)"
             if let device { path += "&device_id=\(device.id)" }
-            _ = try? await send("POST", path)
+            _ = try await self.send("POST", path)
+        }
+    }
+
+    /// A device that just took over needs a moment before it takes a queue:
+    /// the first refusal is waited out (nothing was added, so it may repeat).
+    /// After that the rest stays unsent. It used to ask once for every song,
+    /// all refused, and the songs were gone.
+    static func oneByOne(_ tracks: [Track], waits: [Double] = [1, 2, 4], pause: (Double) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) },
+                         send: (Track) async throws -> Void) async -> Int {
+        var left = waits[...], sent = 0
+        while sent < tracks.count {
+            do { try await send(tracks[sent]); sent += 1 } catch WebError.noDevice {
+                guard let wait = left.popFirst() else { return sent }
+                await pause(wait)
+            } catch { return sent }
+        }
+        return sent
+    }
+
+    /// Something you asked of another device. If it doesn't happen, you're told.
+    private func ask(_ method: String, _ path: String) async {
+        do { try await send(method, path) } catch {
+            guard !(error is CancellationError) else { return }
+            AppModel.current?.elsewhereRefused(error)
         }
     }
 
     /// Skips on whatever device is playing now.
     func skipElsewhere(next: Bool) async {
         if Demo.on { return }
-        _ = try? await send("POST", next ? "/me/player/next" : "/me/player/previous")
+        await ask("POST", next ? "/me/player/next" : "/me/player/previous")
     }
 
     /// Shuffle and repeat on the device playing now.
     func setModesElsewhere(shuffle: Bool? = nil, repeatMode: Int? = nil) async {
         if Demo.on { return }
-        if let shuffle { _ = try? await send("PUT", "/me/player/shuffle?state=\(shuffle)") }
-        if let repeatMode { _ = try? await send("PUT", "/me/player/repeat?state=\(["off", "context", "track"][max(0, min(2, repeatMode))])") }
+        if let shuffle { await ask("PUT", "/me/player/shuffle?state=\(shuffle)") }
+        if let repeatMode { await ask("PUT", "/me/player/repeat?state=\(["off", "context", "track"][max(0, min(2, repeatMode))])") }
     }
 
     /// The volume of the device playing now, 0–100.
     func setVolumeElsewhere(_ percent: Int) async {
         if Demo.on { return }
-        _ = try? await send("PUT", "/me/player/volume?volume_percent=\(max(0, min(100, percent)))")
+        await ask("PUT", "/me/player/volume?volume_percent=\(max(0, min(100, percent)))")
     }
 
     /// Moves the song playing on another device.
     func seekElsewhere(ms: Int, device: SpotifyDevice? = nil) async {
         if Demo.on { return }
-        var path = "/me/player/seek?position_ms=\(max(0, ms))"
-        if let device { path += "&device_id=\(device.id)" }
-        _ = try? await send("PUT", path)
+        let path = "/me/player/seek?position_ms=\(max(0, ms))"
+        // A named device: the app's own touch after a hand-over, not yours.
+        if let device { _ = try? await send("PUT", path + "&device_id=\(device.id)") } else { await ask("PUT", path) }
     }
 
     func pauseThere(_ device: SpotifyDevice) async {

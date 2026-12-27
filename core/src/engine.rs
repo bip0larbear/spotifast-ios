@@ -517,6 +517,11 @@ impl Engine {
         audio::gaps()
     }
 
+    /// How long the last of those was silent.
+    pub fn last_gap_ms(&self) -> u64 {
+        audio::last_gap_ms()
+    }
+
     /// Frames iOS has played since the last song change, seek or skip.
     pub fn played_frames(&self) -> u64 {
         audio::played_frames()

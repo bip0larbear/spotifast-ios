@@ -112,6 +112,30 @@ final class SoundQualityTests: XCTestCase {
     }
 }
 
+/// Queued songs going along to another device.
+final class QueueAlongTests: XCTestCase {
+    private let songs = (1...19).map { Track(uri: "spotify:track:\($0)", name: "", artists: "", album: "", durationMs: 0, cover: nil) }
+
+    @MainActor func testADeviceNotReadyIsWaitedForThenLeftAlone() async {
+        var asked: [String] = [], waited: [Double] = []
+        // Ready at the third try: every song once, in order.
+        var no = 2
+        var sent = await SpotifyAPI.oneByOne(songs, pause: { waited.append($0) }) { song in
+            if no > 0 { no -= 1; throw WebError.noDevice }
+            asked.append(song.uri)
+        }
+        XCTAssertEqual(sent, 19); XCTAssertEqual(asked, songs.map(\.uri)); XCTAssertEqual(waited, [1, 2])
+        // Never ready: four requests, not one for every song.
+        var tries = 0
+        sent = await SpotifyAPI.oneByOne(songs, pause: { _ in }) { _ in tries += 1; throw WebError.noDevice }
+        XCTAssertEqual(sent, 0); XCTAssertEqual(tries, 4)
+        // Anything else stops at once: it may have been added.
+        tries = 0
+        sent = await SpotifyAPI.oneByOne(songs, pause: { _ in }) { _ in tries += 1; if tries == 3 { throw WebError.failed("x") } }
+        XCTAssertEqual(sent, 2); XCTAssertEqual(tries, 3)
+    }
+}
+
 final class CrossfadeTests: XCTestCase {
     private func song(_ name: String, album: String?) -> Track {
         Track(uri: "spotify:track:\(name)", name: name, artists: "", album: "", durationMs: 200_000, cover: nil, albumId: album, artistId: nil)
