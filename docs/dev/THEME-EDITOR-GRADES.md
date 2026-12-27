@@ -7,6 +7,49 @@ average from each of them; until then the new editor stays a switch, off, at
 the foot of Themes (`newThemeEditor`), and `ClassicThemeEditor` is what
 everyone gets. (The rounds below counted 7 as a pass.)
 
+## 2026-12-27, fifth round (photos keep their light, more stickers, player parts)
+
+| | Artist | On the fence | First timer |
+|---|---|---|---|
+| First minute | 8.9 | 9.1 | 9.2 |
+| Finding things | 8.1 | 8.2 | 8.2 |
+| Words and pictures | 8.4 | 8.5 | 8.5 |
+| Creative reach | 8.3 | 8.6 | 8.8 |
+| Wanting to come back | 8.3 | 8.0 | 8.4 |
+| Average | 8.4 | 8.5 | 8.6 |
+
+One of three passes (it has to be above 8.5), so it stays off. Their one wish each, built next:
+
+1. **The song's title as a poster** (artist): Song title and Artist as
+   layers, any size, turned, past the edges, in place of the usual title.
+2. **Other looks for the photo, and Another one** (on the fence): Neon sign,
+   Diary, Big words; a new mix with each tap, and Back.
+3. **Small extras on the photo step** (first timer): Lamp light, Moon and
+   stars, Paws, Hearts.
+
+Also: a title over a photo takes two lines, not three, so it stays off the
+face; Your photo looks like the first choice in Start; shapes can be jumped
+to. The half-hidden star two of them named was the test's own drag.
+
+Not built: letter spacing, blending a shape into the cover, moving the play
+buttons, other photos for other pages, own fonts.
+
+## 2026-12-26, fourth round (photo in three taps, More options, cut-outs)
+
+| | Artist | On the fence | First timer |
+|---|---|---|---|
+| First minute | 8.4 | 8.8 | 9.2 |
+| Finding things | 7.8 | 7.7 | 8.1 |
+| Words and pictures | 8.4 | 8.2 | 8.1 |
+| Creative reach | 8.3 | 8.3 | 8.7 |
+| Wanting to come back | 8.2 | 7.5 | 8.0 |
+| Average | 8.2 | 8.1 | 8.4 |
+
+A whole grade up on the round before. Built after it: the photo dark only
+behind the words, the pet clear of the title, the cover hidden from the photo
+step, a white edge, moon, cloud, flower and paw, letters of one's own for
+words, bars that stretch, no timeline, small icons only, button size.
+
 ## 2026-12-25, third round (tilts and prints, finished looks)
 
 | | Artist | On the fence | First timer |
