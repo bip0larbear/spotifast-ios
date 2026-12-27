@@ -40,7 +40,11 @@ struct ThemeLayer: Codable, Equatable {
     static let clearOfTitle = 0.6
     static let heights = 0.05...3.0
     /// Shapes that can be stretched into bars and slabs.
-    static let stretched: Set<LayerShape> = [.circle, .square, .triangle, .stripe, .half]
+    static let stretched: Set<LayerShape> = [.circle, .square, .triangle, .stripe, .half, .glow, .title, .artist]
+    /// Say something, in letters of their own.
+    static let written: Set<LayerShape> = [.words, .title, .artist]
+    /// Say what's playing, so only Now Playing has them.
+    static let sung: Set<LayerShape> = [.title, .artist]
     static let colours = [ColourPart.accent, .text, .tile, .background].map(\.rawValue)
 
     var kind: LayerShape { LayerShape(rawValue: shape) ?? .circle }
@@ -52,6 +56,7 @@ struct ThemeLayer: Codable, Equatable {
         func hold(_ v: Double, _ r: ClosedRange<Double>) -> Double { min(max(v, r.lowerBound), r.upperBound) }
         t.x = hold(x, 0...1); t.y = hold(y, 0...1)
         t.size = hold(size, Self.sizes); t.turn = hold(turn, Self.turns); t.strength = hold(strength, Self.strengths)
+        if Self.sung.contains(kind) { t.pages = nil }
         // Words and borders have one shape only; a cut-out keeps its photo's.
         t.tall = kind == .cutout ? hold(tall ?? 1, 0.1...6) : Self.stretched.contains(kind) ? tall.map { hold($0, Self.heights) } : nil
         return t
@@ -70,6 +75,9 @@ struct ThemeLayer: Codable, Equatable {
         switch shape {
         case .star, .heart, .bolt, .moon, .cloud, .flower, .paw: ThemeLayer(shape: shape.rawValue, x: 0.82, y: 0.16, size: 0.24, turn: 12, front: true)
         case .words: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.17, size: 0.6, turn: -8, front: true, words: "Loud")
+        case .title: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.31, size: 0.88, colour: ColourPart.text.rawValue, front: true)
+        case .artist: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.15, size: 0.6, front: true)
+        case .glow: PhotoExtra.glow.layers[0]
         case .frame: ThemeLayer(shape: shape.rawValue, size: 0.35, front: true)
         case .cutout: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.31, size: 0.7, front: true)
         default: ThemeLayer(shape: shape.rawValue, x: 0.5, y: 0.34, size: 1.05, strength: 0.7)
@@ -107,11 +115,13 @@ struct ThemeLayer: Codable, Equatable {
 }
 
 enum LayerShape: String, CaseIterable, Identifiable {
-    case circle, ring, square, triangle, star, heart, bolt, rays, stripe, stripes, dots, frame, words, moon, cloud, flower, paw, half
+    case circle, ring, square, triangle, star, heart, bolt, rays, stripe, stripes, dots, frame, words, moon, cloud, flower, paw, half, glow
+    /// The song's own name and artist, as big as a poster's, in one block.
+    case title, artist
     /// Somebody or something out of a photo of yours. Not among the shapes
     /// to pick from, and never in a shared theme: photos stay on the phone.
     case cutout
-    static let allCases: [LayerShape] = [.circle, .ring, .square, .triangle, .star, .heart, .bolt, .rays, .moon, .cloud, .flower, .paw, .half, .stripe, .stripes, .dots, .frame, .words]
+    static let allCases: [LayerShape] = [.title, .artist, .words, .circle, .ring, .square, .triangle, .star, .heart, .bolt, .rays, .moon, .cloud, .flower, .paw, .half, .glow, .stripe, .stripes, .dots, .frame]
 
     var id: String { rawValue }
     var name: String {
@@ -135,6 +145,9 @@ enum LayerShape: String, CaseIterable, Identifiable {
         case .flower: "Flower"
         case .paw: "Paw"
         case .half: "Half circle"
+        case .glow: "Glow"
+        case .title: "Song title"
+        case .artist: "Artist"
         }
     }
     /// How high it is for its width.
@@ -146,6 +159,8 @@ enum LayerShape: String, CaseIterable, Identifiable {
         case .bolt: 1.4
         case .half: 0.5
         case .cloud: 0.62
+        case .title: 0.72
+        case .artist: 0.2
         default: 1
         }
     }
@@ -164,7 +179,7 @@ enum LayerShape: String, CaseIterable, Identifiable {
             (0.5 + 0.5 * far * CGFloat(sin(turn)), 0.5 - 0.5 * far * CGFloat(cos(turn)))
         }
         switch self {
-        case .circle: return Path(ellipseIn: box)
+        case .circle, .glow: return Path(ellipseIn: box)
         case .ring:
             let line = box.width * 0.12
             return Path(ellipseIn: box.insetBy(dx: line / 2, dy: line / 2)).strokedPath(StrokeStyle(lineWidth: line))
@@ -233,7 +248,7 @@ enum LayerShape: String, CaseIterable, Identifiable {
             var p = Path()
             p.addEllipse(in: CGRect(x: box.minX, y: box.minY, width: box.width, height: box.height * 2))
             return p.intersection(Path(box))
-        case .frame, .words, .cutout: return Path(box)
+        case .frame, .words, .cutout, .title, .artist: return Path(box)
         }
     }
 }
@@ -284,6 +299,7 @@ struct LayerArt: View {
 /// One layer in its place on a screen. Plain shapes, not a `Canvas`: in the
 /// editor's small phone a big Canvas came out cut off part of the way down.
 struct LayerView: View {
+    @Environment(\.songNames) private var song
     let layer: ThemeLayer
     let look: Theme
     let screen: CGSize
@@ -299,6 +315,12 @@ struct LayerView: View {
                     .strokeBorder(paint, lineWidth: CGFloat(layer.size) * screen.width * 0.12)
             case .words:
                 Text(said).font(Font(letters(in: box.size))).foregroundStyle(paint).fontDesign(nil).fontWidth(nil).lineLimit(1).fixedSize()
+            case .title, .artist:
+                NameBlock(text: capitals(layer.kind == .title ? song.title : song.artist), face: face).foregroundStyle(paint)
+            case .glow:
+                // Soft light, as from a lamp: nothing of an edge.
+                EllipticalGradient(stops: [.init(color: paint, location: 0), .init(color: paint.opacity(0.5), location: 0.35),
+                                           .init(color: paint.opacity(0.14), location: 0.7), .init(color: paint.opacity(0), location: 1)])
             case .cutout:
                 if let image = layer.photo.flatMap({ OwnPicture.cut($0) }) { Image(uiImage: image).resizable() }
             default:
@@ -314,16 +336,89 @@ struct LayerView: View {
 
     private var said: String {
         let words = layer.words.flatMap { $0.isEmpty ? nil : $0 } ?? "Words"
-        return look.titleCaps ? words.uppercased() : words
+        return capitals(words)
     }
+    private func capitals(_ words: String) -> String { look.titleCaps ? words.uppercased() : words }
+    private var face: TitleFace { layer.face.flatMap { TitleFace(rawValue: $0) } ?? look.titleFace }
 
     /// As wide as its box, whatever it says; not taller either.
     private func letters(in box: CGSize) -> UIFont {
-        let face = layer.face.flatMap { TitleFace(rawValue: $0) } ?? look.titleFace
+        let face = face
         func font(_ size: CGFloat) -> UIFont { face.uiFont(size) ?? UIFont.systemFont(ofSize: size, weight: .black) }
         let room = (said as NSString).size(withAttributes: [.font: font(100)])
         guard room.width > 0, room.height > 0 else { return font(20) }
         return font(max(1, 100 * min(box.width / room.width, box.width * 0.5 / room.height)))
+    }
+}
+
+private struct SongNamesKey: EnvironmentKey { static let defaultValue = SongNames(title: "Song title", artist: "Artist") }
+struct SongNames: Equatable { let title, artist: String }
+extension EnvironmentValues {
+    /// What's playing, for the layers that say it.
+    var songNames: SongNames {
+        get { self[SongNamesKey.self] }
+        set { self[SongNamesKey.self] = newValue }
+    }
+}
+
+/// A name set as on a poster: one to four lines, each as wide as the block,
+/// broken where they fill it best.
+struct NameBlock: View {
+    let text: String
+    let face: TitleFace
+
+    var body: some View {
+        GeometryReader { room in
+            let lines = Self.lines(text, face, in: room.size)
+            VStack(spacing: 0) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    Text(line.words).font(Font(Self.font(face, line.size))).fontDesign(nil).fontWidth(nil).lineLimit(1).fixedSize()
+                        .frame(height: line.height)
+                }
+            }
+            .frame(width: room.size.width, height: room.size.height)
+        }
+    }
+
+    struct Line: Equatable { let words: String; let size, height: CGFloat }
+
+    static func font(_ face: TitleFace, _ size: CGFloat) -> UIFont { face.uiFont(size) ?? UIFont.systemFont(ofSize: size, weight: .black) }
+
+    static func lines(_ text: String, _ face: TitleFace, in room: CGSize) -> [Line] {
+        // A very long name is set from its start only.
+        let words = text.split(separator: " ").prefix(14).map(String.init)
+        guard !words.isEmpty, room.width > 1, room.height > 1 else { return [] }
+        let test = font(face, 100), rise = test.lineHeight * 0.8
+        func wide(_ s: String) -> CGFloat { max(1, (s as NSString).size(withAttributes: [.font: test]).width) }
+        var best: [Line] = [], most: CGFloat = 0
+        for count in 1...min(4, words.count) {
+            let rows = split(words, count).map { ($0, wide($0)) }
+            // No line so tall that a short word ("Me") takes the whole block.
+            let sizes = rows.map { min(room.width / $0.1, room.height * 0.6 / rise) }
+            let high = sizes.reduce(0) { $0 + $1 * rise }, fit = min(1, room.height / high)
+            let filled = zip(rows, sizes).reduce(CGFloat(0)) { $0 + $1.0.1 * $1.1 * $1.1 * rise } * fit * fit
+            if filled > most {
+                most = filled
+                best = zip(rows, sizes).map { Line(words: $0.0, size: max(1, 100 * $1 * fit), height: rise * $1 * fit) }
+            }
+        }
+        return best
+    }
+
+    /// `count` lines as even as the words allow.
+    static func split(_ words: [String], _ count: Int) -> [String] {
+        var left = words[...], out: [String] = []
+        for row in 0..<count {
+            let rows = count - row
+            if rows == 1 { out.append(left.joined(separator: " ")); break }
+            let share = Double(left.reduce(0) { $0 + $1.count + 1 }) / Double(rows)
+            var line = [left.removeFirst()], long = Double(line[0].count + 1)
+            while left.count > rows - 1, let next = left.first, long + Double(next.count + 1) / 2 <= share {
+                line.append(next); long += Double(next.count + 1); left.removeFirst()
+            }
+            out.append(line.joined(separator: " "))
+        }
+        return out
     }
 }
 
@@ -371,6 +466,9 @@ struct LayerSet: Identifiable {
             ThemeLayer(shape: "star", x: 0.86, y: 0.2, size: 0.24, turn: 14, colour: "#FFD23F", front: true),
             // On the cover's edge: lower down it hid the start of the title.
             ThemeLayer(shape: "heart", x: 0.13, y: 0.38, size: 0.17, turn: -16, colour: "#FF5C8A", front: true)]),
+        LayerSet(id: "title", name: "Big title", layers: [
+            ThemeLayer(shape: "square", x: 0.5, y: 0.31, size: 1.02, strength: 0.92, front: true, tall: 0.86),
+            ThemeLayer(shape: "title", x: 0.5, y: 0.31, size: 0.9, colour: "background", front: true, tall: 0.78)]),
         LayerSet(id: "border", name: "Framed", layers: [ThemeLayer(shape: "frame", size: 0.35, front: true)]),
     ]
 }

@@ -148,6 +148,61 @@ final class ThemeLettersTests: XCTestCase {
         }
     }
 
+    /// A hundred mixes: all readable, never the same twice running, and nothing of one is left in the next.
+    func testMixesSuitThePhoto() throws {
+        func light(_ colour: Color) -> CGFloat { var w: CGFloat = 0; UIColor(colour).getWhite(&w, alpha: nil); return w }
+        let found = try XCTUnwrap(PhotoColours.palettes(from: photo([.orange, .black])))
+        var spec = ThemeSpec(from: .midnight, id: "custom-test", name: "Test")
+        spec.picture = "x"
+        PhotoExtra.moon.put(true, &spec)
+        var last = spec
+        for n in 1...100 {
+            let mood = PhotoMood.mix(n)
+            mood.paint(&spec, photo: found.dark, day: found.bright)
+            XCTAssertNotEqual(spec, last, "mix \(n) changed nothing"); last = spec
+            var fresh = ThemeSpec(from: .midnight, id: "custom-test", name: "Test")
+            fresh.picture = "x"; PhotoExtra.moon.put(true, &fresh)
+            mood.paint(&fresh, photo: found.dark, day: found.bright)
+            XCTAssertEqual(spec.layers, fresh.layers, "mix \(n) kept something of the one before")
+            XCTAssertTrue(PhotoExtra.moon.isOn(spec), "mix \(n) took the moon away")
+            var settled = spec; settled.settle(from: last)
+            XCTAssertEqual(settled, spec, "mix \(n) asks for things that can't go together")
+            let look = try XCTUnwrap(spec.theme())
+            XCTAssertGreaterThan(abs(light(look.text) - light(look.background)), 0.6, "mix \(n)")
+            if let palette = mood.palette { XCTAssertEqual(Palette.all.first { $0.name == palette }?.dark, !mood.bright, palette) }
+        }
+        PhotoExtra.moon.put(false, &spec)
+        XCTAssertFalse(PhotoExtra.moon.isOn(spec))
+    }
+
+    /// Names of any length fill the block and never leave it.
+    func testBigTitlesFitTheirBlock() {
+        let room = CGSize(width: 330, height: 240)
+        for name in ["Me", "Loud", "Love me do", "Queue song 1 with a fairly long title", "Supercalifragilisticexpialidocious", "", String(repeating: "word ", count: 60)] {
+            for face in TitleFace.allCases {
+                let lines = NameBlock.lines(name, face, in: room)
+                XCTAssertEqual(lines.isEmpty, name.isEmpty)
+                XCTAssertLessThanOrEqual(lines.reduce(0) { $0 + $1.height }, room.height + 1, "\(name) \(face)")
+                for line in lines {
+                    XCTAssertLessThanOrEqual((line.words as NSString).size(withAttributes: [.font: NameBlock.font(face, line.size)]).width, room.width * 1.03, "\(name) \(face)")
+                }
+            }
+        }
+        XCTAssertEqual(NameBlock.split(["Queue", "song", "1", "with", "a", "title"], 3).joined(separator: " "), "Queue song 1 with a title")
+        XCTAssertGreaterThan(NameBlock.lines("Queue song 1 with a fairly long title", .poster, in: room).count, 1)
+    }
+
+    /// The usual title only goes while a big one is there.
+    func testATitleIsAlwaysSomewhere() throws {
+        var spec = ThemeSpec(from: .midnight, id: "x", name: "x"), old = spec
+        spec.layers = [.fresh(.title)]; spec.settle(from: old)
+        XCTAssertTrue(try XCTUnwrap(spec.theme()).noTitle)
+        old = spec; spec.layers = [.fresh(.star)]; spec.settle(from: old)
+        XCTAssertFalse(try XCTUnwrap(spec.theme()).noTitle)
+        spec.noTitle = true
+        XCTAssertFalse(try XCTUnwrap(spec.theme()).noTitle, "no title anywhere")
+    }
+
     /// Every way to print a picture keeps its size and changes it.
     func testPicturePrintsChangeThePicture() throws {
         func corner(_ image: CGImage) throws -> [UInt8] {

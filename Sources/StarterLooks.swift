@@ -26,6 +26,13 @@ struct StarterLook: Identifiable {
             $0.titleFace = "poster"; $0.titleSize = "huge"; $0.titleCaps = true; $0.titleWraps = true; $0.titleTurn = 0.2
             $0.playButton = "square"; $0.home = "list"; $0.header = "split"; $0.rowLines = true
         },
+        StarterLook(id: "loud", name: "Big words", palette: "Bold print") {
+            $0.lightPlayer = true; $0.radius = 0; $0.oneShape = true; $0.noCover = true
+            $0.titleFace = "poster"; $0.titleCaps = true; $0.playButton = "square"; $0.home = "list"; $0.header = "split"; $0.rowLines = true
+            $0.layers = [ThemeLayer(shape: "square", x: 0.5, y: 0.31, size: 1.1, front: true, tall: 0.98),
+                         ThemeLayer(shape: "title", x: 0.5, y: 0.31, size: 0.94, colour: "background", front: true, tall: 0.88)]
+            $0.noTitle = true
+        },
         StarterLook(id: "neon", name: "Neon sign", palette: "Neon") {
             $0.radius = 24; $0.coverScale = 0.46; $0.coverX = 0.5; $0.coverY = 0.5
             $0.titleFace = "script"; $0.titleSize = "large"; $0.titleWraps = true; $0.titleSide = "middle"

@@ -158,15 +158,53 @@ struct PhotoMood: Identifiable {
     var size = TitleSize.regular
     var caps = false, wraps = false, grain = false, noCover = false
     var play = PlayButtonStyle.white
+    var side = TitleSide.left
+    var seek = SeekBarStyle.line
+    var layers: [ThemeLayer] = []
 
     static let all = [
         PhotoMood(id: "plain", name: "As it is", look: .natural, fade: 0.6),
-        PhotoMood(id: "night", name: "Cosy night", look: .cosy, fade: 0.75, palette: "Lamplight", font: "rounded", play: .bigRound),
+        PhotoMood(id: "night", name: "Cosy night", look: .cosy, fade: 0.75, palette: "Lamplight", font: "rounded", play: .bigRound, layers: PhotoExtra.glow.layers),
         PhotoMood(id: "day", name: "Bright day", look: .natural, fade: 0.75, bright: true, font: "rounded"),
         PhotoMood(id: "soft", name: "Soft", look: .soft, fade: 0.55, font: "rounded"),
         PhotoMood(id: "print", name: "Old print", look: .print, fade: 0.65, palette: "Soul", face: .soul, size: .large, wraps: true, grain: true, play: .bigRound),
         PhotoMood(id: "poster", name: "Gig poster", look: .twoColours, fade: 0.55, face: .poster, size: .huge, caps: true, wraps: true, noCover: true),
+        PhotoMood(id: "neon", name: "Neon sign", look: .mono, fade: 0.7, palette: "Neon", face: .script, size: .large, wraps: true, noCover: true,
+                  play: .bigRound, side: .middle, seek: .dots, layers: [
+                    ThemeLayer(shape: "ring", x: 0.5, y: 0.27, size: 0.94, strength: 0.85), ThemeLayer(shape: "ring", x: 0.5, y: 0.27, size: 1.1, colour: "#3CE7FF", strength: 0.45)]),
+        PhotoMood(id: "diary", name: "Diary", look: .natural, fade: 0.8, palette: "Paper", bright: true, face: .hand, size: .large, wraps: true, grain: true, noCover: true,
+                  play: .bare, layers: [ThemeLayer(shape: "stripe", x: 0.14, y: 0.15, size: 0.4, turn: -38, colour: "#F2C14E", strength: 0.8),
+                                        ThemeLayer(shape: "stripe", x: 0.86, y: 0.15, size: 0.4, turn: 38, colour: "#F2C14E", strength: 0.8)]),
+        PhotoMood(id: "loud", name: "Big words", look: .mono, fade: 0.6, face: .poster, caps: true, noCover: true, play: .bigRound, layers: [
+                    ThemeLayer(shape: "title", x: 0.5, y: 0.47, size: 0.94, colour: "accent", front: true, tall: 0.42)]),
     ]
+
+    /// Every layer a mood brings: gone again with it. Yours stay.
+    static let dressing = all.flatMap(\.layers) + mixLayers.flatMap { $0 }
+    private static let mixLayers: [[ThemeLayer]] = [
+        [], PhotoExtra.glow.layers,
+        [ThemeLayer(shape: "half", x: 0.5, y: 0.43, size: 1.5, turn: 0, strength: 0.28, tall: 0.5)],
+        [ThemeLayer(shape: "ring", x: 1, y: 0.1, size: 1.1, strength: 0.7), ThemeLayer(shape: "ring", x: 1, y: 0.1, size: 0.75, colour: "text", strength: 0.4)],
+        [ThemeLayer(shape: "stripe", x: 0.5, y: 0.13, size: 1.6, turn: -9, strength: 0.75)],
+        [ThemeLayer(shape: "frame", size: 0.3, front: true)],
+        [ThemeLayer(shape: "dots", x: 0.85, y: 0.18, size: 0.8, colour: "text", strength: 0.22)],
+    ]
+
+    /// Another way to dress the photo, never the same twice in a row. Each part
+    /// goes round a list of its own, all of different lengths, and every
+    /// print only ever meets colours that suit it.
+    static func mix(_ n: Int) -> PhotoMood {
+        let prints: [(PictureLook, String?, Bool, Double)] = [
+            (.natural, nil, false, 0.7), (.mono, "Neon", false, 0.7), (.natural, "Paper", true, 0.8), (.print, "Coffee", false, 0.65), (.twoColours, nil, false, 0.55),
+            (.cosy, "Lamplight", false, 0.75), (.natural, nil, true, 0.75), (.mono, "Bold print", true, 0.8), (.natural, "Forest", false, 0.7), (.print, "Soul", false, 0.65), (.mono, nil, false, 0.65)]
+        let faces: [(TitleFace, TitleSize, Bool)] = [(.fashion, .huge, false), (.hand, .large, false), (.poster, .huge, true), (.soul, .large, false), (.wide, .large, true),
+                                                     (.typewriter, .large, false), (.script, .large, false), (.engraved, .large, true), (.slab, .large, false), (.marker, .large, false), (.modern, .huge, false), (.chalk, .large, false), (.same, .huge, false)]
+        let seeks: [SeekBarStyle] = [.line, .dots, .wave, .blocks, .mirror], plays: [PlayButtonStyle] = [.bigRound, .white, .square, .bare]
+        let n = abs(n), print = prints[n % prints.count], face = faces[(n * 5 + 2) % faces.count]
+        return PhotoMood(id: "mix-\(n)", name: "Another one", look: print.0, fade: print.3, palette: print.1, bright: print.2, face: face.0, size: face.1, caps: face.2,
+                         wraps: true, grain: print.0 == .print, noCover: true, play: plays[n % plays.count], side: n % 3 == 1 ? .middle : .left,
+                         seek: seeks[n % seeks.count], layers: mixLayers[(n * 3 + 1) % mixLayers.count])
+    }
 
     func paint(_ spec: inout ThemeSpec, photo: Palette?, day: Palette?) {
         let colours = palette.flatMap { name in Palette.all.first { $0.name == name } } ?? (bright ? day : photo)
@@ -178,7 +216,12 @@ struct PhotoMood: Identifiable {
         spec.titleFace = face.rawValue; spec.titleSize = size.rawValue
         spec.titleCaps = caps; spec.titleWraps = wraps; spec.grain = grain; spec.wear = nil
         spec.playButton = play.rawValue
-        spec.titleTicker = false; spec.titleTags = false; spec.display = false
+        spec.titleTicker = false; spec.titleTags = false; spec.display = false; spec.waveScroll = false; spec.waveBubbles = false
+        let own = (spec.layers ?? []).filter { !Self.dressing.contains($0) }
+        // Its own go under yours.
+        let all = Array((layers + own).prefix(ThemeLayer.most))
+        spec.layers = all.isEmpty ? nil : all
+        spec.noTitle = all.contains { $0.kind == .title } ? true : nil
         // Out of the photo's way.
         spec.layout = PlayerLayout.classic.rawValue
         spec.noCover = noCover; spec.smallCover = !noCover
@@ -186,8 +229,36 @@ struct PhotoMood: Identifiable {
         spec.coverTurn = nil; spec.titleTurn = nil; spec.coverInk = nil
         spec.reflection = false; spec.artBlur = false; spec.artDrift = false; spec.tapToPlay = false
         spec.chrome = PlayerChrome.standard.rawValue
-        spec.titleSpot = TitleSpot.belowCover.rawValue; spec.titleSide = TitleSide.left.rawValue
-        if spec.seekBar == SeekBarStyle.arc.rawValue { spec.seekBar = SeekBarStyle.line.rawValue }
+        spec.titleSpot = TitleSpot.belowCover.rawValue; spec.titleSide = side.rawValue
+        spec.seekBar = seek.rawValue
+    }
+}
+
+/// A little something on the photo, on and off with one tap.
+enum PhotoExtra: String, CaseIterable, Identifiable {
+    case glow, moon, paws, hearts
+    var id: String { rawValue }
+    var name: String { switch self { case .glow: "Lamp light"; case .moon: "Moon and stars"; case .paws: "Paws"; case .hearts: "Hearts" } }
+    var symbol: String { switch self { case .glow: "lamp.table.fill"; case .moon: "moon.stars.fill"; case .paws: "pawprint.fill"; case .hearts: "heart.fill" } }
+    /// Near the edges, clear of a face in the middle and of the title.
+    var layers: [ThemeLayer] {
+        switch self {
+        case .glow: [ThemeLayer(shape: "glow", x: 0.85, y: 0.14, size: 1.5, colour: "#FFB45A", strength: 0.6)]
+        case .moon: [ThemeLayer(shape: "moon", x: 0.84, y: 0.16, size: 0.15, colour: "#FFE9B0"), ThemeLayer(shape: "star", x: 0.13, y: 0.14, size: 0.06, turn: 10, colour: "#FFE9B0"),
+                     ThemeLayer(shape: "star", x: 0.24, y: 0.2, size: 0.035, turn: -8, colour: "#FFE9B0", strength: 0.8), ThemeLayer(shape: "star", x: 0.66, y: 0.12, size: 0.035, colour: "#FFE9B0", strength: 0.8)]
+        case .paws: [ThemeLayer(shape: "paw", x: 0.1, y: 0.4, size: 0.11, turn: 24, colour: "text", strength: 0.85), ThemeLayer(shape: "paw", x: 0.2, y: 0.33, size: 0.11, turn: 12, colour: "text", strength: 0.85),
+                     ThemeLayer(shape: "paw", x: 0.1, y: 0.25, size: 0.11, turn: 20, colour: "text", strength: 0.85)]
+        case .hearts: [ThemeLayer(shape: "heart", x: 0.87, y: 0.34, size: 0.13, turn: 14, colour: "#FF7A9A"), ThemeLayer(shape: "heart", x: 0.78, y: 0.28, size: 0.07, turn: -10, colour: "#FF7A9A", strength: 0.9),
+                       ThemeLayer(shape: "heart", x: 0.91, y: 0.25, size: 0.05, turn: 6, colour: "#FF7A9A", strength: 0.8)]
+        }
+    }
+
+    func isOn(_ spec: ThemeSpec) -> Bool { layers.allSatisfy { spec.layers?.contains($0) == true } }
+    func fits(_ spec: ThemeSpec) -> Bool { (spec.layers?.count ?? 0) + layers.count <= ThemeLayer.most }
+    func put(_ on: Bool, _ spec: inout ThemeSpec) {
+        var all = (spec.layers ?? []).filter { !layers.contains($0) }
+        if on, all.count + layers.count <= ThemeLayer.most { all += layers }
+        spec.layers = all.isEmpty ? nil : all
     }
 }
 
@@ -220,14 +291,16 @@ struct MoodPicture: View {
         ZStack(alignment: .bottomLeading) {
             look.background
             if let image { PictureFill(image: image, spot: look.pictureSpot).overlay(PictureVeil(look: look, base: look.background)) }
+            LayerArt(look: look, place: .behindPlayer)
             VStack(alignment: .leading, spacing: 5) {
                 if !look.noCover { RoundedRectangle(cornerRadius: 3).fill(look.tile).frame(width: 20, height: 20) }
-                Text(look.titleCaps ? "SONG" : "Song").foregroundStyle(look.text).lineLimit(1).minimumScaleFactor(0.5).fontDesign(nil)
+                Text(look.noTitle ? " " : look.titleCaps ? "SONG" : "Song").foregroundStyle(look.text).lineLimit(1).minimumScaleFactor(0.5).fontDesign(nil)
                     .font(look.titleFace.uiFont(12 * look.titleSize.scale).map { Font($0) } ?? .system(size: 12, weight: .bold, design: look.fontDesign))
                 Capsule().fill(look.switchOn).frame(width: 34, height: 3)
                 Circle().fill(look.playButton == .bigRound ? look.switchOn : look.text).frame(width: 14, height: 14).frame(maxWidth: .infinity)
             }
             .padding(8)
+            LayerArt(look: look, place: .overPlayer)
         }
         .task(id: "\(look.picture ?? "") \(look.pictureLook.rawValue) \(look.background.hex) \(look.switchOn.hex)") {
             guard let id = look.picture else { return }

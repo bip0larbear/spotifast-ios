@@ -49,7 +49,7 @@ def main():
         tool = part.split(":")[0]
         found = options(part)
         if tool == "start": found = ["Your photo: a theme made from a photo of yours; the next screen shows the player with it: drag or pinch it, pick a mood, slide Darker (the photo stays bright at the top, dark behind the words), then Use this; or Change more for everything here. A face or a pet in the photo is kept in view", "With a photo, moods made of it: " + ", ".join(re.findall(r'PhotoMood\(id: "\w+", name: "([^"]+)"', SOURCE)),
-                                       "In that step, Hide the cover", "With a photo: a Darker slider, Move and zoom, Hide the cover, Remove",
+                                       "In that step, one tap each: Another one (a new tasteful mix of print, colours, letters, timeline, buttons and shapes; Back returns to the last), the song's cover on or off, Lamp light, Moon and stars, Paws, Hearts", "With a photo: a Darker slider, Move and zoom, Hide the cover, Remove",
                                        "A finished look, then change its colours, cover or letters: " + ", ".join(re.findall(r'StarterLook\(id: "\w+", name: "([^"]+)"', SOURCE)), "Any ready theme"]
         if tool == "colours":
             start = SOURCE.index("enum ColourPart")
@@ -66,7 +66,8 @@ def main():
         if tool == "layers":
             shapes = SOURCE[SOURCE.index("enum LayerShape"):].split("/// How high")[0]
             found = ["Add up to 12: " + ", ".join(re.findall(r'case \.\w+: "([^"]+)"', shapes)),
-                     "Cut-out: pick a photo of yours, and the person, pet or thing in it is laid on the theme without the rest of the photo",
+                     "Song title, Artist: what's playing, set like a poster in one to four lines that fill a block; drag, turn, stretch, any size from tiny to past the edges, in letters of its own; it takes the place of the usual title",
+                     "Glow: soft light, as from a lamp", "Cut-out: pick a photo of yours, and the person, pet or thing in it is laid on the theme without the rest of the photo",
                      "Each: drag it in the picture; Size, Turn, Strength and (bars, blocks, circles) Height sliders; a colour of the theme or any other; what the words say and in which letters; a white edge like a sticker",
                      "Each: On top (over the cover and the buttons, which still work), On every page; Forward, Back, Copy, Remove",
                      "Ready sets: " + ", ".join(re.findall(r'LayerSet\(id: "\w+", name: "([^"]+)"', SOURCE))]

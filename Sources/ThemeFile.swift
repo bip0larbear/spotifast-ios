@@ -100,7 +100,7 @@ enum ThemeFile {
         if let v = layer.pages { out["pages"] = v }
         if let v = layer.edge { out["edge"] = v }
         if let v = layer.tall { out["tall"] = short(v) }
-        if let v = layer.face, layer.kind == .words { out["face"] = v }
+        if let v = layer.face, ThemeLayer.written.contains(layer.kind) { out["face"] = v }
         if let v = layer.words, layer.kind == .words { out["words"] = clean(v, max: ThemeLayer.longest) }
         return out
     }
@@ -167,7 +167,7 @@ enum ThemeFile {
         ("waveScroll", \.waveScroll), ("artDrift", \.artDrift), ("waveBubbles", \.waveBubbles),
         ("miniVisualizer", \.miniVisualizer),
         ("tapToPlay", \.tapToPlay), ("pillMini", \.pillMini), ("songLengths", \.songLengths), ("outlineIcons", \.outlineIcons), ("oneShape", \.oneShape),
-        ("coverBars", \.coverBars), ("stripes", \.stripes), ("reflection", \.reflection), ("noSeek", \.noSeek), ("quiet", \.quiet), ("display", \.display), ("volumeBar", \.volumeBar), ("rowLines", \.rowLines),
+        ("coverBars", \.coverBars), ("stripes", \.stripes), ("reflection", \.reflection), ("noSeek", \.noSeek), ("quiet", \.quiet), ("noTitle", \.noTitle), ("display", \.display), ("volumeBar", \.volumeBar), ("rowLines", \.rowLines),
         ("titleCaps", \.titleCaps), ("grain", \.grain), ("smallCover", \.smallCover),
         ("noCover", \.noCover), ("titleWraps", \.titleWraps), ("lightPlayer", \.lightPlayer),
     ]

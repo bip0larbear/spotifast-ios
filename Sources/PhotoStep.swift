@@ -54,6 +54,10 @@ struct PhotoStep: View {
     @State private var coming: String?
     /// Whether you hid or showed the cover yourself: then every mood keeps it so.
     @State private var ownCover: Bool?
+    @State private var ownGlow: Bool?
+    /// How many others were asked for, and what was there before each.
+    @State private var mixes = 0
+    @State private var before: [ThemeSpec] = []
     let image: UIImage
     let colours: (dark: Palette, bright: Palette)?
     let dress: (Theme) -> Theme
@@ -75,21 +79,15 @@ struct PhotoStep: View {
                 Spacer()
                 BarButton("Change more") { done(spec, false); dismiss() }.accessibilityIdentifier("photoMore")
             }
-            .overlay { Text("Your photo").font(.headline).foregroundStyle(theme.text) }
+            .overlay {
+                VStack(spacing: 1) {
+                    Text("Your photo").font(.headline).foregroundStyle(theme.text)
+                    Text("Drag or pinch it").font(.caption2).foregroundStyle(theme.dim)
+                }
+            }
             .padding(.horizontal, 12).frame(height: 44)
             stage
-            HStack {
-                Text("Drag or pinch the photo").font(.caption).foregroundStyle(theme.dim)
-                Spacer(minLength: 8)
-                Button(spec.noCover == true ? "Show the cover" : "Hide the cover") {
-                    let hide = spec.noCover != true
-                    ownCover = hide
-                    withAnimation(.easeInOut(duration: 0.2)) { spec.noCover = hide; spec.smallCover = !hide }
-                }
-                .font(.caption.weight(.semibold)).foregroundStyle(theme.text).frame(minHeight: 32)
-                .accessibilityIdentifier("photoHidesCover")
-            }
-            .padding(.horizontal, 20)
+            touches
             moods
             HStack(spacing: 10) {
                 Text("Clear").font(.caption).foregroundStyle(theme.dim)
@@ -160,11 +158,76 @@ struct PhotoStep: View {
         .frame(height: 102)
     }
 
+    /// What you switched on or off yourself, whatever the mood.
+    private func withOwn(_ new: ThemeSpec) -> ThemeSpec {
+        var own = new
+        if let ownCover { own.noCover = ownCover; own.smallCover = !ownCover }
+        if let ownGlow, ownGlow != PhotoExtra.glow.isOn(own) { PhotoExtra.glow.put(ownGlow, &own) }
+        return own
+    }
+
+    /// Small things, each one tap on or off, and a new mix of everything.
+    private var touches: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                touch("Another one", "dice.fill", on: false, id: "photoMix") {
+                    before.append(spec)
+                    mixes += 1
+                    put(PhotoMood.mix(mixes), as: "photoMix")
+                }
+                if !before.isEmpty {
+                    touch("Back", "arrow.uturn.backward", on: false, id: "photoMixBack") {
+                        coming = nil
+                        if let last = before.popLast() { withAnimation(.easeInOut(duration: 0.2)) { spec = last } }
+                    }
+                }
+                touch("Song's cover", "photo", on: spec.noCover != true, id: "photoHidesCover") {
+                    let hide = spec.noCover != true
+                    ownCover = hide
+                    withAnimation(.easeInOut(duration: 0.2)) { spec.noCover = hide; spec.smallCover = !hide }
+                }
+                ForEach(PhotoExtra.allCases) { extra in
+                    let on = extra.isOn(spec)
+                    touch(extra.name, extra.symbol, on: on, id: "photoExtra-\(extra.rawValue)") {
+                        if extra == .glow { ownGlow = !on }
+                        withAnimation(.easeInOut(duration: 0.2)) { extra.put(!on, &spec) }
+                    }
+                    .disabled(!on && !extra.fits(spec)).opacity(!on && !extra.fits(spec) ? 0.4 : 1)
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .frame(height: 44)
+    }
+
+    private func touch(_ name: String, _ symbol: String, on: Bool, id: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            Label(name, systemImage: symbol).font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize()
+                .foregroundStyle(on ? theme.background : theme.text)
+                .padding(.horizontal, 12).frame(height: 34)
+                .background(on ? theme.text : theme.tile, in: Capsule())
+                .frame(height: 44).contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier(id)
+    }
+
+    /// Printed first, off the main thread, so the picture changes at once.
+    private func put(_ mood: PhotoMood, as id: String) {
+        let after = painted(mood).theme()
+        coming = id
+        Task {
+            _ = await Task.detached(priority: .userInitiated) { after?.ownPicture }.value
+            guard coming == id else { return }
+            coming = nil
+            withAnimation(.easeInOut(duration: 0.2)) { spec = painted(mood) }
+        }
+    }
+
     private func painted(_ mood: PhotoMood) -> ThemeSpec {
         var own = spec
         mood.paint(&own, photo: colours?.dark, day: colours?.bright)
-        if let ownCover { own.noCover = ownCover; own.smallCover = !ownCover }
-        return own
+        return withOwn(own)
     }
 
     private func chip(_ mood: PhotoMood) -> some View {
@@ -172,17 +235,11 @@ struct PhotoStep: View {
         var same = own
         // Darker by the slider is still the same mood.
         same.pictureFade = spec.pictureFade
+        // And so it is with a moon on it.
+        same.layers = spec.layers
         let chosen = coming.map { $0 == mood.id } ?? (same == spec)
         return Button {
-            let after = own.theme()
-            coming = mood.id
-            Task {
-                // Printed first, off the main thread, so the picture changes at once.
-                _ = await Task.detached(priority: .userInitiated) { after?.ownPicture }.value
-                guard coming == mood.id else { return }
-                coming = nil
-                spec = painted(mood)
-            }
+            put(mood, as: mood.id)
         } label: {
             VStack(spacing: 5) {
                 MoodPicture(look: own.theme() ?? look).frame(width: 60, height: 80)

@@ -157,7 +157,7 @@ struct NowPlayingView: View {
         .foregroundStyle(ink)
         .environment(\.playerInk, ink)
         // Not over a Canvas: the video is the picture then.
-        .overlay { if video == nil { LayerArt(look: theme, place: .overPlayer).ignoresSafeArea() } }
+        .overlay { if video == nil { LayerArt(look: theme, place: .overPlayer).ignoresSafeArea().environment(\.songNames, SongNames(title: model.title, artist: model.artist)) } }
         .overlay { if theme.grain { Grain(wear: theme.wear) } }
         .background {
             ZStack {
@@ -191,7 +191,7 @@ struct NowPlayingView: View {
                 }
             }
         }
-        .background { LayerArt(look: theme, place: .behindPlayer).ignoresSafeArea() }
+        .background { LayerArt(look: theme, place: .behindPlayer).ignoresSafeArea().environment(\.songNames, SongNames(title: model.title, artist: model.artist)) }
         .background {
             if theme.artBlur && theme.layout != .fullArt {
                 BlurredArtBackground(url: model.coverUrl, floor: floor).ignoresSafeArea()
@@ -411,10 +411,13 @@ struct NowPlayingView: View {
             if video != nil, theme.layout != .disc { canvasSwitch.padding(.trailing, 4) }
             VStack(alignment: theme.titleSide.stack, spacing: theme.titleTags ? 4 : 2) {
                 Group {
-                    if theme.titleWraps {
+                    // Set big somewhere else on the page; over a Canvas there are no layers.
+                    if theme.noTitle, video == nil {
+                        Color.clear.frame(height: 1).accessibilityElement().accessibilityLabel(model.title)
+                    } else if theme.titleWraps {
                         // Big letters over several lines, as on a poster.
-                        Text(model.title).font(theme.title(.title2, .title2)).textCase(theme.titleCase).lineLimit(3)
-                            // Smaller rather than cut off with dots.
+                        Text(model.title).font(theme.title(.title2, .title2)).textCase(theme.titleCase).lineLimit(theme.pictureLit && theme.noCover ? 2 : 3)
+                            // Two over a photo, whose face is right above. Smaller rather than cut off with dots.
                             .minimumScaleFactor(0.45).allowsTightening(true)
                             .multilineTextAlignment(theme.titleSide.text).fixedSize(horizontal: false, vertical: true)
                     } else {

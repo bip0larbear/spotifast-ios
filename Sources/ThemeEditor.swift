@@ -128,7 +128,7 @@ extension ThemeSpec {
         stripes = look.stripes
         reflection = look.reflection
         pictureLit = look.picture == nil ? nil : look.pictureLit
-        noSeek = look.noSeek; quiet = look.quiet; buttonSize = look.buttonSize
+        noSeek = look.noSeek; quiet = look.quiet; noTitle = look.noTitle ? true : nil; buttonSize = look.buttonSize
         display = look.display
         volumeBar = look.volumeBar
         outlineIcons = look.outlineIcons
@@ -167,6 +167,10 @@ extension ThemeSpec {
         // The card look keeps "…" in the row this takes away.
         if quiet == true, old.quiet != true, chrome == PlayerChrome.uploadPage.rawValue { chrome = PlayerChrome.standard.rawValue }
         else if quiet == true, chrome == PlayerChrome.uploadPage.rawValue { quiet = false }
+        // The song's name set big takes the place of the usual one; without it the usual one is back.
+        let big = layers?.contains { $0.kind == .title } == true
+        if big, old.layers?.contains(where: { $0.kind == .title }) != true { noTitle = true; display = false }
+        if !big || display == true { noTitle = nil }
         // Words sung over the wave, and the old display, are part of the timeline.
         if noSeek == true, old.noSeek != true { display = false; waveScroll = false; waveBubbles = false; if seekBar == SeekBarStyle.arc.rawValue { seekBar = SeekBarStyle.line.rawValue } }
         else if noSeek == true, old.noSeek == true, seekBar != old.seekBar || display == true || waveScroll == true || waveBubbles == true { noSeek = false }
@@ -682,6 +686,7 @@ struct ThemeEditor: View {
             + (moreOpen ? [("Artist", "Letters of the artist's name"), ("Extras", "Extras")] : [])
         case .pages: [("Home", "Home"), ("Library", "Library"), ("Albums", "Playlist and album pages"), ("Rows", "Rows"), ("Bar", "Bottom bar")]
             + (moreOpen ? [("Titles", "Section titles"), ("Tabs", "Tabs over lists")] : [])
+        case .layers: spec.layers?.isEmpty == false ? [] : [("Your photo, the title", "Out of your photo, or the song's own name"), ("Ready sets", "Start from a ready set"), ("Shapes", "Or add a shape, then drag it in the picture")]
         default: []
         }
     }
@@ -1104,12 +1109,16 @@ struct ThemeEditor: View {
         Button { pick(leading: true) } label: {
             VStack(spacing: 6) {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(theme.dim.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                    .fill(LinearGradient(colors: [Color(red: 1, green: 0.62, blue: 0.35), Color(red: 0.78, green: 0.25, blue: 0.5), Color(red: 0.25, green: 0.13, blue: 0.4)], startPoint: .top, endPoint: .bottom))
                     .overlay {
                         if let id = spec.picture, let image = OwnPicture.image(id) {
                             PictureFill(image: image, spot: look.pictureSpot).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         } else {
-                            Image(systemName: "photo.on.rectangle.angled").font(.title2.weight(.semibold)).foregroundStyle(theme.text)
+                            VStack(spacing: 8) {
+                                Image(systemName: "photo.badge.plus").font(.title.weight(.semibold))
+                                Text("You, a pet, a place").font(.system(size: 10, weight: .bold)).multilineTextAlignment(.center)
+                            }
+                            .foregroundStyle(.white).padding(4)
                         }
                     }
                     .frame(width: 72, height: 110)
@@ -1138,18 +1147,15 @@ struct ThemeEditor: View {
             }
             if let at = layerAt, layers.indices.contains(at) { layerTools(layers[at], at) }
             if layers.count < ThemeLayer.most {
-                extras("Someone or something out of a photo of yours") {
+                extras("Out of your photo, or the song's own name") {
                     PictureChip(on: false, label: "Cut-out", id: "add-cutout") {
                         Image(systemName: "person.crop.rectangle.badge.plus").font(.title3)
                     } action: { pick(leading: false, cutting: true) }
+                    ForEach([LayerShape.title, .artist, .words]) { addChip($0) }
                 }
                 if layers.isEmpty { layerSets("Start from a ready set") }
                 extras(layers.isEmpty ? "Or add a shape, then drag it in the picture" : "Add another") {
-                    ForEach(LayerShape.allCases) { shape in
-                        PictureChip(on: false, label: shape.name, id: "add-\(shape.rawValue)") {
-                            LayerPicture(layer: ThemeLayer(shape: shape.rawValue, words: "Aa"), look: look)
-                        } action: { add([.fresh(shape)]) }
-                    }
+                    ForEach(LayerShape.allCases.filter { !ThemeLayer.written.contains($0) }) { addChip($0) }
                 }
             } else {
                 Text("That's all \(ThemeLayer.most) a theme can have. Remove one to add another.").font(.caption).foregroundStyle(theme.dim).padding(.horizontal, 16)
@@ -1157,6 +1163,12 @@ struct ThemeEditor: View {
             if !layers.isEmpty { layerSets("Or a ready set in place of these") }
         }
         .padding(.vertical, 12)
+    }
+
+    private func addChip(_ shape: LayerShape) -> some View {
+        PictureChip(on: false, label: shape.name, id: "add-\(shape.rawValue)") {
+            LayerPicture(layer: ThemeLayer(shape: shape.rawValue, words: "Aa"), look: look)
+        } action: { add([.fresh(shape)]) }
     }
 
     private func layerSets(_ title: String) -> some View {
@@ -1170,14 +1182,14 @@ struct ThemeEditor: View {
     }
 
     @ViewBuilder private func layerTools(_ layer: ThemeLayer, _ at: Int) -> some View {
-        if layer.kind == .words {
-            TextField("What it says", text: Binding(get: { layer.words ?? "" }, set: { new in
+        if ThemeLayer.written.contains(layer.kind) {
+            if layer.kind == .words { TextField("What it says", text: Binding(get: { layer.words ?? "" }, set: { new in
                 change(merging: true) { $0.layer(at) { $0.words = String(new.prefix(ThemeLayer.longest)) } }
             }))
             .font(.headline).padding(.horizontal, 12).frame(height: 40)
             .background(theme.tile, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .submitLabel(.done).padding(.horizontal, 16)
-            .accessibilityIdentifier("layerWords")
+            .accessibilityIdentifier("layerWords") }
             extras("Their letters") {
                 ForEach(TitleFace.allCases) { face in
                     PictureChip(on: (layer.face ?? TitleFace.same.rawValue) == face.rawValue, label: face == .same ? "Same as titles" : face.name, id: "layerFace-\(face.rawValue)") {
@@ -1211,7 +1223,10 @@ struct ThemeEditor: View {
         switches("How it lies") {
             if layer.kind != .frame { layerSwitch("White edge", "Like a sticker, with a soft shadow", "seal", id: "layerEdge", at, \.edge) }
             layerSwitch("On top", "Over the cover and the buttons, which still work", "square.3.layers.3d.top.filled", id: "layerFront", at, \.front)
-            layerSwitch("On every page", "Behind Home, Library and albums too", "rectangle.stack", id: "layerPages", at, \.pages)
+            if layer.kind == .title {
+                toggle("Instead of the usual title", "The title isn't also under the cover", "character.textbox", id: "no-title", \.noTitle, on: .nowPlaying)
+            }
+            if !ThemeLayer.sung.contains(layer.kind) { layerSwitch("On every page", "Behind Home, Library and albums too", "rectangle.stack", id: "layerPages", at, \.pages) }
         }
         HStack(spacing: 18) {
             Button("Forward") { reorder(at, to: at + 1) }.disabled(at + 1 >= (spec.layers ?? []).count).accessibilityIdentifier("layerUp")

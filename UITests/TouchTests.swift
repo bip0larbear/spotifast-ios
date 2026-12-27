@@ -988,9 +988,9 @@ final class TouchTests: XCTestCase {
         }
         // Hidden by hand, the cover stays hidden in every mood.
         let hides = app.buttons["photoHidesCover"]
-        hides.tap(); XCTAssertEqual(hides.label, "Show the cover")
+        XCTAssertTrue(hides.isSelected); hides.tap(); XCTAssertFalse(hides.isSelected)
         app.buttons["photoMood-soft"].tapHere(in: app)
-        XCTAssertTrue(app.buttons["photoMood-soft"].turnsSelected()); XCTAssertEqual(hides.label, "Show the cover", "the mood brought the cover back")
+        XCTAssertTrue(app.buttons["photoMood-soft"].turnsSelected()); XCTAssertFalse(hides.isSelected, "the mood brought the cover back")
         keep("photo-step-no-cover")
         app.buttons["photoMood-print"].tapHere(in: app); XCTAssertTrue(app.buttons["photoMood-print"].turnsSelected())
         darker.slide(to: 0.8)
@@ -999,6 +999,25 @@ final class TouchTests: XCTestCase {
         let from = stage.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 40)))
         keep("photo-step-darker")
+        // The other looks, small extras that stay from look to look, and a mix nobody chose.
+        for mood in ["neon", "diary", "loud"] {
+            let chip = app.buttons["photoMood-\(mood)"]
+            for _ in 0..<4 where !chip.isHittable || chip.frame.maxX > app.frame.maxX { app.buttons["photoMood-print"].exists && app.buttons["photoMood-print"].isHittable ? app.buttons["photoMood-print"].swipeLeft() : app.buttons["photoMood-neon"].swipeLeft() }
+            chip.tapHere(in: app)
+            XCTAssertTrue(chip.turnsSelected(), "\(mood) wasn't put on")
+            keep("photo-step-\(mood)")
+        }
+        let moon = app.buttons["photoExtra-moon"], mix = app.buttons["photoMix"]
+        for _ in 0..<4 where !moon.isHittable || moon.frame.maxX > app.frame.maxX { hides.swipeLeft() }
+        moon.tapHere(in: app); XCTAssertTrue(moon.turnsSelected(), "no moon")
+        for _ in 0..<4 where !mix.isHittable { moon.swipeRight() }
+        for n in 1...3 {
+            mix.tapHere(in: app); sleep(3)
+            keep("photo-step-mix-\(n)")
+        }
+        XCTAssertTrue(app.buttons["photoMixBack"].waitForExistence(timeout: 3), "no way back to the last one")
+        app.buttons["photoMixBack"].tapHere(in: app)
+        XCTAssertTrue(moon.isSelected, "a mix took the moon away")
         app.buttons["photoUse"].tap()
         let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-'")).firstMatch
         XCTAssertTrue(mine.waitForExistence(timeout: 10), "Use this didn't save it")
@@ -2108,7 +2127,7 @@ final class TouchTests: XCTestCase {
         }
         app.buttons["tool-layers"].tap(); sleep(1)
         shoot("editor-layers")
-        for set in ["sunrise", "poster", "retro", "stage", "sticker", "border"] {
+        for set in ["sunrise", "poster", "retro", "stage", "sticker", "title", "border"] {
             let chip = app.buttons["layers-\(set)"]
             for _ in 0..<16 where !chip.isHittable { roll(-90) }
             XCTAssertTrue(chip.waitForExistence(timeout: 3), "no \(set)")
@@ -2125,7 +2144,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(layer.waitForExistence(timeout: 5), "the star can't be moved")
         let before = layer.frame
         let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: before.midX, dy: before.midY))
-        from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 30, dy: 60)))
+        from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: -20, dy: 60)))
         XCTAssertGreaterThan(layer.frame.midY, before.midY + 30, "dragging didn't move it")
         // It slides back.
         app.buttons["editorUndo"].tap(); sleep(1)
@@ -2149,6 +2168,47 @@ final class TouchTests: XCTestCase {
         app.buttons["saveTheme"].tap()
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8))
         shoot("theme-list")
+    }
+
+    /// The song's own name as a poster: laid on the page, turned, and the small one gone.
+    func testTheTitleAsAPoster() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launch()
+        func keep(_ name: String) {
+            sleep(1)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["look-loud"].waitForExistence(timeout: 8))
+        let loud = app.buttons["look-loud"]
+        for _ in 0..<6 where !loud.isHittable {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -90)))
+        }
+        loud.tapHere(in: app); sleep(1)
+        keep("look-loud")
+        app.buttons["editorUndo"].tap()
+        app.buttons["tool-layers"].tap()
+        XCTAssertTrue(app.buttons["add-title"].waitForExistence(timeout: 5), "no song title to add")
+        app.buttons["add-title"].tapHere(in: app)
+        let block = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'canvas-layer' AND label == 'Song title'")).firstMatch
+        XCTAssertTrue(block.waitForExistence(timeout: 5), "the title isn't on the theme")
+        let before = block.frame
+        XCTAssertTrue(app.sliders["layerSize"].waitForExistence(timeout: 5))
+        for _ in 0..<8 where !app.sliders["layerSize"].isHittable {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.92))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -80)), withVelocity: 300, thenHoldForDuration: 0.3)
+        }
+        app.sliders["layerSize"].slide(to: 0.3); sleep(1)
+        XCTAssertLessThan(block.frame.width, before.width * 0.8, "the title didn't shrink")
+        keep("title-poster")
+        app.buttons["saveTheme"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8))
     }
 
     /// One theme of your own, light by day and dark by night, with bigger words.

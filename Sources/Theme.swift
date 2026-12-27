@@ -136,6 +136,8 @@ struct Theme: Identifiable, Equatable {
     /// Now Playing without its timeline, and with small icons in place of the speed, the device and the words.
     var noSeek: Bool = false
     var quiet: Bool = false
+    /// The usual title line is gone: a layer says it.
+    var noTitle: Bool = false
     /// The buttons round the song, 0 to 1 from small to big; nil is their usual size.
     var buttonSize: Double? = nil
     /// The biggest is what the smallest iPhone's width has room for.
@@ -440,6 +442,7 @@ struct ThemeSpec: Codable, Equatable {
     var pictureLit: Bool? = nil
     var noSeek: Bool? = nil
     var quiet: Bool? = nil
+    var noTitle: Bool? = nil
     var buttonSize: Double? = nil
     var display: Bool? = nil
     var volumeBar: Bool? = nil
@@ -567,6 +570,8 @@ struct ThemeSpec: Codable, Equatable {
                 t.pictureLit = pictureLit ?? false
                 t.noSeek = noSeek ?? false
                 t.quiet = quiet ?? false
+                // Never without a title anywhere.
+                t.noTitle = noTitle == true && layers?.contains { $0.kind == .title } == true
                 t.buttonSize = buttonSize
                 t.display = display ?? false
                 t.volumeBar = volumeBar ?? false
