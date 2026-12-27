@@ -172,6 +172,7 @@ struct Chip: View {
             }
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

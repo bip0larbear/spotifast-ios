@@ -95,7 +95,8 @@ enum NewMix {
             new.lightPlayer = light ? true : new.lightPlayer
             let face = PhotoMood.faces[(n * 4 + 1) % PhotoMood.faces.count]
             new.titleFace = face.0.rawValue; new.titleCaps = face.2
-            if new.titleSize != nil { new.titleSize = face.1.rawValue }
+            // Huge only where the look has the room for it: elsewhere it runs into the cover.
+            if new.titleSize == TitleSize.huge.rawValue { new.titleSize = face.1.rawValue }
             new.titleWraps = true
             new.playButton = [PlayButtonStyle.bigRound, .square, .white, .bare][n / 2 % 4].rawValue
             if new.seekBar != SeekBarStyle.arc.rawValue { new.seekBar = [SeekBarStyle.line, .blocks, .wave, .dots, .mirror][n % 5].rawValue }
