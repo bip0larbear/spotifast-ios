@@ -30,7 +30,10 @@ extension XCUIApplication {
     /// On until this can be pressed, and clear of the bottom edge: a row that
     /// only peeks in there counts as hittable, but the tap lands on iOS's home bar.
     func scrollOn(to element: XCUIElement, pages: Int) {
-        for _ in 0..<pages where !(element.exists && element.isHittable) { scrollOn() }
+        for _ in 0..<pages where !(element.exists && element.isHittable) {
+            // A slow phone can tell where it is only after the next swipe: gone past, it's up there.
+            if element.exists, !element.frame.isEmpty, element.frame.midY < frame.midY { scrollBack() } else { scrollOn() }
+        }
         guard element.exists, element.isHittable, element.frame.midY > frame.maxY - 60 else { return }
         let from = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
         let to = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
