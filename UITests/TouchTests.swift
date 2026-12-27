@@ -1064,7 +1064,8 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(queue.waitForExistence(timeout: 8), "Now Playing didn't open")
         keep("made-bare-player")
         for button in [speed, queue, words, app.buttons["shuffleButton"], app.buttons["repeatButton"], app.buttons["playPause"]] {
-            XCTAssertTrue(app.frame.insetBy(dx: 4, dy: 0).contains(button.frame), "\(button) runs off the screen: \(button.frame)") XCTAssertTrue(button.isHittable, "\(button) can't be reached") }
+            XCTAssertTrue(app.frame.insetBy(dx: 4, dy: 0).contains(button.frame), "\(button) runs off the screen: \(button.frame)")
+            XCTAssertTrue(button.isHittable, "\(button) can't be reached") }
         queue.tap()
         XCTAssertTrue(app.descendants(matching: .any)["queueList"].firstMatch.waitForExistence(timeout: 5) || app.staticTexts["Queue"].firstMatch.waitForExistence(timeout: 3), "the queue didn't open")
     }
