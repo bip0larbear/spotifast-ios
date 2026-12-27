@@ -2537,7 +2537,8 @@ extension AppModel {
         if note != loadNote { loadNote = note; if let note { DayLog.note("Waiting for a song", note) } }
         let verdict = StallWatch.verdict(now: now, userPaused: userPaused, playing: playing, loading: loading,
                                          lastProgress: lastProgress, loadingSince: loadingSince,
-                                         lastRescue: lastRescue, busy: reconnecting || retryTask != nil)
+                                         lastRescue: lastRescue, busy: reconnecting || retryTask != nil,
+                                         limit: LoadRule.limit(tries: loadRescueUri == currentUri ? loadRescues : 0, movedAt: signal.movedAt, now: now))
         switch verdict {
         case .fine:
             return
@@ -2875,6 +2876,14 @@ enum LoadRule {
     static let quiet: TimeInterval = 5
     /// Most songs start in a second or two; this long means it's stuck.
     static let limit: TimeInterval = 12
+    /// Soon after the phone changed between Wi-Fi and cellular it's most likely
+    /// asking over a connection that is gone (driving off: 16 and 43 seconds):
+    /// the first try comes sooner. Only the first, or a slow signal never gets
+    /// its song.
+    static func limit(tries: Int, movedAt: Date?, now: Date) -> TimeInterval {
+        guard tries == 0, let movedAt, now.timeIntervalSince(movedAt) < 300 else { return limit }
+        return limit / 2
+    }
     enum Step: Equatable { case wait, reconnect, skip, stop }
 
     /// `waitingForKey`: Spotify refused the song's key and it's being asked
@@ -2898,13 +2907,13 @@ enum StallWatch {
     enum Verdict: Equatable { case fine, silent, stuckLoading }
 
     static func verdict(now: Date, userPaused: Bool, playing: Bool, loading: Bool, lastProgress: Date,
-                        loadingSince: Date?, lastRescue: Date, busy: Bool) -> Verdict {
+                        loadingSince: Date?, lastRescue: Date, busy: Bool, limit: TimeInterval = LoadRule.limit) -> Verdict {
         if userPaused || busy { return .fine }
         if playing, !loading {
             if now.timeIntervalSince(lastRescue) <= 20 { return .fine }
             return now.timeIntervalSince(lastProgress) > 8 ? .silent : .fine
         }
-        if let since = loadingSince, now.timeIntervalSince(since) > LoadRule.limit { return .stuckLoading }
+        if let since = loadingSince, now.timeIntervalSince(since) > limit { return .stuckLoading }
         return .fine
     }
 }

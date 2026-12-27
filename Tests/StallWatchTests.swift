@@ -47,6 +47,16 @@ final class StallWatchTests: XCTestCase {
         XCTAssertEqual(LoadRule.next(slowFor: 66, tries: 0, givenUp: 0, waitingForKey: true), .reconnect, "not forever")
     }
 
+    func testAStuckSongIsRescuedSoonerAfterANetworkChange() {
+        let now = Date()
+        XCTAssertEqual(LoadRule.limit(tries: 0, movedAt: now.addingTimeInterval(-90), now: now), 6)
+        XCTAssertEqual(LoadRule.limit(tries: 1, movedAt: now.addingTimeInterval(-90), now: now), 12, "a slow signal needs its time")
+        XCTAssertEqual(LoadRule.limit(tries: 0, movedAt: now.addingTimeInterval(-400), now: now), 12)
+        XCTAssertEqual(LoadRule.limit(tries: 0, movedAt: nil, now: now), 12)
+        XCTAssertEqual(StallWatch.verdict(now: now, userPaused: false, playing: false, loading: true, lastProgress: now,
+                                          loadingSince: now.addingTimeInterval(-7), lastRescue: .distantPast, busy: false, limit: 6), .stuckLoading)
+    }
+
     func testASlowSongSaysWhy() {
         XCTAssertNil(LoadRule.note(slowFor: 2, offline: true, connecting: true, waitingForKey: true))
         let notes = [LoadRule.note(slowFor: 6, offline: true, connecting: true, waitingForKey: false),
