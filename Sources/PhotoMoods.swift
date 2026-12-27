@@ -171,7 +171,7 @@ struct PhotoMood: Identifiable {
         PhotoMood(id: "poster", name: "Gig poster", look: .twoColours, fade: 0.55, face: .poster, size: .huge, caps: true, wraps: true, noCover: true),
         PhotoMood(id: "neon", name: "Neon sign", look: .mono, fade: 0.7, palette: "Neon", face: .script, size: .large, wraps: true, noCover: true,
                   play: .bigRound, side: .middle, seek: .dots, layers: [
-                    ThemeLayer(shape: "ring", x: 0.5, y: 0.27, size: 0.94, strength: 0.85), ThemeLayer(shape: "ring", x: 0.5, y: 0.27, size: 1.1, colour: "#3CE7FF", strength: 0.45)]),
+                    ThemeLayer(shape: "ring", x: 0.5, y: 0.24, size: 0.66, strength: 0.85), ThemeLayer(shape: "ring", x: 0.5, y: 0.24, size: 0.78, colour: "#3CE7FF", strength: 0.45)]),
         PhotoMood(id: "diary", name: "Diary", look: .natural, fade: 0.8, palette: "Paper", bright: true, face: .hand, size: .large, wraps: true, grain: true, noCover: true,
                   play: .bare, layers: [ThemeLayer(shape: "stripe", x: 0.14, y: 0.15, size: 0.4, turn: -38, colour: "#F2C14E", strength: 0.8),
                                         ThemeLayer(shape: "stripe", x: 0.86, y: 0.15, size: 0.4, turn: 38, colour: "#F2C14E", strength: 0.8)]),
@@ -201,7 +201,7 @@ struct PhotoMood: Identifiable {
                                                      (.typewriter, .large, false), (.script, .large, false), (.engraved, .large, true), (.slab, .large, false), (.marker, .large, false), (.modern, .huge, false), (.chalk, .large, false), (.same, .huge, false)]
         let seeks: [SeekBarStyle] = [.line, .dots, .wave, .blocks, .mirror], plays: [PlayButtonStyle] = [.bigRound, .white, .square, .bare]
         let n = abs(n), print = prints[n % prints.count], face = faces[(n * 5 + 2) % faces.count]
-        return PhotoMood(id: "mix-\(n)", name: "Another one", look: print.0, fade: print.3, palette: print.1, bright: print.2, face: face.0, size: face.1, caps: face.2,
+        return PhotoMood(id: "mix-\(n)", name: "New mix", look: print.0, fade: print.3, palette: print.1, bright: print.2, face: face.0, size: face.1, caps: face.2,
                          wraps: true, grain: print.0 == .print, noCover: true, play: plays[n % plays.count], side: n % 3 == 1 ? .middle : .left,
                          seek: seeks[n % seeks.count], layers: mixLayers[(n * 3 + 1) % mixLayers.count])
     }

@@ -983,7 +983,7 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(chip.waitForExistence(timeout: 5), "no \(mood)")
             if !chip.isHittable { app.buttons["photoMood-night"].swipeLeft() }
             chip.tapHere(in: app)
-            XCTAssertTrue(chip.turnsSelected(), "\(mood) wasn't put on")
+            XCTAssertTrue(chip.turnsSelected(), "\(mood) wasn't put on"); sleep(3)
             keep("photo-step-\(mood)")
         }
         // Hidden by hand, the cover stays hidden in every mood.
