@@ -9,6 +9,8 @@ use url::Url;
 use crate::proxytunnel;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// Well under the shortest time routers keep a silent connection.
+const STILL_HERE: Duration = Duration::from_secs(30);
 
 pub async fn connect(host: &str, port: u16, proxy: Option<&Url>) -> io::Result<TcpStream> {
     connect_with(HttpConnector::new(), host, port, proxy).await
@@ -28,6 +30,12 @@ where
     // 300 ms Happy Eyeballs delay. This establishes only a raw TCP stream;
     // the caller still owns Spotify's handshake or verified WebSocket TLS.
     connector.set_connect_timeout(Some(CONNECT_TIMEOUT));
+    // Spotifast: Spotify and the client are silent for up to a minute between
+    // pings. 34 of 50 resets in one phone's log came right as the Pong went out
+    // after that minute: something on the way (a router, most likely) had
+    // forgotten the connection. A bare TCP probe keeps it known.
+    connector.set_keepalive(Some(STILL_HERE));
+    connector.set_keepalive_interval(Some(STILL_HERE));
     tokio::time::timeout(CONNECT_TIMEOUT, async {
         let (connect_host, connect_port) = match proxy {
             Some(proxy) => {

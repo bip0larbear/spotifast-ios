@@ -697,6 +697,12 @@ of the old song, then silence counted as a gap. `RingSink::write` now looks for
 a flush before each try. A test of a race has to try many moments: the first
 one always hit the harmless one and passed without the fix.
 
+Why Spotify's connection drops (log to 27 Dec): 34 of 50 `ConnectionReset`s came
+within 8 s of an odd minute after connecting, which is when the Pong goes out
+after 60 s of silence. Likely a router forgetting a silent connection; not proven.
+Since the build after 240 the socket sends a TCP probe every 30 s (`STILL_HERE`).
+Check the next log: odd-minute resets should be gone. If not, look elsewhere.
+
 A pause from Spotify Connect isn't always another device taking over (CarPlay
 connecting, 26 Dec): queued songs go only to a device that is really playing.
 
