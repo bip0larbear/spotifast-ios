@@ -116,6 +116,17 @@ final class SoundQualityTests: XCTestCase {
 final class QueueAlongTests: XCTestCase {
     private let songs = (1...19).map { Track(uri: "spotify:track:\($0)", name: "", artists: "", album: "", durationMs: 0, cover: nil) }
 
+    /// A pause as the car connects isn't another device taking over.
+    func testTheQueueOnlyGoesToADeviceThatPlays() {
+        func there(_ name: String, playing: Bool) -> RemotePlayback {
+            RemotePlayback(device: SpotifyDevice(id: "1", name: name, type: "Computer", active: true), track: songs[0], progressMs: 0, playing: playing, context: nil)
+        }
+        XCTAssertTrue(AppModel.takesQueue(there("Desk", playing: true), playingHere: false))
+        XCTAssertFalse(AppModel.takesQueue(there("Desk", playing: false), playingHere: false))
+        XCTAssertFalse(AppModel.takesQueue(there("Desk", playing: true), playingHere: true))
+        XCTAssertFalse(AppModel.takesQueue(there("Spotifast", playing: true), playingHere: false))
+    }
+
     @MainActor func testADeviceNotReadyIsWaitedForThenLeftAlone() async {
         var asked: [String] = [], waited: [Double] = []
         // Ready at the third try: every song once, in order.

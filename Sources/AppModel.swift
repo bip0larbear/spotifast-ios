@@ -1167,12 +1167,24 @@ final class AppModel: ObservableObject {
     func sendQueue(_ songs: [Track], to device: SpotifyDevice?) {
         guard !songs.isEmpty else { return }
         Task {
+            var device = device
+            if device == nil {
+                // Paused from outside isn't always taken over: getting in the
+                // car sent the whole queue to nobody. Only to one that plays.
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                guard !playing, let there = await SpotifyAPI.current?.remotePlayback(), Self.takesQueue(there, playingHere: playing) else { return }
+                device = there.device
+            }
             let sent = await SpotifyAPI.current?.addToQueueThere(songs, device: device) ?? 0
             guard sent < songs.count else { return }
             DayLog.note("Queue not taken along", "\(sent) of \(songs.count)")
             let left = songs.count - sent
             say("\(left) queued song\(left == 1 ? "" : "s") didn't go along. \(left == 1 ? "It's" : "They're") still in your queue here.", icon: "exclamationmark.circle")
         }
+    }
+
+    nonisolated static func takesQueue(_ there: RemotePlayback, playingHere: Bool) -> Bool {
+        !playingHere && there.playing && !isSelf(there.device.name)
     }
 
     /// Another device didn't do what you asked: say so, and show how it really is.

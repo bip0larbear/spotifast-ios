@@ -233,12 +233,14 @@ impl Sink for RingSink {
         let producer = &mut pen.producer;
         let mut rest: &[f32] = &samples;
         while !rest.is_empty() {
+            // Before each try, not after: while this waited for room the ring
+            // may have been emptied for another song.
+            if NEWEST.load(Ordering::Acquire) != number || FLUSHES.load(Ordering::Acquire) != flushes {
+                break;
+            }
             let pushed = producer.push_slice(rest);
             rest = &rest[pushed..];
-            if rest.is_empty()
-                || NEWEST.load(Ordering::Acquire) != number
-                || FLUSHES.load(Ordering::Acquire) != flushes
-            {
+            if rest.is_empty() {
                 break;
             }
             // Full: iOS is playing what is there. Wait for room.
@@ -382,6 +384,41 @@ mod tests {
         assert_eq!(back[0], 0.0, "the sound comes back from silence");
         assert!(back[220 * CHANNELS] > 0.4 && back[220 * CHANNELS] < 0.6, "halfway in at 5 ms");
         assert_eq!(back[500 * CHANNELS], 1.0, "full after 10 ms");
+    }
+
+    /// The player waits for room with the old song's last packet in hand, which
+    /// is where it nearly always is mid-song. A pick empties the ring: that
+    /// packet used to go in first, a blip of the old song and then a "gap"
+    /// until the new one came (51 of build 225's 61 gaps).
+    #[test]
+    fn what_waited_for_room_is_dropped_by_a_pick() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let mut sink = RingSink::new();
+        let mut converter = Converter::new(None);
+        let gaps_before = gaps();
+        // At different moments: the writer looks for room every 10 ms.
+        for moment in 0..30u64 {
+            flush();
+            sink.write(AudioPacket::Samples(vec![0.5; RING_SAMPLES]), &mut converter).unwrap();
+            let waiting = std::thread::spawn(move || {
+                sink.write(AudioPacket::Samples(vec![0.5; 2000]), &mut Converter::new(None)).unwrap();
+                sink
+            });
+            let since = std::time::Instant::now();
+            while since.elapsed() < Duration::from_micros(20_000 + moment * 700) {
+                std::hint::spin_loop();
+            }
+            assert!(!waiting.is_finished(), "there was room after all");
+            flush();
+            sink = waiting.join().unwrap();
+            assert_eq!(queued_frames(), 0, "the old song's last packet went in ahead of the new song");
+            render(500);
+            render(500);
+            sink.write(AudioPacket::Samples(vec![0.25; 2000]), &mut converter).unwrap();
+            assert_eq!(render(500)[0], 0.25, "the new song waited, as if after a gap");
+        }
+        assert_eq!(gaps(), gaps_before);
+        flush();
     }
 
     /// Sound that comes back in scraps is one gap, not several; a last scrap

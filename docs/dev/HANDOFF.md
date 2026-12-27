@@ -690,6 +690,16 @@ at most `HOLD_MOST`): one slow moment was two or three stops (build 225's log).
 The day log says how long each gap was, where in the song, and whether
 Spotify's connection had just dropped.
 
+Most "gaps" up to build 240 weren't downloads: 51 of build 225's 61 came right
+after a pick. The player waits for room in the full ring with the old song's
+last packet in hand, and that packet went in after the ring was emptied: a blip
+of the old song, then silence counted as a gap. `RingSink::write` now looks for
+a flush before each try. A test of a race has to try many moments: the first
+one always hit the harmless one and passed without the fix.
+
+A pause from Spotify Connect isn't always another device taking over (CarPlay
+connecting, 26 Dec): queued songs go only to a device that is really playing.
+
 Things asked of another device (`SpotifyAPI.ask`, `oneByOne`) say so when they
 don't happen. Queued songs wait up to 7 s for a device that isn't ready; it
 used to be one refused request for each song, and the songs were gone.
