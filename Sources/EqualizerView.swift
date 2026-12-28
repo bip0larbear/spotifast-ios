@@ -23,7 +23,7 @@ struct EqualizerView: View {
         GeometryReader { geo in
             // Half the page for the bands, the rest for the sounds, which
             // roll by themselves: pulling a band never moves the page.
-            let length = max(120, geo.size.height * 0.48 - 60)
+            let length = max(120, geo.size.height * 0.48 - 80)
             VStack(spacing: 14) {
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(0..<10, id: \.self) { band in
@@ -44,9 +44,11 @@ struct EqualizerView: View {
                 .clipped()
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("eqBands")
+                nowRow
+                ScrollViewReader { reader in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
-                        yours
+                        yours.id("yours")
                         heading("Ready to use").padding(.top, 8)
                         FlowLayout(spacing: 8) {
                             ForEach(AppModel.eqPresets) { preset in
@@ -58,6 +60,9 @@ struct EqualizerView: View {
                     }
                     .padding(.horizontal, 16).padding(.bottom, 24)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                // A sound just saved is in sight.
+                .onChange(of: model.ownSounds.all.count) { withAnimation { reader.scrollTo("yours", anchor: .top) } }
                 }
             }
             .padding(.top, 12)
@@ -92,28 +97,40 @@ struct EqualizerView: View {
         }
     }
 
+    /// What plays now, and Save as soon as it's a sound of your own: always
+    /// in sight, however far down the list is.
+    private var nowRow: some View {
+        HStack {
+            Text(own?.name ?? ready?.name ?? "Your own sound").font(.headline).foregroundStyle(theme.text).lineLimit(1)
+                .accessibilityIdentifier("soundNow")
+            Spacer(minLength: 8)
+            // Nothing new to keep while a sound that's here already plays.
+            if own == nil, ready == nil {
+                Chip(title: "Save…", on: true) {
+                    name = lastOwn.flatMap { model.ownSounds.named($0)?.name } ?? model.ownSounds.freeName
+                    saving = true
+                }
+                .accessibilityIdentifier("saveSound")
+            }
+        }
+        .padding(.horizontal, 16).frame(height: 36)
+    }
+
     private func heading(_ text: String) -> some View {
         Text(text).font(.footnote.weight(.semibold)).foregroundStyle(theme.dim).accessibilityAddTraits(.isHeader)
     }
 
-    @ViewBuilder private var yours: some View {
+    private var yours: some View {
+        VStack(alignment: .leading, spacing: 10) {
         heading("Yours")
         if model.ownSounds.all.isEmpty {
-            Text("Move the bands until it sounds right, then save it here.").font(.subheadline).foregroundStyle(theme.dim)
+            Text("Move the bands until it sounds right, then tap Save.").font(.subheadline).foregroundStyle(theme.dim)
                 .fixedSize(horizontal: false, vertical: true)
         }
         FlowLayout(spacing: 8) {
             ForEach(model.ownSounds.all) { sound in
                 Chip(title: sound.name, on: sound == own) { pick(sound); lastOwn = sound.name }
                     .accessibilityIdentifier("ownSound-\(sound.name)")
-            }
-            // Nothing new to keep while a sound that's here already plays.
-            if own == nil, ready == nil {
-                Chip(title: "Save…") {
-                    name = lastOwn.flatMap { model.ownSounds.named($0)?.name } ?? model.ownSounds.freeName
-                    saving = true
-                }
-                .accessibilityIdentifier("saveSound")
             }
         }
         if let own {
@@ -124,6 +141,7 @@ struct EqualizerView: View {
             .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
             .font(.subheadline.weight(.medium)).foregroundStyle(theme.link)
             .frame(minHeight: 32)
+        }
         }
     }
 
