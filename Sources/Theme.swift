@@ -738,7 +738,7 @@ enum PlayButtonStyle: String, CaseIterable, Identifiable {
         case .words: "Words"
         case .record: "Record"
         case .white: "White circle"
-        case .bigRound: "Big coloured circle"
+        case .bigRound: "Big circle"
         case .bare: "Symbol only"
         case .metal: "Metal"
         case .square: "Square"

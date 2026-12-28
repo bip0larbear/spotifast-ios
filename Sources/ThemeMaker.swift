@@ -10,11 +10,18 @@ struct ThemeMaker<Phone: View>: View {
     /// The step: the tool whose part it is. The last one is `naming`.
     @Binding var tool: EditorTool
     @Binding var name: String
+    @Binding var naming: Bool
+    /// The page the phone shows, to look round before saving.
+    @Binding var screen: CanvasScreen
+    /// The sticker last touched on the phone.
+    @Binding var sticker: Int?
     let photo: (dark: Palette, bright: Palette)?
     let canUndo: Bool
     /// Dressed for the song that plays, as the phone shows it.
     let dress: (ThemeSpec) -> Theme?
     let apply: (ThemeSpec) -> Void
+    /// The main colour, while it's being picked.
+    let tint: (String) -> Void
     let undo: () -> Void
     let pickPhoto: () -> Void
     let allTools: () -> Void
@@ -23,7 +30,7 @@ struct ThemeMaker<Phone: View>: View {
     let close: () -> Void
     @ViewBuilder let phone: () -> Phone
 
-    @State private var naming = false
+    @State private var tinting = false
     /// The theme as each step found it, and as it left it.
     @State private var before: [EditorTool: ThemeSpec] = [:]
     @State private var left: [EditorTool: ThemeSpec] = [:]
@@ -50,12 +57,16 @@ struct ThemeMaker<Phone: View>: View {
                 .background(theme.tile.opacity(0.5))
             foot
         }
-        .onAppear { if !steps.contains(tool) { tool = tool == .cover ? .start : .colours }; arrive() }
+        .onAppear { if !steps.contains(tool) { tool = .colours }; arrive() }
         .onChange(of: spec) { _, now in left[tool] = now }
         .onChange(of: tool) { _, now in
             naming = false
             // A part touched in the phone that has no step of its own.
-            if !steps.contains(now) { tool = now == .cover ? .start : .colours } else { arrive() }
+            if !steps.contains(now) { tool = .colours } else { arrive() }
+        }
+        .onChange(of: naming) { _, on in if !on { screen = .nowPlaying } }
+        .sheet(isPresented: $tinting) {
+            ColourPage(title: "Main colour", hex: Binding(get: { look.switchOn.hex }, set: tint)).ignoresSafeArea().presentationDetents([.medium, .large])
         }
     }
 
@@ -97,7 +108,7 @@ struct ThemeMaker<Phone: View>: View {
     private var strip: some View {
         HStack(spacing: 0) {
             ForEach(Array(steps.enumerated()), id: \.element) { i, step in
-                stepButton(step.icon, step.easyName, on: !naming && step == tool, past: naming || i < at, id: "step-\(step.rawValue)") { go(step) }
+                stepButton(step.icon, step.easyName(photo: spec.picture != nil), on: !naming && step == tool, past: naming || i < at, id: "step-\(step.rawValue)") { go(step) }
             }
             stepButton("checkmark", "Save", on: naming, past: false, id: "step-save") { naming = true }
         }
@@ -153,25 +164,63 @@ struct ThemeMaker<Phone: View>: View {
 
     @ViewBuilder private var tray: some View {
         if naming {
-            VStack(spacing: 14) {
+            VStack(spacing: 12) {
+                Picker("Page", selection: $screen) { ForEach(CanvasScreen.allCases) { Text($0.title).tag($0) } }
+                    .pickerStyle(.segmented).accessibilityIdentifier("makerPages")
                 Text("That's your theme. Type its name at the top, or keep this one.").font(.subheadline).foregroundStyle(theme.dim).multilineTextAlignment(.center)
                 big("Try it in the app first", "play.fill", theme.tile, theme.text, id: "testTheme", tryIt).frame(maxWidth: 280)
                 Text("You can change it any time from Themes.").font(.caption).foregroundStyle(theme.dim)
             }
-            .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 20).padding(.vertical, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
+            VStack(spacing: 0) {
+            if tool == .layers, spec.layers?.isEmpty == false { stickerRow }
             ScrollView(.vertical, showsIndicators: false) {
                 WrapRow(least: 100, gap: 10, line: 12) { choices }.padding(.horizontal, 16).padding(.vertical, 12)
             }
             .id(tool)
+            }
         }
+    }
+
+    /// For the sticker you touched; before that, how to.
+    @ViewBuilder private var stickerRow: some View {
+        HStack(spacing: 4) {
+            if let at = sticker, let one = spec.layers.flatMap({ $0.indices.contains(at) ? $0[at] : nil }) {
+                Text(one.kind.name).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 4)
+                tweak("minus", "Smaller", id: "stickerSmaller") { $0.layer(at) { $0.size = max(0.06, $0.size / 1.15) } }
+                tweak("plus", "Bigger", id: "stickerBigger") { $0.layer(at) { $0.size = min(1.6, $0.size * 1.15) } }
+                tweak("rotate.right", "Turn", id: "stickerTurn") { $0.layer(at) { $0.turn += 15 } }
+                tweak("trash", "Remove", id: "stickerRemove") { $0.layers?.remove(at: at); if $0.layers?.isEmpty == true { $0.layers = nil } }
+            } else {
+                Image(systemName: "hand.draw").accessibilityHidden(true)
+                Text("Drag any of them on the phone").lineLimit(1).minimumScaleFactor(0.8)
+            }
+        }
+        .font(.subheadline).foregroundStyle(theme.dim)
+        .padding(.horizontal, 16).frame(height: 46).frame(maxWidth: .infinity)
+    }
+
+    private func tweak(_ symbol: String, _ label: String, id: String, _ make: @escaping (inout ThemeSpec) -> Void) -> some View {
+        Button {
+            var new = spec
+            make(&new)
+            new.settle(from: spec)
+            if (new.layers?.count ?? 0) < (spec.layers?.count ?? 0) { sticker = nil }
+            apply(new)
+        } label: {
+            Image(systemName: symbol).font(.system(size: 14, weight: .bold)).foregroundStyle(theme.text)
+                .frame(width: 34, height: 34).background(theme.tile, in: Circle()).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(label).accessibilityIdentifier(id)
     }
 
     @ViewBuilder private var choices: some View {
         switch tool {
         case .start:
             Button(action: pickPhoto) {
-                tile(spec.picture == nil ? "Your photo" : "Another photo", chosen: false) {
+                tile(spec.picture == nil ? "Your photo" : "Another photo", chosen: false, high: tall) {
                     VStack(spacing: 6) {
                         Image(systemName: "photo.badge.plus").font(.title)
                         Text("You, a pet, a place").font(.system(size: 10, weight: .semibold)).multilineTextAlignment(.center)
@@ -185,7 +234,15 @@ struct ThemeMaker<Phone: View>: View {
             ForEach(StarterLook.all) { item in whole(item.spec(id: spec.id, name: spec.name), item.name, id: "look-\(item.id)") }
             ForEach(Theme.everything.filter { ThemeSpec.kept($0.id) != spec.id }) { item in whole(ThemeSpec(from: item, id: spec.id, name: spec.name), item.name, id: item.id) }
         case .colours:
-            ForEach((photo.map { [$0.dark, $0.bright] } ?? []) + Palette.all) { colours($0) }
+            ForEach(photo.map { [$0.dark, $0.bright] } ?? []) { colours($0) }
+            Button { tinting = true } label: {
+                tile("Your own", chosen: false) {
+                    AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center)
+                        .overlay { Circle().fill(look.switchOn).frame(width: 44, height: 44).overlay(Circle().strokeBorder(.white, lineWidth: 3)) }
+                }
+            }
+            .accessibilityLabel("Your own main colour").accessibilityHint("Opens every colour").accessibilityIdentifier("ownColour")
+            ForEach(Palette.friendly) { colours($0) }
         case .layers:
             if before[tool]?.layers?.isEmpty == false { choice("As it was", id: "as-it-was", before[tool] ?? spec) { ThemePreview(look: $0) } }
             choice("None", id: "extra-none", bare) { ThemePreview(look: $0) }
@@ -199,22 +256,26 @@ struct ThemeMaker<Phone: View>: View {
         }
     }
 
-    private func tile<Picture: View>(_ label: String?, chosen: Bool, @ViewBuilder _ picture: () -> Picture) -> some View {
+    private func tile<Picture: View>(_ label: String?, chosen: Bool, high: CGFloat = 104, @ViewBuilder _ picture: () -> Picture) -> some View {
         VStack(spacing: 5) {
             picture()
-                .frame(minWidth: 0, maxWidth: .infinity).frame(height: 104).contentShape(Rectangle())
+                .frame(minWidth: 0, maxWidth: .infinity).frame(height: high).contentShape(Rectangle())
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(chosen ? theme.text : theme.dim.opacity(0.25), lineWidth: chosen ? 4 : 1))
             if let label { Text(label).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(theme.text) }
         }
     }
 
+    private var tall: CGFloat { 150 }
+
     /// A theme's own picture, big enough to tell what it is.
     private func choice<Picture: View>(_ label: String, id: String, _ new: ThemeSpec, @ViewBuilder _ picture: @escaping (Theme) -> Picture) -> some View {
         let chosen = new == spec, worn = dress(new) ?? look
-        return Button { apply(new) } label: {
-            tile(label, chosen: chosen) {
-                Boxed { picture(worn).frame(width: 144, height: 220).scaleEffect(0.72).frame(height: 104, alignment: .center) }.background(worn.background)
+        return Button { sticker = nil; apply(new) } label: {
+            // All of it: the letters at the top are often the best part.
+            tile(label, chosen: chosen, high: tall) {
+                Boxed { picture(worn).frame(width: 144, height: 220).scaleEffect(tall / 220).frame(height: tall) }
+                    .frame(maxWidth: .infinity).background(worn.background)
             }
         }
         .accessibilityLabel(label).accessibilityAddTraits(chosen ? .isSelected : []).accessibilityIdentifier(id)
@@ -235,7 +296,7 @@ struct ThemeMaker<Phone: View>: View {
         let chosen = new == spec
         func paint(_ hex: String) -> Color { ThemeSpec.color(hex) ?? .gray }
         return Button { apply(new) } label: {
-            tile(palette.name, chosen: chosen) {
+            tile(palette.plain, chosen: chosen) {
                 VStack(spacing: 10) {
                     Text("Song").font(.title3.weight(.bold)).foregroundStyle(paint(palette.text))
                     HStack(spacing: 8) {
@@ -248,10 +309,10 @@ struct ThemeMaker<Phone: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity).background(paint(palette.background))
             }
         }
-        .accessibilityLabel(palette.name).accessibilityAddTraits(chosen ? .isSelected : []).accessibilityIdentifier("palette-\(palette.id)")
+        .accessibilityLabel(palette.plain).accessibilityAddTraits(chosen ? .isSelected : []).accessibilityIdentifier("palette-\(palette.id)")
     }
 
-    private var options: [MakerOption] { MakerOption.of(tool, disc: look.layout == .disc) }
+    private var options: [MakerOption] { MakerOption.of(tool, disc: look.layout == .disc, photo: spec.picture != nil) }
 
     /// The part alone, close up, in your own colours.
     private func option(_ label: String, id: String, _ new: ThemeSpec, on chosen: Bool) -> some View {
@@ -330,8 +391,15 @@ struct MakerOption: Identifiable {
         return new
     }
 
-    static func of(_ tool: EditorTool, disc: Bool) -> [MakerOption] {
+    static func of(_ tool: EditorTool, disc: Bool, photo: Bool = false) -> [MakerOption] {
         switch tool {
+        case .cover where photo:
+            PhotoForm.allCases.map { form in
+                MakerOption(id: "shape-\(form.rawValue)", name: form.name, shows: { $0.pictureForm == form }) {
+                    $0.pictureForm = form == .full ? nil : form.rawValue
+                    if form != .full { $0.noCover = true; $0.smallCover = false }
+                }
+            }
         case .cover:
             [cover("big", "Big square") { _ in },
              cover("full", "Full screen") { $0.layout = PlayerLayout.fullArt.rawValue },
@@ -356,7 +424,7 @@ struct MakerOption: Identifiable {
                 }
             }
         case .buttons:
-            PlayButtonStyle.allCases.map { play in
+            PlayButtonStyle.allCases.filter { $0 != .metal }.map { play in
                 MakerOption(id: "play-\(play.rawValue)", name: play.name, shows: { $0.playButton == play }) { $0.playButton = play.rawValue }
             }
         default: []
@@ -368,6 +436,8 @@ struct MakerOption: Identifiable {
         func whole(_ spec: inout ThemeSpec) {
             // A title set as a sticker lies where the cover comes back.
             if spec.noCover == true, id != "none", spec.layers?.contains(where: { $0.kind == .title }) == true { spec.layers = nil }
+            // A title that leaned with the cover stands straight with it.
+            if spec.coverTurn != nil { spec.titleTurn = nil }
             spec.layout = PlayerLayout.classic.rawValue
             spec.noCover = false; spec.smallCover = false
             spec.coverScale = nil; spec.coverX = nil; spec.coverY = nil; spec.coverTurn = nil; spec.coverInk = nil
@@ -389,6 +459,8 @@ struct MakerPicture: View {
 
     var body: some View {
         switch tool {
+        case .cover where look.picture != nil:
+            MoodPicture(look: look.with { $0.layers = [] }).frame(width: 78, height: 104)
         case .title:
             Text("Song title").font(look.titleFace.uiFont(27).map { Font($0) } ?? .system(size: 27, weight: .bold, design: look.fontDesign))
                 .fontDesign(nil).textCase(look.titleCaps ? .uppercase : nil).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.5)
@@ -467,24 +539,24 @@ extension EditorTool {
         }
     }
 
-    /// The simple maker's steps, in order. A photo stands where the cover would.
+    /// The simple maker's steps, in order. With a photo, its shape stands where the cover would.
     static func easy(photo: Bool) -> [EditorTool] {
-        photo ? [.start, .colours, .title, .layers, .seek, .buttons] : [.start, .colours, .cover, .title, .layers, .seek, .buttons]
+        [.start, .colours, .cover, .title, .layers, .seek, .buttons]
     }
 
     func question(photo: Bool) -> String {
         switch self {
         case .colours: "Which colours?"
-        case .cover: "Which cover?"
+        case .cover: photo ? "Which shape for your photo?" : "Which cover?"
         case .title: "Which letters?"
-        case .layers: "Add something fun?"
+        case .layers: "Add some stickers?"
         case .seek: "Which timeline?"
         case .buttons: "Which buttons?"
         default: photo ? "Keep your photo?" : "Pick a look to start"
         }
     }
 
-    var easyName: String { switch self { case .start: "Look"; case .title: "Letters"; case .layers: "Extras"; default: title } }
+    func easyName(photo: Bool) -> String { switch self { case .start: "Look"; case .title: "Letters"; case .cover: photo ? "Shape" : title; default: title } }
 
     /// The part of a theme it tries others of.
     var part: MixKeep? { switch self { case .cover: .cover; case .title: .letters; case .seek: .timeline; case .buttons: .buttons; default: nil } }

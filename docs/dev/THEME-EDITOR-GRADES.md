@@ -332,3 +332,15 @@ things holds it back: the title's best tools were only in Stickers.
 Built after it, not graded: four ideas at the top of a tray for that part alone,
 bends and the 3D block in Text too, a layer's tools in tabs, the 3D side in any
 colour and either way, Cosy night in honey instead of red, lamps that stay lit.
+
+## 2026-12-28, round 13
+
+First timer 8.66 (9.1, 8.4, 8.6, 8.7, 8.5), passes; artist 8.36 (8.8, 7.8, 8.2,
+8.7, 8.3); on the fence 8.32 (8.7, 8.2, 8.3, 8.8, 7.6). Not passed. The first
+with the simple maker: one question at a time, all the tools behind a button.
+All three saw one fault: adding Sunrise cut a long title to one line.
+
+Built after it, not graded: sets leave the lettering alone and words over
+stickers have a soft edge, whole pictures of the looks, stickers dragged, sized
+and turned in the maker, your own main colour, a step for a photo's shape, a
+look at the other pages before saving, plain names for colour sets, a soft lamp.

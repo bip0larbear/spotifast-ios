@@ -2384,7 +2384,7 @@ final class TouchTests: XCTestCase {
     func testTheSimpleMaker() {
         executionTimeAllowance = 600
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-newThemeEditor", "YES"]
         app.launch()
         app.buttons["settingsButton"].firstMatch.tap()
         XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 8))
@@ -2420,6 +2420,16 @@ final class TouchTests: XCTestCase {
             picture.tapHere(in: app)
             XCTAssertTrue(picture.turnsSelected(), "\(tile) in \(step) isn't marked")
             snap("\(n)-\(step)-picked")
+            guard step == "layers" else { continue }
+            // The sun, touched on the phone, then dragged and made smaller.
+            let phone = app.otherElements["themePreview"].firstMatch
+            phone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+            let smaller = app.buttons["stickerSmaller"]
+            XCTAssertTrue(smaller.waitForExistence(timeout: 5), "touching a sticker didn't pick it")
+            smaller.tap(); app.buttons["stickerTurn"].tap()
+            let from = phone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 30, dy: 20)))
+            snap("\(n)-sticker-moved")
         }
         XCTAssertGreaterThan(app.buttons["makerSurprise"].frame.width, 118, "no room for its words")
         // Back to the look's own button, and the rest kept.
@@ -2432,6 +2442,9 @@ final class TouchTests: XCTestCase {
         let name = app.textFields["themeName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5), "no name at the end")
         snap("8-name")
+        app.buttons["Home"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["screenPreview-home"].waitForExistence(timeout: 5), "Home isn't shown")
+        snap("8-name-home")
         app.buttons["makerBack"].tap()
         XCTAssertTrue(app.buttons["step-buttons"].turnsSelected())
         app.buttons["allTools"].tap()
@@ -2442,7 +2455,53 @@ final class TouchTests: XCTestCase {
         app.buttons["step-save"].tap()
         app.buttons["saveTheme"].tap()
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8), "Save didn't finish")
+        let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-'")).firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 5))
+        XCTAssertTrue(mine.turnsSelected(), "the new theme isn't the one in use")
         snap("9-saved")
+    }
+
+    /// With a photo: a mood, its shape, a name, and it's on.
+    func testAPhotoInTheSimpleMaker() {
+        executionTimeAllowance = 600
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-demoPlaying", "-demoFresh", "-newThemeEditor", "YES"]
+        app.launch()
+        app.buttons["settingsButton"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 8))
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8))
+        app.buttons["newTheme"].tap()
+        func snap(_ name: String) {
+            usleep(900_000)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "maker-\(name)"; shot.lifetime = .keepAlways
+            add(shot)
+        }
+        XCTAssertTrue(app.buttons["start-photo"].waitForExistence(timeout: 8))
+        app.buttons["start-photo"].tap()
+        let night = app.buttons["photoMood-night"]
+        XCTAssertTrue(night.waitForExistence(timeout: 20), "the photo step didn't open")
+        night.tapHere(in: app)
+        XCTAssertTrue(night.turnsSelected(within: 25))
+        snap("p1-photo-night")
+        app.buttons["photoUse"].tap()
+        XCTAssertTrue(app.buttons["step-cover"].turnsSelected(within: 10), "its shape isn't next")
+        XCTAssertTrue(app.buttons["shape-full"].isSelected)
+        snap("p2-shape")
+        app.buttons["shape-circle"].tapHere(in: app)
+        XCTAssertTrue(app.buttons["shape-circle"].turnsSelected(within: 20))
+        snap("p2-shape-circle")
+        app.buttons["step-colours"].tap()
+        XCTAssertTrue(app.buttons["ownColour"].waitForExistence(timeout: 5))
+        snap("p3-colours")
+        app.buttons["step-save"].tap()
+        XCTAssertTrue(app.textFields["themeName"].waitForExistence(timeout: 5))
+        app.buttons["saveTheme"].tap()
+        let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-'")).firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 10), "Save didn't keep it")
+        XCTAssertTrue(mine.turnsSelected(), "it isn't the theme in use")
+        snap("p4-saved")
     }
 
     func testIdeasInATrayAndABentTitle() {

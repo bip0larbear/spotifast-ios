@@ -397,6 +397,7 @@ struct NowPlayingView: View {
                 }
                 if !model.playingFrom.isEmpty { Text(model.playingFrom).font(.footnote.weight(.bold)).lineLimit(1) }
             }
+            .modifier(ReadableOverStickers(theme: theme, ink: ink))
             .contentShape(Rectangle())
             .onTapGesture {
                 guard !TouchWatch.shared.moved else { return }
@@ -456,6 +457,7 @@ struct NowPlayingView: View {
                 }
             }
             .frame(maxWidth: theme.titleWraps || theme.titleSide != .left ? .infinity : nil, alignment: theme.titleSide.frame)
+            .modifier(ReadableOverStickers(theme: theme, ink: titleInk))
             .modifier(TitleSlant(theme: theme))
             Spacer(minLength: 8)
             if video == nil || theme.layout == .disc { canvasSwitch }

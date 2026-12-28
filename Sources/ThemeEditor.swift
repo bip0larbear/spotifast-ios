@@ -324,9 +324,11 @@ struct ThemeEditor: View {
     @AppStorage("easyThemeMaker") private var easy = true
 
     @State private var wears = 0
+    /// The simple maker's last step.
+    @State private var naming = false
 
     private var canvas: some View {
-        EditorCanvas(look: look, screen: screen, selected: easy ? .start : tool,
+        EditorCanvas(look: look, screen: screen, selected: easy && (naming || tool != .layers) ? .start : tool,
                      pick: { part, id in
                          if part == .colours { colour = ColourPart(part: id); readyColours = false }
                          withAnimation(.easeOut(duration: 0.15)) { tool = part }
@@ -335,17 +337,17 @@ struct ThemeEditor: View {
                      moveCover: { place in change { $0.coverScale = place.scale; $0.coverX = place.x; $0.coverY = place.y; $0.smallCover = false } },
                      moveRow: { seek, by in change { if seek { $0.seekPlace = Theme.place($0.seekPlace, moved: by) } else { $0.buttonsPlace = Theme.place($0.buttonsPlace, moved: by) } } },
                      movePlay: { side in change { $0.buttonsSide = side == .middle ? nil : side.rawValue } },
-                     layerAt: tool == .layers && !easy ? layerAt : nil,
+                     layerAt: tool == .layers && !(easy && naming) ? layerAt : nil,
                      pickLayer: { layerAt = $0; lastWasMerge = false },
                      moveLayer: { at, x, y in change(merging: true) { $0.layer(at) { $0.x = x; $0.y = y } } },
                      layerMoved: { lastWasMerge = false })
     }
 
     private var maker: some View {
-        ThemeMaker(spec: spec, look: look, tool: $tool, name: $spec.name, photo: photoColours, canUndo: !history.isEmpty,
+        ThemeMaker(spec: spec, look: look, tool: $tool, name: $spec.name, naming: $naming, screen: $screen, sticker: $layerAt, photo: photoColours, canUndo: !history.isEmpty,
                    dress: { $0.theme()?.followingCover(model.hasTrack ? cover.color : Sample.cover?.color) },
-                   apply: { wear($0) }, undo: { undo() }, pickPhoto: { pick(leading: true) },
-                   allTools: { screen = .nowPlaying; easy = false }, tryIt: { test.start() }, save: { save() }, close: { dismiss() }) { canvas }
+                   apply: { wear($0) }, tint: { hex in change(merging: true) { $0.accent = hex } }, undo: { undo() }, pickPhoto: { pick(leading: true) },
+                   allTools: { screen = .nowPlaying; naming = false; easy = false }, tryIt: { test.start() }, save: { save() }, close: { dismiss() }) { canvas }
     }
 
     /// A whole new spec under the same name. A photo is printed first, off the
@@ -356,7 +358,10 @@ struct ThemeEditor: View {
         wears = asked
         guard new.picture != nil else { return change { let name = $0.name; $0 = new; $0.name = name } }
         Task {
-            _ = await Task.detached(priority: .userInitiated) { new.theme()?.ownPicture }.value
+            _ = await Task.detached(priority: .userInitiated) {
+                if new.pictureForm == PhotoForm.cut.rawValue, let id = new.picture { _ = OwnPicture.who(id) }
+                return new.theme()?.ownPicture
+            }.value
             // Only the last one asked for, and not after an Undo.
             guard wears == asked, history.count == start else { return }
             change { let name = $0.name; $0 = new; $0.name = name }
@@ -436,7 +441,7 @@ struct ThemeEditor: View {
         }
         .fullScreenCover(isPresented: $photoStep, onDismiss: endPhoto) {
             if let id = spec.picture, let image = OwnPicture.image(id) {
-                PhotoStep(spec: spec, image: image, colours: photoColours,
+                PhotoStep(spec: spec, image: image, colours: photoColours, goesOn: easy,
                           dress: { $0.followingCover(model.hasTrack ? cover.color : Sample.cover?.color) }) { new, keeps in
                     change { $0 = new }
                     photoKeeps = keeps
@@ -517,7 +522,8 @@ struct ThemeEditor: View {
     private func endPhoto() {
         switch photoKeeps {
         case nil: undo()
-        case true: save()
+        // In the simple maker its shape is next, and Save a touch away.
+        case true: if easy { tool = .cover } else { save() }
         default: break
         }
     }

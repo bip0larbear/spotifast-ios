@@ -8,6 +8,12 @@ struct Palette: Identifiable {
     var dark = true
     var id: String { name.lowercased().replacingOccurrences(of: " ", with: "-") }
 
+    /// What it looks like, for the ones named after a code editor's colours.
+    var plain: String {
+        ["Mocha": "Lilac night", "Dracula": "Purple dusk", "Nord": "Ice blue", "Gruvbox": "Mustard", "Tokyo Night": "Blue night",
+         "Rose Pine": "Dusty rose", "Latte": "Milk"][name] ?? name
+    }
+
     /// Sets only the new theme editor offers, until it passes its judges.
     static let unproven: Set = ["Lamplight", "Soul", "Bold print"]
 

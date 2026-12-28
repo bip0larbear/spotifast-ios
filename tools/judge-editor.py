@@ -84,7 +84,7 @@ def main():
         if tool == "title": found.insert(4, "Bend the title, right here: Straight, Arch, Bulge, Wave, Uphill; then 3D block (its side in any colour, to the right or left), Outline, Between letters, Between lines")
         if tool == "title": found.insert(3, "Whole page (beside those sizes): the title as big as the page, opens it in Stickers")
         if tool == "title": found = [f for f in found if f != "Whole page (on or off)"]
-        found = ["Play button, one of: White circle, Big coloured circle, Symbol only, Square, Ring, Words (BACK, PLAY and NEXT in the letters of the titles), Record (a small record with a coloured label)" if f == "(Play button:)" else f.replace(", Chrome", "") for f in found]
+        found = ["Play button, one of: White circle, Big circle, Symbol only, Square, Ring, Words (BACK, PLAY and NEXT in the letters of the titles), Record (a small record with a coloured label)" if f == "(Play button:)" else f.replace(", Chrome", "") for f in found]
         if tool == "cover": found += ["Size goes from small to past the edges of the screen", "Tilt: to the left or the right", "Printed in, one of: " + ", ".join(n for n in names("CoverInk") if "ords" not in n)]
         if tool == "title": found.append("Tilt of the title: to the left or the right")
         if tool in ("title", "cover"): found.append("Drag the title, or a cover made smaller, in the picture to move it")
@@ -97,9 +97,9 @@ def main():
              "  - Which colours? Ready sets as big swatches; with a photo, its own colours first",
              "  - Which cover? " + ", ".join(re.findall(r'cover\("\w+", "([^"]+)"\)', maker)) + " (left out when a photo is behind)",
              "  - Which letters? Plain and twelve kinds, each written out in its own letters",
-             "  - Add something fun? None, or a ready set of stickers: " + ", ".join(re.findall(r'LayerSet\(id: "\w+", name: "([^"]+)"', SOURCE)),
+             "  - Add some stickers? None, or a ready set of stickers: " + ", ".join(re.findall(r'LayerSet\(id: "\w+", name: "([^"]+)"', SOURCE)),
              "  - Which timeline? Line, Waveform, Mirrored wave, Blocks, Beads (Round the disc, with a record or CD)",
-             "  - Which buttons? White circle, Big coloured circle, Symbol only, Metal, Square, Ring, Words, Record",
+             "  - Which buttons? White circle, Big circle, Symbol only, Metal, Square, Ring, Words, Record",
              "  - Name and Save, or Try it in the app first",
              "  - Surprise me: a whole new look on the first step; on the others, another choice for that step alone",
              "  - As it was: the first picture whenever a step found something finer than its own choices",
@@ -108,7 +108,7 @@ def main():
     (out / "options.txt").write_text("\n".join(lines), encoding="utf-8")
     copied = 0
     for picture in sorted(pictures.rglob("*.png")):
-        name = re.search(r"(maker-\d-[\w-]+|editor-\w[\w-]*|theme-list|full-size|copy-to-edit|mood-\w+|photo-theme|photo-no-cover|photo-form-\w+|photo-with-cover|photo-soul|photo-full|look-\w+|title-arch|photo-days|title-poster|photo-place|photo-step-[\w-]+|photo-move|title-on-cover|made-[\w-]+)\.png$", picture.name)
+        name = re.search(r"(maker-p?\d-[\w-]+|editor-\w[\w-]*|theme-list|full-size|copy-to-edit|mood-\w+|photo-theme|photo-no-cover|photo-form-\w+|photo-with-cover|photo-soul|photo-full|look-\w+|title-arch|photo-days|title-poster|photo-place|photo-step-[\w-]+|photo-move|title-on-cover|made-[\w-]+)\.png$", picture.name)
         if name:
             shutil.copyfile(picture, out / f"{name.group(1)}.png")
             copied += 1

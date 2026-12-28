@@ -803,7 +803,7 @@ struct ColourWheel: View {
     }
 }
 
-private struct ColourPage: UIViewControllerRepresentable {
+struct ColourPage: UIViewControllerRepresentable {
     let title: String
     @Binding var hex: String
 

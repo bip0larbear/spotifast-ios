@@ -37,9 +37,30 @@ final class ThemeMakerTests: XCTestCase {
         }
     }
 
-    /// A photo stands where the cover would, so it isn't asked for.
-    func testAPhotoSkipsTheCover() {
-        XCTAssertFalse(EditorTool.easy(photo: true).contains(.cover))
-        XCTAssertTrue(EditorTool.easy(photo: false).contains(.cover))
+    /// With a photo, the cover's step is about the photo's shape.
+    func testAPhotoHasAShape() {
+        XCTAssertEqual(MakerOption.of(.cover, disc: false, photo: true).map(\.id), PhotoForm.allCases.map { "shape-\($0.rawValue)" })
+        XCTAssertNotEqual(EditorTool.cover.question(photo: true), EditorTool.cover.question(photo: false))
+    }
+
+    /// A sticker set leaves your lettering as it is, unless it brings a title of its own.
+    func testStickersLeaveTheTitleAlone() throws {
+        for start in starts {
+            for set in LayerSet.all where !set.layers.contains(where: { $0.kind == .title }) {
+                var new = start
+                new.layers = set.layers
+                set.dress(&new)
+                XCTAssertEqual([new.titleFace, new.titleSize], [start.titleFace, start.titleSize], set.name)
+                XCTAssertEqual(new.titleWraps, start.titleWraps, set.name)
+            }
+        }
+    }
+
+    /// A straight cover doesn't leave a leaning title behind.
+    func testATiltedPairStraightensTogether() throws {
+        let gig = try XCTUnwrap(StarterLook.all.first { $0.id == "gig" }).spec(id: "own-t", name: "T")
+        XCTAssertNotNil(gig.titleTurn)
+        let record = try XCTUnwrap(MakerOption.of(.cover, disc: false).first { $0.id == "cover-vinyl" }).on(gig)
+        XCTAssertNil(record.titleTurn)
     }
 }

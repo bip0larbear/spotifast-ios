@@ -64,13 +64,15 @@ struct PhotoStep: View {
     let image: UIImage
     let colours: (dark: Palette, bright: Palette)?
     let dress: (Theme) -> Theme
+    /// The simple maker's: its next step comes after.
+    let goesOn: Bool
     /// The theme as it is here, and whether that's all.
     let done: (ThemeSpec, Bool) -> Void
 
-    init(spec: ThemeSpec, image: UIImage, colours: (dark: Palette, bright: Palette)?, dress: @escaping (Theme) -> Theme,
+    init(spec: ThemeSpec, image: UIImage, colours: (dark: Palette, bright: Palette)?, goesOn: Bool = false, dress: @escaping (Theme) -> Theme,
          done: @escaping (ThemeSpec, Bool) -> Void) {
         _spec = State(initialValue: spec)
-        self.image = image; self.colours = colours; self.dress = dress; self.done = done
+        self.image = image; self.colours = colours; self.goesOn = goesOn; self.dress = dress; self.done = done
     }
 
     private var look: Theme { dress(spec.theme() ?? theme) }
@@ -80,7 +82,9 @@ struct PhotoStep: View {
             HStack {
                 BarButton("Cancel") { dismiss() }.accessibilityIdentifier("photoCancel")
                 Spacer()
-                BarButton("Change more") { done(spec, false); dismiss() }.accessibilityIdentifier("photoMore")
+                if goesOn { Color.clear.frame(width: 60, height: 1) } else {
+                    BarButton("Change more") { done(spec, false); dismiss() }.accessibilityIdentifier("photoMore")
+                }
             }
             .overlay {
                 VStack(spacing: 1) {
@@ -110,7 +114,7 @@ struct PhotoStep: View {
                 .padding(.horizontal, 20)
             }
             Button { done(spec, true); dismiss() } label: {
-                Text("Use this").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                Text(goesOn ? "Next" : "Use this").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
                     .background(look.switchOn, in: Capsule())
                     .foregroundStyle(look.switchOn.ink(preferring: .white))
             }
@@ -212,7 +216,7 @@ struct PhotoStep: View {
                     mixes = Array(([mix] + mixes).prefix(4))
                     put(mix, as: mix.id)
                 }
-                touch("Cover", "photo", on: spec.noCover != true, id: "photoHidesCover") {
+                touch("Song cover", "photo", on: spec.noCover != true, id: "photoHidesCover") {
                     let hide = spec.noCover != true
                     ownCover = hide
                     withAnimation(.easeInOut(duration: 0.2)) { spec.noCover = hide; spec.smallCover = !hide }

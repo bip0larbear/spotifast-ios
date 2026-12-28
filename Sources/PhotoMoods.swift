@@ -94,6 +94,19 @@ struct TitleSlant: ViewModifier {
     }
 }
 
+/// Words with stickers behind them: a soft edge in the page's own dark or
+/// light, so a white title can be read on a yellow sun.
+struct ReadableOverStickers: ViewModifier {
+    let theme: Theme
+    let ink: Color
+    @ViewBuilder func body(content: Content) -> some View {
+        if theme.layers.contains(where: { $0.front != true && $0.kind != .glow && $0.kind != .frame }) {
+            let edge = ink.ink(preferring: .black)
+            content.shadow(color: edge.opacity(0.55), radius: 1.5).shadow(color: edge.opacity(0.55), radius: 5)
+        } else { content }
+    }
+}
+
 /// Which side the song's title stands on.
 enum TitleSide: String, CaseIterable, Identifiable {
     case left, middle, right
