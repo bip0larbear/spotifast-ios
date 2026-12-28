@@ -1296,10 +1296,20 @@ struct ThemeEditor: View {
         extras(title, least: 74) {
             ForEach(LayerSet.all) { set in
                 PictureChip(on: spec.layers == set.layers, label: set.name, id: "layers-\(set.id)") {
-                    ZStack { ForEach(Array(set.layers.enumerated()), id: \.offset) { _, layer in SetPicture(layer: layer, look: look) } }.clipped()
+                    // On its own paper, as it comes out.
+                    let paper = dressed(in: set)
+                    ZStack { ForEach(Array(set.layers.enumerated()), id: \.offset) { _, layer in SetPicture(layer: layer, look: paper) } }
+                        .background(paper.background).clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 } action: { screen = .nowPlaying; change { $0.layers = set.layers; set.dress(&$0) }; layerAt = set.layers.count - 1 }
             }
         }
+    }
+
+    private func dressed(in set: LayerSet) -> Theme {
+        var made = spec
+        made.layers = set.layers
+        set.dress(&made)
+        return made.theme() ?? look
     }
 
     @ViewBuilder private func layerTools(_ layer: ThemeLayer, _ at: Int) -> some View {
@@ -1914,6 +1924,7 @@ struct PictureChip<Picture: View>: View {
 
 /// One layer, filling a chip, whatever its size on the theme.
 private struct LayerPicture: View {
+    @Environment(\.theme) private var theme
     let layer: ThemeLayer
     let look: Theme
     var body: some View {
@@ -1921,9 +1932,15 @@ private struct LayerPicture: View {
             RoundedRectangle(cornerRadius: 5).strokeBorder(look.colour(of: layer), lineWidth: 4).frame(width: 22, height: 34)
         } else {
             LayerView(layer: chip, look: look, screen: CGSize(width: 56, height: 44)).frame(width: 56, height: 44)
-                // Dark letters are for a block behind them: here they get one too.
-                .background(look.colour(of: layer).isDim ? look.text.opacity(0.85) : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .background(behind, in: RoundedRectangle(cornerRadius: 6))
         }
+    }
+    /// The theme being made can be light in a dark app, or the other way round:
+    /// a layer that would vanish on the button gets something to stand on.
+    private var behind: Color {
+        let paint = look.colour(of: layer)
+        guard paint.contrast(with: theme.tile) < 2 else { return .clear }
+        return paint.contrast(with: .white) > paint.contrast(with: .black) ? Color(white: 0.92) : Color(white: 0.08)
     }
     private var chip: ThemeLayer {
         var l = layer

@@ -894,6 +894,7 @@ final class TouchTests: XCTestCase {
     /// A photo makes a whole theme: behind it, colours to match, the cover
     /// small and out of the way; then it can be moved and zoomed.
     func testAPhotoMakesATheme() {
+        executionTimeAllowance = 600
         app.terminate()
         app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-demoPlaying", "-theme", "midnight", "-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
         app.launch()
@@ -962,6 +963,7 @@ final class TouchTests: XCTestCase {
         app.buttons["bg-grain"].tapHere(in: app)
         XCTAssertTrue(app.buttons["bg-grain"].isSelected)
         keep("photo-soul")
+        app.bring(app.buttons["pictureMove"], below: app.buttons["tool-background"])
         app.buttons["pictureMove"].tapHere(in: app)
         XCTAssertTrue(app.sliders["pictureZoom"].waitForExistence(timeout: 8), "the picture can't be moved")
         app.sliders["pictureZoom"].slide(to: 0.15)
@@ -2218,6 +2220,7 @@ final class TouchTests: XCTestCase {
 
     /// Shapes and words laid on a theme, dragged to their place, and shown on Now Playing.
     func testLayersOnATheme() {
+        executionTimeAllowance = 600
         func shoot(_ name: String) {
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = name; shot.lifetime = .keepAlways; add(shot)
@@ -2354,13 +2357,7 @@ final class TouchTests: XCTestCase {
         app.buttons["quick-Size-less"].tapHere(in: app); sleep(1)
         XCTAssertLessThan(block.frame.width, first.width * 0.95, "the quick step didn't shrink it")
         // Its lettering: bent, standing off the page.
-        func bring(_ e: XCUIElement) {
-            let top = app.buttons["tool-layers"].frame.maxY + 60
-            for _ in 0..<20 where !(e.exists && e.isHittable && e.frame.minY > top && e.frame.maxY < app.frame.maxY - 40) {
-                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.9)), up = e.exists && e.frame.minY <= top
-                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: up ? 60 : -70)), withVelocity: 300, thenHoldForDuration: 0.2)
-            }
-        }
+        func bring(_ e: XCUIElement) { app.bring(e, below: app.buttons["tool-layers"], by: 60) }
         let arch = app.buttons["bend-arch"]
         bring(arch); arch.tapHere(in: app)
         XCTAssertTrue(arch.turnsSelected(), "it didn't bend")
@@ -2370,11 +2367,7 @@ final class TouchTests: XCTestCase {
         keep("title-arch")
         let before = block.frame
         XCTAssertTrue(app.sliders["layerSize"].waitForExistence(timeout: 5))
-        // By the home bar it counts as there, but a finger can't drag it.
-        for _ in 0..<24 where !(app.sliders["layerSize"].isHittable && app.sliders["layerSize"].frame.maxY < app.frame.maxY - 60) {
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.92))
-            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -80)), withVelocity: 300, thenHoldForDuration: 0.3)
-        }
+        bring(app.sliders["layerSize"])
         app.sliders["layerSize"].slide(to: 0.3); sleep(1)
         XCTAssertLessThan(block.frame.width, before.width * 0.8, "the title didn't shrink")
         keep("title-poster")

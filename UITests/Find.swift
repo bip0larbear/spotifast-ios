@@ -69,6 +69,20 @@ extension XCUIApplication {
             .withOffset(known ? CGVector(dx: spot.midX, dy: spot.midY) : CGVector(dx: 1, dy: 1))
     }
 
+    /// Rolls the editor's tray, either way, until it's in the open: rolled up
+    /// behind the row of tools, or down by the home bar, a finger can't reach it.
+    func bring(_ e: XCUIElement, below row: XCUIElement, by room: CGFloat = 4, file: StaticString = #filePath, line: UInt = #line) {
+        let top = row.frame.maxY + room, bottom = frame.maxY - 40
+        for _ in 0..<30 {
+            let spot = e.exists ? e.frame : .zero
+            if !spot.isEmpty, spot.minY > top, spot.maxY < bottom { return }
+            let up = !spot.isEmpty && spot.minY <= top
+            let from = coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: up ? 0.75 : 0.9))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: up ? 60 : -70)), withVelocity: 300, thenHoldForDuration: 0.2)
+        }
+        XCTFail("couldn't be rolled into reach: \(e.exists ? "\(e.frame)" : "not there")", file: file, line: line)
+    }
+
     /// Where every button with such an identifier is, read in one go: asking
     /// one by one can time out on a page full of small previews.
     func buttonFrames(startingWith prefix: String) -> [CGRect] {
