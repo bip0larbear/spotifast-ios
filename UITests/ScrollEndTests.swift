@@ -57,8 +57,10 @@ final class ScrollEndTests: XCTestCase {
     }
 
     private func press(_ e: XCUIElement, _ what: String) -> Bool {
-        guard e.waitForExistence(timeout: 8) else { XCTFail("no \(what)"); return false }
-        app.scrollOn(to: e, pages: 6)
+        // A row far down a list isn't there until the page is rolled to it.
+        _ = e.waitForExistence(timeout: 4)
+        app.scrollOn(to: e, pages: 8)
+        guard e.exists else { XCTFail("no \(what)"); return false }
         e.tapHere(in: app)
         sleep(1)
         return true
