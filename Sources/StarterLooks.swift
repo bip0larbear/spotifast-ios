@@ -53,8 +53,8 @@ struct StarterLook: Identifiable {
         StarterLook(id: "loud", name: "Big words", palette: "Bold print") {
             $0.lightPlayer = true; $0.radius = 0; $0.oneShape = true; $0.noCover = true
             $0.titleFace = "poster"; $0.titleCaps = true; $0.playButton = "square"; $0.home = "list"; $0.header = "split"; $0.rowLines = true
-            $0.layers = [ThemeLayer(shape: "square", x: 0.5, y: 0.31, size: 1.1, front: true, tall: 0.98),
-                         ThemeLayer(shape: "title", x: 0.5, y: 0.31, size: 0.94, colour: "background", front: true, tall: 0.88)]
+            $0.layers = [ThemeLayer(shape: "square", x: 0.5, y: 0.255, size: 1.1, front: true, tall: 0.78),
+                         ThemeLayer(shape: "title", x: 0.5, y: 0.27, size: 0.94, colour: "background", front: true, tall: 0.66)]
             $0.noTitle = true
         },
         StarterLook(id: "neon", name: "Neon sign", palette: "Neon") {
@@ -135,8 +135,6 @@ enum NewMix {
             // Whatever it's called, it comes out clear of the cover and the shapes.
             switch base.id {
             case "gig": new.coverScale = 0.86; new.coverY = 0.3; new.coverTurn = 0.35; new.titleTurn = nil
-            case "loud": new.layers = [ThemeLayer(shape: "square", x: 0.5, y: 0.255, size: 1.1, front: true, tall: 0.78),
-                                      ThemeLayer(shape: "title", x: 0.5, y: 0.27, size: 0.94, colour: "background", front: true, tall: 0.66)]
             case "sleeve", "concrete":
                 // The big lettering is the title: it takes the mix's letters.
                 new.layers = new.layers?.map { var layer = $0; if layer.shape == "title" { layer.face = face.0.rawValue }; return layer }

@@ -976,7 +976,8 @@ final class TouchTests: XCTestCase {
         app.descendants(matching: .any)["fullPreview"].firstMatch.tap()
         XCTAssertTrue(app.buttons["editorUndo"].waitForExistence(timeout: 8))
         // Undo takes back the whole photo in one step too.
-        for _ in 0..<20 where app.buttons["editorUndo"].isEnabled { app.buttons["editorUndo"].tap() }
+        for _ in 0..<45 where app.buttons["editorUndo"].isEnabled { app.buttons["editorUndo"].tap() }
+        XCTAssertFalse(app.buttons["editorUndo"].isEnabled, "it never ran out of steps")
         app.buttons["tool-cover"].tap()
         XCTAssertFalse(app.buttons["layout-none"].isSelected, "Undo kept the photo's layout")
     }
@@ -1423,6 +1424,7 @@ final class TouchTests: XCTestCase {
         for look in ["sleeve", "concrete", "record", "gig", "neon", "lamp", "diary"] {
             let chip = app.buttons["template-look-\(look)"]
             XCTAssertTrue(chip.waitForExistence(timeout: 8), "no \(look)")
+            if !chip.isHittable { app.bring(chip, below: app.buttons["tool-start"]) }
             chip.tapHere(in: app); sleep(1)
             XCTAssertTrue(chip.isSelected, "\(look) wasn't put on")
             if look == "record" { keep("editor-look-picked") }
@@ -2219,7 +2221,10 @@ final class TouchTests: XCTestCase {
     }
 
     /// Shapes and words laid on a theme, dragged to their place, and shown on Now Playing.
-    func testLayersOnATheme() {
+    func testLayersOnATheme() { readySets(["sunrise", "poster", "retro", "title", "stage"]) }
+    func testMoreLayersOnATheme() { readySets(["sticker", "soul", "brutal", "border"]) }
+
+    private func readySets(_ sets: [String]) {
         executionTimeAllowance = 600
         func shoot(_ name: String) {
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -2250,7 +2255,7 @@ final class TouchTests: XCTestCase {
         }
         app.buttons["tool-layers"].tap(); sleep(1)
         shoot("editor-layers")
-        for set in ["sunrise", "poster", "retro", "title", "stage", "sticker", "soul", "brutal", "border"] {
+        for set in sets {
             let chip = app.buttons["layers-\(set)"]
             reach(chip)
             XCTAssertTrue(chip.waitForExistence(timeout: 3), "no \(set)")
@@ -2340,11 +2345,9 @@ final class TouchTests: XCTestCase {
         app.buttons["newTheme"].firstMatch.tap()
         XCTAssertTrue(app.buttons["template-look-loud"].waitForExistence(timeout: 8))
         let loud = app.buttons["template-look-loud"]
-        for _ in 0..<6 where !loud.isHittable {
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
-            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -90)))
-        }
+        app.bring(loud, below: app.buttons["tool-start"])
         loud.tapHere(in: app); sleep(1)
+        XCTAssertTrue(loud.isSelected, "Big words wasn't put on")
         keep("look-loud")
         app.buttons["editorUndo"].tap()
         app.buttons["tool-layers"].tap()
