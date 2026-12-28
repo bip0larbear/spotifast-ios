@@ -73,6 +73,26 @@ case "${ONLY:-}" in *ThemesOpenTests*) stuck_watch & ;; *) freeze_watch & ;; esa
 WATCH=$!
 trap 'kill $WATCH 2>/dev/null' EXIT
 
+# A simulated phone just started keeps the whole Mac busy for a minute or two:
+# taps took a minute then, and a page seemed frozen. Wait for that to pass, at
+# most three minutes, so a freeze in a test is the app's own.
+settled=""
+settle() {
+  case " $settled " in *" $1 "*) return ;; esac
+  settled="$settled $1"
+  local from=$SECONDS load calm=0
+  xcrun simctl boot "$1" 2>/dev/null
+  perl -e 'alarm 150; exec @ARGV' xcrun simctl bootstatus "$1" >/dev/null 2>&1
+  while [ $((SECONDS - from)) -lt 180 ]; do
+    # Work waiting right now, not the average over the last minute.
+    load=$(top -l 2 -n 0 -s 2 | awk '/CPU usage/ { idle = $7 } END { print int(idle) }')
+    if [ "${load:-0}" -ge 35 ]; then calm=$((calm + 1)); else calm=0; fi
+    [ $calm -ge 3 ] && break
+    sleep 2
+  done
+  echo "The phone settled in $((SECONDS - from)) s (idle ${load:-?}%, $(uptime | sed 's/.*load/load/'))"
+}
+
 # group NAME PHONE(small|large|light) MINUTES TEST...
 group() {
   local name=$1 phone=$2 minutes=$3; shift 3
@@ -86,6 +106,7 @@ group() {
     xcrun simctl ui "$udid" appearance light
     theme=studio-day
   fi
+  settle "$udid"
   local only=()
   for t in "$@"; do
     case "$t" in Spotifast*) only+=("-only-testing:$t") ;; *) only+=("-only-testing:SpotifastUITests/$t") ;; esac
@@ -160,7 +181,7 @@ case "$SHARD" in
     group new-ios-touch-2 small 50 $(touch_part 2 3)
     group new-ios-touch-3 small 50 $(touch_part 3 3) ;;
   swipe-c)
-    group small-resources small 25 SpeedTests ResourceTests
+    group small-resources small 28 SpeedTests ResourceTests ThemesOpenTests
     group small-swipe-c small 20 SwipeSafetyTests/testPlaylist SwipeSafetyTests/testSpeedSheet SwipeSafetyTests/testThemes SwipeSafetyTests/testNowPlaying
     group small-swipe-editor small 35 SwipeSafetyTests/testThemeEditor SwipeSafetyTests/testThemeEditorColours SwipeSafetyTests/testThemeEditorMoreColours ;;
   ipad)
