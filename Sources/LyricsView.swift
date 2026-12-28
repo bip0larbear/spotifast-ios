@@ -321,7 +321,7 @@ struct GlideLyrics: View {
             .padding(.horizontal, interactive ? 24 : 0)
             .frame(width: geo.size.width, alignment: .topLeading)
             .onPreferenceChange(LineHeightKey.self) { heights = $0 }
-            .offset(y: geo.size.height * anchor - top(of: shownTop) + manual)
+            .offset(y: geo.size.height * anchor - top(of: shownTop) + held(manual, give: ScrollEnds.give))
             .animation(lift, value: shownTop)
             .animation(lift, value: manual)
             .gesture(drag, including: interactive ? .all : .none)
@@ -374,15 +374,27 @@ struct GlideLyrics: View {
         }
     }
 
+    /// How far the words may be pulled: from the first line to the last, and
+    /// the little give every page's end has. (They went on for ever, off the
+    /// screen, both ways.)
+    private func held(_ wanted: CGFloat, give: CGFloat = 0) -> CGFloat {
+        Self.held(wanted, at: top(of: shownTop), last: top(of: lyrics.lines.count - 1), give: give)
+    }
+
+    nonisolated static func held(_ wanted: CGFloat, at line: CGFloat, last: CGFloat, give: CGFloat = 0) -> CGFloat {
+        min(line + give, max(line - max(line, last) - give, wanted))
+    }
+
     private var drag: some Gesture {
         DragGesture(minimumDistance: 6)
             .onChanged { value in
                 settle?.cancel()
                 var transaction = Transaction(animation: nil)
                 transaction.disablesAnimations = true
-                withTransaction(transaction) { manual = manualBase + value.translation.height }
+                withTransaction(transaction) { manual = held(manualBase + value.translation.height, give: ScrollEnds.give) }
             }
             .onEnded { _ in
+                manual = held(manual)
                 manualBase = manual
                 returnToCurrent(after: 3)
             }

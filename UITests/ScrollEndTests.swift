@@ -86,14 +86,30 @@ final class ScrollEndTests: XCTestCase {
     }
 
     func testMenusOverNowPlaying() {
-        for (id, name) in [("moreButton", "Song menu"), ("speedButton", "Speed"), ("queueButton", "Queue"), ("outputPicker", "Devices"), ("lyricsCard", "Lyrics")] {
+        for (id, name) in [("moreButton", "Song menu"), ("speedButton", "Speed"), ("queueButton", "Queue"), ("outputPicker", "Devices")] {
             launch(); openNowPlaying()
-            let button = id == "lyricsCard" ? app.text("Lyrics").firstMatch : app.buttons[id].firstMatch
+            let button = app.buttons[id].firstMatch
             guard button.waitForExistence(timeout: 5) else { XCTFail("no \(name)"); continue }
             button.tapHere(in: app)
             sleep(2)
             check(name)
         }
+    }
+
+    /// The words roll by the app's own hand: pulled down again and again, the
+    /// first line stays on the page.
+    func testLyricsStopAtTheFirstLine() {
+        launch(); openNowPlaying()
+        app.text("Lyrics").firstMatch.tapHere(in: app)
+        let first = app.staticTexts["Line 1 of the words being sung"].firstMatch
+        XCTAssertTrue(app.buttons["closeLyrics"].waitForExistence(timeout: 8), "the lyrics didn't open")
+        XCTAssertTrue(first.waitForExistence(timeout: 8))
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.88))
+        for _ in 0..<4 { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: 1200, thenHoldForDuration: 0) }
+        picture("end-lyrics")
+        XCTAssertTrue(app.buttons["closeLyrics"].exists, "the lyrics closed")
+        XCTAssertLessThan(first.frame.minY, app.frame.height * 0.6, "the words were pulled off the page")
+        XCTAssertGreaterThan(first.frame.minY, 0)
     }
 
     /// In every kind of theme, and over a Canvas.

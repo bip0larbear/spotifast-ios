@@ -49,6 +49,17 @@ final class OwnSoundsTests: XCTestCase {
         XCTAssertEqual(back, own)
     }
 
+    /// The words stop at their first and last line, wherever the song is.
+    func testLyricsStopAtTheirEnds() {
+        for line in [CGFloat(0), 300, 900] {
+            XCTAssertEqual(GlideLyrics.held(-5000, at: line, last: 900), line - 900)
+            XCTAssertEqual(GlideLyrics.held(5000, at: line, last: 900), line)
+            XCTAssertEqual(GlideLyrics.held(-5000, at: line, last: 900, give: 28), line - 928)
+        }
+        XCTAssertEqual(GlideLyrics.held(-100, at: 300, last: 900), -100, "between them it follows the finger")
+        XCTAssertEqual(GlideLyrics.held(40, at: 0, last: 0), 0, "one line stays put")
+    }
+
     /// The last row at the bottom, or the top of a page that fits.
     func testWhereAPageEnds() {
         XCTAssertEqual(ScrollEnds.end(content: 2000, page: 800, top: 50, bottom: 90), 1290)
