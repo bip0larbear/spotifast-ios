@@ -34,21 +34,25 @@ PY
 echo "small=$SMALL large=$LARGE ipad=$IPAD fold=$FOLD"
 [ "$FOLD" = "-" ] && echo "No foldable iPhone simulator on this Mac's Xcode yet."
 
-# The app busy for 20 seconds on end is stuck: what it's doing then is written
+# The app busy for 6 seconds on end is stuck: what it's doing then is written
 # down, so a freeze in a test can be told from a slow Mac.
 freeze_watch() {
-  local busy=0 seen=0 pid cpu
+  local busy=0 seen=0 pid cpu last
   while [ $seen -lt 4 ]; do
-    sleep 5
+    sleep 2
     pid=$(pgrep -f 'Spotifast.app/Spotifast' | head -1)
     [ -z "$pid" ] && { busy=0; continue; }
     cpu=$(ps -o %cpu= -p "$pid" | cut -d. -f1 | tr -d ' ')
     if [ "${cpu:-0}" -ge 85 ]; then busy=$((busy + 1)); else busy=0; fi
-    if [ $busy -ge 4 ]; then
+    if [ $busy -ge 3 ]; then
       busy=0; seen=$((seen + 1))
-      sample "$pid" 3 -mayDie -file "results/freeze-$seen.txt" >/dev/null 2>&1
+      last="results/freeze-$seen.txt"
+      sample "$pid" 2 -mayDie -file "$PWD/$last" 2>&1 | head -3
+      [ -s "$last" ] || { echo "FREEZE $seen: gone before it could be read"; continue; }
       echo "FREEZE $seen: busy at $cpu% ($(uptime | sed 's/.*load/load/'))"
-      sed -n '/^Call graph/,/^Total number/p' "results/freeze-$seen.txt" | cut -c1-230 | head -150 | sed 's/^/FREEZE /'
+      # The main thread's own path, then where it spends its time.
+      sed -n '/^Call graph/,/^Total number/p' "$last" | head -170 | cut -c1-260 | sed 's/^/FREEZE /'
+      sed -n '/^Sort by top/,/^Binary Images/p' "$last" | head -30 | cut -c1-200 | sed 's/^/FREEZE /'
     fi
   done
 }
