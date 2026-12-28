@@ -151,6 +151,8 @@ final class AppModel: ObservableObject {
     /// The playlist, album or artist the queue came from, so its name can open it.
     @Published var playingSource: MusicItem?
     @Published var eqGains: [Double] = Array(repeating: 0, count: 10)
+    /// The equalizer settings you saved (see `OwnSounds`).
+    @Published var ownSounds = OwnSounds.saved() { didSet { if ownSounds != oldValue { ownSounds.keep() } } }
     /// A song was asked for and has not started making sound yet.
     @Published var loading = false
     /// The song's real loudness shape, 100 bars of 0–255, once the engine has
@@ -1723,8 +1725,10 @@ final class AppModel: ObservableObject {
 
     func saveCurrentAsPreset(named name: String) {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty, !presetList.contains(where: { $0.name == clean }) else { return }
-        presetList.append(SpeedPreset(name: clean, speed: speed, reverb: reverb))
+        guard !clean.isEmpty else { return }
+        // A name used before: the new speed takes its place. (It used to be dropped without a word.)
+        let new = SpeedPreset(name: clean, speed: speed, reverb: reverb)
+        if let at = presetList.firstIndex(where: { $0.name.lowercased() == clean.lowercased() }) { presetList[at] = new } else { presetList.append(new) }
         savePresets()
         say("Saved preset \(clean)", icon: "checkmark.circle")
     }
@@ -2300,15 +2304,6 @@ extension AppModel {
 }
 
 extension AppModel {
-    static let eqPresets: [(name: String, gains: [Double])] = [
-        ("Flat", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
-        ("Bass boost", [6, 5, 4, 2, 0, 0, 0, 0, 0, 0]),
-        ("Treble boost", [0, 0, 0, 0, 0, 1, 2, 4, 5, 6]),
-        ("Vocal", [-2, -2, -1, 1, 3, 3, 2, 0, -1, -2]),
-        ("Loudness", [5, 3, 0, 0, -1, 0, 0, 2, 4, 5]),
-        ("Late night", [-3, -2, 0, 1, 2, 2, 1, 0, -2, -3]),
-    ]
-
     func setEQ(_ gains: [Double]) {
         guard gains != eqGains else { return }
         let before = eqGains

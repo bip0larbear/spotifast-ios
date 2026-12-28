@@ -1,28 +1,30 @@
 import SwiftUI
 
-/// Ten bands and a few presets, like the PC app's equalizer.
+/// Ten bands on top; under them the sounds you saved and the ready ones, all
+/// one tap away, so you hear and see each as you try it.
 struct EqualizerView: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
     @State private var dragging = false
+    /// The one of yours picked last: moving a band and saving offers its name.
+    @State private var lastOwn: String?
+    @State private var saving = false
+    @State private var renaming: String?
+    @State private var name = ""
     private let labels = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
+
+    private var ready: SoundPreset? { AppModel.eqPresets.first { $0.gains == model.eqGains } }
+    private var own: SoundPreset? {
+        let same = model.ownSounds.all.filter { $0.gains == model.eqGains }
+        return same.first { $0.name == lastOwn } ?? same.first
+    }
 
     var body: some View {
         GeometryReader { geo in
-            // The presets wrap onto lines (none cut off at an edge), and the
-            // sliders take all the height left, so the page has no blank half.
-            let chipsHeight: CGFloat = 96
-            let length = max(140, geo.size.height - chipsHeight - 80)
-            VStack(spacing: 16) {
-                FlowLayout(spacing: 8) {
-                    ForEach(AppModel.eqPresets, id: \.name) { preset in
-                        Chip(title: preset.name, on: preset.gains == model.eqGains) { model.setEQ(preset.gains) }
-                    }
-                }
-                .padding(.horizontal, 16)
-                .frame(width: geo.size.width, height: chipsHeight, alignment: .topLeading)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("eqPresets")
+            // Half the page for the bands, the rest for the sounds, which
+            // roll by themselves: pulling a band never moves the page.
+            let length = max(120, geo.size.height * 0.48 - 60)
+            VStack(spacing: 14) {
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(0..<10, id: \.self) { band in
                         VStack(spacing: 6) {
@@ -42,6 +44,21 @@ struct EqualizerView: View {
                 .clipped()
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("eqBands")
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        yours
+                        heading("Ready to use").padding(.top, 8)
+                        FlowLayout(spacing: 8) {
+                            ForEach(AppModel.eqPresets) { preset in
+                                Chip(title: preset.name, on: own == nil && preset == ready) { pick(preset) }
+                            }
+                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("eqPresets")
+                    }
+                    .padding(.horizontal, 16).padding(.bottom, 24)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             .padding(.top, 12)
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
@@ -53,6 +70,71 @@ struct EqualizerView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Color.sheetDark, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        .alert("Save this sound", isPresented: $saving) {
+            TextField("Name", text: $name)
+            Button("Save") {
+                guard let saved = model.ownSounds.save(model.eqGains, as: name) else { return }
+                lastOwn = saved.name
+                Haptics.tick()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(model.ownSounds.all.isEmpty ? "Give it a name, such as Car or Headphones." : "A name you used before is replaced.")
+        }
+        .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $name)
+            Button("Rename") {
+                guard let old = renaming else { return }
+                if model.ownSounds.rename(old, to: name) { lastOwn = OwnSounds.clean(name) }
+                else if !OwnSounds.clean(name).isEmpty { model.say("You already have one called \(OwnSounds.clean(name))") }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private func heading(_ text: String) -> some View {
+        Text(text).font(.footnote.weight(.semibold)).foregroundStyle(theme.dim).accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private var yours: some View {
+        heading("Yours")
+        if model.ownSounds.all.isEmpty {
+            Text("Move the bands until it sounds right, then save it here.").font(.subheadline).foregroundStyle(theme.dim)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        FlowLayout(spacing: 8) {
+            ForEach(model.ownSounds.all) { sound in
+                Chip(title: sound.name, on: sound == own) { pick(sound); lastOwn = sound.name }
+                    .accessibilityIdentifier("ownSound-\(sound.name)")
+            }
+            // Nothing new to keep while a sound that's here already plays.
+            if own == nil, ready == nil {
+                Chip(title: "Save…") {
+                    name = lastOwn.flatMap { model.ownSounds.named($0)?.name } ?? model.ownSounds.freeName
+                    saving = true
+                }
+                .accessibilityIdentifier("saveSound")
+            }
+        }
+        if let own {
+            HStack(spacing: 20) {
+                Button("Rename") { name = own.name; renaming = own.name }.accessibilityIdentifier("renameSound")
+                Button("Delete") { delete(own) }.accessibilityIdentifier("deleteSound")
+            }
+            .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
+            .font(.subheadline.weight(.medium)).foregroundStyle(theme.link)
+            .frame(minHeight: 32)
+        }
+    }
+
+    private func pick(_ preset: SoundPreset) {
+        model.setEQ(preset.gains)
+        Haptics.tick()
+    }
+
+    private func delete(_ sound: SoundPreset) {
+        guard let gone = model.ownSounds.remove(sound.name) else { return }
+        model.say("Deleted \(sound.name)", undo: { [weak model] in model?.ownSounds.putBack(gone.sound, at: gone.at) })
     }
 }
 

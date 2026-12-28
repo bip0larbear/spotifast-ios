@@ -93,12 +93,6 @@ final class ScreensTests: XCTestCase {
         for chip in ["Flat", "Bass boost", "Treble boost", "Vocal", "Loudness", "Late night"] {
             clearInside(app.buttons[chip].firstMatch, "Equalizer preset \(chip)")
         }
-        // The sliders fill the page: no big blank area under them.
-        let bands = app.otherElements["eqBands"]
-        if bands.exists {
-            let gap = app.windows.firstMatch.frame.maxY - bands.frame.maxY
-            note("\(gap < 140 ? "OK" : "FAIL") Equalizer fills the page: \(Int(gap)) pt blank under the sliders")
-        }
         tapBack("Equalizer back")
         sleep(1)
         tap(app.navigationBars["Playback speed"].buttons["Close"], "speed Close")

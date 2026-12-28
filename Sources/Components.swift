@@ -382,7 +382,7 @@ private struct CleanSwitch: View {
 
     // A new touch starts clean.
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        if touch.phase == .began { moved = false; ControlDrag.active = false; lastTouch = Date(); finger = touch }
+        if touch.phase == .began { moved = false; ControlDrag.active = false; lastTouch = Date(); finger = touch; ScrollEnds.touched(touch) }
         return true
     }
 

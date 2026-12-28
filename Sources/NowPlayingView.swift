@@ -145,6 +145,9 @@ struct NowPlayingView: View {
                         Color.clear.preference(key: PlayerScrollKey.self, value: g.frame(in: .named("playerScroll")).minY)
                     })
                 }
+                // Rolled up, the page ends below the clock, not under it.
+                .clipShape(BelowClock(on: scrolledDown))
+                .overlay(alignment: .top) { if canvasLook == .slab, scrolledDown { Color.black.frame(height: 200).offset(y: -200).allowsHitTesting(false) } }
                 .scrollDisabled(control.on || bare)
                 .overlay(alignment: .bottom) { if bare { idleRow.transition(.opacity) } }
                 .coordinateSpace(name: "playerScroll")

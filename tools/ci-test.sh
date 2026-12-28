@@ -109,11 +109,11 @@ case "$SHARD" in
     group small-touch-3 small 50 $(touch_part 3 3)
     group small-swipe-a small 20 SwipeSafetyTests/testHome SwipeSafetyTests/testSettings SwipeSafetyTests/testEqualizer ;;
   swipe-b)
-    group small-scroll small 13 ScrollFromButtonTests
+    group small-scroll small 35 ScrollFromButtonTests ScrollEndTests
     group small-swipe-b small 20 SwipeSafetyTests/testSearch SwipeSafetyTests/testQueue SwipeSafetyTests/testLibrary ;;
   scroll-new-ios)
     xcrun simctl list runtimes | grep -i ios
-    group new-ios-scroll small 20 ScrollFromButtonTests
+    group new-ios-scroll small 42 ScrollFromButtonTests ScrollEndTests
     group new-ios-edge small 60 ThemeEdgeTests ;;
   touch-new-ios)
     xcrun simctl list runtimes | grep -i ios
@@ -130,10 +130,10 @@ case "$SHARD" in
     group ipad-1 ipad 50 ScreensTests $(touch_part 1 3)
     group ipad-2 ipad 50 $(touch_part 2 3)
     group ipad-3 ipad 50 $(touch_part 3 3)
-    group ipad-scroll ipad 15 ScrollFromButtonTests RotationTests
+    group ipad-scroll ipad 38 ScrollFromButtonTests ScrollEndTests RotationTests
     group fold-1 fold 30 ScreensTests $(touch_part 1 2)
     group fold-2 fold 25 $(touch_part 2 2)
-    group fold-scroll fold 15 ScrollFromButtonTests RotationTests ;;
+    group fold-scroll fold 38 ScrollFromButtonTests ScrollEndTests RotationTests ;;
   large)
     group large-1 large 50 ScreensTests $(touch_part 1 3)
     group large-2 large 50 $(touch_part 2 3)
