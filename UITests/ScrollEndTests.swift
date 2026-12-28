@@ -216,7 +216,12 @@ final class ScrollEndTests: XCTestCase {
         XCTAssertTrue(renamed.waitForExistence(timeout: 5), "not renamed")
         app.buttons["deleteSound"].tapHere(in: app)
         XCTAssertTrue(renamed.waitForNonExistence(timeout: 3), "not deleted")
-        app.buttons["Undo"].firstMatch.tapHere(in: app)
+        // The player behind the sheet shows the message too: a finger can only
+        // reach the one on the sheet.
+        picture("eq-deleted")
+        guard let undo = app.buttons.matching(identifier: "toastUndo").allElementsBoundByIndex.last(where: \.isHittable) else { return XCTFail("no Undo to reach") }
+        XCTAssertGreaterThan(undo.frame.midY, app.frame.midY, "that's the one behind the sheet")
+        undo.tapHere(in: app)
         XCTAssertTrue(renamed.waitForExistence(timeout: 5), "Undo didn't bring it back")
         picture("eq-two-own")
     }
