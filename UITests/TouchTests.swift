@@ -2421,6 +2421,7 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(picture.turnsSelected(), "\(tile) in \(step) isn't marked")
             snap("\(n)-\(step)-picked")
         }
+        XCTAssertGreaterThan(app.buttons["makerSurprise"].frame.width, 118, "no room for its words")
         // Back to the look's own button, and the rest kept.
         app.buttons["play-square"].tap()
         XCTAssertTrue(app.buttons["play-square"].turnsSelected())

@@ -504,7 +504,8 @@ struct LayerSet: Identifiable {
     static let all = [
         LayerSet(id: "sunrise", name: "Sunrise", layers: [
             ThemeLayer(shape: "rays", x: 0.5, y: 0.27, size: 1.1, colour: "#FF9F43", strength: 0.28),
-            ThemeLayer(shape: "circle", x: 0.5, y: 0.27, size: 0.8, colour: "#FFC145")]),
+            // Kept behind the cover, and the title to a line: white on the sun can't be read.
+            ThemeLayer(shape: "circle", x: 0.5, y: 0.25, size: 0.72, colour: "#FFC145")]) { $0.titleSize = nil; $0.titleWraps = false },
         LayerSet(id: "poster", name: "Gig poster", layers: [
             ThemeLayer(shape: "stripe", x: 0.5, y: 0.2, size: 1.6, turn: -14),
             ThemeLayer(shape: "stripe", x: 0.5, y: 0.5, size: 1.6, turn: -14, strength: 0.6),

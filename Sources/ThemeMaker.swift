@@ -122,6 +122,7 @@ struct ThemeMaker<Phone: View>: View {
         HStack(spacing: 10) {
             if naming || at > 0 {
                 big("Back", nil, theme.tile, theme.text, id: "makerBack") { if naming { naming = false } else { go(steps[at - 1]) } }
+                    .frame(width: naming ? nil : 74)
             }
             if naming {
                 big("Save", "checkmark", look.switchOn, look.switchOn.ink(preferring: .white), id: "saveTheme", save).disabled(!ready).opacity(ready ? 1 : 0.4)
