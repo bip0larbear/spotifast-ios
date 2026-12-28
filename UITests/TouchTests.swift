@@ -2384,7 +2384,7 @@ final class TouchTests: XCTestCase {
     func testTheSimpleMaker() {
         executionTimeAllowance = 600
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
         app.launch()
         app.buttons["settingsButton"].firstMatch.tap()
         XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 8))
@@ -2408,7 +2408,7 @@ final class TouchTests: XCTestCase {
         app.buttons["makerSurprise"].tap(); snap("1-surprise")
         undo.tap()
         XCTAssertTrue(app.buttons["template-look-gig"].turnsSelected(), "Undo didn't go back")
-        for (n, step, tile) in [(2, "colours", "palette-mocha"), (3, "cover", "idea-0"), (4, "title", "idea-0"), (5, "layers", "extra-sunrise"), (6, "seek", "idea-1"), (7, "buttons", "idea-0")] {
+        for (n, step, tile) in [(2, "colours", "palette-mocha"), (3, "cover", "cover-vinyl"), (4, "title", "face-soul"), (5, "layers", "extra-sunrise"), (6, "seek", "seek-dots"), (7, "buttons", "play-record")] {
             let was = question.label
             next.tap()
             XCTAssertTrue(app.buttons["step-\(step)"].turnsSelected(), "Next didn't go to \(step)")
@@ -2421,9 +2421,12 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(picture.turnsSelected(), "\(tile) in \(step) isn't marked")
             snap("\(n)-\(step)-picked")
         }
-        // Its own part back as it was, the rest kept.
-        app.buttons["idea-old"].tap()
-        XCTAssertTrue(app.buttons["idea-old"].turnsSelected())
+        // Back to the look's own button, and the rest kept.
+        app.buttons["play-square"].tap()
+        XCTAssertTrue(app.buttons["play-square"].turnsSelected())
+        app.buttons["step-cover"].tap()
+        XCTAssertTrue(app.buttons["cover-vinyl"].turnsSelected(), "the cover was lost on the way")
+        app.buttons["step-buttons"].tap()
         next.tap()
         let name = app.textFields["themeName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5), "no name at the end")

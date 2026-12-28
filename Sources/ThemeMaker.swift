@@ -24,9 +24,9 @@ struct ThemeMaker<Phone: View>: View {
     @ViewBuilder let phone: () -> Phone
 
     @State private var naming = false
-    /// Each step's part as it was, so the way back is the first picture.
+    /// The theme as each step found it, and as it left it.
     @State private var before: [EditorTool: ThemeSpec] = [:]
-    @State private var ideas: [EditorTool: [ThemeSpec]] = [:]
+    @State private var left: [EditorTool: ThemeSpec] = [:]
     @AppStorage("triesMade") private var made = 0
 
     private var steps: [EditorTool] { EditorTool.easy(photo: spec.picture != nil) }
@@ -51,6 +51,7 @@ struct ThemeMaker<Phone: View>: View {
             foot
         }
         .onAppear { if !steps.contains(tool) { tool = tool == .cover ? .start : .colours }; arrive() }
+        .onChange(of: spec) { _, now in left[tool] = now }
         .onChange(of: tool) { _, now in
             naming = false
             // A part touched in the phone that has no step of its own.
@@ -185,13 +186,15 @@ struct ThemeMaker<Phone: View>: View {
         case .colours:
             ForEach((photo.map { [$0.dark, $0.bright] } ?? []) + Palette.all) { colours($0) }
         case .layers:
+            if before[tool]?.layers?.isEmpty == false { choice("As it was", id: "as-it-was", before[tool] ?? spec) { ThemePreview(look: $0) } }
             choice("None", id: "extra-none", bare) { ThemePreview(look: $0) }
             ForEach(LayerSet.all) { set in choice(set.name, id: "extra-\(set.id)", wearing(set)) { ThemePreview(look: $0) } }
         default:
-            if let part = tool.part {
-                if let old = before[tool] { idea(part, old, "As it was", id: "idea-old") }
-                ForEach(Array((ideas[tool] ?? []).enumerated()), id: \.offset) { i, donor in idea(part, donor, nil, id: "idea-\(i)") }
+            // Something finer than these, from a finished look or All tools.
+            if let part = tool.part, let old = before[tool], let was = dress(old), !options.contains(where: { $0.shows(was) }) {
+                option("As it was", id: "as-it-was", spec.wearing(part, of: old), on: tool.mark(look) == tool.mark(was))
             }
+            ForEach(options) { item in option(item.name, id: item.id, item.on(spec), on: item.shows(look)) }
         }
     }
 
@@ -247,40 +250,37 @@ struct ThemeMaker<Phone: View>: View {
         .accessibilityLabel(palette.name).accessibilityAddTraits(chosen ? .isSelected : []).accessibilityIdentifier("palette-\(palette.id)")
     }
 
-    /// The part alone, close up, on your own theme.
-    private func idea(_ part: MixKeep, _ donor: ThemeSpec, _ label: String?, id: String) -> some View {
-        let new = spec.wearing(part, of: donor), chosen = new == spec, worn = dress(new) ?? look
-        return Button { apply(new) } label: {
-            tile(nil, chosen: chosen) {
-                Boxed {
-                    switch part {
-                    case .letters:
-                        Text("Song title").font(worn.titleFace.uiFont(27).map { Font($0) } ?? .system(size: 27, weight: .bold, design: worn.fontDesign))
-                            .fontDesign(nil).textCase(worn.titleCaps ? .uppercase : nil).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.5)
-                            .foregroundStyle(worn.text).padding(6)
-                    case .cover: ThemePreview(look: worn).frame(width: 144, height: 220).scaleEffect(0.72).frame(height: 104, alignment: .center).offset(y: 14)
-                    // Down to where the timeline and the buttons are.
-                    default: ThemePreview(look: worn).frame(width: 144, height: 220).scaleEffect(0.8).frame(height: 104, alignment: .center).offset(y: -38)
-                    }
-                }
-                .background(worn.background)
+    private var options: [MakerOption] { MakerOption.of(tool, disc: look.layout == .disc) }
+
+    /// The part alone, close up, in your own colours.
+    private func option(_ label: String, id: String, _ new: ThemeSpec, on chosen: Bool) -> some View {
+        let worn = dress(new) ?? look
+        return Button { if !chosen { apply(new) } } label: {
+            tile(label, chosen: chosen) {
+                Boxed { MakerPicture(tool: tool, look: worn) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(worn.background)
             }
         }
-        .accessibilityLabel(label ?? "\(part.name), another one").accessibilityAddTraits(chosen ? .isSelected : []).accessibilityIdentifier(id)
+        .accessibilityLabel(label).accessibilityAddTraits(chosen ? .isSelected : []).accessibilityIdentifier(id)
     }
 
+    /// Without any sticker, from the theme as this step found it: some sets
+    /// bring colours or take the cover away, and those go with them.
     private var bare: ThemeSpec {
-        var new = spec
+        var new = before[.layers] ?? spec
+        // A title set as a sticker stood where the cover goes.
+        if new.layers?.contains(where: { $0.kind == .title }) == true { new.noCover = false }
         new.layers = nil; new.noTitle = nil
         new.settle(from: spec)
         return new
     }
 
     private func wearing(_ set: LayerSet) -> ThemeSpec {
-        var new = spec
+        var new = bare
+        let plain = new
         new.layers = set.layers
         set.dress(&new)
-        new.settle(from: spec)
+        new.settle(from: plain)
         return new
     }
 
@@ -291,15 +291,9 @@ struct ThemeMaker<Phone: View>: View {
         withAnimation(.easeOut(duration: 0.2)) { tool = step }
     }
 
+    /// Back at a step with nothing else changed, its first picture stays.
     private func arrive() {
-        guard tool.part != nil else { return }
-        if before[tool] == nil { before[tool] = spec }
-        if ideas[tool] == nil { find() }
-    }
-
-    private func find() {
-        guard let part = tool.part else { return }
-        ideas[tool] = NewMix.ideas(part, for: spec, 8, photo: photo?.dark, day: photo?.bright, seed: &made)
+        if before[tool] == nil || left[tool] != spec { before[tool] = spec }
     }
 
     /// This step's part by chance; on the first step, a whole look.
@@ -307,7 +301,6 @@ struct ThemeMaker<Phone: View>: View {
         switch tool {
         case .start:
             made += 1
-            before = [:]; ideas = [:]
             apply(NewMix.of(spec, made, keep: [], photo: photo?.dark, day: photo?.bright))
         case .colours:
             guard let palette = Palette.all.filter({ $0.background != spec.background }).randomElement() else { return }
@@ -318,14 +311,161 @@ struct ThemeMaker<Phone: View>: View {
         case .layers:
             if let set = LayerSet.all.filter({ $0.layers != spec.layers }).randomElement() { apply(wearing(set)) }
         default:
-            guard let part = tool.part else { return }
-            find()
-            if let first = ideas[tool]?.first { apply(spec.wearing(part, of: first)) }
+            if let item = options.filter({ !$0.shows(look) }).randomElement() { apply(item.on(spec)) }
+        }
+    }
+}
+
+/// One named choice for a part.
+struct MakerOption: Identifiable {
+    let id: String, name: String
+    let shows: (Theme) -> Bool
+    let make: (inout ThemeSpec) -> Void
+
+    func on(_ spec: ThemeSpec) -> ThemeSpec {
+        var new = spec
+        make(&new)
+        new.settle(from: spec)
+        return new
+    }
+
+    static func of(_ tool: EditorTool, disc: Bool) -> [MakerOption] {
+        switch tool {
+        case .cover:
+            [cover("big", "Big square") { _ in },
+             cover("full", "Full screen") { $0.layout = PlayerLayout.fullArt.rawValue },
+             cover("vinyl", "Record") { $0.layout = PlayerLayout.disc.rawValue; $0.discStyle = DiscStyle.vinyl.rawValue },
+             cover("cd", "CD") { $0.layout = PlayerLayout.disc.rawValue; $0.discStyle = DiscStyle.cd.rawValue },
+             cover("tilted", "Tilted") { $0.coverScale = 0.84; $0.coverX = 0.5; $0.coverY = 0.5; $0.coverTurn = 0.25 },
+             cover("small", "Small") { $0.coverScale = 0.56; $0.coverX = 0.5; $0.coverY = 0.5 },
+             cover("mono", "Black and white") { $0.coverInk = CoverInk.mono.rawValue },
+             cover("none", "No cover") { $0.noCover = true }]
+        case .title:
+            TitleFace.allCases.map { face in
+                MakerOption(id: "face-\(face.rawValue)", name: face == .same ? "Plain" : face.name, shows: { $0.titleFace == face }) { spec in
+                    spec.titleFace = face.rawValue
+                    if let at = spec.layers?.firstIndex(where: { $0.kind == .title }) { spec.layer(at) { $0.face = face.rawValue } }
+                }
+            }
+        case .seek:
+            // The one round the disc needs a disc.
+            SeekBarStyle.allCases.filter { $0 != .arc || disc }.map { bar in
+                MakerOption(id: "seek-\(bar.rawValue)", name: bar.name, shows: { $0.seekBar == bar && !$0.noSeek && !$0.waveScroll && !$0.display }) {
+                    $0.seekBar = bar.rawValue; $0.noSeek = false; $0.waveScroll = false; $0.waveBubbles = false; $0.display = false
+                }
+            }
+        case .buttons:
+            PlayButtonStyle.allCases.map { play in
+                MakerOption(id: "play-\(play.rawValue)", name: play.name, shows: { $0.playButton == play }) { $0.playButton = play.rawValue }
+            }
+        default: []
+        }
+    }
+
+    /// Each starts from a plain big cover, so none keeps a bit of the last one.
+    private static func cover(_ id: String, _ name: String, _ make: @escaping (inout ThemeSpec) -> Void) -> MakerOption {
+        func whole(_ spec: inout ThemeSpec) {
+            // A title set as a sticker lies where the cover comes back.
+            if spec.noCover == true, id != "none", spec.layers?.contains(where: { $0.kind == .title }) == true { spec.layers = nil }
+            spec.layout = PlayerLayout.classic.rawValue
+            spec.noCover = false; spec.smallCover = false
+            spec.coverScale = nil; spec.coverX = nil; spec.coverY = nil; spec.coverTurn = nil; spec.coverInk = nil
+            make(&spec)
+        }
+        return MakerOption(id: "cover-\(id)", name: name, shows: { look in
+            var spec = ThemeSpec(from: look, id: "", name: "")
+            whole(&spec)
+            spec.dropHidden()
+            return spec.theme().map { EditorTool.cover.mark($0) == EditorTool.cover.mark(look) } ?? false
+        }, make: whole)
+    }
+}
+
+/// A part drawn large enough to tell from the others.
+struct MakerPicture: View {
+    let tool: EditorTool
+    let look: Theme
+
+    var body: some View {
+        switch tool {
+        case .title:
+            Text("Song title").font(look.titleFace.uiFont(27).map { Font($0) } ?? .system(size: 27, weight: .bold, design: look.fontDesign))
+                .fontDesign(nil).textCase(look.titleCaps ? .uppercase : nil).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.5)
+                .foregroundStyle(look.text).padding(6)
+        case .seek:
+            SeekPreview(look: look, ink: look.text)
+                .frame(width: look.seekBar == .arc ? 72 : 84, height: look.seekBar == .arc ? 72 : 40)
+                .opacity(look.noSeek ? 0 : 1)
+        case .buttons:
+            HStack(spacing: 9) {
+                Image(systemName: "backward.fill").font(.system(size: 11))
+                Group {
+                    if look.playButton == .white, look.scheme == .light {
+                        Image(systemName: "play.fill").font(.system(size: 12)).foregroundStyle(look.background).frame(width: 28, height: 28).background(look.text, in: Circle())
+                    } else {
+                        PlayPicture(style: look.playButton, accent: look.switchOn, radius: look.coverRadius)
+                    }
+                }
+                .scaleEffect(1.25).frame(width: 46)
+                Image(systemName: "forward.fill").font(.system(size: 11))
+            }
+            .foregroundStyle(look.text)
+        default: cover
+        }
+    }
+
+    /// The same little sunset on each, so only the shape differs.
+    private var art: some View {
+        LinearGradient(colors: [Color(red: 0.25, green: 0.16, blue: 0.5), Color(red: 0.95, green: 0.42, blue: 0.42)], startPoint: .top, endPoint: .bottom)
+            .overlay(GeometryReader { room in
+                Circle().fill(Color(red: 1, green: 0.84, blue: 0.45)).frame(width: room.size.width * 0.44).position(x: room.size.width / 2, y: room.size.height * 0.6)
+            })
+            .saturation(look.coverInk == .natural ? 1 : 0)
+    }
+
+    private var lines: some View {
+        VStack(spacing: 4) {
+            Capsule().frame(width: 44, height: 5)
+            Capsule().frame(width: 28, height: 4).opacity(0.5)
+        }
+    }
+
+    @ViewBuilder private var cover: some View {
+        if look.layout == .fullArt {
+            art.overlay(alignment: .bottom) { lines.foregroundStyle(.white).padding(.bottom, 12) }
+        } else {
+            VStack(spacing: 9) {
+                Group {
+                    if look.layout == .disc {
+                        DiscFace(style: look.discStyle) { art }.frame(width: 68, height: 68)
+                    } else if look.noCover {
+                        Color.clear
+                    } else {
+                        let side = 68 * min(look.coverOwn?.scale ?? (look.smallCover ? 0.5 : 1), 1.05)
+                        art.frame(width: side, height: side)
+                            .clipShape(RoundedRectangle(cornerRadius: min(look.coverRadius / 3, 10), style: .continuous))
+                            .rotationEffect(.degrees(look.coverTurn))
+                    }
+                }
+                .frame(width: 72, height: 68)
+                lines.foregroundStyle(look.text)
+            }
         }
     }
 }
 
 extension EditorTool {
+    /// What there is to see of this part, to tell two looks apart by it.
+    func mark(_ look: Theme) -> String {
+        switch self {
+        case .cover: "\(look.layout) \(look.layout == .disc ? look.discStyle.rawValue : "") \(look.noCover) \(look.smallCover) \(look.coverOwn.map { "\($0.scale) \($0.x) \($0.y)" } ?? "") \(Int(look.coverTurn.rounded())) \(look.coverInk)"
+        case .title: look.titleFace.rawValue
+        case .seek: "\(look.seekBar) \(look.noSeek) \(look.waveScroll) \(look.display)"
+        case .buttons: look.playButton.rawValue
+        default: ""
+        }
+    }
+
     /// The simple maker's steps, in order. A photo stands where the cover would.
     static func easy(photo: Bool) -> [EditorTool] {
         photo ? [.start, .colours, .title, .layers, .seek, .buttons] : [.start, .colours, .cover, .title, .layers, .seek, .buttons]

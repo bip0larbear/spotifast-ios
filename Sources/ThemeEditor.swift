@@ -326,7 +326,7 @@ struct ThemeEditor: View {
     @State private var wears = 0
 
     private var canvas: some View {
-        EditorCanvas(look: look, screen: screen, selected: tool,
+        EditorCanvas(look: look, screen: screen, selected: easy ? .start : tool,
                      pick: { part, id in
                          if part == .colours { colour = ColourPart(part: id); readyColours = false }
                          withAnimation(.easeOut(duration: 0.15)) { tool = part }
@@ -335,7 +335,7 @@ struct ThemeEditor: View {
                      moveCover: { place in change { $0.coverScale = place.scale; $0.coverX = place.x; $0.coverY = place.y; $0.smallCover = false } },
                      moveRow: { seek, by in change { if seek { $0.seekPlace = Theme.place($0.seekPlace, moved: by) } else { $0.buttonsPlace = Theme.place($0.buttonsPlace, moved: by) } } },
                      movePlay: { side in change { $0.buttonsSide = side == .middle ? nil : side.rawValue } },
-                     layerAt: tool == .layers ? layerAt : nil,
+                     layerAt: tool == .layers && !easy ? layerAt : nil,
                      pickLayer: { layerAt = $0; lastWasMerge = false },
                      moveLayer: { at, x, y in change(merging: true) { $0.layer(at) { $0.x = x; $0.y = y } } },
                      layerMoved: { lastWasMerge = false })
@@ -2288,20 +2288,21 @@ struct PlayPicture: View {
 /// A theme's seek bar, drawn small.
 struct SeekPreview: View {
     let look: Theme
+    var ink: Color = .white
 
     var body: some View {
         switch look.seekBar {
         case .arc:
             ZStack {
-                ArcShape(start: 150, sweep: 240).stroke(Color.white.opacity(0.25), lineWidth: 3)
+                ArcShape(start: 150, sweep: 240).stroke(ink.opacity(0.25), lineWidth: 3)
                 ArcShape(start: 150, sweep: 96).stroke(look.switchOn, lineWidth: 3)
             }
             .padding(3)
         case .line:
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.25)).frame(height: 3)
+                Capsule().fill(ink.opacity(0.25)).frame(height: 3)
                 GeometryReader { geo in
-                    Capsule().fill(Color.white).frame(width: geo.size.width * 0.4, height: 3)
+                    Capsule().fill(ink).frame(width: geo.size.width * 0.4, height: 3)
                 }
                 .frame(height: 3)
             }
