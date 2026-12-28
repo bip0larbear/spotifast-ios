@@ -39,11 +39,31 @@ final class SpeedTests: XCTestCase {
         XCTAssertTrue(mini.waitForExistence(timeout: 10))
         let close = app.buttons["closeNowPlaying"]
         best("opening Now Playing", budget: 2.5) {
-            let took = time(until: close) { mini.tap() }
+            let took = time(until: close) { mini.tapMini(in: app) }
             close.tap()
             _ = close.waitForNonExistence(timeout: 5)
             return took
         }
+    }
+
+    /// Closed and opened again as fast as a thumb can: it may miss one tap while
+    /// it still slides away, but never ends up open for the app and gone for you.
+    func testNowPlayingReopensRightAfterClosing() {
+        app.launch()
+        let mini = app.text("Queue song 1 with a fairly long title").firstMatch
+        XCTAssertTrue(mini.waitForExistence(timeout: 10))
+        let close = app.buttons["closeNowPlaying"]
+        let place = mini.frame
+        mini.tapMini(in: app)
+        for round in 1...5 {
+            XCTAssertTrue(close.waitForExistence(timeout: 10), "round \(round): it isn't open")
+            // Both places first: looking them up between the taps would give it time.
+            let up = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: place.midY))
+            close.tap()
+            up.tap()
+            if !close.waitForExistence(timeout: 3) { mini.tapMini(in: app) }
+        }
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "it's stuck")
     }
 
     func testOpeningSixHundredLikedSongs() {

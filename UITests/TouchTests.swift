@@ -2234,7 +2234,7 @@ final class TouchTests: XCTestCase {
             let top = app.buttons["tool-layers"].frame.maxY + 56
             for _ in 0..<20 {
                 if chip.exists, chip.frame.minY < top { roll(60) }
-                else if !chip.exists || !chip.isHittable { roll(-90) }
+                else if !chip.exists || !chip.isHittable { roll(-150) }
                 else { return }
             }
         }
@@ -2274,7 +2274,7 @@ final class TouchTests: XCTestCase {
             let top = app.buttons["tool-layers"].frame.maxY + 56
             for _ in 0..<20 {
                 if chip.exists, chip.frame.minY < top { roll(60) }
-                else if !chip.exists || !chip.isHittable { roll(-90) }
+                else if !chip.exists || !chip.isHittable { roll(-150) }
                 else { return }
             }
         }
