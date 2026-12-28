@@ -36,7 +36,7 @@ import UIKit
         }
     }
 
-    private static func watch(_ page: UIScrollView) {
+    static func watch(_ page: UIScrollView) {
         // Text being typed, iOS's wheels and web pages keep their own ways.
         guard watchers.object(forKey: page) == nil, !(page is UITextView),
               !["Picker", "WK"].contains(where: { String(describing: type(of: page)).contains($0) }) else { return }
@@ -47,6 +47,11 @@ import UIKit
     }
 
     private static func hold(_ page: UIScrollView) {
+        // Not its own move: where a page ends can shift as it moves (a search
+        // field folding away), and answering that again and again closed the app.
+        guard !holding else { return }
+        holding = true
+        defer { holding = false }
         // Only a finger or its flick: the app's own moves know where they go.
         if page.isTracking || page.isDecelerating {
             let stop = end(of: page) + give
@@ -72,6 +77,7 @@ import UIKit
         }
     }
     private static var settling: Set<ObjectIdentifier> = []
+    private static var holding = false
 }
 
 /// For the tests only (the demo with `-meter`): how far past its end the page
