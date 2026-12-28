@@ -71,13 +71,15 @@ extension XCUIApplication {
 
     /// Rolls the editor's tray, either way, until it's in the open: rolled up
     /// behind the row of tools, or down by the home bar, a finger can't reach it.
-    func bring(_ e: XCUIElement, below row: XCUIElement, by room: CGFloat = 4, file: StaticString = #filePath, line: UInt = #line) {
-        let top = row.frame.maxY + room, bottom = frame.maxY - 40
+    func bring(_ e: XCUIElement, below row: XCUIElement, by room: CGFloat = 4, above foot: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        let top = row.frame.maxY + room, bottom = foot.map { $0.frame.minY - 12 } ?? frame.maxY - 40
+        // On the tray itself, not on buttons that stand under it.
+        let low = foot == nil ? 0.9 : (bottom - 20) / frame.height
         for _ in 0..<30 {
             let spot = e.exists ? e.frame : .zero
             if !spot.isEmpty, spot.minY > top, spot.maxY < bottom { return }
             let up = !spot.isEmpty && spot.minY <= top
-            let from = coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: up ? 0.75 : 0.9))
+            let from = coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: up ? 0.75 : low))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: up ? 60 : -70)), withVelocity: 300, thenHoldForDuration: 0.2)
         }
         XCTFail("couldn't be rolled into reach: \(e.exists ? "\(e.frame)" : "not there")", file: file, line: line)

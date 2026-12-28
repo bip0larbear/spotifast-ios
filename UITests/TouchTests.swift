@@ -2416,7 +2416,7 @@ final class TouchTests: XCTestCase {
             snap("\(n)-\(step)")
             let picture = app.buttons[tile].firstMatch
             XCTAssertTrue(picture.waitForExistence(timeout: 5), "no \(tile) in \(step)")
-            app.bring(picture, below: app.buttons["step-start"])
+            app.bring(picture, below: app.buttons["step-start"], above: next)
             picture.tapHere(in: app)
             XCTAssertTrue(picture.turnsSelected(), "\(tile) in \(step) isn't marked")
             snap("\(n)-\(step)-picked")
