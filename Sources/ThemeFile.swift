@@ -103,6 +103,13 @@ enum ThemeFile {
         if let v = layer.ink { out["ink"] = v }
         if let v = layer.tall { out["tall"] = short(v) }
         if let v = layer.face, ThemeLayer.written.contains(layer.kind) { out["face"] = v }
+        if ThemeLayer.sung.contains(layer.kind) {
+            if layer.bent != .straight { out["bend"] = layer.bent.rawValue }
+            if let v = layer.outline { out["outline"] = v }
+            if let v = layer.stack { out["stack"] = v }
+            if let v = layer.spread { out["spread"] = short(v) }
+            if let v = layer.lead { out["lead"] = short(v) }
+        }
         if let v = layer.words, layer.kind == .words { out["words"] = clean(v, max: ThemeLayer.longest) }
         return out
     }
@@ -125,6 +132,10 @@ enum ThemeFile {
         layer.front = fields["front"] as? Bool; layer.pages = fields["pages"] as? Bool
         layer.edge = fields["edge"] as? Bool; layer.ink = fields["ink"] as? Bool
         if fields["tall"] is NSNumber { layer.tall = number("tall", 1) }
+        layer.bend = (fields["bend"] as? String).flatMap { LetterBend(rawValue: $0)?.rawValue }
+        layer.outline = fields["outline"] as? Bool; layer.stack = fields["stack"] as? Bool
+        if fields["spread"] is NSNumber { layer.spread = number("spread", 0) }
+        if fields["lead"] is NSNumber { layer.lead = number("lead", 1) }
         layer.face = (fields["face"] as? String).flatMap { TitleFace(rawValue: $0)?.rawValue }
         layer.words = (fields["words"] as? String).map { clean($0, max: ThemeLayer.longest) }
         return layer.tidy()

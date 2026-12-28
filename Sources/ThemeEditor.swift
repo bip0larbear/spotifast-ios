@@ -128,6 +128,7 @@ extension ThemeSpec {
         stripes = look.stripes
         reflection = look.reflection
         pictureLit = look.picture == nil ? nil : look.pictureLit
+        pictureForm = look.picture == nil || look.pictureForm == .full ? nil : look.pictureForm.rawValue
         noSeek = look.noSeek; quiet = look.quiet; noTitle = look.noTitle ? true : nil; buttonSize = look.buttonSize
         seekPlace = look.seekPlace; buttonsPlace = look.buttonsPlace
         buttonsSide = look.buttonsSide == .middle ? nil : look.buttonsSide.rawValue
@@ -432,7 +433,7 @@ struct ThemeEditor: View {
                 $0.picture = id
                 $0.pictureX = spot?.x; $0.pictureY = spot?.y; $0.pictureZoom = spot?.zoom
                 // Only a photo that leads keeps its light: elsewhere the words can be anywhere.
-                $0.pictureLit = nil
+                $0.pictureLit = nil; $0.pictureForm = nil
                 guard leads else { return }
                 PhotoMood.all[0].paint(&$0, photo: colours?.dark, day: colours?.bright)
             }
@@ -1183,7 +1184,7 @@ struct ThemeEditor: View {
                 Text(title).font(.subheadline.weight(.bold))
                 Text(note).font(.caption2.weight(.medium)).opacity(0.9).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
+            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
             .background(fill(), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
@@ -1303,7 +1304,22 @@ struct ThemeEditor: View {
                 }
             }
         }
-        slider(layer.kind == .frame ? "Thickness" : "Size", "Small", "Big", id: "layerSize", ThemeLayer.sizes, get: layer.size) { v, s in s.layer(at) { $0.size = v } }
+        if ThemeLayer.sung.contains(layer.kind) {
+            extras("Bend them") {
+                ForEach(LetterBend.allCases) { bend in
+                    PictureChip(on: layer.bent == bend, label: bend.name, id: "bend-\(bend.rawValue)") {
+                        LetterBlock(text: "SONG", face: .poster, layer: ThemeLayer(shape: "title", bend: bend.rawValue, lead: 1), paint: look.text).padding(4)
+                    } action: { change { $0.layer(at) { $0.bend = bend == .straight ? nil : bend.rawValue } } }
+                }
+            }
+            switches("Their look") {
+                layerSwitch("Outline", "Only the edges of the letters", "a.circle", id: "layerOutline", at, \.outline)
+                layerSwitch("Standing off", "With a solid side, as cut from a block", "square.3.layers.3d", id: "layerStack", at, \.stack)
+            }
+            slider("Between letters", "Tight", "Wide", id: "layerSpread", ThemeLayer.spreads, get: layer.spread ?? 0) { v, s in s.layer(at) { $0.spread = abs(v) < 0.01 ? nil : v } }
+            slider("Between lines", "Tight", "Wide", id: "layerLead", ThemeLayer.leads, get: layer.lead ?? 1) { v, s in s.layer(at) { $0.lead = abs(v - 1) < 0.02 ? nil : v } }
+        }
+        slider(layer.kind == .frame ? "Thickness" : "Size, exactly", "Small", "Big", id: "layerSize", ThemeLayer.sizes, get: layer.size) { v, s in s.layer(at) { $0.size = v } }
         if ThemeLayer.stretched.contains(layer.kind) {
             slider("Height", "Flat", "Tall", id: "layerTall", ThemeLayer.heights, get: Double(layer.tallness)) { v, s in s.layer(at) { $0.tall = v } }
         }
@@ -1388,10 +1404,18 @@ struct ThemeEditor: View {
                     change { $0.noCover = !look.noCover; if look.noCover { $0.smallCover = true } }
                 }
                 .accessibilityIdentifier("pictureHidesCover")
-                Button("Remove") { change { $0.picture = nil; $0.pictureFade = nil; $0.pictureLook = nil; $0.pictureX = nil; $0.pictureY = nil; $0.pictureZoom = nil } }
+                Button("Remove") { change { $0.picture = nil; $0.pictureFade = nil; $0.pictureLook = nil; $0.pictureForm = nil; $0.pictureX = nil; $0.pictureY = nil; $0.pictureZoom = nil } }
                     .accessibilityLabel("Remove the picture").accessibilityIdentifier("pictureRemove")
             }
             .font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).frame(minHeight: 44)
+            Text("How it lies").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
+            WrapRow(least: 62) {
+                ForEach(PhotoForm.allCases) { form in
+                    PictureChip(on: look.pictureForm == form, label: form.name, id: "form-\(form.rawValue)") {
+                        MoodPicture(look: look.with { $0.pictureForm = form; $0.layers = [] })
+                    } action: { screen = .nowPlaying; change { $0.pictureForm = form == .full ? nil : form.rawValue; if form != .full { $0.noCover = true; $0.smallCover = false } } }
+                }
+            }
         }
         .padding(.horizontal, 16)
     }

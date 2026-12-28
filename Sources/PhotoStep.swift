@@ -100,6 +100,15 @@ struct PhotoStep: View {
                 Text(look.scheme == .dark ? "Darker" : "Paler").font(.caption).foregroundStyle(theme.dim)
             }
             .padding(.horizontal, 20)
+            if let lamp = spec.layers?.firstIndex(where: { mine in PhotoExtra.glow.layers.contains { $0.like(mine) } }) {
+                HStack(spacing: 10) {
+                    Image(systemName: "lamp.table").font(.caption).foregroundStyle(theme.dim).accessibilityHidden(true)
+                    Slider(value: Binding(get: { let all = spec.layers ?? []; return all.indices.contains(lamp) ? all[lamp].strength : 0.9 }, set: { v in spec.layer(lamp) { $0.strength = v } }), in: ThemeLayer.strengths)
+                        .tint(look.switchOn).accessibilityLabel("Lamp").accessibilityIdentifier("photoLamp")
+                    Image(systemName: "lamp.table.fill").font(.caption).foregroundStyle(theme.dim).accessibilityHidden(true)
+                }
+                .padding(.horizontal, 20)
+            }
             Button { done(spec, true); dismiss() } label: {
                 Text("Use this").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
                     .background(look.switchOn, in: Capsule())
@@ -239,7 +248,10 @@ struct PhotoStep: View {
         let after = painted(mood).theme()
         coming = id
         Task {
-            _ = await Task.detached(priority: .userInitiated) { after?.ownPicture }.value
+            _ = await Task.detached(priority: .userInitiated) {
+                if after?.pictureForm == .cut, let id = after?.picture { _ = OwnPicture.who(id) }
+                return after?.ownPicture
+            }.value
             guard coming == id else { return }
             coming = nil
             withAnimation(.easeInOut(duration: 0.2)) { spec = painted(mood) }

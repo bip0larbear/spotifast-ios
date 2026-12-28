@@ -927,6 +927,13 @@ final class TouchTests: XCTestCase {
         hides.tap(); XCTAssertEqual(hides.label, "Hide the cover")
         keep("photo-with-cover")
         hides.tap(); XCTAssertEqual(hides.label, "Show the cover")
+        // The photo as a thing on the page.
+        for form in ["taped", "cut", "half", "circle", "full"] {
+            let chip = app.buttons["form-\(form)"]
+            chip.tapHere(in: app)
+            XCTAssertTrue(chip.turnsSelected(), "\(form) wasn't put on"); sleep(2)
+            keep("photo-form-\(form)")
+        }
         // Finished moods made of the photo, each a tap away.
         for mood in ["night", "day", "print", "poster", "plain"] {
             let chip = app.buttons["mood-\(mood)"]
@@ -2233,7 +2240,7 @@ final class TouchTests: XCTestCase {
         }
         app.buttons["tool-layers"].tap(); sleep(1)
         shoot("editor-layers")
-        for set in ["sunrise", "poster", "retro", "title", "stage", "sticker", "border"] {
+        for set in ["sunrise", "poster", "retro", "title", "stage", "sticker", "soul", "brutal", "border"] {
             let chip = app.buttons["layers-\(set)"]
             reach(chip)
             XCTAssertTrue(chip.waitForExistence(timeout: 3), "no \(set)")
@@ -2308,10 +2315,25 @@ final class TouchTests: XCTestCase {
         // Its size is in sight at once, on every phone.
         app.buttons["quick-Size-less"].tapHere(in: app); sleep(1)
         XCTAssertLessThan(block.frame.width, first.width * 0.95, "the quick step didn't shrink it")
+        // Its lettering: bent, standing off the page.
+        func bring(_ e: XCUIElement) {
+            let top = app.buttons["tool-layers"].frame.maxY + 60
+            for _ in 0..<20 where !(e.exists && e.isHittable && e.frame.minY > top && e.frame.maxY < app.frame.maxY - 40) {
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.9)), up = e.exists && e.frame.minY <= top
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: up ? 60 : -70)), withVelocity: 300, thenHoldForDuration: 0.2)
+            }
+        }
+        let arch = app.buttons["bend-arch"]
+        bring(arch); arch.tapHere(in: app)
+        XCTAssertTrue(arch.turnsSelected(), "it didn't bend")
+        let stands = app.buttons["layerStack"]
+        bring(stands); stands.tapHere(in: app); sleep(1)
+        XCTAssertEqual(stands.value as? String, "On")
+        keep("title-arch")
         let before = block.frame
         XCTAssertTrue(app.sliders["layerSize"].waitForExistence(timeout: 5))
         // By the home bar it counts as there, but a finger can't drag it.
-        for _ in 0..<8 where !(app.sliders["layerSize"].isHittable && app.sliders["layerSize"].frame.maxY < app.frame.maxY - 60) {
+        for _ in 0..<16 where !(app.sliders["layerSize"].isHittable && app.sliders["layerSize"].frame.maxY < app.frame.maxY - 60) {
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.92))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -80)), withVelocity: 300, thenHoldForDuration: 0.3)
         }

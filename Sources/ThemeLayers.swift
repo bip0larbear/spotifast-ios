@@ -34,11 +34,18 @@ struct ThemeLayer: Codable, Equatable {
     var ink: Bool?
     /// A cut-out printed in one colour, its own.
     var mono: Bool?
+    /// A title's lettering: how it bends, only its outline, standing off the page,
+    /// and the room between letters and lines.
+    var bend: String?
+    var outline, stack: Bool?
+    var spread, lead: Double?
 
     /// The same thing, wherever it was put.
     func like(_ other: ThemeLayer) -> Bool {
         var moved = other
         moved.x = x; moved.y = y
+        // A lamp turned up or down is the same lamp.
+        if kind == .glow { moved.strength = strength }
         return moved == self
     }
 
@@ -67,7 +74,8 @@ struct ThemeLayer: Codable, Equatable {
         func hold(_ v: Double, _ r: ClosedRange<Double>) -> Double { min(max(v, r.lowerBound), r.upperBound) }
         t.x = hold(x, 0...1); t.y = hold(y, 0...1)
         t.size = hold(size, Self.sizes); t.turn = hold(turn, Self.turns); t.strength = hold(strength, Self.strengths)
-        if Self.sung.contains(kind) { t.pages = nil }
+        if Self.sung.contains(kind) { t.pages = nil; t.spread = spread.map { hold($0, Self.spreads) }; t.lead = lead.map { hold($0, Self.leads) } }
+        else { t.bend = nil; t.outline = nil; t.stack = nil; t.spread = nil; t.lead = nil }
         // Words and borders have one shape only; a cut-out keeps its photo's.
         t.tall = kind == .cutout ? hold(tall ?? 1, 0.1...6) : Self.stretched.contains(kind) ? tall.map { hold($0, Self.heights) } : nil
         return t
@@ -327,7 +335,8 @@ struct LayerView: View {
             case .words:
                 Text(said).font(Font(letters(in: box.size))).foregroundStyle(paint).fontDesign(nil).fontWidth(nil).lineLimit(1).fixedSize()
             case .title, .artist:
-                NameBlock(text: capitals(layer.kind == .title ? song.title : song.artist), face: face).foregroundStyle(paint)
+                let name = capitals(layer.kind == .title ? song.title : song.artist)
+                if layer.lettered { LetterBlock(text: name, face: face, layer: layer, paint: paint) } else { NameBlock(text: name, face: face).foregroundStyle(paint) }
             case .glow:
                 // Soft light, as from a lamp: nothing of an edge.
                 EllipticalGradient(stops: [.init(color: paint, location: 0), .init(color: paint.opacity(0.5), location: 0.35),
@@ -407,12 +416,12 @@ struct NameBlock: View {
 
     static func font(_ face: TitleFace, _ size: CGFloat) -> UIFont { face.uiFont(size) ?? UIFont.systemFont(ofSize: size, weight: .black) }
 
-    static func lines(_ text: String, _ face: TitleFace, in room: CGSize) -> [Line] {
+    static func lines(_ text: String, _ face: TitleFace, in room: CGSize, spread: CGFloat = 0, lead: CGFloat = 1) -> [Line] {
         // A very long name is set from its start only.
         let words = text.split(separator: " ").prefix(14).map(String.init)
         guard !words.isEmpty, room.width > 1, room.height > 1 else { return [] }
-        let test = font(face, 100), rise = test.lineHeight * 0.8
-        func wide(_ s: String) -> CGFloat { max(1, (s as NSString).size(withAttributes: [.font: test]).width) }
+        let test = font(face, 100), rise = test.lineHeight * 0.8 * lead
+        func wide(_ s: String) -> CGFloat { max(1, (s as NSString).size(withAttributes: [.font: test, .kern: spread * 100]).width) }
         var best: [Line] = [], most: CGFloat = 0
         for count in 1...min(4, words.count) {
             let rows = split(words, count).map { ($0, wide($0)) }
@@ -427,7 +436,7 @@ struct NameBlock: View {
         }
         // iOS spaces small letters wider than big ones: measured again at their own size.
         return best.map { line in
-            let real = (line.words as NSString).size(withAttributes: [.font: font(face, line.size)]).width
+            let real = (line.words as NSString).size(withAttributes: [.font: font(face, line.size), .kern: spread * line.size]).width
             return real > room.width ? Line(words: line.words, size: max(1, line.size * room.width / real * 0.99), height: line.height) : line
         }
     }
@@ -478,16 +487,16 @@ struct LayerSet: Identifiable {
     /// Some in the theme's own colours, some in the colours they're known by.
     static let all = [
         LayerSet(id: "sunrise", name: "Sunrise", layers: [
-            ThemeLayer(shape: "rays", x: 0.5, y: 0.27, size: 1.6, colour: "#FF9F43", strength: 0.35),
+            ThemeLayer(shape: "rays", x: 0.5, y: 0.27, size: 1.1, colour: "#FF9F43", strength: 0.28),
             ThemeLayer(shape: "circle", x: 0.5, y: 0.27, size: 0.8, colour: "#FFC145")]),
         LayerSet(id: "poster", name: "Gig poster", layers: [
             ThemeLayer(shape: "stripe", x: 0.5, y: 0.2, size: 1.6, turn: -14),
             ThemeLayer(shape: "stripe", x: 0.5, y: 0.5, size: 1.6, turn: -14, strength: 0.6),
             ThemeLayer(shape: "dots", x: 0.8, y: 0.86, size: 0.9, colour: "text", strength: 0.25)]),
         LayerSet(id: "retro", name: "Seventies", layers: [
-            ThemeLayer(shape: "ring", x: 1, y: 0.1, size: 1.5, colour: "#C8452F"),
-            ThemeLayer(shape: "ring", x: 1, y: 0.1, size: 1.1, colour: "#E8892B"),
-            ThemeLayer(shape: "ring", x: 1, y: 0.1, size: 0.7, colour: "#F2C14E")]) { $0.layout = PlayerLayout.classic.rawValue; $0.noCover = false; $0.smallCover = false; $0.coverScale = 0.56; $0.coverX = 0; $0.coverY = 1 },
+            ThemeLayer(shape: "ring", x: 1, y: 0.36, size: 1.0, colour: "#C8452F"),
+            ThemeLayer(shape: "ring", x: 1, y: 0.36, size: 0.72, colour: "#E8892B"),
+            ThemeLayer(shape: "ring", x: 1, y: 0.36, size: 0.44, colour: "#F2C14E")]) { $0.layout = PlayerLayout.classic.rawValue; $0.noCover = false; $0.smallCover = false; $0.coverScale = 0.56; $0.coverX = 0; $0.coverY = 1 },
         LayerSet(id: "stage", name: "Spotlights", layers: [
             ThemeLayer(shape: "triangle", x: 0.2, y: 0.28, size: 0.9, turn: -18, strength: 0.3),
             ThemeLayer(shape: "triangle", x: 0.8, y: 0.28, size: 0.9, turn: 18, strength: 0.3)]),
@@ -496,8 +505,15 @@ struct LayerSet: Identifiable {
             // On the cover's edge: lower down it hid the start of the title.
             ThemeLayer(shape: "heart", x: 0.13, y: 0.38, size: 0.17, turn: -16, colour: "#FF5C8A", front: true)]),
         LayerSet(id: "title", name: "Big title", layers: [
-            ThemeLayer(shape: "square", x: 0.5, y: 0.31, size: 1.1, front: true, tall: 0.76),
-            ThemeLayer(shape: "title", x: 0.5, y: 0.31, size: 0.9, colour: "background", front: true, tall: 0.82)]) { $0.noCover = true },
+            ThemeLayer(shape: "square", x: 0.5, y: 0.285, size: 1.1, front: true, tall: 0.48),
+            ThemeLayer(shape: "title", x: 0.5, y: 0.285, size: 0.9, colour: "background", front: true, tall: 0.52)]) { $0.noCover = true },
+        LayerSet(id: "soul", name: "Soul sleeve", layers: [
+            ThemeLayer(shape: "ring", x: 0, y: 0.4, size: 1.0, colour: "#C8452F"), ThemeLayer(shape: "ring", x: 0, y: 0.4, size: 0.72, colour: "#E8892B"),
+            ThemeLayer(shape: "ring", x: 0, y: 0.4, size: 0.44, colour: "#F2C14E"),
+            ThemeLayer(shape: "title", x: 0.5, y: 0.285, size: 0.88, colour: "#FFF1D6", front: true, tall: 0.56, face: "soul", bend: "arch", stack: true)]) { $0.noCover = true },
+        LayerSet(id: "brutal", name: "Concrete", layers: [
+            ThemeLayer(shape: "square", x: 0.02, y: 0.415, size: 0.7, colour: "#E5261F", tall: 0.16),
+            ThemeLayer(shape: "title", x: 0.5, y: 0.275, size: 0.94, colour: "text", front: true, tall: 0.56, face: "poster", spread: -0.03, lead: 0.86)]) { $0.noCover = true; $0.titleCaps = true; $0.playButton = PlayButtonStyle.words.rawValue },
         LayerSet(id: "border", name: "Framed", layers: [ThemeLayer(shape: "frame", size: 0.35, front: true)]),
     ]
 }

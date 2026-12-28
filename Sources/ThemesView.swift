@@ -546,7 +546,7 @@ struct ThemePreview: View {
             } else if look.layout == .fullArt {
                 art.overlay(LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.7)], startPoint: .center, endPoint: .bottom))
             } else if let image = look.ownPicture {
-                PicturePeek(image: image, spot: look.pictureSpot).overlay(PictureVeil(look: look, base: look.lightPlaying || look.scheme == .dark ? look.background : Color(white: 0.07), lit: 0.42))
+                PhotoPeek(look: look, image: image, base: look.lightPlaying || look.scheme == .dark ? look.background : Color(white: 0.07))
             } else {
                 LinearGradient(colors: look.fadeTo != nil && !look.tintsFromCover && (look.lightPlaying || look.scheme == .dark) ? [look.background, look.foot]
                                : look.lightPlaying ? [look.tile, look.foot] : [look.playerBase, look.scheme == .dark ? look.foot : Color(white: 0.07)],

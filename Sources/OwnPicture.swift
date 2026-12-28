@@ -35,8 +35,8 @@ enum OwnPicture {
     /// The picture as the theme prints it. Made once, kept beside the photo.
     static func image(_ id: String, look: PictureLook, dark: Color, light: Color) -> UIImage? {
         guard look != .natural else { return image(id) }
-        // "2": printed again since whoever is in it keeps their own colours.
-        let name = "\(id)~\(look.rawValue)" + (look.sparesSubject ? "2" : "") + (look == .twoColours ? "~\(dark.hex.dropFirst())\(light.hex.dropFirst())" : "")
+        // "3": printed again since whoever is in it keeps their own colours.
+        let name = "\(id)~\(look.rawValue)" + (look.sparesSubject ? "3" : "") + (look == .twoColours ? "~\(dark.hex.dropFirst())\(light.hex.dropFirst())" : "")
         if let kept = image(name) { return kept }
         guard let photo = image(id)?.cgImage else { return nil }
         let made = UIImage(cgImage: look.treat(photo, dark: UIColor(dark), light: UIColor(light), alone: look.sparesSubject ? alone(id) : nil))
@@ -130,6 +130,26 @@ enum OwnPicture {
         found.setObject(one.map { UIImage(cgImage: $0) } ?? UIImage(), forKey: id as NSString)
         return one
     }
+
+    /// The same, kept on the phone beside the photo: finding it takes a moment.
+    static func who(_ id: String) -> UIImage? {
+        if let ready = whoReady(id) { return ready }
+        let kept = folder.appendingPathComponent(id + "~who.png")
+        if let raw = UIImage(contentsOfFile: kept.path) {
+            let ready = raw.preparingForDisplay() ?? raw
+            cuts.setObject(ready, forKey: (id + "~who") as NSString)
+            return ready
+        }
+        guard let found = alone(id) else { return nil }
+        let scale = min(1, 1400 / CGFloat(max(found.width, found.height))), format = UIGraphicsImageRendererFormat()
+        format.scale = 1; format.opaque = false
+        let size = CGSize(width: CGFloat(found.width) * scale, height: CGFloat(found.height) * scale)
+        let made = UIGraphicsImageRenderer(size: size, format: format).image { _ in UIImage(cgImage: found).draw(in: CGRect(origin: .zero, size: size)) }
+        try? made.pngData()?.write(to: kept, options: .atomic)
+        cuts.setObject(made, forKey: (id + "~who") as NSString)
+        return made
+    }
+    static func whoReady(_ id: String) -> UIImage? { cuts.object(forKey: (id + "~who") as NSString) }
 
     private static func subject(of photo: CGImage, whole: Bool = false) -> CGImage? {
         let request = VNGenerateForegroundInstanceMaskRequest(), handler = VNImageRequestHandler(cgImage: photo)

@@ -74,7 +74,7 @@ enum MixKeep: String, CaseIterable, Identifiable {
         case .cover:
             new.layout = old.layout; new.discStyle = old.discStyle; new.radius = old.radius; new.noCover = old.noCover; new.smallCover = old.smallCover
             new.coverScale = old.coverScale; new.coverX = old.coverX; new.coverY = old.coverY; new.coverTurn = old.coverTurn; new.coverInk = old.coverInk
-            new.reflection = old.reflection
+            new.reflection = old.reflection; new.pictureForm = old.pictureForm
         case .timeline:
             new.seekBar = old.seekBar; new.noSeek = old.noSeek; new.seekPlace = old.seekPlace; new.display = old.display
             new.waveScroll = old.waveScroll; new.waveBubbles = old.waveBubbles

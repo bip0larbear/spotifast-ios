@@ -133,6 +133,7 @@ struct Theme: Identifiable, Equatable {
     var reflection: Bool = false
     /// Your picture as bright as it is, dark only behind the words and buttons.
     var pictureLit: Bool = false
+    var pictureForm = PhotoForm.full
     /// Now Playing without its timeline, and with small icons in place of the speed, the device and the words.
     var noSeek: Bool = false
     var quiet: Bool = false
@@ -454,6 +455,7 @@ struct ThemeSpec: Codable, Equatable {
     var stripes: Bool? = nil
     var reflection: Bool? = nil
     var pictureLit: Bool? = nil
+    var pictureForm: String? = nil
     var noSeek: Bool? = nil
     var quiet: Bool? = nil
     var noTitle: Bool? = nil
@@ -585,6 +587,7 @@ struct ThemeSpec: Codable, Equatable {
                 t.stripes = stripes ?? false
                 t.reflection = reflection ?? false
                 t.pictureLit = pictureLit ?? false
+                t.pictureForm = pictureForm.flatMap { PhotoForm(rawValue: $0) } ?? .full
                 t.noSeek = noSeek ?? false
                 t.quiet = quiet ?? false
                 // Never without a title anywhere.

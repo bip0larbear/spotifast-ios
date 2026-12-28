@@ -210,7 +210,7 @@ struct NowPlayingView: View {
                     .offset(x: drag)
                     .ignoresSafeArea()
             } else if let image = theme.ownPicture {
-                PictureFill(image: image, spot: theme.pictureSpot).overlay(PictureVeil(look: theme, base: floor)).ignoresSafeArea()
+                PhotoBehind(look: theme, image: image, base: floor).ignoresSafeArea()
             } else {
                 LinearGradient(colors: [base, floor], startPoint: .top, endPoint: .init(x: 0.5, y: faded ? 1 : 0.8))
                     .ignoresSafeArea()

@@ -330,6 +330,58 @@ final class ThemeLettersTests: XCTestCase {
         XCTAssertGreaterThan(NameBlock.lines("Queue song 1 with a fairly long title", .poster, in: room).count, 1)
     }
 
+    /// Bent letters stay in their block, whatever the name; emoji fall back to plain text.
+    func testBentLettersStayInTheirBlock() throws {
+        let room = CGSize(width: 330, height: 200)
+        for name in ["Me", "Queue song 1 with a fairly long title", "Ünïcødé (feat. Ø)", "夜に駆ける"] {
+            for bend in LetterBend.allCases {
+                for (spread, lead) in [(0.0, 1.0), (0.3, 1.4), (-0.06, 0.75)] {
+                    var layer = ThemeLayer.fresh(.title)
+                    layer.bend = bend.rawValue; layer.spread = spread; layer.lead = lead
+                    let box = try XCTUnwrap(LetterBlock.path(name, .poster, layer.tidy(), in: room), "\(name) \(bend)").boundingBoxOfPath
+                    XCTAssertTrue(CGRect(origin: .zero, size: room).insetBy(dx: -room.width * 0.04, dy: -room.height * 0.12).contains(box), "\(name) \(bend) \(spread) \(lead): \(box)")
+                    XCTAssertGreaterThan(box.width, 40)
+                }
+            }
+        }
+        XCTAssertNil(LetterBlock.path("Fire 🔥", .poster, ThemeLayer.fresh(.title), in: room))
+        XCTAssertNil(LetterBlock.path("", .poster, ThemeLayer.fresh(.title), in: room))
+        XCTAssertFalse(ThemeLayer.fresh(.title).lettered, "a plain title is drawn as before")
+        for bend in LetterBend.allCases {
+            for u in stride(from: -1.0, through: 1, by: 0.1) { for v in [0.0, 0.5, 1] { XCTAssertTrue((-0.001...1.001).contains(bend.moved(u, v)), "\(bend)") } }
+        }
+    }
+
+    /// A lettering goes along when a theme is shared, and nonsense doesn't get in.
+    func testLetteringIsShared() throws {
+        var spec = ThemeSpec(from: .midnight, id: "own-same", name: "Mine")
+        spec.layers = LayerSet.all.first { $0.id == "soul" }?.layers; spec.noTitle = true
+        XCTAssertEqual(try ThemeFile.read(ThemeFile.text(for: spec), id: "own-same").get().spec.layers, spec.layers)
+        let bad = ThemeFile.text(for: spec).replacingOccurrences(of: "\"arch\"", with: "\"pretzel\"")
+        XCTAssertEqual(try ThemeFile.read(bad, id: "own-same").get().spec.layers?.last?.bent, .straight)
+    }
+
+    /// A print always fills its frame, with what's in the photo's upper middle inside it, under the top row and over the title.
+    func testEveryFormFitsThePage() {
+        for screen in [CGSize(width: 375, height: 667), CGSize(width: 393, height: 852), CGSize(width: 440, height: 956), CGSize(width: 744, height: 1133)] {
+            for form in PhotoForm.allCases {
+                let box = form.window(in: screen)
+                if form == .taped || form == .circle {
+                    XCTAssertGreaterThan(box.minY, screen.height * 0.1); XCTAssertLessThan(box.maxY, screen.height * 0.44)
+                }
+                for picture in [CGSize(width: 1200, height: 1800), CGSize(width: 1800, height: 900), CGSize(width: 1000, height: 1000)] {
+                    for spot in [PictureSpot(), PictureSpot(x: 0, y: 1, zoom: 2), PictureSpot(x: 1, y: 0, zoom: 4)] {
+                        let place = form.frame(of: picture, spot: spot, in: screen)
+                        XCTAssertTrue(place.insetBy(dx: -1, dy: -1).contains(box), "\(form) \(screen) \(picture)")
+                        XCTAssertEqual(place.width / place.height, picture.width / picture.height, accuracy: 0.01)
+                    }
+                }
+            }
+        }
+        // One round of mixes shows the photo in every way.
+        XCTAssertEqual(Set((1...5).map { PhotoMood.mix($0).form }).count, PhotoForm.allCases.count)
+    }
+
     /// The usual title only goes while a big one is there.
     func testATitleIsAlwaysSomewhere() throws {
         var spec = ThemeSpec(from: .midnight, id: "x", name: "x"), old = spec

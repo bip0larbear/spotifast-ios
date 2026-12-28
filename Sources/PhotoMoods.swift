@@ -134,8 +134,9 @@ enum PictureLook: String, CaseIterable, Identifiable {
         switch self {
         case .natural: return image
         case .cosy:
-            done = colour(start, 1, 0.05, 1.04).applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: 1.04, y: 0.04, z: 0), "inputGVector": CIVector(x: 0.05, y: 0.8, z: 0), "inputBVector": CIVector(x: 0.02, y: 0.06, z: 0.5)])
+            // The room with the light off: darker, and blue stays blue. The lamp lights it again.
+            done = colour(start, 0.95, -0.05, 1.02).applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 0.84, y: 0.02, z: 0), "inputGVector": CIVector(x: 0.02, y: 0.7, z: 0), "inputBVector": CIVector(x: 0, y: 0.03, z: 0.76)])
                 .applyingFilter("CIVignette", parameters: [kCIInputIntensityKey: 0.7, kCIInputRadiusKey: 2])
         case .soft: done = start.clampedToExtent().applyingGaussianBlur(sigma: size / 70)
         case .mono: done = start.applyingFilter("CIPhotoEffectNoir")
@@ -173,10 +174,11 @@ struct PhotoMood: Identifiable {
     var side = TitleSide.left
     var seek = SeekBarStyle.line
     var layers: [ThemeLayer] = []
+    var form = PhotoForm.full
 
     static let all = [
         PhotoMood(id: "plain", name: "As it is", look: .natural, fade: 0.6),
-        PhotoMood(id: "night", name: "Cosy night", look: .cosy, fade: 0.75, palette: "Lamplight", font: "rounded", play: .bigRound, layers: PhotoExtra.glow.layers),
+        PhotoMood(id: "night", name: "Cosy night", look: .cosy, fade: 0.75, palette: "Lamplight", font: "rounded", face: .hand, size: .large, play: .bigRound, layers: PhotoExtra.glow.layers),
         PhotoMood(id: "day", name: "Bright day", look: .natural, fade: 0.75, bright: true, font: "rounded"),
         PhotoMood(id: "soft", name: "Soft", look: .soft, fade: 0.55, font: "rounded"),
         PhotoMood(id: "print", name: "Old print", look: .print, fade: 0.65, palette: "Soul", face: .soul, size: .large, wraps: true, grain: true, play: .bigRound),
@@ -187,8 +189,7 @@ struct PhotoMood: Identifiable {
                     ThemeLayer(shape: "glow", x: 0.05, y: 0.12, size: 1.5, strength: 0.7), ThemeLayer(shape: "glow", x: 1, y: 0.36, size: 1.4, colour: "#3CE7FF", strength: 0.5),
                     ThemeLayer(shape: "frame", size: 0.24, front: true)]),
         PhotoMood(id: "diary", name: "Diary", look: .natural, fade: 0.8, palette: "Paper", bright: true, face: .hand, size: .large, wraps: true, grain: true,
-                  play: .bare, layers: [ThemeLayer(shape: "stripe", x: 0.14, y: 0.15, size: 0.4, turn: -38, colour: "#F2C14E", strength: 0.8),
-                                        ThemeLayer(shape: "stripe", x: 0.86, y: 0.15, size: 0.4, turn: 38, colour: "#F2C14E", strength: 0.8)]),
+                  play: .bare, form: .taped),
         PhotoMood(id: "loud", name: "Big words", look: .mono, fade: 0.6, face: .poster, caps: true, play: .bigRound, layers: [
                     ThemeLayer(shape: "title", x: 0.5, y: 0.43, size: 0.94, colour: "accent", front: true, tall: 0.36)]),
     ]
@@ -201,10 +202,11 @@ struct PhotoMood: Identifiable {
     static let mixLayers: [[ThemeLayer]] = [
         [], PhotoExtra.glow.layers,
         [ThemeLayer(shape: "half", x: 0.5, y: 0.6, size: 1.5, turn: 0, strength: 0.28, tall: 0.5)],
-        [ThemeLayer(shape: "ring", x: 1.0, y: 0.02, size: 0.46, strength: 0.7), ThemeLayer(shape: "ring", x: 1.0, y: 0.02, size: 0.28, colour: "text", strength: 0.4)],
-        [ThemeLayer(shape: "stripe", x: 0.96, y: 0.04, size: 0.7, turn: 42, strength: 0.75)],
+        // Beside the face, clear of the buttons in the corners.
+        [ThemeLayer(shape: "ring", x: 1.0, y: 0.3, size: 0.42, strength: 0.7), ThemeLayer(shape: "ring", x: 1.0, y: 0.3, size: 0.26, colour: "text", strength: 0.4)],
+        [ThemeLayer(shape: "circle", x: 0, y: 0.34, size: 0.3, strength: 0.6)],
         [ThemeLayer(shape: "frame", size: 0.3, front: true)],
-        [ThemeLayer(shape: "dots", x: 0.02, y: 0.03, size: 0.42, colour: "text", strength: 0.3)],
+        [ThemeLayer(shape: "dots", x: 0.02, y: 0.34, size: 0.36, colour: "text", strength: 0.3)],
     ]
 
     typealias Print = (look: PictureLook, palette: String?, bright: Bool, fade: Double)
@@ -237,9 +239,11 @@ struct PhotoMood: Identifiable {
     static func mix(_ n: Int, like feel: PhotoMood? = nil) -> PhotoMood {
         let seeks: [SeekBarStyle] = [.line, .dots, .wave, .blocks, .mirror], plays: [PlayButtonStyle] = [.bigRound, .white, .square, .bare, .outline, .record, .words]
         let n = abs(n), all = prints(like: feel?.id), print = all[n % all.count], face = faces[(n * 5 + 2) % faces.count]
+        // Another place for the photo each time, not only other letters.
+        let form: PhotoForm = [.circle, .taped, .full, .cut, .half][n % 5]
         return PhotoMood(id: "mix-\(n)", name: "Mix \(n)", look: print.look, fade: print.fade, palette: print.palette, bright: print.bright, face: face.0, size: .large, caps: face.2,
-                         wraps: true, grain: print.look == .print, noCover: n % 4 != 3, play: plays[n % plays.count], side: n % 3 == 1 ? .middle : .left,
-                         seek: seeks[n % seeks.count], layers: mixLayers[(n * 3 + 1) % mixLayers.count])
+                         wraps: true, grain: print.look == .print, noCover: form != .full || n % 4 != 3, play: plays[n % plays.count], side: n % 3 == 1 ? .middle : .left,
+                         seek: seeks[n % seeks.count], layers: form == .full ? mixLayers[(n * 3 + 1) % mixLayers.count] : [], form: form)
     }
 
     func paint(_ spec: inout ThemeSpec, photo: Palette?, day: Palette?) {
@@ -247,7 +251,7 @@ struct PhotoMood: Identifiable {
         colours?.paint(&spec)
         spec.lightPlayer = colours?.dark == false
         spec.pictureLook = look.rawValue
-        spec.pictureFade = fade; spec.pictureLit = true
+        spec.pictureFade = fade; spec.pictureLit = true; spec.pictureForm = form == .full ? nil : form.rawValue
         spec.font = font
         spec.titleFace = face.rawValue; spec.titleSize = size.rawValue
         spec.titleCaps = caps; spec.titleWraps = wraps; spec.grain = grain; spec.wear = nil
@@ -279,7 +283,7 @@ enum PhotoExtra: String, CaseIterable, Identifiable {
     /// Near the edges, clear of a face in the middle and of the title.
     var layers: [ThemeLayer] {
         switch self {
-        case .glow: [ThemeLayer(shape: "glow", x: 0.85, y: 0.14, size: 1.5, colour: "#FFB45A", strength: 0.6)]
+        case .glow: [ThemeLayer(shape: "glow", x: 0.85, y: 0.14, size: 1.5, colour: "#FFB45A", strength: 0.9)]
         case .moon: [ThemeLayer(shape: "moon", x: 0.84, y: 0.16, size: 0.15, colour: "#FFE9B0"), ThemeLayer(shape: "star", x: 0.13, y: 0.14, size: 0.06, turn: 10, colour: "#FFE9B0"),
                      ThemeLayer(shape: "star", x: 0.24, y: 0.2, size: 0.05, turn: -8, colour: "#FFE9B0", strength: 0.8), ThemeLayer(shape: "star", x: 0.66, y: 0.12, size: 0.05, colour: "#FFE9B0", strength: 0.8)]
         case .paws: [ThemeLayer(shape: "paw", x: 0.1, y: 0.4, size: 0.11, turn: 24, colour: "text", strength: 0.85), ThemeLayer(shape: "paw", x: 0.2, y: 0.33, size: 0.11, turn: 12, colour: "text", strength: 0.85),
@@ -352,7 +356,7 @@ struct MoodPicture: View {
         ZStack(alignment: .bottomLeading) {
             look.background
             if look.picture != nil, image == nil { ProgressView().tint(look.text).frame(maxWidth: .infinity, maxHeight: .infinity) }
-            if let image { PicturePeek(image: image, spot: look.pictureSpot).overlay(PictureVeil(look: look, base: look.background, lit: 0.42)) }
+            if let image { PhotoPeek(look: look, image: image, base: look.background) }
             LayerArt(look: look, place: .behindPlayer)
             VStack(alignment: .leading, spacing: 5) {
                 if !look.noCover { RoundedRectangle(cornerRadius: 3).fill(look.tile).frame(width: 20, height: 20) }
