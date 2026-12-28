@@ -190,14 +190,10 @@ final class ScrollEndTests: XCTestCase {
         }
         func save(_ name: String) {
             let button = app.buttons["saveSound"]
-            for _ in 0..<3 where !(button.exists && button.isHittable) { app.swipeDown(); usleep(400_000) }
-            XCTAssertTrue(button.exists, "no Save after moving a band")
+            XCTAssertTrue(button.waitForExistence(timeout: 3) && button.isHittable, "Save isn't in sight after moving a band")
             button.tapHere(in: app)
             type(name, then: "Save")
         }
-        // The page's list goes back up by its own part, not the sheet's.
-        let list = app.scrollViews.containing(.button, identifier: "Flat").firstMatch
-        list.swipeDown(); list.swipeDown()
         move(0, to: 0.1)
         save("Car")
         let car = app.buttons["ownSound-Car"]
