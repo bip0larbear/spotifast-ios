@@ -1994,8 +1994,10 @@ final class AppModel: ObservableObject {
             say(String(format: "Speed %g×", speed), icon: "speedometer")
         case .shuffle(let kind):
             if RemoteRules.shuffle(requested: kind, isOn: shuffle) != shuffle { toggleShuffle() }
+            DeviceNotes.note("Button outside the app", "shuffle, now \(shuffle ? "on" : "off")")
         case .repeats(let kind):
             setRepeat(RemoteRules.repeatMode(requested: kind, current: repeatMode))
+            DeviceNotes.note("Button outside the app", "repeat, now \(["off", "all", "one song"][min(2, max(0, repeatMode))])")
         }
         updateLockScreen()
     }
