@@ -63,8 +63,10 @@ stuck_watch() {
     pid=$(pgrep -f 'Spotifast.app/Spotifast' | head -1)
     [ -z "$pid" ] && continue
     n=$((n + 1)); last="results/look-$n.txt"
-    sample "$pid" 1 -mayDie -file "$PWD/$last" >/dev/null 2>&1
-    [ -s "$last" ] && python3 tools/stuck-on.py "$last"
+    echo "LOOK $n at $(date +%H:%M:%S), cpu $(ps -o %cpu= -p "$pid" | tr -d ' '), $(uptime | sed 's/.*load averages*: //')"
+    sample "$pid" 1 -mayDie -file "$PWD/$last" 2>&1 | tail -1
+    if grep -q "Thread_" "$last" 2>/dev/null; then python3 tools/stuck-on.py "$last" || true; echo "LOOK $n read at $(date +%H:%M:%S): $(grep -c 'Thread_' "$last") threads"
+    else echo "LOOK $n: nothing could be read"; fi
   done
 }
 case "${ONLY:-}" in *ThemesOpenTests*) stuck_watch & ;; *) freeze_watch & ;; esac
