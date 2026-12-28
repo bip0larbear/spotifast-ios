@@ -135,6 +135,20 @@ import XCTest
         XCTAssertEqual(commands.nextTrackCommand.isEnabled, model.canNext)
     }
 
+    /// One name for a song however often its title changes (lyrics), another for the next.
+    func testASongKeepsItsNameForIOS() {
+        func id() -> String? { center.nowPlayingInfo?[MPNowPlayingInfoPropertyExternalContentIdentifier] as? String }
+        model.tellSystemAgain()
+        let first = id()
+        XCTAssertFalse(first?.isEmpty ?? true)
+        model.title = "A line being sung"
+        model.tellSystemAgain()
+        XCTAssertEqual(id(), first)
+        there()
+        model.tellSystemAgain()
+        XCTAssertEqual(id(), "spotify:track:x")
+    }
+
     func testMovingInTheSongWorksEveryTime() {
         for ms in [10_000.0, 40_000, 5000, 40_000] {
             press(.move(ms: ms))

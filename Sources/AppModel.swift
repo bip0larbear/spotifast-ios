@@ -2134,6 +2134,7 @@ final class AppModel: ObservableObject {
             var info: [String: Any] = [
                 MPMediaItemPropertyTitle: words.title,
                 MPMediaItemPropertyArtist: words.artist,
+                MPNowPlayingInfoPropertyExternalContentIdentifier: e.uri,
                 MPMediaItemPropertyPlaybackDuration: e.durationMs / 1000,
                 MPNowPlayingInfoPropertyElapsedPlaybackTime: e.nowMs / 1000,
                 MPNowPlayingInfoPropertyPlaybackRate: e.playing ? 1.0 : 0.0,
@@ -2156,6 +2157,9 @@ final class AppModel: ObservableObject {
             MPMediaItemPropertyTitle: words.title,
             MPMediaItemPropertyArtist: words.artist,
             MPMediaItemPropertyAlbumTitle: words.album,
+            // The same song, whatever line of it stands in the title: without
+            // this each lyric can look like a new song to a watch.
+            MPNowPlayingInfoPropertyExternalContentIdentifier: currentUri,
             MPMediaItemPropertyPlaybackDuration: durationMs / 1000,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: positionMs / 1000,
             MPNowPlayingInfoPropertyPlaybackRate: RemoteRules.told(rate),
