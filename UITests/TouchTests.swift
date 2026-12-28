@@ -934,6 +934,13 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(chip.turnsSelected(), "\(form) wasn't put on"); sleep(2)
             keep("photo-form-\(form)")
         }
+        // One more for tomorrow, and back to one.
+        app.buttons["photoAddDay"].tapHere(in: app)
+        let second = app.buttons["photoDay-0"]
+        XCTAssertTrue(second.waitForExistence(timeout: 12), "no second photo")
+        sleep(2); keep("photo-days")
+        app.buttons["pictureRemove"].tapHere(in: app)
+        XCTAssertTrue(second.waitForNonExistence(timeout: 5)); XCTAssertTrue(hides.exists, "the first photo went too")
         // Finished moods made of the photo, each a tap away.
         for mood in ["night", "day", "print", "poster", "plain"] {
             let chip = app.buttons["mood-\(mood)"]
@@ -1411,7 +1418,7 @@ final class TouchTests: XCTestCase {
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = name; shot.lifetime = .keepAlways; add(shot)
         }
-        for look in ["record", "gig", "neon", "lamp", "diary"] {
+        for look in ["sleeve", "concrete", "record", "gig", "neon", "lamp", "diary"] {
             let chip = app.buttons["template-look-\(look)"]
             XCTAssertTrue(chip.waitForExistence(timeout: 8), "no \(look)")
             chip.tapHere(in: app); sleep(1)
@@ -2364,7 +2371,7 @@ final class TouchTests: XCTestCase {
         let before = block.frame
         XCTAssertTrue(app.sliders["layerSize"].waitForExistence(timeout: 5))
         // By the home bar it counts as there, but a finger can't drag it.
-        for _ in 0..<16 where !(app.sliders["layerSize"].isHittable && app.sliders["layerSize"].frame.maxY < app.frame.maxY - 60) {
+        for _ in 0..<24 where !(app.sliders["layerSize"].isHittable && app.sliders["layerSize"].frame.maxY < app.frame.maxY - 60) {
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.92))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -80)), withVelocity: 300, thenHoldForDuration: 0.3)
         }

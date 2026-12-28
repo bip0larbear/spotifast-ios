@@ -102,10 +102,10 @@ struct PhotoStep: View {
             .padding(.horizontal, 20)
             if let lamp = spec.layers?.firstIndex(where: { mine in PhotoExtra.glow.layers.contains { $0.like(mine) } }) {
                 HStack(spacing: 10) {
-                    Image(systemName: "lamp.table").font(.caption).foregroundStyle(theme.dim).accessibilityHidden(true)
+                    Text("Lamp dim").font(.caption).foregroundStyle(theme.dim)
                     Slider(value: Binding(get: { let all = spec.layers ?? []; return all.indices.contains(lamp) ? all[lamp].strength : 0.9 }, set: { v in spec.layer(lamp) { $0.strength = v } }), in: ThemeLayer.strengths)
                         .tint(look.switchOn).accessibilityLabel("Lamp").accessibilityIdentifier("photoLamp")
-                    Image(systemName: "lamp.table.fill").font(.caption).foregroundStyle(theme.dim).accessibilityHidden(true)
+                    Text("Bright").font(.caption).foregroundStyle(theme.dim)
                 }
                 .padding(.horizontal, 20)
             }

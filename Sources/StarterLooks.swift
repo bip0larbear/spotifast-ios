@@ -14,7 +14,31 @@ struct StarterLook: Identifiable {
         return spec
     }
 
+    /// Posters: their paper, colours, letters and buttons belong together.
+    static let sleeve = [
+        ThemeLayer(shape: "ring", x: 0, y: 0.29, size: 0.7, colour: "#C8452F"), ThemeLayer(shape: "ring", x: 0, y: 0.29, size: 0.5, colour: "#E8892B"),
+        ThemeLayer(shape: "ring", x: 0, y: 0.29, size: 0.3, colour: "#F2C14E"),
+        ThemeLayer(shape: "title", x: 0.5, y: 0.285, size: 0.94, colour: "#FFF1D6", front: true, tall: 0.6, face: "soul", bend: "arch", stack: true)]
+    static let concrete = [
+        ThemeLayer(shape: "square", x: 0.02, y: 0.435, size: 0.7, colour: "#E5261F", tall: 0.13),
+        ThemeLayer(shape: "title", x: 0.5, y: 0.28, size: 0.96, colour: "text", front: true, tall: 0.6, face: "poster", spread: -0.03, lead: 0.86)]
+    static func grey(_ spec: inout ThemeSpec) {
+        guard spec.picture == nil else { return }
+        spec.background = "#C9C7C2"; spec.tile = "#B8B6B1"; spec.text = "#0A0A0A"; spec.dim = "#3E3D3A"; spec.accent = "#C4140E"
+        spec.dark = false; spec.coverTint = false; spec.fadeTo = nil; spec.lightPlayer = true
+    }
+
     static let all = [
+        StarterLook(id: "sleeve", name: "Soul sleeve", palette: "Soul") {
+            $0.noCover = true; $0.noTitle = true; $0.layers = StarterLook.sleeve; $0.titleFace = "soul"; $0.artistFace = "script"
+            $0.playButton = "record"; $0.seekBar = "dots"; $0.grain = true; $0.wear = 0.4; $0.home = "covers"; $0.header = "banner"
+        },
+        StarterLook(id: "concrete", name: "Concrete", palette: "Bold print") {
+            StarterLook.grey(&$0)
+            $0.noCover = true; $0.noTitle = true; $0.layers = StarterLook.concrete; $0.titleFace = "poster"; $0.titleCaps = true
+            $0.radius = 0; $0.oneShape = true; $0.playButton = "words"; $0.buttonsSide = "left"; $0.seekBar = "blocks"
+            $0.home = "list"; $0.header = "split"; $0.rowLines = true
+        },
         StarterLook(id: "record", name: "Record night", palette: "Soul") {
             $0.layout = "disc"; $0.discStyle = "vinyl"; $0.seekBar = "arc"
             $0.titleFace = "soul"; $0.titleSize = "large"; $0.titleWraps = true; $0.titleSide = "middle"
@@ -97,7 +121,7 @@ enum NewMix {
             new = spec
             PhotoMood.mix(n).paint(&new, photo: photo, day: day)
         } else {
-            let n = abs(n), bases = StarterLook.all.filter { !keep.contains(.cover) || !["loud", "neon", "record"].contains($0.id) }
+            let n = abs(n), bases = StarterLook.all.filter { !keep.contains(.cover) || !["loud", "neon", "record", "sleeve", "concrete"].contains($0.id) }
             // With your own cover, only looks whose shapes don't need one of theirs.
             let base = bases[n % bases.count]
             new = base.spec(id: spec.id, name: spec.name)
@@ -113,6 +137,9 @@ enum NewMix {
             case "gig": new.coverScale = 0.86; new.coverY = 0.3; new.coverTurn = 0.35; new.titleTurn = nil
             case "loud": new.layers = [ThemeLayer(shape: "square", x: 0.5, y: 0.255, size: 1.1, front: true, tall: 0.78),
                                       ThemeLayer(shape: "title", x: 0.5, y: 0.27, size: 0.94, colour: "background", front: true, tall: 0.66)]
+            case "sleeve", "concrete":
+                // The big lettering is the title: it takes the mix's letters.
+                new.layers = new.layers?.map { var layer = $0; if layer.shape == "title" { layer.face = face.0.rawValue }; return layer }
             default: break
             }
             // Huge only where the look has the room for it: elsewhere it runs into the cover.

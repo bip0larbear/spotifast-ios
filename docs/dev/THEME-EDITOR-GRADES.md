@@ -310,3 +310,15 @@ wave, uphill, outline, standing off, room between letters and lines), the photo
 as a taped print, a circle, the top half or cut out, in mixes too, a dark room
 and a lamp to turn up or down in Cosy night, ready sets clear of the top row.
 Open: several photos in one theme, drawing by hand, art of its own per page.
+
+## 2026-12-28, round 11
+
+First timer 8.72 (9.2, 8.4, 8.7, 8.8, 8.5), passes; on the fence 8.52 (9.1, 8.0,
+8.4, 8.9, 8.2), passes; artist 8.16 (8.4, 7.6, 8.1, 8.5, 8.2). Not passed. With
+the lettering tool and the photo forms. Two of them saw arched titles that
+looked sliced off at both sides, and posters that came on the wrong paper.
+
+Built after it, not graded: an arch that fans out and stays clear of its edges,
+Soul sleeve and Concrete as finished looks with their own paper, colours,
+buttons and timeline, up to seven photos that take turns by the day, a softer
+lamp, words on the lamp's slider. Open: drawing by hand, art per page, an own font.

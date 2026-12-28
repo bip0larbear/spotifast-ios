@@ -31,6 +31,46 @@ enum PhotoForm: String, CaseIterable, Identifiable {
     }
 }
 
+/// One more photo of a theme, and where it lies.
+struct DayPhoto: Codable, Equatable {
+    var id: String
+    var x, y, zoom: Double?
+}
+
+extension ThemeSpec {
+    /// One for every day of the week.
+    static let mostPhotos = 7
+
+    private var mainPhoto: DayPhoto? {
+        get { picture.map { DayPhoto(id: $0, x: pictureX, y: pictureY, zoom: pictureZoom) } }
+        set { picture = newValue?.id; pictureX = newValue?.x; pictureY = newValue?.y; pictureZoom = newValue?.zoom }
+    }
+
+    /// The theme with the photo whose turn it is.
+    func today(_ now: Date = Date()) -> ThemeSpec {
+        guard let main = mainPhoto, let others = otherPhotos, !others.isEmpty else { return self }
+        let all = [main] + others, day = Calendar.current.ordinality(of: .day, in: .era, for: now) ?? 0
+        var spec = self
+        spec.mainPhoto = all[day % all.count]
+        return spec
+    }
+
+    /// Another of its photos first: the first is the one that's shown and moved while editing.
+    mutating func lead(with at: Int) {
+        guard let main = mainPhoto, var others = otherPhotos, others.indices.contains(at) else { return }
+        mainPhoto = others[at]
+        others[at] = main
+        otherPhotos = others
+    }
+
+    /// Without the first one; the next takes its place, if there is one.
+    mutating func dropPhoto() {
+        var others = otherPhotos ?? []
+        if others.isEmpty { mainPhoto = nil; pictureFade = nil; pictureLook = nil; pictureForm = nil } else { mainPhoto = others.removeFirst() }
+        otherPhotos = others.isEmpty ? nil : others
+    }
+}
+
 /// Your photo behind the player, in its form.
 struct PhotoBehind: View {
     let look: Theme

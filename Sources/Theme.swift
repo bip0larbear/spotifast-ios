@@ -395,6 +395,8 @@ struct ThemeSpec: Codable, Equatable {
     var artBlur: Bool?
     /// Only on this phone: ThemeFile neither writes nor reads the picture and its place.
     var picture: String? = nil
+    /// More photos that take turns with it, one a day.
+    var otherPhotos: [DayPhoto]? = nil
     var pictureFade: Double? = nil
     var pictureX: Double? = nil
     var pictureY: Double? = nil

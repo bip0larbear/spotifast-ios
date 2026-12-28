@@ -19,7 +19,7 @@ final class CustomThemes: ObservableObject {
         Task.detached(priority: .background) { OwnPicture.tidy(keeping: used) }
     }
 
-    var themes: [Theme] { specs.flatMap { $0.looks() } }
+    var themes: [Theme] { specs.flatMap { $0.today().looks() } }
 
     /// By the theme's id, or that of one of its two looks.
     func spec(_ id: String) -> ThemeSpec? { specs.first { $0.id == ThemeSpec.kept(id) } }
@@ -286,6 +286,8 @@ struct ThemeEditor: View {
     @State private var movePicture = false
     /// The photo being picked is for a cut-out, not for the backdrop.
     @State private var photoCuts = false
+    /// The photo being picked is one more for another day.
+    @State private var photoDay = false
     /// The simple step after a photo is picked, and how it ended: nil is Cancel, true is "Use this".
     @State private var photoStep = false
     @State private var photoKeeps: Bool?
@@ -418,6 +420,7 @@ struct ThemeEditor: View {
 
     private func use(_ data: Data) {
         if photoCuts { return cutOut(data) }
+        if photoDay { return addDay(data) }
         let leads = photoLeads
         Task {
             // Off the main thread: a photo can be 50 megapixels.
@@ -445,6 +448,18 @@ struct ThemeEditor: View {
                 photoKeeps = nil
                 photoStep = true
             } else if screen == .nowPlaying, look.layout == .fullArt { screen = .home }
+        }
+    }
+
+    private func addDay(_ data: Data) {
+        photoDay = false
+        Task {
+            guard let id = await Task.detached(priority: .userInitiated, operation: { OwnPicture.keep(data) }).value else {
+                model.say("That picture couldn't be opened", icon: "exclamationmark.circle"); return
+            }
+            let subject = await Task.detached(priority: .userInitiated) { Demo.subject ?? OwnPicture.image(id)?.cgImage.flatMap { PhotoSubject.find($0) } }.value
+            let spot = subject.flatMap { box in OwnPicture.image(id).map { PictureSpot(keeping: box, of: $0.size, in: PhoneShape.size) } }
+            change { $0.otherPhotos = Array((($0.otherPhotos ?? []) + [DayPhoto(id: id, x: spot?.x, y: spot?.y, zoom: spot?.zoom)]).prefix(ThemeSpec.mostPhotos - 1)) }
         }
     }
 
@@ -1140,7 +1155,7 @@ struct ThemeEditor: View {
     }
 
     private func pick(leading: Bool, cutting: Bool = false) {
-        photoLeads = leading; photoCuts = cutting
+        photoLeads = leading; photoCuts = cutting; photoDay = false
         if let sample = Demo.picture { use(sample) } else { pickPicture = true }
     }
 
@@ -1319,7 +1334,6 @@ struct ThemeEditor: View {
             slider("Between letters", "Tight", "Wide", id: "layerSpread", ThemeLayer.spreads, get: layer.spread ?? 0) { v, s in s.layer(at) { $0.spread = abs(v) < 0.01 ? nil : v } }
             slider("Between lines", "Tight", "Wide", id: "layerLead", ThemeLayer.leads, get: layer.lead ?? 1) { v, s in s.layer(at) { $0.lead = abs(v - 1) < 0.02 ? nil : v } }
         }
-        slider(layer.kind == .frame ? "Thickness" : "Size, exactly", "Small", "Big", id: "layerSize", ThemeLayer.sizes, get: layer.size) { v, s in s.layer(at) { $0.size = v } }
         if ThemeLayer.stretched.contains(layer.kind) {
             slider("Height", "Flat", "Tall", id: "layerTall", ThemeLayer.heights, get: Double(layer.tallness)) { v, s in s.layer(at) { $0.tall = v } }
         }
@@ -1330,6 +1344,7 @@ struct ThemeEditor: View {
             }
         }
         slider("Strength", "Faint", "Solid", id: "layerStrength", ThemeLayer.strengths, get: layer.strength) { v, s in s.layer(at) { $0.strength = v } }
+        slider(layer.kind == .frame ? "Thickness" : "Size, exactly", "Small", "Big", id: "layerSize", ThemeLayer.sizes, get: layer.size) { v, s in s.layer(at) { $0.size = v } }
         if layer.kind != .cutout || layer.mono == true { VStack(alignment: .leading, spacing: 8) {
             Text("Colour").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
             HStack(spacing: 8) {
@@ -1404,7 +1419,7 @@ struct ThemeEditor: View {
                     change { $0.noCover = !look.noCover; if look.noCover { $0.smallCover = true } }
                 }
                 .accessibilityIdentifier("pictureHidesCover")
-                Button("Remove") { change { $0.picture = nil; $0.pictureFade = nil; $0.pictureLook = nil; $0.pictureForm = nil; $0.pictureX = nil; $0.pictureY = nil; $0.pictureZoom = nil } }
+                Button("Remove") { change { $0.dropPhoto() } }
                     .accessibilityLabel("Remove the picture").accessibilityIdentifier("pictureRemove")
             }
             .font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).frame(minHeight: 44)
@@ -1414,6 +1429,23 @@ struct ThemeEditor: View {
                     PictureChip(on: look.pictureForm == form, label: form.name, id: "form-\(form.rawValue)") {
                         MoodPicture(look: look.with { $0.pictureForm = form; $0.layers = [] })
                     } action: { screen = .nowPlaying; change { $0.pictureForm = form == .full ? nil : form.rawValue; if form != .full { $0.noCover = true; $0.smallCover = false } } }
+                }
+            }
+            let others = spec.otherPhotos ?? []
+            Text(others.isEmpty ? "Another photo every day" : "\(others.count + 1) photos, another one every day").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
+            WrapRow(least: 62) {
+                if others.count + 1 < ThemeSpec.mostPhotos {
+                    PictureChip(on: false, label: "Add a photo", id: "photoAddDay") {
+                        Image(systemName: "photo.badge.plus").font(.title3)
+                    } action: {
+                        photoCuts = false; photoDay = true
+                        if let sample = Demo.picture { use(sample) } else { pickPicture = true }
+                    }
+                }
+                ForEach(Array(others.enumerated()), id: \.offset) { i, photo in
+                    PictureChip(on: false, label: "Show this one", id: "photoDay-\(i)") {
+                        MoodPicture(look: look.with { $0.picture = photo.id; $0.pictureSpot = PictureSpot(x: photo.x, y: photo.y, zoom: photo.zoom); $0.layers = [] })
+                    } action: { change { $0.lead(with: i) } }
                 }
             }
         }

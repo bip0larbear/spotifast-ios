@@ -348,8 +348,32 @@ final class ThemeLettersTests: XCTestCase {
         XCTAssertNil(LetterBlock.path("", .poster, ThemeLayer.fresh(.title), in: room))
         XCTAssertFalse(ThemeLayer.fresh(.title).lettered, "a plain title is drawn as before")
         for bend in LetterBend.allCases {
-            for u in stride(from: -1.0, through: 1, by: 0.1) { for v in [0.0, 0.5, 1] { XCTAssertTrue((-0.001...1.001).contains(bend.moved(u, v)), "\(bend)") } }
+            for u in stride(from: -1.0, through: 1, by: 0.1) { for v in [0.0, 0.5, 1] { XCTAssertTrue((-0.001...1.001).contains(bend.moved(u, v).y) && abs(bend.moved(u, v).x) <= 1.001, "\(bend)") } }
         }
+    }
+
+    /// Another photo each day, each in its own place, round and round; one photo stays the same.
+    func testPhotosTakeTurnsByTheDay() throws {
+        var spec = ThemeSpec(from: .midnight, id: "x", name: "x")
+        spec.picture = "a"; spec.pictureX = 0.1; spec.pictureZoom = 2
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func day(_ n: Int) -> Date { Calendar.current.date(byAdding: .day, value: n, to: start)! }
+        XCTAssertEqual(spec.today(day(1)), spec)
+        spec.otherPhotos = [DayPhoto(id: "b", x: 0.4), DayPhoto(id: "c")]
+        let week = (0..<6).map { spec.today(day($0)) }
+        XCTAssertEqual(Set(week.prefix(3).compactMap(\.picture)), ["a", "b", "c"])
+        XCTAssertEqual(week.prefix(3).map(\.picture), week.suffix(3).map(\.picture))
+        XCTAssertEqual(week.first { $0.picture == "b" }?.pictureX, 0.4)
+        XCTAssertNil(week.first { $0.picture == "c" }?.pictureZoom)
+        XCTAssertEqual(week.first { $0.picture == "a" }?.pictureZoom, 2)
+        // None of them is tidied away, and none is ever shared.
+        XCTAssertEqual(Set(spec.photos), ["a", "b", "c"])
+        XCTAssertFalse(ThemeFile.text(for: spec).contains("otherPhotos"))
+        // Another one first: that one can be moved then. Taken off, the next takes its place.
+        spec.lead(with: 0)
+        XCTAssertEqual(spec.picture, "b"); XCTAssertEqual(spec.otherPhotos?.first, DayPhoto(id: "a", x: 0.1, zoom: 2))
+        spec.dropPhoto(); XCTAssertEqual(spec.picture, "a"); XCTAssertEqual(spec.pictureX, 0.1)
+        spec.dropPhoto(); spec.dropPhoto(); XCTAssertNil(spec.picture); XCTAssertNil(spec.otherPhotos)
     }
 
     /// A lettering goes along when a theme is shared, and nonsense doesn't get in.

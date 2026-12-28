@@ -489,6 +489,13 @@ struct LayerSet: Identifiable {
     /// What else it takes to look finished: a cover out of its way.
     var dress: (inout ThemeSpec) -> Void = { _ in }
 
+    /// Made for its own paper; a photo keeps the colours it has.
+    static func paper(_ name: String, _ spec: inout ThemeSpec) {
+        guard spec.picture == nil, let found = Palette.all.first(where: { $0.name == name }) else { return }
+        found.paint(&spec)
+        spec.lightPlayer = !found.dark
+    }
+
     /// Some in the theme's own colours, some in the colours they're known by.
     static let all = [
         LayerSet(id: "sunrise", name: "Sunrise", layers: [
@@ -512,20 +519,15 @@ struct LayerSet: Identifiable {
         LayerSet(id: "title", name: "Big title", layers: [
             ThemeLayer(shape: "square", x: 0.5, y: 0.285, size: 1.1, front: true, tall: 0.48),
             ThemeLayer(shape: "title", x: 0.5, y: 0.285, size: 0.9, colour: "background", front: true, tall: 0.52)]) { $0.noCover = true },
-        LayerSet(id: "soul", name: "Soul sleeve", layers: [
-            ThemeLayer(shape: "ring", x: 0, y: 0.29, size: 0.7, colour: "#C8452F"), ThemeLayer(shape: "ring", x: 0, y: 0.29, size: 0.5, colour: "#E8892B"),
-            ThemeLayer(shape: "ring", x: 0, y: 0.29, size: 0.3, colour: "#F2C14E"),
-            ThemeLayer(shape: "title", x: 0.5, y: 0.285, size: 0.88, colour: "#FFF1D6", front: true, tall: 0.56, face: "soul", bend: "arch", stack: true)]) { $0.noCover = true },
-        LayerSet(id: "brutal", name: "Concrete", layers: [
-            ThemeLayer(shape: "square", x: 0.02, y: 0.415, size: 0.7, colour: "#E5261F", tall: 0.16),
-            ThemeLayer(shape: "title", x: 0.5, y: 0.275, size: 0.94, colour: "text", front: true, tall: 0.56, face: "poster", spread: -0.03, lead: 0.86)]) { $0.noCover = true; $0.titleCaps = true; $0.playButton = PlayButtonStyle.words.rawValue },
+        LayerSet(id: "soul", name: "Soul sleeve", layers: StarterLook.sleeve) { LayerSet.paper("Soul", &$0); $0.noCover = true; $0.playButton = PlayButtonStyle.record.rawValue },
+        LayerSet(id: "brutal", name: "Concrete", layers: StarterLook.concrete) { StarterLook.grey(&$0); $0.noCover = true; $0.titleCaps = true; $0.playButton = PlayButtonStyle.words.rawValue },
         LayerSet(id: "border", name: "Framed", layers: [ThemeLayer(shape: "frame", size: 0.35, front: true)]),
     ]
 }
 
 extension ThemeSpec {
     /// The names of all its photos, so none in use is thrown away.
-    var photos: [String] { [picture].compactMap { $0 } + (layers ?? []).compactMap(\.photo) }
+    var photos: [String] { [picture].compactMap { $0 } + (otherPhotos ?? []).map(\.id) + (layers ?? []).compactMap(\.photo) }
 
     /// Changes one layer, if it's still there.
     mutating func layer(_ at: Int, _ edit: (inout ThemeLayer) -> Void) {

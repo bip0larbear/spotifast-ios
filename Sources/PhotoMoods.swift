@@ -136,7 +136,7 @@ enum PictureLook: String, CaseIterable, Identifiable {
         case .cosy:
             // The room with the light off: darker, and blue stays blue. The lamp lights it again.
             done = colour(start, 0.95, -0.05, 1.02).applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: 0.84, y: 0.02, z: 0), "inputGVector": CIVector(x: 0.02, y: 0.7, z: 0), "inputBVector": CIVector(x: 0, y: 0.03, z: 0.76)])
+                "inputRVector": CIVector(x: 0.84, y: 0.02, z: 0), "inputGVector": CIVector(x: 0.02, y: 0.76, z: 0), "inputBVector": CIVector(x: 0, y: 0.03, z: 0.76)])
                 .applyingFilter("CIVignette", parameters: [kCIInputIntensityKey: 0.7, kCIInputRadiusKey: 2])
         case .soft: done = start.clampedToExtent().applyingGaussianBlur(sigma: size / 70)
         case .mono: done = start.applyingFilter("CIPhotoEffectNoir")
@@ -283,7 +283,7 @@ enum PhotoExtra: String, CaseIterable, Identifiable {
     /// Near the edges, clear of a face in the middle and of the title.
     var layers: [ThemeLayer] {
         switch self {
-        case .glow: [ThemeLayer(shape: "glow", x: 0.85, y: 0.14, size: 1.5, colour: "#FFB45A", strength: 0.9)]
+        case .glow: [ThemeLayer(shape: "glow", x: 0.85, y: 0.14, size: 1.5, colour: "#FFD9A0", strength: 0.75)]
         case .moon: [ThemeLayer(shape: "moon", x: 0.84, y: 0.16, size: 0.15, colour: "#FFE9B0"), ThemeLayer(shape: "star", x: 0.13, y: 0.14, size: 0.06, turn: 10, colour: "#FFE9B0"),
                      ThemeLayer(shape: "star", x: 0.24, y: 0.2, size: 0.05, turn: -8, colour: "#FFE9B0", strength: 0.8), ThemeLayer(shape: "star", x: 0.66, y: 0.12, size: 0.05, colour: "#FFE9B0", strength: 0.8)]
         case .paws: [ThemeLayer(shape: "paw", x: 0.1, y: 0.4, size: 0.11, turn: 24, colour: "text", strength: 0.85), ThemeLayer(shape: "paw", x: 0.2, y: 0.33, size: 0.11, turn: 12, colour: "text", strength: 0.85),

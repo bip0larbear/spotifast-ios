@@ -8,7 +8,10 @@ enum LetterBend: String, CaseIterable, Identifiable {
     var name: String { switch self { case .straight: "Straight"; case .arch: "Arch"; case .bulge: "Bulge"; case .wave: "Wave"; case .uphill: "Uphill" } }
 
     /// Where a point of the block goes: `u` from -1 to 1 across, `v` from 0 to 1 down. It stays in the block.
-    func moved(_ u: CGFloat, _ v: CGFloat) -> CGFloat {
+    /// An arch fans out like a real one: with straight sides its letters looked sliced off.
+    func moved(_ u: CGFloat, _ v: CGFloat) -> CGPoint { CGPoint(x: self == .arch ? u * (1 - 0.14 * v) : u, y: down(u, v)) }
+
+    private func down(_ u: CGFloat, _ v: CGFloat) -> CGFloat {
         switch self {
         case .straight: v
         case .arch: v * 0.68 + 0.32 * u * u
@@ -99,12 +102,12 @@ struct LetterBlock: View {
 
     /// Tight lines and accents reach past the block: all of it a little smaller then.
     private static func held(_ path: CGPath, in room: CGSize, spare: CGFloat) -> CGPath {
-        let box = path.boundingBoxOfPath, wide = room.width - spare, high = room.height - spare
+        let box = path.boundingBoxOfPath, wide = room.width * 0.95 - spare, high = room.height - spare
         guard box.width > 0, box.height > 0, wide > 0, high > 0 else { return path }
         let scale = min(1, wide / box.width, high / box.height)
         let size = CGSize(width: box.width * scale, height: box.height * scale)
         // Where it was, as far as it fits.
-        let x = min(max(box.midX - size.width / 2 - spare / 2, 0), wide - size.width), y = min(max(box.midY - size.height / 2 - spare / 2, 0), high - size.height)
+        let x = min(max(box.midX - size.width / 2 - spare / 2, room.width * 0.025), room.width * 0.975 - spare - size.width), y = min(max(box.midY - size.height / 2 - spare / 2, 0), high - size.height)
         var move = CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: x - box.minX * scale, ty: y - box.minY * scale)
         return path.copy(using: &move) ?? path
     }
@@ -114,7 +117,8 @@ struct LetterBlock: View {
         let box = path.boundingBoxOfPath, out = CGMutablePath()
         guard box.width > 1, box.height > 1 else { return path }
         func go(_ p: CGPoint) -> CGPoint {
-            CGPoint(x: p.x, y: box.minY + box.height * bend.moved((p.x - box.midX) / (box.width / 2), (p.y - box.minY) / box.height))
+            let to = bend.moved((p.x - box.midX) / (box.width / 2), (p.y - box.minY) / box.height)
+            return CGPoint(x: box.midX + to.x * box.width / 2, y: box.minY + to.y * box.height)
         }
         var here = CGPoint.zero, first = CGPoint.zero
         func line(to end: CGPoint) {
