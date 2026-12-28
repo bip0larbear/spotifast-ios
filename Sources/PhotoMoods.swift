@@ -135,9 +135,19 @@ enum PictureLook: String, CaseIterable, Identifiable {
         case .natural: return image
         case .cosy:
             // The room with the light off: darker, and blue stays blue. The lamp lights it again.
-            done = colour(start, 0.95, -0.05, 1.02).applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: 0.84, y: 0.02, z: 0), "inputGVector": CIVector(x: 0.02, y: 0.76, z: 0), "inputBVector": CIVector(x: 0, y: 0.03, z: 0.76)])
+            // Scaled down, nothing taken off: taking off left brown walls with red only.
+            done = colour(start, 0.85, 0, 1).applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 0.7, y: 0.02, z: 0), "inputGVector": CIVector(x: 0.03, y: 0.64, z: 0), "inputBVector": CIVector(x: 0, y: 0.03, z: 0.66)])
                 .applyingFilter("CIVignette", parameters: [kCIInputIntensityKey: 0.7, kCIInputRadiusKey: 2])
+            // A lamp, a candle or fairy lights in the photo stay lit. A white wall or a window by day isn't one.
+            let bright = colour(start, 0, 0, 1).applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 5, y: 0, z: 0), "inputGVector": CIVector(x: 0, y: 5, z: 0), "inputBVector": CIVector(x: 0, y: 0, z: 5),
+                "inputBiasVector": CIVector(x: -3.6, y: -3.6, z: -3.6, w: 0)]).applyingFilter("CIColorClamp")
+            if Self.share(of: bright, in: start.extent) < 0.12 {
+                let lit = start.applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 1.05, y: 0, z: 0), "inputGVector": CIVector(x: 0, y: 0.95, z: 0), "inputBVector": CIVector(x: 0, y: 0, z: 0.78)])
+                done = lit.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: done, kCIInputMaskImageKey: bright])
+            }
         case .soft: done = start.clampedToExtent().applyingGaussianBlur(sigma: size / 70)
         case .mono: done = start.applyingFilter("CIPhotoEffectNoir")
         case .print: done = colour(start.applyingFilter("CISepiaTone", parameters: [kCIInputIntensityKey: 0.85]), 0.9, 0.02, 0.88)
@@ -155,6 +165,14 @@ enum PictureLook: String, CaseIterable, Identifiable {
         return Self.context.createCGImage(done.cropped(to: start.extent), from: start.extent) ?? image
     }
     private static let context = CIContext(options: [.cacheIntermediates: false])
+
+    /// How much of a black and white picture is white, from 0 to 1.
+    private static func share(of mask: CIImage, in area: CGRect) -> Double {
+        let mean = mask.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: area)])
+        var pixel = [UInt8](repeating: 255, count: 4)
+        context.render(mean, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: nil)
+        return Double(pixel[0]) / 255
+    }
 }
 
 /// A finished theme out of your own photo, in one tap. Every one sets the
@@ -283,7 +301,7 @@ enum PhotoExtra: String, CaseIterable, Identifiable {
     /// Near the edges, clear of a face in the middle and of the title.
     var layers: [ThemeLayer] {
         switch self {
-        case .glow: [ThemeLayer(shape: "glow", x: 0.85, y: 0.14, size: 1.5, colour: "#FFD9A0", strength: 0.75)]
+        case .glow: [ThemeLayer(shape: "glow", x: 0.85, y: 0.14, size: 1.5, colour: "#FFD9A0", strength: 0.9)]
         case .moon: [ThemeLayer(shape: "moon", x: 0.84, y: 0.16, size: 0.15, colour: "#FFE9B0"), ThemeLayer(shape: "star", x: 0.13, y: 0.14, size: 0.06, turn: 10, colour: "#FFE9B0"),
                      ThemeLayer(shape: "star", x: 0.24, y: 0.2, size: 0.05, turn: -8, colour: "#FFE9B0", strength: 0.8), ThemeLayer(shape: "star", x: 0.66, y: 0.12, size: 0.05, colour: "#FFE9B0", strength: 0.8)]
         case .paws: [ThemeLayer(shape: "paw", x: 0.1, y: 0.4, size: 0.11, turn: 24, colour: "text", strength: 0.85), ThemeLayer(shape: "paw", x: 0.2, y: 0.33, size: 0.11, turn: 12, colour: "text", strength: 0.85),

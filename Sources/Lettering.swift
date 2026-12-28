@@ -40,12 +40,15 @@ struct LetterBlock: View {
         GeometryReader { room in
             if let letters = Self.path(text, face, layer, in: room.size) {
                 let path = Path(letters), line = max(1, room.size.width * 0.007), deep = room.size.width * Self.deep / 5
+                let way: CGFloat = layer.leftward == true ? -1 : 1, side = layer.side.flatMap { ThemeSpec.color($0) } ?? Self.shade(paint)
                 ZStack {
                     if layer.stack == true {
-                        ForEach(1..<6) { i in path.offsetBy(dx: deep * CGFloat(i), dy: deep * CGFloat(i)).fill(Self.shade(paint)) }
+                        ForEach(1..<6) { i in path.offsetBy(dx: deep * CGFloat(i) * way, dy: deep * CGFloat(i)).fill(side) }
                     }
                     if layer.outline != true { path.fill(paint) } else { path.stroke(paint, style: StrokeStyle(lineWidth: line, lineJoin: .round)) }
                 }
+                // The room kept for the side is on the right.
+                .offset(x: layer.stack == true && way < 0 ? deep * 5 : 0)
             } else {
                 // Emoji have no outline to bend.
                 NameBlock(text: text, face: face).foregroundStyle(paint)

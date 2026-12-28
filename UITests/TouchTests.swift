@@ -2361,6 +2361,12 @@ final class TouchTests: XCTestCase {
         XCTAssertLessThan(block.frame.width, first.width * 0.95, "the quick step didn't shrink it")
         // Its lettering: bent, standing off the page.
         func bring(_ e: XCUIElement) { app.bring(e, below: app.buttons["tool-layers"], by: 60) }
+        func tab(_ name: String) {
+            let one = app.buttons["layerTab-\(name)"]
+            bring(one); one.tapHere(in: app)
+            XCTAssertTrue(one.turnsSelected(), "\(name) didn't open")
+        }
+        tab("shape")
         let arch = app.buttons["bend-arch"]
         bring(arch); arch.tapHere(in: app)
         XCTAssertTrue(arch.turnsSelected(), "it didn't bend")
@@ -2369,11 +2375,54 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(stands.value as? String, "On")
         keep("title-arch")
         let before = block.frame
+        tab("size")
         XCTAssertTrue(app.sliders["layerSize"].waitForExistence(timeout: 5))
         bring(app.sliders["layerSize"])
         app.sliders["layerSize"].slide(to: 0.3); sleep(1)
         XCTAssertLessThan(block.frame.width, before.width * 0.8, "the title didn't shrink")
         keep("title-poster")
+        app.buttons["saveTheme"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8))
+    }
+
+    /// Ideas for one part at a time, on your own theme; and the title bent and 3D right where its letters are.
+    func testIdeasInATrayAndABentTitle() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launch()
+        func keep(_ name: String) {
+            sleep(1)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].firstMatch.tap()
+        let undo = app.buttons["editorUndo"]
+        for tool in ["colours", "cover", "seek", "buttons", "title"] {
+            app.buttons["tool-\(tool)"].tap()
+            let idea = app.buttons["try-1"]
+            XCTAssertTrue(idea.waitForExistence(timeout: 5), "no ideas for \(tool)")
+            XCTAssertTrue(app.buttons["try-3"].exists, "fewer than four for \(tool)")
+            idea.tapHere(in: app)
+            XCTAssertTrue(idea.turnsSelected(), "\(tool): it wasn't put on")
+            keep("editor-try-\(tool)")
+            undo.tap(); sleep(1)
+            XCTAssertFalse(idea.isSelected, "\(tool): Undo kept it"); XCTAssertFalse(undo.isEnabled, "\(tool): more than one step")
+        }
+        app.buttons["tryMore"].tapHere(in: app)
+        XCTAssertTrue(app.buttons["try-0"].waitForExistence(timeout: 5))
+        func bring(_ e: XCUIElement) { app.bring(e, below: app.buttons["tool-title"], by: 60) }
+        let arch = app.buttons["bend-arch"]
+        bring(arch); arch.tapHere(in: app)
+        XCTAssertTrue(arch.turnsSelected(), "it didn't bend"); XCTAssertTrue(app.buttons["tool-title"].isSelected, "it left the Text tray")
+        let block = app.buttons["layerStack"]
+        bring(block); block.tapHere(in: app); sleep(1)
+        XCTAssertEqual(block.value as? String, "On")
+        let left = app.buttons["blockLeft"]
+        bring(left); left.tapHere(in: app); sleep(1)
+        keep("editor-title-bent")
         app.buttons["saveTheme"].tap()
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8))
     }

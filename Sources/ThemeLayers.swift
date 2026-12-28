@@ -39,6 +39,9 @@ struct ThemeLayer: Codable, Equatable {
     var bend: String?
     var outline, stack: Bool?
     var spread, lead: Double?
+    /// The colour of a 3D letter's side, nil for a darker one of its own, and whether it falls to the left.
+    var side: String?
+    var leftward: Bool?
 
     /// The same thing, wherever it was put.
     func like(_ other: ThemeLayer) -> Bool {
@@ -75,7 +78,7 @@ struct ThemeLayer: Codable, Equatable {
         t.x = hold(x, 0...1); t.y = hold(y, 0...1)
         t.size = hold(size, Self.sizes); t.turn = hold(turn, Self.turns); t.strength = hold(strength, Self.strengths)
         if Self.sung.contains(kind) { t.pages = nil; t.spread = spread.map { hold($0, Self.spreads) }; t.lead = lead.map { hold($0, Self.leads) } }
-        else { t.bend = nil; t.outline = nil; t.stack = nil; t.spread = nil; t.lead = nil }
+        else { t.bend = nil; t.outline = nil; t.stack = nil; t.spread = nil; t.lead = nil; t.side = nil; t.leftward = nil }
         // Words and borders have one shape only; a cut-out keeps its photo's.
         t.tall = kind == .cutout ? hold(tall ?? 1, 0.1...6) : Self.stretched.contains(kind) ? tall.map { hold($0, Self.heights) } : nil
         return t
@@ -363,7 +366,8 @@ struct LayerView: View {
     private var blend: BlendMode {
         if layer.ink == true { return layer.front == true || look.lightPlaying || onPages && look.scheme == .light ? .multiply : .screen }
         // Light on a photo brightens what's bright and leaves black eyes black: laid over it, it was fog.
-        return layer.kind == .glow && layer.front != true && look.picture != nil ? .overlay : .normal
+        // Soft light, not overlay: that took the green out of brown walls and turned them red.
+        return layer.kind == .glow && layer.front != true && look.picture != nil ? .softLight : .normal
     }
 
     private var said: String {

@@ -376,6 +376,24 @@ final class ThemeLettersTests: XCTestCase {
         spec.dropPhoto(); spec.dropPhoto(); XCTAssertNil(spec.picture); XCTAssertNil(spec.otherPhotos)
     }
 
+    /// A brown room at night is a darker brown, not red, and the lamp in it stays lit.
+    func testANightRoomIsBrownWithItsLampOn() throws {
+        func colours(_ image: CGImage) throws -> [(r: Double, g: Double, b: Double)] {
+            var pixels = [UInt8](repeating: 0, count: 90 * 90 * 4)
+            let context = try XCTUnwrap(CGContext(data: &pixels, width: 90, height: 90, bitsPerComponent: 8, bytesPerRow: 360, space: CGColorSpaceCreateDeviceRGB(),
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: 90, height: 90))
+            return [4, 60].map { y in let i = (y * 90 + 45) * 4; return (Double(pixels[i]), Double(pixels[i + 1]), Double(pixels[i + 2])) }
+        }
+        let brown = UIColor(red: 0.5, green: 0.33, blue: 0.22, alpha: 1), lamp = UIColor(red: 0.98, green: 0.92, blue: 0.75, alpha: 1)
+        let room = try colours(PictureLook.cosy.treat(photo([lamp] + Array(repeating: brown, count: 9)), dark: .black, light: .red))
+        XCTAssertLessThan(room[1].r, 115, "the room isn't darker")
+        XCTAssertGreaterThan(room[1].g, room[1].r * 0.5, "a brown wall turned red")
+        XCTAssertGreaterThan(room[0].r, 200, "the lamp went out")
+        // A white wall isn't a lamp: at night it's dark too.
+        XCTAssertLessThan(try colours(PictureLook.cosy.treat(photo([lamp, brown]), dark: .black, light: .red))[0].r, 200)
+    }
+
     /// A lettering goes along when a theme is shared, and nonsense doesn't get in.
     func testLetteringIsShared() throws {
         var spec = ThemeSpec(from: .midnight, id: "own-same", name: "Mine")

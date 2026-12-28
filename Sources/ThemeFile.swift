@@ -107,6 +107,8 @@ enum ThemeFile {
             if layer.bent != .straight { out["bend"] = layer.bent.rawValue }
             if let v = layer.outline { out["outline"] = v }
             if let v = layer.stack { out["stack"] = v }
+            if let v = layer.side { out["side"] = v }
+            if let v = layer.leftward { out["leftward"] = v }
             if let v = layer.spread { out["spread"] = short(v) }
             if let v = layer.lead { out["lead"] = short(v) }
         }
@@ -134,6 +136,8 @@ enum ThemeFile {
         if fields["tall"] is NSNumber { layer.tall = number("tall", 1) }
         layer.bend = (fields["bend"] as? String).flatMap { LetterBend(rawValue: $0)?.rawValue }
         layer.outline = fields["outline"] as? Bool; layer.stack = fields["stack"] as? Bool
+        if let own = (fields["side"] as? String).flatMap({ hex($0) }), own != CoverRole.album { layer.side = own }
+        layer.leftward = fields["leftward"] as? Bool
         if fields["spread"] is NSNumber { layer.spread = number("spread", 0) }
         if fields["lead"] is NSNumber { layer.lead = number("lead", 1) }
         layer.face = (fields["face"] as? String).flatMap { TitleFace(rawValue: $0)?.rawValue }

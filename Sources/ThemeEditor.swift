@@ -296,6 +296,10 @@ struct ThemeEditor: View {
     /// The mood just touched, lit while its picture is being printed.
     @State private var moodComing: String?
     @State private var layerAt: Int?
+    @State private var layerTab = LayerTab.letters
+    /// Looks whose letters, colours and so on can be tried in a tray, a part at a time.
+    @State private var tries: [EditorTool: [ThemeSpec]] = [:]
+    @AppStorage("triesMade") private var triesMade = 0
     @State private var showFull = false
     @State private var pickPicture = false
     @State private var picked: PhotosPickerItem?
@@ -722,7 +726,12 @@ struct ThemeEditor: View {
         .padding(.horizontal, 16).frame(height: 48)
     }
 
-    private var quick: [QuickTool] { QuickTool.all(for: tool, look: look, layer: layerAt) }
+    /// The title as big lettering is still the title: Text has its tools too.
+    private var titleLayer: Int? { spec.layers?.firstIndex { $0.kind == .title } }
+    private var quick: [QuickTool] {
+        if tool == .title, let at = titleLayer { return QuickTool.all(for: .layers, look: look, layer: at) }
+        return QuickTool.all(for: tool, look: look, layer: layerAt)
+    }
 
     /// The touched part's own steps first, then the way to the rest of its tray.
     private func jumpRow(_ reader: ScrollViewProxy) -> some View {
@@ -775,6 +784,7 @@ struct ThemeEditor: View {
             .padding(.vertical, 10)
         case .colours:
             VStack(alignment: .leading, spacing: 8) {
+                tryRow
                 HStack(spacing: 8) {
                     Chip(title: "One by one", on: !readyColours) { readyColours = false }.accessibilityIdentifier("colours-each")
                     Chip(title: "Ready sets", on: readyColours) { readyColours = true }.accessibilityIdentifier("colours-ready")
@@ -869,6 +879,7 @@ struct ThemeEditor: View {
         case .layers: layersTray
         case .cover:
             VStack(alignment: .leading, spacing: 12) {
+                tryRow
                 extras("Layout") {
                     layoutChip("Big cover", "layout-classic", on: look.layout == .classic && !look.noCover && look.coverPlace == nil) {
                         LayoutPicture(layout: .classic, accent: look.switchOn)
@@ -932,11 +943,12 @@ struct ThemeEditor: View {
             .padding(.vertical, 12)
         case .title:
             VStack(alignment: .leading, spacing: 12) {
+                tryRow
                 extras("Letters of titles") {
                     ForEach(TitleFace.allCases) { face in
                         PictureChip(on: look.titleFace == face, label: face.name, id: "face-\(face.rawValue)") {
                             Text("Aa").font(face.uiFont(22).map { Font($0) } ?? .system(size: 22, weight: .bold, design: look.fontDesign)).lineLimit(1).fontDesign(nil)
-                        } action: { change { $0.titleFace = face.rawValue } }
+                        } action: { change { $0.titleFace = face.rawValue; if let at = titleLayer { $0.layer(at) { $0.face = nil } } } }
                     }
                 }
                 extras("Size of titles") {
@@ -956,6 +968,11 @@ struct ThemeEditor: View {
                         else if (spec.layers?.count ?? 0) < ThemeLayer.most { add([.fresh(.title)]) } else { return }
                         withAnimation(.easeOut(duration: 0.15)) { tool = .layers }
                     }
+                }
+                bendChips("Bend the title", titleLayer)
+                if let at = titleLayer, let layer = spec.layers?[at] {
+                    blockTools(layer, at)
+                    spacing(layer, at)
                 }
                 switches("How they're written") {
                     toggle("Capitals", "ALL IN BIG LETTERS", "textformat", id: "title-caps", \.titleCaps)
@@ -1015,6 +1032,7 @@ struct ThemeEditor: View {
             .padding(.vertical, 12)
         case .seek:
             VStack(alignment: .leading, spacing: 12) {
+                tryRow
                 extras("How far the song is") {
                     ForEach(SeekBarStyle.allCases) { style in
                         PictureChip(on: (spec.seekBar ?? "line") == style.rawValue, label: style.name, id: "seek-\(style.rawValue)") {
@@ -1050,6 +1068,7 @@ struct ThemeEditor: View {
             .padding(.vertical, 12)
         case .buttons:
             VStack(alignment: .leading, spacing: 12) {
+                tryRow
                 extras("Play button") {
                     ForEach(PlayButtonStyle.allCases.filter { shows("play-\($0.rawValue)", chosen: spec.playButton == $0.rawValue) }) { style in
                         PictureChip(on: (spec.playButton ?? "white") == style.rawValue, label: style.name, id: "play-\(style.rawValue)") {
@@ -1219,6 +1238,89 @@ struct ThemeEditor: View {
         }
     }
 
+    /// The part of a mix a tray is about. A photo's place isn't a cover's.
+    private var tryPart: MixKeep? {
+        switch tool {
+        case .colours: .colours
+        case .cover: spec.picture == nil ? .cover : nil
+        case .title: .letters
+        case .seek: .timeline
+        case .buttons: .buttons
+        default: nil
+        }
+    }
+
+    /// This theme with one part of another look, and nothing else changed.
+    private func wearing(_ part: MixKeep, of donor: ThemeSpec) -> ThemeSpec {
+        var new = spec
+        part.carry(from: donor, to: &new)
+        if part == .colours { new.other = spec.other }
+        if part == .letters, let at = titleLayer { new.layer(at) { $0.face = donor.titleFace } }
+        if new.seekBar == SeekBarStyle.arc.rawValue, new.layout != PlayerLayout.disc.rawValue { new.seekBar = spec.seekBar }
+        new.settle(from: spec)
+        return new
+    }
+
+    private func findTries(_ part: MixKeep) {
+        var found: [ThemeSpec] = [], seen = [spec]
+        for _ in 0..<40 where found.count < 4 {
+            triesMade += 1
+            let donor = NewMix.of(spec, triesMade, keep: [], photo: photoColours?.dark, day: photoColours?.bright), made = wearing(part, of: donor)
+            guard !seen.contains(made) else { continue }
+            seen.append(made); found.append(donor)
+        }
+        tries[tool] = found
+    }
+
+    /// Four ideas for this tray's part, on your own theme.
+    @ViewBuilder private var tryRow: some View {
+        if let part = tryPart {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Try other \(part == .cover ? "covers" : part == .timeline ? "timelines" : part.name.lowercased())").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
+                HStack(spacing: 8) {
+                    ForEach(Array((tries[tool] ?? []).enumerated()), id: \.offset) { i, donor in Boxed { tryChip(i, part, wearing(part, of: donor)) } }
+                    Button { Haptics.tick(); findTries(part) } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: "dice.fill").font(.title3)
+                            Text("More").font(.system(size: 10, weight: .semibold))
+                        }
+                        .foregroundStyle(theme.text).frame(maxWidth: .infinity, minHeight: 74)
+                        .background(theme.tile, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .accessibilityLabel("Other ideas").accessibilityIdentifier("tryMore")
+                }
+                .frame(minHeight: 74)
+            }
+            .padding(.horizontal, 16)
+            .onAppear { if tries[tool] == nil { findTries(part) } }
+            .id(tool)
+        }
+    }
+
+    private func tryChip(_ i: Int, _ part: MixKeep, _ made: ThemeSpec) -> some View {
+        let look = (made.theme() ?? look).followingCover(model.hasTrack ? cover.color : Sample.cover?.color), chosen = made == spec
+        return Button {
+            screen = .nowPlaying
+            guard made.picture != nil, part == .colours else { return change { $0 = made } }
+            let before = spec
+            Task {
+                // Printed first, off the main thread, so the picture changes at once.
+                _ = await Task.detached(priority: .userInitiated) { made.theme()?.ownPicture }.value
+                if spec == before { change { $0 = made } }
+            }
+        } label: {
+            Group {
+                if made.picture != nil { MoodPicture(look: look) }
+                else { ThemePreview(look: look).frame(width: 144, height: 220).scaleEffect(0.34).frame(width: 49, height: 74) }
+            }
+            .frame(width: 49, height: 74)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(chosen ? theme.text : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1))
+        }
+        .accessibilityLabel("Idea \(i + 1) for the \(part.name.lowercased())").accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityIdentifier("try-\(i)")
+    }
+
     private func keepMix(_ n: Int) { recentMixes = Array(([(n, spec)] + recentMixes).prefix(5)) }
 
     /// The last few, to go back to the best of them.
@@ -1258,9 +1360,9 @@ struct ThemeEditor: View {
         let layers = spec.layers ?? []
         VStack(alignment: .leading, spacing: 12) {
             if !layers.isEmpty {
-                extras("On your theme, the top one last") {
+                extras("On your theme") {
                     ForEach(Array(layers.enumerated()), id: \.offset) { i, layer in
-                        PictureChip(on: layerAt == i, label: layer.kind == .words ? layer.words ?? "Words" : layer.kind.name, id: "layer-\(i)") {
+                        PictureChip(on: layerAt == i, label: name(of: layer, at: i), id: "layer-\(i)") {
                             LayerPicture(layer: layer, look: look)
                         } action: { layerAt = i }
                     }
@@ -1312,8 +1414,79 @@ struct ThemeEditor: View {
         return made.theme() ?? look
     }
 
+    /// Three rings are Ring 1, 2 and 3.
+    private func name(of layer: ThemeLayer, at: Int) -> String {
+        if layer.kind == .words { return layer.words ?? "Words" }
+        let same = (spec.layers ?? []).indices.filter { spec.layers?[$0].kind == layer.kind }
+        return same.count > 1 ? "\(layer.kind.name) \((same.firstIndex(of: at) ?? 0) + 1)" : layer.kind.name
+    }
+
+    /// The title's bends. Straight it can be the usual title; bent it's a lettering on the page.
+    private func bendChips(_ title: String, _ at: Int?) -> some View {
+        let bent = at.flatMap { spec.layers?[$0].bent } ?? .straight
+        return extras(title) {
+            ForEach(LetterBend.allCases) { bend in
+                PictureChip(on: bent == bend, label: bend.name, id: "bend-\(bend.rawValue)") {
+                    LetterBlock(text: "SONG", face: .poster, layer: ThemeLayer(shape: "title", bend: bend.rawValue, lead: 1), paint: theme.text).padding(4)
+                } action: {
+                    let new = bend == .straight ? nil : bend.rawValue
+                    if let at { change { $0.layer(at) { $0.bend = new } } }
+                    else if new != nil, (spec.layers?.count ?? 0) < ThemeLayer.most {
+                        var layer = ThemeLayer.fresh(.title)
+                        layer.bend = new
+                        add([layer])
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func blockTools(_ layer: ThemeLayer, _ at: Int) -> some View {
+        switches("Their look") {
+            layerSwitch("3D block", "The letters stand off the page", "square.3.layers.3d", id: "layerStack", at, \.stack)
+            layerSwitch("Outline", "Only the edges of the letters", "a.circle", id: "layerOutline", at, \.outline)
+        }
+        if layer.stack == true {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("The side of the 3D block").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
+                HStack(spacing: 8) {
+                    Chip(title: "To the right", on: layer.leftward != true) { change { $0.layer(at) { $0.leftward = nil } } }.accessibilityIdentifier("blockRight")
+                    Chip(title: "To the left", on: layer.leftward == true) { change { $0.layer(at) { $0.leftward = true } } }.accessibilityIdentifier("blockLeft")
+                }
+                SwatchRow(label: "Side", hex: Binding(get: { layer.side ?? LetterBlock.shade(look.colour(of: layer)).hex }, set: { new in change { $0.layer(at) { $0.side = new } } }), fromCover: false)
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+
+    @ViewBuilder private func spacing(_ layer: ThemeLayer, _ at: Int) -> some View {
+        slider("Between letters", "Tight", "Wide", id: "layerSpread", ThemeLayer.spreads, get: layer.spread ?? 0) { v, s in s.layer(at) { $0.spread = abs(v) < 0.01 ? nil : v } }
+        slider("Between lines", "Tight", "Wide", id: "layerLead", ThemeLayer.leads, get: layer.lead ?? 1) { v, s in s.layer(at) { $0.lead = abs(v - 1) < 0.02 ? nil : v } }
+    }
+
+    /// What can be changed about a layer, a part at a time, so nothing is a long way down.
+    private enum LayerTab: String, CaseIterable, Identifiable {
+        case letters, shape, size, colour, more
+        var id: String { rawValue }
+        var name: String { switch self { case .letters: "Letters"; case .shape: "Bend, 3D"; case .size: "Size, turn"; case .colour: "Colour"; case .more: "More" } }
+        static func all(for layer: ThemeLayer) -> [LayerTab] {
+            allCases.filter { $0 == .letters ? ThemeLayer.written.contains(layer.kind) : $0 == .shape ? ThemeLayer.sung.contains(layer.kind) : true }
+        }
+    }
+
     @ViewBuilder private func layerTools(_ layer: ThemeLayer, _ at: Int) -> some View {
-        if ThemeLayer.written.contains(layer.kind) {
+        let tabs = LayerTab.all(for: layer), tab = tabs.contains(layerTab) ? layerTab : tabs[0]
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(tabs) { one in
+                    Chip(title: one.name, on: tab == one) { layerTab = one }
+                        .accessibilityAddTraits(tab == one ? .isSelected : []).accessibilityIdentifier("layerTab-\(one.rawValue)")
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        switch tab {
+        case .letters:
             if layer.kind == .words { TextField("What it says", text: Binding(get: { layer.words ?? "" }, set: { new in
                 change(merging: true) { $0.layer(at) { $0.words = String(new.prefix(ThemeLayer.longest)) } }
             }))
@@ -1328,53 +1501,44 @@ struct ThemeEditor: View {
                     } action: { change { $0.layer(at) { $0.face = face == .same ? nil : face.rawValue } } }
                 }
             }
-        }
-        if ThemeLayer.sung.contains(layer.kind) {
-            extras("Bend them") {
-                ForEach(LetterBend.allCases) { bend in
-                    PictureChip(on: layer.bent == bend, label: bend.name, id: "bend-\(bend.rawValue)") {
-                        LetterBlock(text: "SONG", face: .poster, layer: ThemeLayer(shape: "title", bend: bend.rawValue, lead: 1), paint: look.text).padding(4)
-                    } action: { change { $0.layer(at) { $0.bend = bend == .straight ? nil : bend.rawValue } } }
+            if ThemeLayer.sung.contains(layer.kind) { spacing(layer, at) }
+        case .shape:
+            bendChips("Bend them", at)
+            blockTools(layer, at)
+        case .size:
+            slider(layer.kind == .frame ? "Thickness" : "Size, exactly", "Small", "Big", id: "layerSize", ThemeLayer.sizes, get: layer.size) { v, s in s.layer(at) { $0.size = v } }
+            if ThemeLayer.stretched.contains(layer.kind) {
+                slider("Height", "Flat", "Tall", id: "layerTall", ThemeLayer.heights, get: Double(layer.tallness)) { v, s in s.layer(at) { $0.tall = v } }
+            }
+            if layer.kind != .frame {
+                slider("Turn", "Left", "Right", id: "layerTurn", ThemeLayer.turns, get: layer.turn) { v, s in
+                    // Straight is easy to hit.
+                    s.layer(at) { $0.turn = abs(v) < 4 ? 0 : v }
                 }
             }
-            switches("Their look") {
-                layerSwitch("Outline", "Only the edges of the letters", "a.circle", id: "layerOutline", at, \.outline)
-                layerSwitch("Standing off", "With a solid side, as cut from a block", "square.3.layers.3d", id: "layerStack", at, \.stack)
-            }
-            slider("Between letters", "Tight", "Wide", id: "layerSpread", ThemeLayer.spreads, get: layer.spread ?? 0) { v, s in s.layer(at) { $0.spread = abs(v) < 0.01 ? nil : v } }
-            slider("Between lines", "Tight", "Wide", id: "layerLead", ThemeLayer.leads, get: layer.lead ?? 1) { v, s in s.layer(at) { $0.lead = abs(v - 1) < 0.02 ? nil : v } }
-        }
-        if ThemeLayer.stretched.contains(layer.kind) {
-            slider("Height", "Flat", "Tall", id: "layerTall", ThemeLayer.heights, get: Double(layer.tallness)) { v, s in s.layer(at) { $0.tall = v } }
-        }
-        if layer.kind != .frame {
-            slider("Turn", "Left", "Right", id: "layerTurn", ThemeLayer.turns, get: layer.turn) { v, s in
-                // Straight is easy to hit.
-                s.layer(at) { $0.turn = abs(v) < 4 ? 0 : v }
-            }
-        }
-        slider("Strength", "Faint", "Solid", id: "layerStrength", ThemeLayer.strengths, get: layer.strength) { v, s in s.layer(at) { $0.strength = v } }
-        slider(layer.kind == .frame ? "Thickness" : "Size, exactly", "Small", "Big", id: "layerSize", ThemeLayer.sizes, get: layer.size) { v, s in s.layer(at) { $0.size = v } }
-        if layer.kind != .cutout || layer.mono == true { VStack(alignment: .leading, spacing: 8) {
-            Text("Colour").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
-            HStack(spacing: 8) {
-                ForEach([ColourPart.accent, .text, .tile, .background]) { part in
-                    Chip(title: part.name, on: layer.colour == part.rawValue) { change { $0.layer(at) { $0.colour = part.rawValue } } }
-                        .accessibilityIdentifier("layerColour-\(part.rawValue)")
+        case .colour:
+            if layer.kind != .cutout || layer.mono == true { VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    ForEach([ColourPart.accent, .text, .tile, .background]) { part in
+                        Chip(title: part.name, on: layer.colour == part.rawValue) { change { $0.layer(at) { $0.colour = part.rawValue } } }
+                            .accessibilityIdentifier("layerColour-\(part.rawValue)")
+                    }
                 }
+                SwatchRow(label: "Layer", hex: Binding(get: { look.colour(of: layer).hex }, set: { new in change { $0.layer(at) { $0.colour = new } } }), fromCover: false)
             }
-            SwatchRow(label: "Layer", hex: Binding(get: { look.colour(of: layer).hex }, set: { new in change { $0.layer(at) { $0.colour = new } } }), fromCover: false)
-        }
-        .padding(.horizontal, 16) }
-        switches("How it lies") {
-            if layer.kind == .cutout { layerSwitch("One colour", "Printed in one ink, not as the photo", "circle.lefthalf.filled", id: "layerMono", at, \.mono) }
-            layerSwitch("Overprint", "Mixes with what's under it, like ink", "square.on.square.intersection.dashed", id: "layerInk", at, \.ink)
-            if layer.kind != .frame { layerSwitch("White edge", "Like a sticker, with a soft shadow", "seal", id: "layerEdge", at, \.edge) }
-            layerSwitch("On top", "Over the cover and the buttons, which still work", "square.3.layers.3d.top.filled", id: "layerFront", at, \.front)
-            if layer.kind == .title {
-                toggle("Instead of the usual title", "The title isn't also under the cover", "character.textbox", id: "no-title", \.noTitle, on: .nowPlaying)
+            .padding(.horizontal, 16) }
+            if layer.kind == .cutout { switches("Ink") { layerSwitch("One colour", "Printed in one ink, not as the photo", "circle.lefthalf.filled", id: "layerMono", at, \.mono) } }
+            slider("Strength", "Faint", "Solid", id: "layerStrength", ThemeLayer.strengths, get: layer.strength) { v, s in s.layer(at) { $0.strength = v } }
+        case .more:
+            switches("On the page") {
+                layerSwitch("Overprint", "Mixes with what's under it, like ink", "square.on.square.intersection.dashed", id: "layerInk", at, \.ink)
+                if layer.kind != .frame { layerSwitch("White edge", "Like a sticker, with a soft shadow", "seal", id: "layerEdge", at, \.edge) }
+                layerSwitch("On top", "Over the cover and the buttons, which still work", "square.3.layers.3d.top.filled", id: "layerFront", at, \.front)
+                if layer.kind == .title {
+                    toggle("Instead of the usual title", "The title isn't also under the cover", "character.textbox", id: "no-title", \.noTitle, on: .nowPlaying)
+                }
+                if !ThemeLayer.sung.contains(layer.kind) { layerSwitch("On every page", "Behind Home, Library and albums too", "rectangle.stack", id: "layerPages", at, \.pages) }
             }
-            if !ThemeLayer.sung.contains(layer.kind) { layerSwitch("On every page", "Behind Home, Library and albums too", "rectangle.stack", id: "layerPages", at, \.pages) }
         }
         HStack(spacing: 18) {
             Button("Forward") { reorder(at, to: at + 1) }.disabled(at + 1 >= (spec.layers ?? []).count).accessibilityIdentifier("layerUp")
@@ -1433,7 +1597,7 @@ struct ThemeEditor: View {
                     .accessibilityLabel("Remove the picture").accessibilityIdentifier("pictureRemove")
             }
             .font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).frame(minHeight: 44)
-            Text("How it lies").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
+            Text("Shape of your photo").font(.caption.weight(.semibold)).foregroundStyle(theme.dim)
             WrapRow(least: 62) {
                 ForEach(PhotoForm.allCases) { form in
                     PictureChip(on: look.pictureForm == form, label: form.name, id: "form-\(form.rawValue)") {

@@ -18,7 +18,7 @@ struct StarterLook: Identifiable {
     static let sleeve = [
         ThemeLayer(shape: "ring", x: 0, y: 0.29, size: 0.7, colour: "#C8452F"), ThemeLayer(shape: "ring", x: 0, y: 0.29, size: 0.5, colour: "#E8892B"),
         ThemeLayer(shape: "ring", x: 0, y: 0.29, size: 0.3, colour: "#F2C14E"),
-        ThemeLayer(shape: "title", x: 0.5, y: 0.285, size: 0.94, colour: "#FFF1D6", front: true, tall: 0.6, face: "soul", bend: "arch", stack: true)]
+        ThemeLayer(shape: "title", x: 0.5, y: 0.285, size: 0.94, colour: "#FFF1D6", front: true, tall: 0.6, face: "soul", bend: "arch", stack: true, side: "#B5452C")]
     static let concrete = [
         ThemeLayer(shape: "square", x: 0.02, y: 0.435, size: 0.7, colour: "#E5261F", tall: 0.13),
         ThemeLayer(shape: "title", x: 0.5, y: 0.28, size: 0.96, colour: "text", front: true, tall: 0.6, face: "poster", spread: -0.03, lead: 0.86)]

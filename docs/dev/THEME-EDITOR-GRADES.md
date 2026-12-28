@@ -322,3 +322,13 @@ Built after it, not graded: an arch that fans out and stays clear of its edges,
 Soul sleeve and Concrete as finished looks with their own paper, colours,
 buttons and timeline, up to seven photos that take turns by the day, a softer
 lamp, words on the lamp's slider. Open: drawing by hand, art per page, an own font.
+
+## 2026-12-28, round 12
+
+First timer 8.66 (9.2, 8.4, 8.6, 8.6, 8.5), passes; on the fence 8.48 (9.0, 7.9,
+8.4, 8.8, 8.3); artist 8.24 (8.6, 7.6, 8.3, 8.5, 8.2). Not passed. Finding
+things holds it back: the title's best tools were only in Stickers.
+
+Built after it, not graded: four ideas at the top of a tray for that part alone,
+bends and the 3D block in Text too, a layer's tools in tabs, the 3D side in any
+colour and either way, Cosy night in honey instead of red, lamps that stay lit.

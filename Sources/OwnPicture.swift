@@ -35,8 +35,8 @@ enum OwnPicture {
     /// The picture as the theme prints it. Made once, kept beside the photo.
     static func image(_ id: String, look: PictureLook, dark: Color, light: Color) -> UIImage? {
         guard look != .natural else { return image(id) }
-        // "3": printed again since whoever is in it keeps their own colours.
-        let name = "\(id)~\(look.rawValue)" + (look.sparesSubject ? "3" : "") + (look == .twoColours ? "~\(dark.hex.dropFirst())\(light.hex.dropFirst())" : "")
+        // The number goes up when the print changes, so it's printed again.
+        let name = "\(id)~\(look.rawValue)" + (look.sparesSubject ? "4" : "") + (look == .twoColours ? "~\(dark.hex.dropFirst())\(light.hex.dropFirst())" : "")
         if let kept = image(name) { return kept }
         guard let photo = image(id)?.cgImage else { return nil }
         let made = UIImage(cgImage: look.treat(photo, dark: UIColor(dark), light: UIColor(light), alone: look.sparesSubject ? alone(id) : nil))
