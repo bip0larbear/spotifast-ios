@@ -34,6 +34,28 @@ PY
 echo "small=$SMALL large=$LARGE ipad=$IPAD fold=$FOLD"
 [ "$FOLD" = "-" ] && echo "No foldable iPhone simulator on this Mac's Xcode yet."
 
+# The app busy for 20 seconds on end is stuck: what it's doing then is written
+# down, so a freeze in a test can be told from a slow Mac.
+freeze_watch() {
+  local busy=0 seen=0 pid cpu
+  while [ $seen -lt 4 ]; do
+    sleep 5
+    pid=$(pgrep -f 'Spotifast.app/Spotifast' | head -1)
+    [ -z "$pid" ] && { busy=0; continue; }
+    cpu=$(ps -o %cpu= -p "$pid" | cut -d. -f1 | tr -d ' ')
+    if [ "${cpu:-0}" -ge 85 ]; then busy=$((busy + 1)); else busy=0; fi
+    if [ $busy -ge 4 ]; then
+      busy=0; seen=$((seen + 1))
+      sample "$pid" 3 -mayDie -file "results/freeze-$seen.txt" >/dev/null 2>&1
+      echo "FREEZE $seen: busy at $cpu% ($(uptime | sed 's/.*load/load/'))"
+      sed -n '/^Call graph/,/^Total number/p' "results/freeze-$seen.txt" | cut -c1-230 | head -150 | sed 's/^/FREEZE /'
+    fi
+  done
+}
+freeze_watch &
+WATCH=$!
+trap 'kill $WATCH 2>/dev/null' EXIT
+
 # group NAME PHONE(small|large|light) MINUTES TEST...
 group() {
   local name=$1 phone=$2 minutes=$3; shift 3
