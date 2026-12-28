@@ -319,8 +319,53 @@ struct ThemeEditor: View {
 
     private var look: Theme { (spec.theme() ?? theme).followingCover(model.hasTrack ? cover.color : Sample.cover?.color) }
 
+    /// The simple maker first; the full set of tools for those who ask, and then
+    /// it opens on those. A theme touched before keeps its look: no first step.
+    @AppStorage("easyThemeMaker") private var easy = true
+
+    @State private var wears = 0
+
+    private var canvas: some View {
+        EditorCanvas(look: look, screen: screen, selected: tool,
+                     pick: { part, id in
+                         if part == .colours { colour = ColourPart(part: id); readyColours = false }
+                         withAnimation(.easeOut(duration: 0.15)) { tool = part }
+                     },
+                     moveTitle: { spot, side in change { $0.titleSpot = spot.rawValue; $0.titleSide = side.rawValue } },
+                     moveCover: { place in change { $0.coverScale = place.scale; $0.coverX = place.x; $0.coverY = place.y; $0.smallCover = false } },
+                     moveRow: { seek, by in change { if seek { $0.seekPlace = Theme.place($0.seekPlace, moved: by) } else { $0.buttonsPlace = Theme.place($0.buttonsPlace, moved: by) } } },
+                     movePlay: { side in change { $0.buttonsSide = side == .middle ? nil : side.rawValue } },
+                     layerAt: tool == .layers ? layerAt : nil,
+                     pickLayer: { layerAt = $0; lastWasMerge = false },
+                     moveLayer: { at, x, y in change(merging: true) { $0.layer(at) { $0.x = x; $0.y = y } } },
+                     layerMoved: { lastWasMerge = false })
+    }
+
+    private var maker: some View {
+        ThemeMaker(spec: spec, look: look, tool: $tool, name: $spec.name, photo: photoColours, canUndo: !history.isEmpty,
+                   dress: { $0.theme()?.followingCover(model.hasTrack ? cover.color : Sample.cover?.color) },
+                   apply: { wear($0) }, undo: { undo() }, pickPhoto: { pick(leading: true) },
+                   allTools: { screen = .nowPlaying; easy = false }, tryIt: { test.start() }, save: { save() }, close: { dismiss() }) { canvas }
+    }
+
+    /// A whole new spec under the same name. A photo is printed first, off the
+    /// main thread, so the picture changes at once.
+    private func wear(_ new: ThemeSpec) {
+        screen = .nowPlaying
+        let start = history.count, asked = wears + 1
+        wears = asked
+        guard new.picture != nil else { return change { let name = $0.name; $0 = new; $0.name = name } }
+        Task {
+            _ = await Task.detached(priority: .userInitiated) { new.theme()?.ownPicture }.value
+            // Only the last one asked for, and not after an Undo.
+            guard wears == asked, history.count == start else { return }
+            change { let name = $0.name; $0 = new; $0.name = name }
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
+            if easy { Boxed { maker } } else {
             titleBar
             HStack(spacing: 10) {
                 Picker("Screen", selection: $screen) {
@@ -343,23 +388,12 @@ struct ThemeEditor: View {
                 icon("arrow.uturn.backward", "Undo", id: "editorUndo", enabled: !history.isEmpty) { undo() }
                 icon("arrow.uturn.forward", "Redo", id: "editorRedo", enabled: !redo.isEmpty) { redoLast() }
             }
-            EditorCanvas(look: look, screen: screen, selected: tool,
-                         pick: { part, id in
-                             if part == .colours { colour = ColourPart(part: id); readyColours = false }
-                             withAnimation(.easeOut(duration: 0.15)) { tool = part }
-                         },
-                         moveTitle: { spot, side in change { $0.titleSpot = spot.rawValue; $0.titleSide = side.rawValue } },
-                         moveCover: { place in change { $0.coverScale = place.scale; $0.coverX = place.x; $0.coverY = place.y; $0.smallCover = false } },
-                         moveRow: { seek, by in change { if seek { $0.seekPlace = Theme.place($0.seekPlace, moved: by) } else { $0.buttonsPlace = Theme.place($0.buttonsPlace, moved: by) } } },
-                         movePlay: { side in change { $0.buttonsSide = side == .middle ? nil : side.rawValue } },
-                         layerAt: tool == .layers ? layerAt : nil,
-                         pickLayer: { layerAt = $0; lastWasMerge = false },
-                         moveLayer: { at, x, y in change(merging: true) { $0.layer(at) { $0.x = x; $0.y = y } } },
-                         layerMoved: { lastWasMerge = false })
+            canvas
             VStack(spacing: 14) {
                 icon(spec.dark == false ? "sun.max.fill" : "moon.fill", spec.dark == false ? "Light" : "Dark",
                      id: "editorLightDark", enabled: true) { change { $0.turn(); if $0.dark == false { $0.lightPlayer = true } else if $0.other == nil { $0.lightPlayer = false } } }
                 icon("arrow.up.left.and.arrow.down.right", "Full size", id: "editorFullSize", enabled: true) { showFull = true }
+                icon("wand.and.stars", "Simple", id: "simpleMaker", enabled: true) { easy = true }
             }
             }
             .padding(.horizontal, 10).padding(.vertical, 8)
@@ -380,6 +414,7 @@ struct ThemeEditor: View {
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .black.opacity(0.25), location: 1)], startPoint: .top, endPoint: .bottom))
                 .frame(maxWidth: .infinity)
                 .background(theme.tile.opacity(0.5))
+            }
         }
         // Typing the name must not push the top bar off the screen: the
         // keyboard lies over the tray, and whatever doesn't fit goes under it.
@@ -1252,26 +1287,11 @@ struct ThemeEditor: View {
 
     /// This theme with one part of another look, and nothing else changed.
     private func wearing(_ part: MixKeep, of donor: ThemeSpec) -> ThemeSpec {
-        var new = spec
-        part.carry(from: donor, to: &new)
-        if part == .colours { new.other = spec.other }
-        if part == .letters, let at = titleLayer { new.layer(at) { $0.face = donor.titleFace } }
-        if new.seekBar == SeekBarStyle.arc.rawValue, new.layout != PlayerLayout.disc.rawValue { new.seekBar = spec.seekBar }
-        new.settle(from: spec)
-        return new
+        spec.wearing(part, of: donor)
     }
 
     private func findTries(_ part: MixKeep) {
-        var found: [ThemeSpec] = [], seen = [spec]
-        for _ in 0..<40 where found.count < 4 {
-            triesMade += 1
-            let donor = NewMix.of(spec, triesMade, keep: [], photo: photoColours?.dark, day: photoColours?.bright), made = wearing(part, of: donor)
-            guard !seen.contains(made) else { continue }
-            // Without a cover they all look the same.
-            if part == .cover, made.noCover == true, seen.contains(where: { $0.noCover == true }) { continue }
-            seen.append(made); found.append(donor)
-        }
-        tries[tool] = found
+        tries[tool] = NewMix.ideas(part, for: spec, 4, photo: photoColours?.dark, day: photoColours?.bright, seed: &triesMade)
     }
 
     /// Four ideas for this tray's part, on your own theme.

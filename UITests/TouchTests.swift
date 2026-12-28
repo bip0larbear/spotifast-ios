@@ -21,7 +21,7 @@ final class TouchTests: XCTestCase {
     /// The new theme editor is off for everyone else.
     private func useNewEditor() {
         app.terminate()
-        app.launchArguments += ["-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
+        app.launchArguments += ["-newThemeEditor", "YES", "-easyThemeMaker", "NO", "-editorMoreOptions", "YES"]
         app.launch()
         XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 10))
     }
@@ -832,7 +832,7 @@ final class TouchTests: XCTestCase {
     /// The editor lays out the pages, and shows the page it changes.
     func testTheEditorLaysOutThePages() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-theme", "midnight", "-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO", "-editorMoreOptions", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -861,7 +861,7 @@ final class TouchTests: XCTestCase {
     /// Your own picture behind a theme: on every page once saved, fades, and comes off.
     func testYourPictureBehindATheme() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-theme", "midnight", "-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO", "-editorMoreOptions", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -896,7 +896,7 @@ final class TouchTests: XCTestCase {
     func testAPhotoMakesATheme() {
         executionTimeAllowance = 600
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-demoPlaying", "-theme", "midnight", "-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-demoPlaying", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO", "-editorMoreOptions", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -985,7 +985,7 @@ final class TouchTests: XCTestCase {
     /// The short way: a photo, a mood, a little darker, "Use this", and it's on.
     func testAPhotoThemeInThreeTaps() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-demoPlaying", "-demoFresh", "-newThemeEditor", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-demoPlaying", "-demoFresh", "-newThemeEditor", "YES", "-easyThemeMaker", "NO"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -1063,7 +1063,7 @@ final class TouchTests: XCTestCase {
             shot.name = name; shot.lifetime = .keepAlways; add(shot)
         }
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -1091,7 +1091,7 @@ final class TouchTests: XCTestCase {
     /// Touch a part of the picture: its steps are right under it, and they work.
     func testQuickStepsUnderThePicture() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO"]
         app.launch()
         func keep(_ name: String) {
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -1132,7 +1132,7 @@ final class TouchTests: XCTestCase {
             shot.name = name; shot.lifetime = .keepAlways; add(shot)
         }
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -1199,7 +1199,7 @@ final class TouchTests: XCTestCase {
     /// The lesser options wait behind one row, and stay in sight once opened.
     func testLesserOptionsWaitBehindMore() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-newThemeEditor", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-newThemeEditor", "YES", "-easyThemeMaker", "NO"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -1228,7 +1228,7 @@ final class TouchTests: XCTestCase {
     /// the title goes onto it, and to a side. Undo puts them back.
     func testCoverAndTitleGoWhereTheyArePut() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO", "-editorMoreOptions", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -1266,7 +1266,7 @@ final class TouchTests: XCTestCase {
     /// the title at a slant: the buttons still work.
     func testACoverPastTheEdgesTiltedAndPrinted() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO", "-editorMoreOptions", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -1316,7 +1316,7 @@ final class TouchTests: XCTestCase {
     /// at once, and all of it gone again by Undo.
     func testASecondColourWearAndSquareButtons() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "midnight", "-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO", "-editorMoreOptions", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -1367,7 +1367,7 @@ final class TouchTests: XCTestCase {
     /// A record sleeve and a poster, as the artist wanted them.
     func testThemesWithCharacter() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "midnight", "-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO", "-editorMoreOptions", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -1403,7 +1403,7 @@ final class TouchTests: XCTestCase {
     /// Finished looks to start from, each with where to go next.
     func testFinishedLooksToStartFrom() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "midnight", "-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO", "-editorMoreOptions", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         app.buttons["themesRow"].tap()
@@ -2020,7 +2020,7 @@ final class TouchTests: XCTestCase {
     func testEditorTrays() {
         // As anyone first sees it: "More options" closed, a song on.
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO"]
         app.launch()
         app.buttons["settingsButton"].tap()
         XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 8))
@@ -2224,7 +2224,7 @@ final class TouchTests: XCTestCase {
             shot.name = name; shot.lifetime = .keepAlways; add(shot)
         }
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoPicture", "-theme", "midnight", "-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoPicture", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO", "-editorMoreOptions", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 5))
@@ -2264,7 +2264,7 @@ final class TouchTests: XCTestCase {
             shot.name = name; shot.lifetime = .keepAlways; add(shot)
         }
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoPicture", "-theme", "midnight", "-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoPicture", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO", "-editorMoreOptions", "YES"]
         app.launch()
         app.buttons["settingsButton"].tap()
         XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 5))
@@ -2325,7 +2325,7 @@ final class TouchTests: XCTestCase {
     /// The song's own name as a poster: laid on the page, turned, and the small one gone.
     func testTheTitleAsAPoster() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO"]
         app.launch()
         func keep(_ name: String) {
             sleep(1)
@@ -2379,9 +2379,71 @@ final class TouchTests: XCTestCase {
     }
 
     /// Ideas for one part at a time, on your own theme; and the title bent and 3D right where its letters are.
+    /// The simple maker, as someone new would go: one question at a time, a
+    /// touch on a picture, Next, a name, Save. Then the full tools and back.
+    func testTheSimpleMaker() {
+        executionTimeAllowance = 600
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "YES"]
+        app.launch()
+        app.buttons["settingsButton"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 8))
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8))
+        app.buttons["newTheme"].tap()
+        let question = app.staticTexts["makerQuestion"], next = app.buttons["makerNext"], undo = app.buttons["makerUndo"]
+        XCTAssertTrue(question.waitForExistence(timeout: 8), "the simple maker didn't open")
+        XCTAssertFalse(undo.isEnabled)
+        func snap(_ name: String) {
+            usleep(700_000)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "maker-\(name)"; shot.lifetime = .keepAlways
+            add(shot)
+        }
+        snap("1-look")
+        app.buttons["template-look-gig"].tap()
+        XCTAssertTrue(app.buttons["template-look-gig"].turnsSelected(), "the look isn't marked")
+        XCTAssertTrue(undo.isEnabled)
+        snap("1-look-picked")
+        app.buttons["makerSurprise"].tap(); snap("1-surprise")
+        undo.tap()
+        XCTAssertTrue(app.buttons["template-look-gig"].turnsSelected(), "Undo didn't go back")
+        for (n, step, tile) in [(2, "colours", "palette-mocha"), (3, "cover", "idea-0"), (4, "title", "idea-0"), (5, "layers", "extra-sunrise"), (6, "seek", "idea-1"), (7, "buttons", "idea-0")] {
+            let was = question.label
+            next.tap()
+            XCTAssertTrue(app.buttons["step-\(step)"].turnsSelected(), "Next didn't go to \(step)")
+            XCTAssertNotEqual(question.label, was)
+            snap("\(n)-\(step)")
+            let picture = app.buttons[tile].firstMatch
+            XCTAssertTrue(picture.waitForExistence(timeout: 5), "no \(tile) in \(step)")
+            app.bring(picture, below: app.buttons["step-start"])
+            picture.tapHere(in: app)
+            XCTAssertTrue(picture.turnsSelected(), "\(tile) in \(step) isn't marked")
+            snap("\(n)-\(step)-picked")
+        }
+        // Its own part back as it was, the rest kept.
+        app.buttons["idea-old"].tap()
+        XCTAssertTrue(app.buttons["idea-old"].turnsSelected())
+        next.tap()
+        let name = app.textFields["themeName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "no name at the end")
+        snap("8-name")
+        app.buttons["makerBack"].tap()
+        XCTAssertTrue(app.buttons["step-buttons"].turnsSelected())
+        app.buttons["allTools"].tap()
+        XCTAssertTrue(app.buttons["tool-colours"].waitForExistence(timeout: 5), "All tools didn't open them")
+        XCTAssertTrue(app.buttons["simpleMaker"].isHittable)
+        snap("9-all-tools")
+        app.buttons["simpleMaker"].tap()
+        app.buttons["step-save"].tap()
+        app.buttons["saveTheme"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8), "Save didn't finish")
+        snap("9-saved")
+    }
+
     func testIdeasInATrayAndABentTitle() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO"]
         app.launch()
         func keep(_ name: String) {
             sleep(1)

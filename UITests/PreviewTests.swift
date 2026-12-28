@@ -13,7 +13,7 @@ final class PreviewTests: XCTestCase {
 
     private func launch(_ theme: String) {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoLyrics", "-newThemeEditor", "YES", "-editorMoreOptions", "YES", "-theme", theme]
+        app.launchArguments = ["-demo", "-demoLyrics", "-newThemeEditor", "YES", "-easyThemeMaker", "NO", "-editorMoreOptions", "YES", "-theme", theme]
         app.launch()
         XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 10))
     }

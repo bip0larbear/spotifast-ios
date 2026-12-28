@@ -126,7 +126,7 @@ final class ScrollEndTests: XCTestCase {
     }
 
     func testTheThemeEditors() {
-        launch(["-demoFresh", "-newThemeEditor", "YES"])
+        launch(["-demoFresh", "-newThemeEditor", "YES", "-easyThemeMaker", "NO"])
         app.buttons["settingsButton"].tap(); sleep(1)
         guard press(app.buttons["themesRow"], "Themes"), press(app.buttons["newTheme"], "New theme") else { return }
         // Only its tray rolls, under the phone.
