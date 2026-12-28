@@ -2220,13 +2220,22 @@ final class TouchTests: XCTestCase {
         // The tray only: a drag on the picture moves a layer.
         func roll(_ by: CGFloat) {
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
-            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: by)))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: by)), withVelocity: 300, thenHoldForDuration: 0.2)
+        }
+        /// In the tray, clear of the size and tilt row over its top.
+        func reach(_ chip: XCUIElement) {
+            let top = app.buttons["tool-layers"].frame.maxY + 56
+            for _ in 0..<20 {
+                if chip.exists, chip.frame.minY < top { roll(60) }
+                else if !chip.exists || !chip.isHittable { roll(-90) }
+                else { return }
+            }
         }
         app.buttons["tool-layers"].tap(); sleep(1)
         shoot("editor-layers")
         for set in ["sunrise", "poster", "retro", "title", "stage", "sticker", "border"] {
             let chip = app.buttons["layers-\(set)"]
-            for _ in 0..<16 where !chip.isHittable { roll(-90) }
+            reach(chip)
             XCTAssertTrue(chip.waitForExistence(timeout: 3), "no \(set)")
             chip.tapHere(in: app); sleep(1)
             shoot("editor-layers-\(set)")
@@ -2235,7 +2244,7 @@ final class TouchTests: XCTestCase {
         app.buttons["editorUndo"].tap()
         app.buttons["tool-colours"].tap(); app.buttons["tool-layers"].tap(); sleep(1)
         let star = app.buttons["add-star"]
-        for _ in 0..<16 where !star.isHittable { roll(-90) }
+        reach(star)
         star.tapHere(in: app); sleep(1)
         let layer = app.descendants(matching: .any)["canvas-layer"].firstMatch
         XCTAssertTrue(layer.waitForExistence(timeout: 5), "the star can't be moved")
@@ -2251,7 +2260,7 @@ final class TouchTests: XCTestCase {
         // Somebody out of a photo, on top of it all.
         app.buttons["tool-colours"].tap(); app.buttons["tool-layers"].tap(); sleep(1)
         let cut = app.buttons["add-cutout"]
-        for _ in 0..<16 where !cut.isHittable { roll(-90) }
+        reach(cut)
         cut.tapHere(in: app)
         let dog = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'canvas-layer' AND label == 'Cut-out'")).firstMatch
         XCTAssertTrue(dog.waitForExistence(timeout: 10), "the cut-out isn't on the theme")

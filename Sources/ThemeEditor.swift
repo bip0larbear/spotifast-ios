@@ -669,7 +669,7 @@ struct ThemeEditor: View {
                 } label: {
                     VStack(spacing: 3) {
                         Image(systemName: item.icon).accessibilityHidden(true).font(.system(size: 18, weight: .semibold))
-                        Text(item.title).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(item.title).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 3)
                     }
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .foregroundStyle(tool == item ? look.switchOn : theme.dim)

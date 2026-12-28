@@ -216,12 +216,15 @@ struct PhotoMood: Identifiable {
             // Whoever is in it keeps their own colours in all of these.
             [(.cosy, "Lamplight", false, 0.75), (.natural, nil, false, 0.7), (.soft, "Coffee", false, 0.6), (.cosy, "Soul", false, 0.7), (.soft, "Lamplight", false, 0.6)]
         case "day", "diary":
-            [(.natural, nil, true, 0.75), (.natural, "Paper", true, 0.8), (.mono, "Bold print", true, 0.8)]
-        case "poster", "neon", "loud":
+            [(.natural, nil, true, 0.75), (.natural, "Paper", true, 0.8), (.natural, "Bold print", true, 0.8)]
+        case "poster":
             [(.mono, "Neon", false, 0.7), (.twoColours, nil, false, 0.55), (.natural, "Rose Pine", false, 0.7), (.twoColours, "Neon", false, 0.55), (.natural, nil, false, 0.7)]
+        case "neon", "loud":
+            // Black and white like the mood, or as they are: never in a colour nobody asked for.
+            [(.mono, "Neon", false, 0.7), (.natural, "Rose Pine", false, 0.7), (.mono, nil, false, 0.65), (.natural, nil, false, 0.7)]
         default:
-            [(.natural, nil, false, 0.7), (.mono, "Neon", false, 0.7), (.natural, "Paper", true, 0.8), (.print, "Coffee", false, 0.65), (.twoColours, nil, false, 0.55),
-             (.cosy, "Lamplight", false, 0.75), (.natural, nil, true, 0.75), (.mono, "Bold print", true, 0.8), (.natural, "Rose Pine", false, 0.7), (.print, "Soul", false, 0.65), (.mono, nil, false, 0.65)]
+            [(.natural, nil, false, 0.7), (.cosy, "Lamplight", false, 0.75), (.natural, "Paper", true, 0.8), (.soft, "Coffee", false, 0.6), (.natural, "Neon", false, 0.7),
+             (.cosy, "Soul", false, 0.7), (.natural, nil, true, 0.75), (.soft, "Rose Pine", false, 0.6), (.natural, "Bold print", true, 0.8), (.cosy, "Coffee", false, 0.7), (.natural, "Rose Pine", false, 0.7)]
         }
     }
 

@@ -202,6 +202,17 @@ final class ThemeLettersTests: XCTestCase {
         XCTAssertNil(spec.layers)
     }
 
+    /// A mix recolours whoever is in the photo only where the mood picked does.
+    func testAMixNeverRecoloursUnasked() {
+        for feel in [nil] + PhotoMood.all.map(Optional.some) {
+            for n in 1...40 {
+                let look = PhotoMood.mix(n, like: feel).look, asked = feel?.look ?? .natural
+                XCTAssertTrue(look == .natural || look.sparesSubject || look == .mono && ["neon", "loud", "poster"].contains(feel?.id) || look == .twoColours && asked == .twoColours,
+                              "mix \(n) of \(feel?.name ?? "nothing") is in \(look.name)")
+            }
+        }
+    }
+
     /// The lamp and the blur are for the room: whoever is in the photo keeps their colours.
     func testWhoeverIsInThePhotoKeepsTheirColours() throws {
         let side = 60, format = UIGraphicsImageRendererFormat()
