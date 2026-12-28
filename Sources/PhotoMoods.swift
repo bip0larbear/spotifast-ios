@@ -142,7 +142,7 @@ enum PictureLook: String, CaseIterable, Identifiable {
             // A lamp, a candle or fairy lights in the photo stay lit. A white wall or a window by day isn't one.
             let bright = colour(start, 0, 0, 1).applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: 5, y: 0, z: 0), "inputGVector": CIVector(x: 0, y: 5, z: 0), "inputBVector": CIVector(x: 0, y: 0, z: 5),
-                "inputBiasVector": CIVector(x: -3.6, y: -3.6, z: -3.6, w: 0)]).applyingFilter("CIColorClamp")
+                "inputBiasVector": CIVector(x: -2.9, y: -2.9, z: -2.9, w: 0)]).applyingFilter("CIColorClamp")
             if Self.share(of: bright, in: start.extent) < 0.12 {
                 let lit = start.applyingFilter("CIColorMatrix", parameters: [
                     "inputRVector": CIVector(x: 1.05, y: 0, z: 0), "inputGVector": CIVector(x: 0, y: 0.95, z: 0), "inputBVector": CIVector(x: 0, y: 0, z: 0.78)])

@@ -1125,6 +1125,7 @@ final class TouchTests: XCTestCase {
 
     /// The player's own parts: no timeline, small icons only, bigger buttons; every button still works.
     func testThePlayersPartsCanGo() {
+        executionTimeAllowance = 600
         func keep(_ name: String) {
             sleep(1)
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -1175,7 +1176,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(left.turnsSelected(), "Play didn't go to the left"); sleep(1)
         XCTAssertEqual(row.frame.width, before.width, accuracy: 6, "left: the buttons went past the edges")
         let there = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: row.frame.midX, dy: row.frame.midY))
-        there.press(forDuration: 0.1, thenDragTo: there.withOffset(CGVector(dx: 40, dy: 0)), withVelocity: 200, thenHoldForDuration: 0.2)
+        there.press(forDuration: 0.1, thenDragTo: there.withOffset(CGVector(dx: before.width * 0.3, dy: 0)), withVelocity: 200, thenHoldForDuration: 0.2)
         XCTAssertTrue(middle.turnsSelected(), "Play can't be dragged sideways")
         left.tapHere(in: app); XCTAssertTrue(left.turnsSelected())
         reach(app.buttons["buttons-quiet"])

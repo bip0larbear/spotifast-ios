@@ -1284,12 +1284,12 @@ struct ThemeEditor: View {
                             Image(systemName: "dice.fill").font(.title3)
                             Text("More").font(.system(size: 10, weight: .semibold))
                         }
-                        .foregroundStyle(theme.text).frame(maxWidth: .infinity, minHeight: 74)
+                        .foregroundStyle(theme.text).frame(maxWidth: .infinity, minHeight: 78)
                         .background(theme.tile, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                     .accessibilityLabel("Other ideas").accessibilityIdentifier("tryMore")
                 }
-                .frame(minHeight: 74)
+                .frame(height: 78)
             }
             .padding(.horizontal, 16)
             .onAppear { if tries[tool] == nil { findTries(part) } }
@@ -1311,9 +1311,12 @@ struct ThemeEditor: View {
         } label: {
             Group {
                 if made.picture != nil { MoodPicture(look: look) }
-                else { ThemePreview(look: look).frame(width: 144, height: 220).scaleEffect(0.34).frame(width: 49, height: 74) }
+                else if part == .colours || part == .cover { ThemePreview(look: look).frame(width: 144, height: 220).scaleEffect(0.44) }
+                // Close up on the title, the timeline and the buttons: whole, four of them look the same.
+                else { ThemePreview(look: look).frame(width: 144, height: 220).scaleEffect(0.62).offset(y: -30) }
             }
-            .frame(width: 49, height: 74)
+            .frame(minWidth: 0, maxWidth: .infinity).frame(height: 78)
+            .background(look.background).contentShape(Rectangle())
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(chosen ? theme.text : theme.dim.opacity(0.3), lineWidth: chosen ? 3 : 1))
         }
