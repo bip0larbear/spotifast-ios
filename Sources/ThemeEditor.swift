@@ -1267,6 +1267,8 @@ struct ThemeEditor: View {
             triesMade += 1
             let donor = NewMix.of(spec, triesMade, keep: [], photo: photoColours?.dark, day: photoColours?.bright), made = wearing(part, of: donor)
             guard !seen.contains(made) else { continue }
+            // Without a cover they all look the same.
+            if part == .cover, made.noCover == true, seen.contains(where: { $0.noCover == true }) { continue }
             seen.append(made); found.append(donor)
         }
         tries[tool] = found
@@ -1312,8 +1314,14 @@ struct ThemeEditor: View {
             Group {
                 if made.picture != nil { MoodPicture(look: look) }
                 else if part == .colours || part == .cover { ThemePreview(look: look).frame(width: 144, height: 220).scaleEffect(0.44) }
-                // Close up on the title, the timeline and the buttons: whole, four of them look the same.
-                else { ThemePreview(look: look).frame(width: 144, height: 220).scaleEffect(0.62).offset(y: -30) }
+                else if part == .letters {
+                    // The letters alone: whole, four of these look the same.
+                    Text("Song title").font(look.titleFace.uiFont(20).map { Font($0) } ?? .system(size: 20, weight: .bold, design: look.fontDesign))
+                        .fontDesign(nil).textCase(look.titleCaps ? .uppercase : nil).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.5)
+                        .foregroundStyle(look.text).padding(4)
+                }
+                // Close up on the timeline, from where it starts, and on the buttons.
+                else { ThemePreview(look: look).frame(width: 144, height: 220).scaleEffect(0.62).offset(x: part == .timeline ? 13 : 0, y: -30) }
             }
             .frame(minWidth: 0, maxWidth: .infinity).frame(height: 78)
             .background(look.background).contentShape(Rectangle())

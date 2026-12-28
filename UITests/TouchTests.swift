@@ -1145,16 +1145,8 @@ final class TouchTests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["canvas-seek"].exists, "the timeline is still there")
         app.buttons["tool-buttons"].tap()
         let row = app.descendants(matching: .any)["canvas-buttons"].firstMatch, before = row.frame
-        // Further down the tray: only there does a finger reach it.
-        func reach(_ part: XCUIElement) {
-            // Under the row of quick steps it's out of reach as well: then a little back.
-            let top = app.buttons["quick-Size-more"].frame.maxY + 6
-            for _ in 0..<14 where !(part.isHittable && part.frame.maxY < app.frame.maxY - 30 && part.frame.minY > top) {
-                let over = part.exists && part.frame.minY <= top
-                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: over ? 0.8 : 0.92))
-                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: over ? 45 : -70)), withVelocity: 300, thenHoldForDuration: 0.3)
-            }
-        }
+        // Under the row of quick steps, or by the home bar, no finger reaches it.
+        func reach(_ part: XCUIElement) { app.bring(part, below: app.buttons["quick-Size-more"], by: 6) }
         reach(app.sliders["buttonSize"])
         app.sliders["buttonSize"].slide(to: 0.95); sleep(1)
         XCTAssertGreaterThan(app.sliders["buttonSize"].normalizedSliderPosition, 0.8, "the slider sprang back")
