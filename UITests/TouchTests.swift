@@ -2442,7 +2442,7 @@ final class TouchTests: XCTestCase {
         let name = app.textFields["themeName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5), "no name at the end")
         snap("8-name")
-        app.buttons["Home"].firstMatch.tap()
+        app.segmentedControls["makerPages"].buttons["Home"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["screenPreview-home"].waitForExistence(timeout: 5), "Home isn't shown")
         snap("8-name-home")
         app.buttons["makerBack"].tap()
