@@ -36,10 +36,10 @@ struct LetterBlock: View {
     var body: some View {
         GeometryReader { room in
             if let letters = Self.path(text, face, layer, in: room.size) {
-                let path = Path(letters), line = max(1, room.size.width * 0.007), deep = room.size.width * 0.006
+                let path = Path(letters), line = max(1, room.size.width * 0.007), deep = room.size.width * Self.deep / 5
                 ZStack {
                     if layer.stack == true {
-                        ForEach(1..<7) { i in path.offsetBy(dx: deep * CGFloat(i), dy: deep * CGFloat(i)).fill(Self.shade(paint)) }
+                        ForEach(1..<6) { i in path.offsetBy(dx: deep * CGFloat(i), dy: deep * CGFloat(i)).fill(Self.shade(paint)) }
                     }
                     if layer.outline != true { path.fill(paint) } else { path.stroke(paint, style: StrokeStyle(lineWidth: line, lineJoin: .round)) }
                 }
@@ -49,6 +49,9 @@ struct LetterBlock: View {
             }
         }
     }
+
+    /// How far a letter stands off, for the block's width.
+    private static let deep: CGFloat = 0.022
 
     /// The side of a letter that stands off the page.
     static func shade(_ colour: Color) -> Color {
@@ -63,9 +66,9 @@ struct LetterBlock: View {
     /// nil when a letter can't be drawn as a shape.
     static func path(_ text: String, _ face: TitleFace, _ layer: ThemeLayer, in room: CGSize) -> CGPath? {
         let spread = CGFloat(layer.spread ?? 0), lead = CGFloat(layer.lead ?? 1)
-        let key = "\(text)|\(face.rawValue)|\(layer.bent.rawValue)|\(spread)|\(lead)|\(Int(room.width))x\(Int(room.height))" as NSString
+        let key = "\(text)|\(face.rawValue)|\(layer.bent.rawValue)|\(spread)|\(lead)|\(layer.stack == true)|\(Int(room.width))x\(Int(room.height))" as NSString
         if let known = kept.object(forKey: key) { return known.path }
-        let made = draw(text, face, layer.bent, spread, lead, room)
+        let made = draw(text, face, layer.bent, spread, lead, room).map { held($0, in: room, spare: layer.stack == true ? room.width * deep : 0) }
         kept.setObject(Kept(made), forKey: key)
         return made
     }
@@ -75,7 +78,7 @@ struct LetterBlock: View {
         var top = (room.height - lines.reduce(0) { $0 + $1.height }) / 2
         for line in lines {
             let font = NameBlock.font(face, line.size)
-            let set = CTLineCreateWithAttributedString(NSAttributedString(string: line.words, attributes: [.font: font, .kern: spread * line.size]))
+            let set = CTLineCreateWithAttributedString(NSAttributedString(string: line.words, attributes: NameBlock.set(font, spread)))
             let wide = CGFloat(CTLineGetTypographicBounds(set, nil, nil, nil)) - spread * line.size
             let base = top + line.height / 2 - font.lineHeight / 2 + font.ascender
             for run in CTLineGetGlyphRuns(set) as? [CTRun] ?? [] {
@@ -92,6 +95,18 @@ struct LetterBlock: View {
             top += line.height
         }
         return all.isEmpty ? nil : bend == .straight ? all : bent(all, bend)
+    }
+
+    /// Tight lines and accents reach past the block: all of it a little smaller then.
+    private static func held(_ path: CGPath, in room: CGSize, spare: CGFloat) -> CGPath {
+        let box = path.boundingBoxOfPath, wide = room.width - spare, high = room.height - spare
+        guard box.width > 0, box.height > 0, wide > 0, high > 0 else { return path }
+        let scale = min(1, wide / box.width, high / box.height)
+        let size = CGSize(width: box.width * scale, height: box.height * scale)
+        // Where it was, as far as it fits.
+        let x = min(max(box.midX - size.width / 2 - spare / 2, 0), wide - size.width), y = min(max(box.midY - size.height / 2 - spare / 2, 0), high - size.height)
+        var move = CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: x - box.minX * scale, ty: y - box.minY * scale)
+        return path.copy(using: &move) ?? path
     }
 
     /// Straight strokes are cut in short pieces first, or they'd stay straight.

@@ -8,12 +8,12 @@ enum PhotoForm: String, CaseIterable, Identifiable {
 
     /// Where it shows: under the top row, over the song's name.
     func window(in screen: CGSize) -> CGRect {
-        let middle = CGPoint(x: screen.width / 2, y: screen.height * 0.275)
+        let middle = CGPoint(x: screen.width / 2, y: self == .taped ? screen.height * 0.262 : screen.height * 0.275)
         func box(_ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: middle.x - w / 2, y: middle.y - h / 2, width: w, height: h) }
         switch self {
         case .full, .cut: return CGRect(origin: .zero, size: screen)
         case .half: return CGRect(x: 0, y: 0, width: screen.width, height: screen.height * 0.43)
-        case .taped: return box(min(screen.width * 0.62, screen.height * 0.36), min(screen.width * 0.62, screen.height * 0.29))
+        case .taped: return box(min(screen.width * 0.62, screen.height * 0.36), min(screen.width * 0.6, screen.height * 0.258))
         case .circle: let d = min(screen.width * 0.72, screen.height * 0.295); return box(d, d)
         }
     }

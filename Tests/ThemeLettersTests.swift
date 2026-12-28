@@ -337,9 +337,9 @@ final class ThemeLettersTests: XCTestCase {
             for bend in LetterBend.allCases {
                 for (spread, lead) in [(0.0, 1.0), (0.3, 1.4), (-0.06, 0.75)] {
                     var layer = ThemeLayer.fresh(.title)
-                    layer.bend = bend.rawValue; layer.spread = spread; layer.lead = lead
+                    layer.bend = bend.rawValue; layer.spread = spread; layer.lead = lead; layer.stack = lead > 1
                     let box = try XCTUnwrap(LetterBlock.path(name, .poster, layer.tidy(), in: room), "\(name) \(bend)").boundingBoxOfPath
-                    XCTAssertTrue(CGRect(origin: .zero, size: room).insetBy(dx: -room.width * 0.04, dy: -room.height * 0.12).contains(box), "\(name) \(bend) \(spread) \(lead): \(box)")
+                    XCTAssertTrue(CGRect(origin: .zero, size: room).insetBy(dx: -1, dy: -1).contains(box), "\(name) \(bend) \(spread) \(lead): \(box)")
                     XCTAssertGreaterThan(box.width, 40)
                 }
             }

@@ -2247,8 +2247,39 @@ final class TouchTests: XCTestCase {
             chip.tapHere(in: app); sleep(1)
             shoot("editor-layers-\(set)")
         }
+    }
+
+    /// A star of one's own and somebody out of a photo: added, dragged, undone.
+    func testAStarAndACutOutOnATheme() {
+        func shoot(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoPicture", "-theme", "midnight", "-newThemeEditor", "YES", "-editorMoreOptions", "YES"]
+        app.launch()
+        app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 5))
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        app.buttons["newTheme"].tap()
+        XCTAssertTrue(app.buttons["tool-layers"].waitForExistence(timeout: 8), "no Layers tray")
+        // The tray only: a drag on the picture moves a layer.
+        func roll(_ by: CGFloat) {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: by)), withVelocity: 300, thenHoldForDuration: 0.2)
+        }
+        /// In the tray, clear of the size and tilt row over its top.
+        func reach(_ chip: XCUIElement) {
+            let top = app.buttons["tool-layers"].frame.maxY + 56
+            for _ in 0..<20 {
+                if chip.exists, chip.frame.minY < top { roll(60) }
+                else if !chip.exists || !chip.isHittable { roll(-90) }
+                else { return }
+            }
+        }
+        app.buttons["tool-layers"].tap(); sleep(1)
         // A star of one's own, on top, dragged across the picture.
-        app.buttons["editorUndo"].tap()
         app.buttons["tool-colours"].tap(); app.buttons["tool-layers"].tap(); sleep(1)
         let star = app.buttons["add-star"]
         reach(star)

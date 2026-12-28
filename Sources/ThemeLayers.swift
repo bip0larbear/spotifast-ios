@@ -416,12 +416,17 @@ struct NameBlock: View {
 
     static func font(_ face: TitleFace, _ size: CGFloat) -> UIFont { face.uiFont(size) ?? UIFont.systemFont(ofSize: size, weight: .black) }
 
+    /// Without a spread of its own the font's own spacing stays: even a kern of 0 switches that off.
+    static func set(_ font: UIFont, _ spread: CGFloat) -> [NSAttributedString.Key: Any] {
+        spread == 0 ? [.font: font] : [.font: font, .kern: spread * font.pointSize]
+    }
+
     static func lines(_ text: String, _ face: TitleFace, in room: CGSize, spread: CGFloat = 0, lead: CGFloat = 1) -> [Line] {
         // A very long name is set from its start only.
         let words = text.split(separator: " ").prefix(14).map(String.init)
         guard !words.isEmpty, room.width > 1, room.height > 1 else { return [] }
         let test = font(face, 100), rise = test.lineHeight * 0.8 * lead
-        func wide(_ s: String) -> CGFloat { max(1, (s as NSString).size(withAttributes: [.font: test, .kern: spread * 100]).width) }
+        func wide(_ s: String) -> CGFloat { max(1, (s as NSString).size(withAttributes: set(test, spread)).width) }
         var best: [Line] = [], most: CGFloat = 0
         for count in 1...min(4, words.count) {
             let rows = split(words, count).map { ($0, wide($0)) }
@@ -436,7 +441,7 @@ struct NameBlock: View {
         }
         // iOS spaces small letters wider than big ones: measured again at their own size.
         return best.map { line in
-            let real = (line.words as NSString).size(withAttributes: [.font: font(face, line.size), .kern: spread * line.size]).width
+            let real = (line.words as NSString).size(withAttributes: set(font(face, line.size), spread)).width
             return real > room.width ? Line(words: line.words, size: max(1, line.size * room.width / real * 0.99), height: line.height) : line
         }
     }
@@ -494,9 +499,9 @@ struct LayerSet: Identifiable {
             ThemeLayer(shape: "stripe", x: 0.5, y: 0.5, size: 1.6, turn: -14, strength: 0.6),
             ThemeLayer(shape: "dots", x: 0.8, y: 0.86, size: 0.9, colour: "text", strength: 0.25)]),
         LayerSet(id: "retro", name: "Seventies", layers: [
-            ThemeLayer(shape: "ring", x: 1, y: 0.36, size: 1.0, colour: "#C8452F"),
-            ThemeLayer(shape: "ring", x: 1, y: 0.36, size: 0.72, colour: "#E8892B"),
-            ThemeLayer(shape: "ring", x: 1, y: 0.36, size: 0.44, colour: "#F2C14E")]) { $0.layout = PlayerLayout.classic.rawValue; $0.noCover = false; $0.smallCover = false; $0.coverScale = 0.56; $0.coverX = 0; $0.coverY = 1 },
+            ThemeLayer(shape: "ring", x: 1, y: 0.28, size: 0.7, colour: "#C8452F"),
+            ThemeLayer(shape: "ring", x: 1, y: 0.28, size: 0.5, colour: "#E8892B"),
+            ThemeLayer(shape: "ring", x: 1, y: 0.28, size: 0.3, colour: "#F2C14E")]) { $0.layout = PlayerLayout.classic.rawValue; $0.noCover = false; $0.smallCover = false; $0.coverScale = 0.56; $0.coverX = 0; $0.coverY = 1 },
         LayerSet(id: "stage", name: "Spotlights", layers: [
             ThemeLayer(shape: "triangle", x: 0.2, y: 0.28, size: 0.9, turn: -18, strength: 0.3),
             ThemeLayer(shape: "triangle", x: 0.8, y: 0.28, size: 0.9, turn: 18, strength: 0.3)]),
@@ -508,8 +513,8 @@ struct LayerSet: Identifiable {
             ThemeLayer(shape: "square", x: 0.5, y: 0.285, size: 1.1, front: true, tall: 0.48),
             ThemeLayer(shape: "title", x: 0.5, y: 0.285, size: 0.9, colour: "background", front: true, tall: 0.52)]) { $0.noCover = true },
         LayerSet(id: "soul", name: "Soul sleeve", layers: [
-            ThemeLayer(shape: "ring", x: 0, y: 0.4, size: 1.0, colour: "#C8452F"), ThemeLayer(shape: "ring", x: 0, y: 0.4, size: 0.72, colour: "#E8892B"),
-            ThemeLayer(shape: "ring", x: 0, y: 0.4, size: 0.44, colour: "#F2C14E"),
+            ThemeLayer(shape: "ring", x: 0, y: 0.29, size: 0.7, colour: "#C8452F"), ThemeLayer(shape: "ring", x: 0, y: 0.29, size: 0.5, colour: "#E8892B"),
+            ThemeLayer(shape: "ring", x: 0, y: 0.29, size: 0.3, colour: "#F2C14E"),
             ThemeLayer(shape: "title", x: 0.5, y: 0.285, size: 0.88, colour: "#FFF1D6", front: true, tall: 0.56, face: "soul", bend: "arch", stack: true)]) { $0.noCover = true },
         LayerSet(id: "brutal", name: "Concrete", layers: [
             ThemeLayer(shape: "square", x: 0.02, y: 0.415, size: 0.7, colour: "#E5261F", tall: 0.16),

@@ -297,3 +297,16 @@ every part of a mix, five mixes to go back to, the lamp's light no longer a fog
 over the photo, no cover on a photo unless asked for, long titles on more
 lines, a mood lit only once it's there, Timeline for Time, one way to add a
 photo. Open: type setting (arch, outline, spacing), different art per page.
+
+## 2026-12-27, round 10
+
+Artist 8.46 (8.8, 7.9, 8.6, 8.6, 8.4); on the fence 8.38 (9.0, 8.0, 8.3, 8.7,
+7.9); first timer 8.66 (9.2, 8.3, 8.6, 8.8, 8.4), the first pass. Not passed.
+With Your photo and New mix side by side and locks for every part of a mix.
+Each judge has passed once by now, never all three in one round.
+
+Built after it, not graded: a lettering tool for the big title (arch, bulge,
+wave, uphill, outline, standing off, room between letters and lines), the photo
+as a taped print, a circle, the top half or cut out, in mixes too, a dark room
+and a lamp to turn up or down in Cosy night, ready sets clear of the top row.
+Open: several photos in one theme, drawing by hand, art of its own per page.
