@@ -89,10 +89,26 @@ def main():
         if tool == "title": found.append("Tilt of the title: to the left or the right")
         if tool in ("title", "cover"): found.append("Drag the title, or a cover made smaller, in the picture to move it")
         lines += [titles[tool].upper()] + [f"  - {o}" for o in found] + [""]
+    maker = pathlib.Path("Sources/ThemeMaker.swift").read_text(encoding="utf-8")
+    first = ["THE SIMPLE MAKER (what New theme opens; pictures maker-1 to maker-9)",
+             "  One question at a time. A phone in the middle changes at every touch; below it big pictures to tap, then Back, Surprise me and Next.",
+             "  A row of small round buttons shows the steps and jumps to any of them. Undo on the left, All tools on the right.",
+             "  - Pick a look to start: Your photo (you, a pet, a place), then finished looks (" + ", ".join(re.findall(r'StarterLook\(id: "\w+", name: "([^"]+)"', SOURCE)) + "), then any ready theme",
+             "  - Which colours? Ready sets as big swatches; with a photo, its own colours first",
+             "  - Which cover? " + ", ".join(re.findall(r'cover\("\w+", "([^"]+)"\)', maker)) + " (left out when a photo is behind)",
+             "  - Which letters? Plain and twelve kinds, each written out in its own letters",
+             "  - Add something fun? None, or a ready set of stickers: " + ", ".join(re.findall(r'LayerSet\(id: "\w+", name: "([^"]+)"', SOURCE)),
+             "  - Which timeline? Line, Waveform, Mirrored wave, Blocks, Beads (Round the disc, with a record or CD)",
+             "  - Which buttons? White circle, Big coloured circle, Symbol only, Metal, Square, Ring, Words, Record",
+             "  - Name and Save, or Try it in the app first",
+             "  - Surprise me: a whole new look on the first step; on the others, another choice for that step alone",
+             "  - As it was: the first picture whenever a step found something finer than its own choices",
+             "", "ALL TOOLS (behind the button of that name, on the same theme; Simple goes back; it opens where you left off; pictures editor-*)", ""]
+    lines = first + lines
     (out / "options.txt").write_text("\n".join(lines), encoding="utf-8")
     copied = 0
     for picture in sorted(pictures.rglob("*.png")):
-        name = re.search(r"(editor-\w[\w-]*|theme-list|full-size|copy-to-edit|mood-\w+|photo-theme|photo-no-cover|photo-form-\w+|photo-with-cover|photo-soul|photo-full|look-\w+|title-arch|photo-days|title-poster|photo-place|photo-step-[\w-]+|photo-move|title-on-cover|made-[\w-]+)\.png$", picture.name)
+        name = re.search(r"(maker-\d-[\w-]+|editor-\w[\w-]*|theme-list|full-size|copy-to-edit|mood-\w+|photo-theme|photo-no-cover|photo-form-\w+|photo-with-cover|photo-soul|photo-full|look-\w+|title-arch|photo-days|title-poster|photo-place|photo-step-[\w-]+|photo-move|title-on-cover|made-[\w-]+)\.png$", picture.name)
         if name:
             shutil.copyfile(picture, out / f"{name.group(1)}.png")
             copied += 1

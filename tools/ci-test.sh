@@ -50,13 +50,24 @@ freeze_watch() {
       sample "$pid" 2 -mayDie -file "$PWD/$last" 2>&1 | head -3
       [ -s "$last" ] || { echo "FREEZE $seen: gone before it could be read"; continue; }
       echo "FREEZE $seen: busy at $cpu% ($(uptime | sed 's/.*load/load/'))"
-      # The main thread's own path, then where it spends its time.
-      sed -n '/^Call graph/,/^Total number/p' "$last" | head -170 | cut -c1-260 | sed 's/^/FREEZE /'
-      sed -n '/^Sort by top/,/^Binary Images/p' "$last" | head -30 | cut -c1-200 | sed 's/^/FREEZE /'
+      python3 tools/stuck-on.py "$last"
     fi
   done
 }
-freeze_watch &
+# Waiting on something isn't busy. For the test that hunts it, a look every
+# few seconds, whatever the app is doing.
+stuck_watch() {
+  local pid n=0 last
+  while [ $n -lt 60 ]; do
+    sleep 3
+    pid=$(pgrep -f 'Spotifast.app/Spotifast' | head -1)
+    [ -z "$pid" ] && continue
+    n=$((n + 1)); last="results/look-$n.txt"
+    sample "$pid" 1 -mayDie -file "$PWD/$last" >/dev/null 2>&1
+    [ -s "$last" ] && python3 tools/stuck-on.py "$last"
+  done
+}
+case "${ONLY:-}" in *ThemesOpenTests*) stuck_watch & ;; *) freeze_watch & ;; esac
 WATCH=$!
 trap 'kill $WATCH 2>/dev/null' EXIT
 
