@@ -70,6 +70,12 @@ final class LyricsStore: ObservableObject {
 
     private func fetch(model: AppModel, uri: String) async {
         if let sample = TestMode.shared.lyrics ?? Sample.lyrics(for: uri) {
+            // As a real song's: gone first, then all there at once.
+            if Demo.on, ProcessInfo.processInfo.arguments.contains("-demoLate") {
+                loading = true; lines = []; loadedFor = ""
+                try? await Task.sleep(for: .milliseconds(250))
+                guard uri == model.uri else { return }
+            }
             lines = sample; synced = !sample.isEmpty; source = ""; loading = false
             loadedFor = uri
             return
@@ -449,7 +455,11 @@ struct LyricsBody: View {
 
     /// One view whatever it shows: as a sentence and a space, everything put on
     /// it by its page (the Sing button) was there twice.
-    var body: some View { VStack(spacing: 0) { words } }
+    var body: some View {
+        VStack(spacing: 0) { words }
+            .onAppear { ResourceUse.open.insert(soft ? "soft lyrics" : "lyrics") }
+            .onDisappear { ResourceUse.open.remove(soft ? "soft lyrics" : "lyrics") }
+    }
 
     @ViewBuilder private var words: some View {
         if lyrics.loading {

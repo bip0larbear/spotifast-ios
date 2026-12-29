@@ -57,6 +57,38 @@ final class ResourceTests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "\(what): the app closed")
     }
 
+    // MARK: The next song while the lyrics are open
+
+    /// On a phone memory went from 230 MB to 3 GB for a moment as the next
+    /// song began over open lyrics, and iOS closed the app. The peak counts,
+    /// not what is left after.
+    func testTheNextSongOverOpenLyrics() {
+        for theme in ["moving-glass", "midnight"] {
+            app.launchArguments = ["-demo", "-meter", "-demoArt", "-demoPlaying", "-demoLyrics", "-demoLate", "-demoAt", "180000", "-singLevel", "0", "-theme", theme]
+            launch()
+            func peak() -> Double { Double(app.staticTexts["resourceMeter"].value as? String ?? "") ?? 0 }
+            app.text(miniTitle).firstMatch.tapMini(in: app)
+            XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8))
+            let shut = peak()
+            let words = app.buttons["lyricsButton"], card = app.buttons["lyricsCard"]
+            if words.exists { words.tap() } else { card.tapHere(in: app) }
+            let sing = app.buttons["singButton"]
+            XCTAssertTrue(sing.waitForExistence(timeout: 6), "\(theme): the lyrics don't open")
+            sing.tap(); sleep(2)
+            let before = peak()
+            for _ in 0..<6 {
+                let next = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'forward' OR label == 'Next' OR identifier == 'nextButton'")).allElementsBoundByIndex.first { $0.isHittable }
+                XCTAssertNotNil(next, "\(theme): no way to the next song")
+                next?.tap(); sleep(2)
+            }
+            let after = peak()
+            print(String(format: "Resources %@ lyrics: peak %.0f MB shut, %.0f MB open, %.0f MB after six songs", theme, shut, before, after))
+            checkAlive(theme)
+            XCTAssertGreaterThan(before, 1, "no peak read")
+            XCTAssertLessThan(after, before + 60, "\(theme): the next song's lyrics take far more memory for a moment")
+        }
+    }
+
     // MARK: Fast speed drags
 
     func testFastSpeedDragsStayLight() {

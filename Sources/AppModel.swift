@@ -2229,6 +2229,7 @@ final class AppModel: ObservableObject {
         guard now.timeIntervalSince(checkedSystem) > 1 else { return }
         checkedSystem = now
         notePlaysTold()
+        ResourceUse.noteJump()
         if controlsElsewhere, let e = elsewhere {
             // Another device's song too: it could stay on the wrong spot.
             if systemLostIt || told.isOff(uri: e.uri, ms: e.nowMs, rate: e.playing ? 1 : 0, now: now) { updateLockScreen() }
