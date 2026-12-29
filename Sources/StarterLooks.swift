@@ -94,7 +94,7 @@ enum MixKeep: String, CaseIterable, Identifiable {
             new.pictureLook = old.pictureLook; new.pictureFade = old.pictureFade
         case .letters:
             new.font = old.font; new.titleFace = old.titleFace; new.artistFace = old.artistFace; new.titleSize = old.titleSize
-            new.titleCaps = old.titleCaps; new.titleWraps = old.titleWraps; new.titleTicker = old.titleTicker; new.textSize = old.textSize
+            new.titleCaps = old.titleCaps; new.titleWraps = old.titleWraps; new.titleTicker = old.titleTicker; new.titleLaps = old.titleLaps; new.textSize = old.textSize
         case .cover:
             new.layout = old.layout; new.discStyle = old.discStyle; new.radius = old.radius; new.noCover = old.noCover; new.smallCover = old.smallCover
             new.coverScale = old.coverScale; new.coverX = old.coverX; new.coverY = old.coverY; new.coverTurn = old.coverTurn; new.coverInk = old.coverInk

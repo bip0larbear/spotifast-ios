@@ -1,6 +1,67 @@
 import XCTest
 @testable import Spotifast
 
+/// Finishing what's typed, your own music in Search, the bar that shrinks,
+/// and an artist's newest record.
+final class SearchHelpTests: XCTestCase {
+    private func song(_ name: String, _ artist: String) -> Track {
+        Track(uri: "spotify:track:\(name)\(artist)", name: name, artists: artist, album: "", durationMs: 1, cover: nil)
+    }
+
+    func testSuggestionsFinishWhatIsTyped() {
+        var found = SearchResults()
+        found.artists = [MusicItem(id: "1", kind: .artist, name: "Beyoncé", subtitle: "", cover: nil)]
+        found.tracks = [song("Beyond (feat. Somebody) - Remastered 2011", "Leon, Else"), song("Other", "Beyoncé")]
+        XCTAssertEqual(SearchHints.find("beyo", in: found, recents: ["beyond the sea"]), ["beyond the sea", "Beyoncé", "Beyond Leon", "Beyoncé Other"])
+        XCTAssertEqual(SearchHints.find("BEYONCE", in: found), ["Beyoncé Other"], "what is typed already is no suggestion")
+        XCTAssertEqual(SearchHints.find("b", in: found), [])
+        XCTAssertEqual(SearchHints.short("(I Can't) Go"), "(I Can't) Go")
+    }
+
+    func testYourOwnMusicIsFoundByAnyWords() {
+        let yours = LibrarySearch([[song("Café Night", "Zoë"), song("Night Bus", "Ann")], [song("Café Night", "Zoë")]])
+        XCTAssertEqual(yours.songs("night").count, 2, "a song in two lists is one song")
+        XCTAssertEqual(yours.songs("zoe cafe").map(\.name), ["Café Night"])
+        XCTAssertEqual(yours.songs("  ").count, 0)
+        let list = MusicItem(id: "1", kind: .playlist, name: "Gym Mix", subtitle: "Playlist · Somebody", cover: nil)
+        XCTAssertEqual(LibrarySearch.items("mix", in: [list]), [list])
+        XCTAssertEqual(LibrarySearch.items("playlist", in: [list]), [], "not by the word under its name")
+    }
+
+    func testTheBarFoldsOnTheWayDownOnly() {
+        var rule = FoldRule()
+        func go(_ y: CGFloat) -> Bool? { rule.moved(to: y, top: -100, end: 1000) }
+        XCTAssertNil(go(0))
+        XCTAssertNil(go(20), "a little is nothing")
+        XCTAssertEqual(go(60), true)
+        XCTAssertNil(go(40))
+        XCTAssertEqual(go(10), false, "back up")
+        XCTAssertEqual(go(400), true)
+        XCTAssertEqual(go(1000), true)
+        XCTAssertNil(go(1028)); XCTAssertNil(go(1000), "the end springing back is not reading up")
+        XCTAssertEqual(go(-100), false, "the top always shows the tabs")
+    }
+
+    func testTheNewestRecordIsTheirOwn() {
+        func album(_ id: String, _ day: String?) -> MusicItem { MusicItem(id: id, kind: .album, name: id, subtitle: "", cover: nil, released: day) }
+        let shelves = [ArtistShelves.Shelf(name: "Albums", items: [album("a", "2024-03"), album("b", "2023-01-01")]),
+                       ArtistShelves.Shelf(name: "Singles and EPs", items: [album("c", "2024-03-09"), album("d", nil)]),
+                       ArtistShelves.Shelf(name: "Appears On", items: [album("e", "2026-01-01")])]
+        XCTAssertEqual(ArtistShelves.latest(shelves)?.id, "c")
+        XCTAssertNil(ArtistShelves.latest([shelves[2]]))
+    }
+
+    func testANewWayForLongTitlesAndTheBarTravelWithATheme() {
+        var spec = ThemeSpec(from: .midnight, id: "x", name: "x")
+        XCTAssertEqual(spec.theme()?.barFolds, false); XCTAssertEqual(spec.theme()?.titleLaps, false)
+        spec.barFolds = true; spec.titleLaps = true
+        guard let look = spec.theme() else { return XCTFail("no theme") }
+        XCTAssertTrue(look.barFolds && look.titleLaps)
+        let back = ThemeSpec(from: look, id: "y", name: "y")
+        XCTAssertEqual(back.barFolds, true); XCTAssertEqual(back.titleLaps, true)
+    }
+}
+
 /// Library's Recents order, and what an album's page says at its foot.
 final class LibraryTests: XCTestCase {
     private var defaults: UserDefaults!

@@ -286,6 +286,13 @@ final class TrackStore: @unchecked Sendable {
         return try? JSONDecoder().decode([Track].self, from: data)
     }
 
+    /// Every list kept, for searching your own music.
+    func readAll() -> [[Track]] {
+        ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).compactMap { url in
+            (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([Track].self, from: $0) }
+        }
+    }
+
     /// How many songs Spotify said the list has (some, like local files, can't show).
     func total(_ key: String) -> Int? { UserDefaults.standard.object(forKey: totalKey(key)) as? Int }
 

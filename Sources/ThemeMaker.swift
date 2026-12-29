@@ -671,7 +671,7 @@ extension ThemeSpec {
         let all = TitleSize.allCases, now = titleSize.flatMap { TitleSize(rawValue: $0) }.flatMap { all.firstIndex(of: $0) } ?? 0
         let new = all[min(max(now + (up ? 1 : -1), 0), all.count - 1)]
         titleSize = new.rawValue
-        if new != .regular, titleTicker != true, display != true { titleWraps = true }
+        if new != .regular, titleTicker != true, titleLaps != true, display != true { titleWraps = true }
     }
 
     /// The title bent. A bent one is big and stands where the cover would;

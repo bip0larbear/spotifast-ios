@@ -603,6 +603,65 @@ final class TouchTests: XCTestCase {
         drags("The queue", 12)
     }
 
+    private func keep(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name; shot.lifetime = .keepAlways; add(shot)
+    }
+
+    /// Suggestions under the field, your own music, and a "…" on every result.
+    func testSearchFinishesWordsAndFindsYourOwnMusic() {
+        app.buttons["tab-Search"].tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Artist")
+        let hint = app.buttons["searchHint"].firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 6), "no suggestion")
+        keep("search-hints")
+        hint.tap()
+        XCTAssertTrue(hint.waitForNonExistence(timeout: 4), "the suggestions stayed")
+        XCTAssertEqual(field.value as? String, "Artist 1")
+        XCTAssertTrue(app.buttons["More for Artist 1"].firstMatch.waitForExistence(timeout: 5), "no … on a result")
+        app.buttons["Your Library"].firstMatch.tap()
+        keep("search-library")
+        XCTAssertTrue(app.buttons["More for Artist 1"].firstMatch.waitForExistence(timeout: 5), "a followed artist wasn't found")
+    }
+
+    func testAnArtistsLatestReleaseOpens() {
+        app.buttons["tab-Library"].tap()
+        app.buttons["Artists"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Artist 1'")).firstMatch.tap()
+        let latest = app.buttons["latestRelease"]
+        app.scrollOn(to: latest, pages: 5)
+        keep("latest-release")
+        latest.tap()
+        XCTAssertTrue(app.buttons["itemPlayButton"].waitForExistence(timeout: 5))
+    }
+
+    /// For themes that ask for it: small on the way down, whole on the way up,
+    /// and a tap on the tab brings it back.
+    func testTheBarShrinksOnTheWayDown() {
+        app.terminate()
+        app.launchArguments += ["-demoFold"]
+        app.launch()
+        app.buttons["tab-Library"].tap()
+        XCTAssertTrue(app.buttons["miniPlay"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        let small = app.buttons["foldedTab"]
+        XCTAssertTrue(small.waitForExistence(timeout: 4), "the bar stayed whole")
+        sleep(1)
+        keep("bar-small")
+        XCTAssertFalse(app.buttons["tab-Home"].exists)
+        XCTAssertTrue(app.buttons["miniPlay"].isHittable)
+        small.tap()
+        XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 4), "the tabs didn't come back")
+        app.swipeUp()
+        XCTAssertTrue(small.waitForExistence(timeout: 4))
+        app.swipeDown()
+        XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 4), "going up didn't bring the tabs back")
+        keep("bar-whole")
+    }
+
     /// Set aside from a row's menu: greyed, listed in Settings, and brought back there.
     func testASongCanBeSetAside() {
         app.terminate()

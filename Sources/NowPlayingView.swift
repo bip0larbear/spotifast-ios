@@ -425,7 +425,7 @@ struct NowPlayingView: View {
                             .minimumScaleFactor(0.45).allowsTightening(true)
                             .multilineTextAlignment(theme.titleSide.text).fixedSize(horizontal: false, vertical: true)
                     } else {
-                        Marquee(text: model.title, font: theme.title(.title2, .title2), ticker: theme.titleTicker, hug: theme.titleTags,
+                        Marquee(text: model.title, font: theme.title(.title2, .title2), ticker: theme.titleTicker, laps: theme.titleLaps, hug: theme.titleTags,
                                 caps: theme.titleCaps, side: theme.titleSide.frame)
                     }
                 }
@@ -489,7 +489,7 @@ struct NowPlayingView: View {
             HStack(spacing: 4) {
                 Group { if canvasFile != nil { canvasSwitch } else { Color.clear } }.frame(width: 46, height: 46)
                 VStack(spacing: 1) {
-                    Marquee(text: model.title, font: theme.title(.headline, .headline, .semibold, grows: false), ticker: theme.titleTicker, hug: true, caps: theme.titleCaps)
+                    Marquee(text: model.title, font: theme.title(.headline, .headline, .semibold, grows: false), ticker: theme.titleTicker, laps: theme.titleLaps, hug: true, caps: theme.titleCaps)
                         .fontDesign(theme.titleDesign).fontWidth(theme.titleWidth)
                     Button { if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } } } label: {
                         HStack(spacing: 5) {

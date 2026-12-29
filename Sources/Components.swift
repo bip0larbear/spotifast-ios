@@ -916,6 +916,8 @@ struct Marquee: View {
     var font: Font
     /// Runs past without stopping, the text following itself round.
     var ticker = false
+    /// Round like the ticker, with a rest each time it's back.
+    var laps = false
     /// Only as wide as the words when they fit (for a strip behind them).
     var hug = false
     /// In capitals, but read out as words.
@@ -939,7 +941,7 @@ struct Marquee: View {
                     HStack(spacing: Self.gap) {
                         Text(text).font(font).lineLimit(1).fixedSize()
                             .background(GeometryReader { t in Color.clear.onAppear { textWidth = t.size.width }.onChange(of: t.size.width) { textWidth = t.size.width } })
-                        if ticker { Text(text).font(font).lineLimit(1).fixedSize() }
+                        if ticker || laps { Text(text).font(font).lineLimit(1).fixedSize() }
                     }
                     .fixedSize()
                     .offset(x: shift)
@@ -972,15 +974,19 @@ struct Marquee: View {
         let distance = textWidth - boxWidth + 16
         // In the theme editor it stands still: caught halfway it looks cut off.
         guard distance > 17, !reduceMotion, ticker || !previewing else { return }
-        if ticker {
+        if ticker || laps {
             // One lap is the text and the gap; the copy after it then sits
             // exactly where the text started, so the jump back can't be seen.
             let lap = textWidth + Self.gap
             runner = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(1.5))
                 while !Task.isCancelled {
+                    if laps {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        if Task.isCancelled { return }
+                    }
                     let seconds = Double(lap) / 35
-                    withAnimation(.linear(duration: seconds)) { shift = -lap }
+                    withAnimation(laps ? .easeInOut(duration: seconds) : .linear(duration: seconds)) { shift = -lap }
                     try? await Task.sleep(for: .seconds(seconds))
                     if Task.isCancelled { return }
                     var t = Transaction(); t.disablesAnimations = true

@@ -49,6 +49,10 @@ struct Theme: Identifiable, Equatable {
     /// A long title runs past like a ticker, without stopping, instead of
     /// waiting and sliding back.
     var titleTicker: Bool = false
+    /// A long title goes all the way round, resting each time it's back.
+    var titleLaps: Bool = false
+    /// The mini player and tabs draw together while you scroll down.
+    var barFolds: Bool = false
     /// Now Playing's background is the cover itself, blurred and dimmed.
     var artBlur: Bool = false
     /// Your own picture behind the pages (OwnPicture), and how much of the
@@ -430,6 +434,10 @@ struct ThemeSpec: Codable, Equatable {
     var titleTags: Bool? = nil
     /// A long title scrolls sideways instead of being cut off.
     var titleTicker: Bool? = nil
+    /// A long title goes round and rests, instead of sliding back.
+    var titleLaps: Bool? = nil
+    /// The mini player and tabs become one small bar on the way down a page.
+    var barFolds: Bool? = nil
     /// "native" or "sheet".
     var menus: String? = nil
     /// "standard", "uploadPage" or "handset".
@@ -566,6 +574,8 @@ struct ThemeSpec: Codable, Equatable {
                 t.lightPlayer = lightPlayer ?? false
                 t.titleTags = titleTags ?? false
                 t.titleTicker = titleTicker ?? false
+                t.titleLaps = titleLaps ?? false
+                t.barFolds = barFolds ?? false
                 t.menus = MenuStyle(rawValue: menus ?? "") ?? .native
                 t.chrome = PlayerChrome(rawValue: chrome ?? "") ?? .standard
                 t.liveLyric = liveLyric ?? false

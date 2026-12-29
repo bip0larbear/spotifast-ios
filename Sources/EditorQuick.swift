@@ -28,7 +28,7 @@ struct QuickTool: Identifiable {
                 let sizes = TitleSize.allCases, now = sizes.firstIndex(of: look.titleSize) ?? 0
                 let to = sizes[min(max(now + Int(way), 0), sizes.count - 1)]
                 spec.titleSize = to.rawValue
-                if to != .regular, spec.titleTicker != true { spec.titleWraps = true }
+                if to != .regular, spec.titleTicker != true, spec.titleLaps != true { spec.titleWraps = true }
             } + tilts { spec, way in spec.titleTurn = tilted(spec.titleTurn, way) }
         case .seek:
             let hide = QuickTool(id: "hide", name: look.noSeek ? "Show" : "Hide", symbol: look.noSeek ? "eye" : "eye.slash", on: look.noSeek) { $0.noSeek = !look.noSeek }

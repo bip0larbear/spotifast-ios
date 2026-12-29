@@ -198,6 +198,8 @@ struct ItemRow: View {
     var row = 0
     /// Smaller covers, in search results and on Home.
     var small = false
+    /// The menu of press and hold as a "…" too, as on songs.
+    var more = false
 
     var body: some View {
         let isPlaying = model.playingSource?.id == item.id && model.hasTrack
@@ -215,6 +217,14 @@ struct ItemRow: View {
             }
             Spacer(minLength: 0)
             if isPlaying { PlayingBars().editorPart(.colours, "screen-accent") }
+            if more {
+                Menu { ItemMenu(item: item) } label: {
+                    Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(theme.dim)
+                        .frame(width: 36, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+                .accessibilityLabel("More for \(item.name)")
+            }
         }
         .padding(.horizontal, 16).padding(.vertical, theme.rows.gap + 1)
         .frame(minHeight: 44)

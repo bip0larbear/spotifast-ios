@@ -140,15 +140,22 @@ struct RootBars: View {
     @Binding var height: CGFloat
     var open: () -> Void = {}
     var again: (RootTab) -> Void = { _ in }
+    @Environment(\.previewing) private var previewing
+    @ObservedObject private var fold = BarFold.shared
+    /// One small bar: the tab you're on and a short mini player.
+    private var folds: Bool { theme.barFolds || Demo.folds }
+    private var small: Bool { fold.folded && folds && model.hasTrack && !model.offline && !previewing }
 
     var body: some View {
-        VStack(spacing: 0) {
+        let layout = small ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 0))
+        layout {
+            if small { FoldedTab(tab: tab).padding(.bottom, 6).transition(.scale(scale: 0.6).combined(with: .opacity)) }
             // Another device playing shows here too (`mirroring`), with
             // the device's name in place of the artist, like Spotify.
             if model.hasTrack {
-                MiniPlayer { open() }
+                MiniPlayer(open: { open() }, small: small)
                     .editorPart(.background, PreviewPart.miniId)
-                    .padding(.horizontal, 8).padding(.bottom, 6)
+                    .padding(.horizontal, small ? 0 : 8).padding(.bottom, 6)
             }
             if model.offline {
                 Label("No internet connection", systemImage: "wifi.slash")
@@ -160,9 +167,15 @@ struct RootBars: View {
                     .accessibilityIdentifier("offlineBar")
                     .transition(.opacity)
             }
-            TabBar(tab: $tab, again: again)
-                .editorPart(.background, PreviewPart.tabsId)
+            if !small {
+                TabBar(tab: $tab, again: again)
+                    .editorPart(.background, PreviewPart.tabsId)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
+        .padding(.horizontal, small ? 12 : 0)
+        .onChange(of: folds, initial: true) { if !previewing { fold.on = folds } }
+        .onChange(of: tab) { if !previewing { fold.open() } }
         .animation(.easeInOut(duration: 0.25), value: model.offline)
         .background(alignment: .bottom) {
             // Lists fade out behind the mini player instead of showing through the gap.
@@ -173,7 +186,10 @@ struct RootBars: View {
         .background(GeometryReader { geo in
             Color.clear.preference(key: BarHeightKey.self, value: geo.size.height)
         })
-        .onPreferenceChange(BarHeightKey.self) { height = $0 }
+        .onPreferenceChange(BarHeightKey.self) { [small] in
+            // Lists keep the room of the whole bar, so nothing in them jumps.
+            if !small { height = $0 }
+        }
     }
 }
 
@@ -265,6 +281,8 @@ struct MiniPlayer: View {
     @EnvironmentObject private var api: SpotifyAPI
     @EnvironmentObject private var auth: SpotifyAuth
     let open: () -> Void
+    /// Drawn together with the tabs: the cover, the title and play.
+    var small = false
     /// White on the theme's own colors; light glass takes the theme's text color.
     private var ink: Color { theme.glass && theme.scheme == .light ? theme.text : .white }
     @State private var showSpeed = false
@@ -290,7 +308,7 @@ struct MiniPlayer: View {
                 .accessibilityIdentifier(peeked == nil ? "miniCover" : "miniPeekCover")
             }
             VStack(alignment: .leading, spacing: 1) {
-                Marquee(text: peeked?.name ?? model.title, font: .footnote.weight(.semibold))
+                Marquee(text: peeked?.name ?? model.title, font: .footnote.weight(.semibold), laps: theme.titleLaps)
                 if let peeked {
                     Text(peeked.artists).font(.caption).foregroundStyle(ink.opacity(0.72)).lineLimit(1)
                 } else if model.mirroring, let e = model.elsewhere {
@@ -310,7 +328,7 @@ struct MiniPlayer: View {
                 }
             }
             Spacer(minLength: 0)
-            if pill {
+            if pill, !small {
                 Button { Haptics.tick(); showDevices = true } label: {
                     Image(systemName: model.outputDevice?.icon ?? ThisDevice.icon).font(.body)
                         .foregroundStyle(model.outputDevice == nil ? ink : theme.switchOn).hitTarget()
@@ -318,7 +336,7 @@ struct MiniPlayer: View {
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
                 .accessibilityLabel("Choose where to play").accessibilityIdentifier("miniDevices")
             }
-            if auth.connected {
+            if auth.connected, !small {
                 // As Spotify's mini player: saves to Liked Songs and opens
                 // "Save in", where the song's playlists are ticked.
                 Button { Task { await save() } } label: {
@@ -332,7 +350,7 @@ struct MiniPlayer: View {
                 .accessibilityIdentifier("miniSave")
             }
             // On the pill and beside Next only when it isn't the usual speed: there is less room.
-            if !model.mirroring, !(pill || skips) || offSpeed { Button { showSpeed = true } label: {
+            if !small, !model.mirroring, !(pill || skips) || offSpeed { Button { showSpeed = true } label: {
                 Text(String(format: "%.2f", model.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×")
                     .font(.caption.weight(.bold)).monospacedDigit()
                     .lineLimit(1).fixedSize()

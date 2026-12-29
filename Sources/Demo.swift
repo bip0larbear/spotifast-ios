@@ -17,6 +17,9 @@ enum Demo {
 
     /// With `-demoFresh`: the look a new install has, whatever theme the test
     /// before this one left on.
+    /// Any theme with the bar that shrinks, with `-demoFold`.
+    static let folds = on && ProcessInfo.processInfo.arguments.contains("-demoFold")
+
     static func startFresh() {
         guard on, ProcessInfo.processInfo.arguments.contains("-demoFresh") else { return }
         for key in ["theme", "appearance", "customThemes", "newThemeEditor", "easyThemeMaker", SongsAside.key] { UserDefaults.standard.removeObject(forKey: key) }
@@ -142,7 +145,7 @@ enum Demo {
     }
 
     static var albums: [MusicItem] {
-        (1...12).map { MusicItem(id: "demoalbum\($0)", kind: .album, name: "Album \($0)", subtitle: "Album · Artist \($0)", cover: nil) }
+        (1...12).map { MusicItem(id: "demoalbum\($0)", kind: .album, name: "Album \($0)", subtitle: "Album · Artist \($0)", cover: nil, year: "2024", released: String(format: "2024-%02d-08", $0)) }
     }
 
     static var artists: [MusicItem] {

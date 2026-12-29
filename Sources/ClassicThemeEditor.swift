@@ -254,6 +254,7 @@ struct ClassicThemeEditor: View {
                 choices("Bottom bar", BarStyle.self, \.bar, "bar", on: .library)
                 extras("Foot of the app") {
                     pageToggle("Round mini player", "capsule", id: "bar-pill", \.pillMini, on: .library)
+                    pageToggle("Shrinks as you scroll", "arrow.down.right.and.arrow.up.left", id: "bar-folds", \.barFolds, on: .library)
                     pageToggle("Thin icons", "house", id: "bar-outline", \.outlineIcons, on: .library)
                 }
             }
@@ -345,6 +346,7 @@ struct ClassicThemeEditor: View {
                     toggle("Tags", "tag", id: "title-tags", \.titleTags)
                     toggle("Display", "rectangle.inset.filled", id: "title-display", \.display)
                     toggle("Scrolls", "arrow.left.and.right.text.vertical", id: "title-ticker", \.titleTicker)
+                    toggle("Goes round", "arrow.2.squarepath", id: "title-laps", \.titleLaps)
                 }
                 if spec.liveLyric == true { LyricNote() }
                 ClassicSwatches(label: "Text", hex: binding(\.text))

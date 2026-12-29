@@ -61,6 +61,7 @@ import UIKit
             }
         }
         ScrollMeter.moved(page)
+        BarFold.shared.moved(page)
     }
 
     /// Held at the stop, iOS brings the page back itself; should a flick end

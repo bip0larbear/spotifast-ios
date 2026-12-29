@@ -59,10 +59,12 @@ struct MusicItem: Identifiable, Hashable, Codable {
     var artists: [ArtistRef]? = nil
     /// Albums: the year it came out, when Spotify says.
     var year: String? = nil
+    /// Albums: the day it came out, as Spotify writes it (2024-03-08, or less).
+    var released: String? = nil
 
     func renamed(_ name: String) -> MusicItem {
         MusicItem(id: id, kind: kind, name: name, subtitle: subtitle, cover: cover, ownerId: ownerId,
-                  collaborative: collaborative, count: count, artists: artists, year: year)
+                  collaborative: collaborative, count: count, artists: artists, year: year, released: released)
     }
 
     static let liked = MusicItem(id: "liked", kind: .liked, name: "Liked Songs", subtitle: "Playlist", cover: nil)
@@ -131,7 +133,8 @@ enum Json {
         guard let id = a["id"] as? String, let name = a["name"] as? String else { return nil }
         let artists = dicts(a["artists"]).compactMap { $0["name"] as? String }.joined(separator: ", ")
         return MusicItem(id: id, kind: .album, name: name, subtitle: artists.isEmpty ? "Album" : "Album · \(artists)", cover: cover(a),
-                         artists: ArtistRef.list(a["artists"]), year: (a["release_date"] as? String).map { String($0.prefix(4)) })
+                         artists: ArtistRef.list(a["artists"]), year: (a["release_date"] as? String).map { String($0.prefix(4)) },
+                         released: a["release_date"] as? String)
     }
 
     static func artist(_ a: Dict) -> MusicItem? {

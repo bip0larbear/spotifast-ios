@@ -721,6 +721,7 @@ struct ArtistShelves: View {
             } else if let problem {
                 Notice(text: problem) { run += 1 }
             }
+            if let latest = Self.latest(shelves) { LatestRelease(album: latest) }
             ForEach(shelves) { shelf in
                 Heading(shelf.name)
                     .padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 10)
@@ -748,6 +749,12 @@ struct ArtistShelves: View {
         .task(id: "\(artistId) \(run)") { await load() }
     }
 
+    /// The newest album or single of their own. Dates as Spotify writes them sort as words.
+    static func latest(_ shelves: [Shelf]) -> MusicItem? {
+        shelves.prefix { $0.name == groups[0].0 || $0.name == groups[1].0 }.flatMap(\.items)
+            .filter { $0.released != nil }.max { ($0.released ?? "") < ($1.released ?? "") }
+    }
+
     private func load() async {
         loading = true
         problem = nil
@@ -766,6 +773,36 @@ struct ArtistShelves: View {
         if Task.isCancelled { return }
         shelves = found
         loading = false
+    }
+}
+
+/// The artist's newest record, bigger than the rows below it.
+private struct LatestRelease: View {
+    @Environment(\.theme) private var theme
+    let album: MusicItem
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Heading("Latest release").padding(.top, 22).padding(.bottom, 10)
+            NavigationLink(value: album) {
+                HStack(spacing: 14) {
+                    ItemCover(item: album, radius: 6).frame(width: 104, height: 104)
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let day = PageInfo.date(album.released ?? "", precision: album.released?.count == 10 ? "day" : album.released?.count == 7 ? "month" : "year") {
+                            Text(day).font(.caption).foregroundStyle(theme.dim)
+                        }
+                        Text(album.name).font(.headline).foregroundStyle(theme.text).lineLimit(2)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").accessibilityHidden(true).font(.footnote.weight(.semibold)).foregroundStyle(theme.dim)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(CleanTapStyle())
+            .itemMenu(album)
+            .accessibilityIdentifier("latestRelease")
+        }
+        .padding(.horizontal, 16)
     }
 }
 

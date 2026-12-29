@@ -11,9 +11,14 @@ struct SearchView: View {
     @State private var error: String?
     @State private var kind = "Top"
     @AppStorage("recentSearches") private var recentRaw = ""
+    /// Picked or sent off: the suggestions have done their job.
+    @State private var chosen: String?
+    @State private var yours = LibrarySearch()
+    @State private var yourSongs: [Track] = []
+    @EnvironmentObject private var library: Library
     private var recents: [String] { recentRaw.split(separator: "\n").map(String.init) }
 
-    private let kinds = ["Top", "Songs", "Albums", "Artists", "Playlists"]
+    private let kinds = ["Top", "Your Library", "Songs", "Albums", "Artists", "Playlists"]
 
     var body: some View {
         PageStack {
@@ -32,7 +37,7 @@ struct SearchView: View {
                             }
                             .padding(16)
                             ForEach(recents, id: \.self) { term in
-                                Button { text = term } label: {
+                                Button { chosen = term; text = term } label: {
                                     HStack(spacing: 14) {
                                         Image(systemName: "clock.arrow.circlepath").accessibilityHidden(true).foregroundStyle(theme.dim)
                                         Text(term)
@@ -56,9 +61,12 @@ struct SearchView: View {
                     }
                 } else if let error {
                     Notice(text: error) { Task { await run() } }
+                    // No answer from Spotify: your own music is still here.
+                    if !yourItems.isEmpty || !yourSongs.isEmpty { heading("In your library"); yourRows }
                 } else if searching && results.isEmpty {
+                    hintRows
                     LoadingNotice { Task { await run() } }
-                } else if results.isEmpty {
+                } else if results.isEmpty, yourItems.isEmpty, yourSongs.isEmpty {
                     Notice(text: "Nothing found for “\(text)”.")
                 } else {
                     VStack(alignment: .leading, spacing: 0) {
@@ -67,7 +75,13 @@ struct SearchView: View {
                                 .padding(.horizontal, 16).padding(.vertical, 8)
                         }
                         switch kind {
-                        case "Top": top
+                        case "Top":
+                            hintRows
+                            top
+                        case "Your Library":
+                            if yourItems.isEmpty, yourSongs.isEmpty {
+                                Notice(text: "Nothing in your library for “\(text)”. Songs are found in Liked Songs and in playlists you’ve opened.")
+                            } else { yourRows }
                         case "Songs": songRows(results.tracks)
                         case "Albums": itemRows(results.albums)
                         case "Artists": itemRows(results.artists)
@@ -83,7 +97,7 @@ struct SearchView: View {
             .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "What do you want to play?")
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .onSubmit(of: .search) { Task { await run(save: true) } }
+            .onSubmit(of: .search) { chosen = text; Task { await run(save: true) } }
             .task(id: text) {
                 // Search as you type, after a short pause. One letter waits
                 // longer: more are coming, and requests are few.
@@ -92,8 +106,36 @@ struct SearchView: View {
                 try? await Task.sleep(for: .seconds(text.count < 3 ? 0.7 : 0.35))
                 if !Task.isCancelled { await run() }
             }
+            // Your own music is read once, when you start to type.
+            .task(id: text.isEmpty) {
+                guard !text.isEmpty else { yours = LibrarySearch(); return }
+                let shown = [library.recent] + Array(TrackLoads.shared.lists.values)
+                let all = await Task.detached(priority: .userInitiated) { LibrarySearch(TrackStore.shared.readAll() + shown) }.value
+                guard !Task.isCancelled else { return }
+                yours = all
+                yourSongs = all.songs(text)
+            }
+            .onChange(of: text) {
+                yourSongs = yours.songs(text)
+                if text != chosen { chosen = nil }
+            }
             .hiddenWhenTabAway()
             .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
+        }
+    }
+
+    private var yourItems: [MusicItem] { LibrarySearch.items(text, in: [MusicItem.liked] + library.playlists + library.albums + library.artists) }
+
+    @ViewBuilder private var yourRows: some View {
+        itemRows(yourItems)
+        songRows(yourSongs, of: yourSongs, from: "Your library")
+    }
+
+    @ViewBuilder private var hintRows: some View {
+        if chosen != text {
+            ForEach(SearchHints.find(text, in: results, recents: recents, library: library.artists.map(\.name) + library.playlists.map(\.name)), id: \.self) { hint in
+                HintRow(hint: hint, typed: text) { chosen = hint; text = hint; Keyboard.hide() }
+            }
         }
     }
 
@@ -143,11 +185,12 @@ struct SearchView: View {
     }
 
     /// Songs found; a tap plays from there on through all of them.
-    private func songRows(_ tracks: [Track]) -> some View {
-        ForEach(Array(tracks.enumerated()), id: \.element.id) { row, track in
+    private func songRows(_ tracks: [Track], of list: [Track]? = nil, from name: String = "Search") -> some View {
+        let list = list ?? results.tracks
+        return ForEach(Array(tracks.enumerated()), id: \.element.id) { row, track in
             Button {
                 rememberTyped()
-                model.play(tracks: results.tracks, start: results.tracks.firstIndex(of: track) ?? 0, from: "Search")
+                model.play(tracks: list, start: list.firstIndex(of: track) ?? 0, from: name)
             } label: {
                 TrackRow(track: track).padding(.horizontal, 16).padding(.vertical, theme.rows.gap).modifier(Striped(row: row))
             }
@@ -157,7 +200,7 @@ struct SearchView: View {
 
     private func itemRows(_ items: [MusicItem]) -> some View {
         ForEach(Array(items.enumerated()), id: \.element.id) { row, item in
-            NavigationLink(value: item) { ItemRow(item: item, row: row, small: true) }
+            NavigationLink(value: item) { ItemRow(item: item, row: row, small: true, more: true) }
             .buttonStyle(CleanTapStyle())
             .simultaneousGesture(TapGesture().onEnded { rememberTyped() })
             .itemMenu(item)

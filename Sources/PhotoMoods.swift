@@ -300,7 +300,7 @@ struct PhotoMood: Identifiable {
         spec.titleFace = face.rawValue; spec.titleSize = size.rawValue
         spec.titleCaps = caps; spec.titleWraps = wraps; spec.grain = grain; spec.wear = nil
         spec.playButton = play.rawValue
-        spec.titleTicker = false; spec.titleTags = false; spec.display = false; spec.waveScroll = false; spec.waveBubbles = false
+        spec.titleTicker = false; spec.titleLaps = false; spec.titleTags = false; spec.display = false; spec.waveScroll = false; spec.waveBubbles = false
         let own = (spec.layers ?? []).filter { mine in !Self.dressing.contains { $0.like(mine) } }
         // Its own go under yours.
         let all = Array((layers + own).prefix(ThemeLayer.most))

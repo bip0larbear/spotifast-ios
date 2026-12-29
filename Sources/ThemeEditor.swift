@@ -93,6 +93,8 @@ extension ThemeSpec {
         if look.coverRoles.contains(.accent) { accent = album }
         titleTags = look.titleTags
         titleTicker = look.titleTicker
+        titleLaps = look.titleLaps
+        barFolds = look.barFolds
         menus = look.menus.rawValue
         chrome = look.chrome.rawValue
         liveLyric = look.liveLyric
@@ -162,8 +164,9 @@ extension ThemeSpec {
         if smallCover == true, old.smallCover != true { layout = PlayerLayout.classic.rawValue; noCover = false }
         if noCover == true, old.noCover != true { layout = PlayerLayout.classic.rawValue; smallCover = false; coverScale = nil }
         // A long title rolls past or goes on over more lines, not both.
-        if titleWraps == true, old.titleWraps != true { titleTicker = false; display = false }
-        if titleTicker == true, old.titleTicker != true { titleWraps = false }
+        if titleWraps == true, old.titleWraps != true { titleTicker = false; titleLaps = false; display = false }
+        if titleTicker == true, old.titleTicker != true { titleWraps = false; titleLaps = false }
+        if titleLaps == true, old.titleLaps != true { titleWraps = false; titleTicker = false }
         if display == true, old.display != true { titleWraps = false }
         // Now Playing shows one of them.
         if picture != nil, old.picture != picture { artBlur = false }
@@ -868,6 +871,9 @@ struct ThemeEditor: View {
                 choices("Playlist and album pages", HeaderStyle.self, \.header, "header", on: .album)
                 choices("Rows", RowStyle.self, \.rows, "rows", on: .library)
                 choices("Bottom bar", BarStyle.self, \.bar, "bar", on: .library)
+                switches("While you scroll") {
+                    toggle("Bar shrinks", "Down a page, player and tabs become one small bar", "arrow.down.right.and.arrow.up.left", id: "bar-folds", \.barFolds, on: .library)
+                }
                 rare("Lines, stripes and marks on rows, section titles, tabs, icons",
                      on: [spec.rowLines, spec.stripes, spec.songLengths, spec.coverBars, spec.pillMini, spec.outlineIcons].map { $0 == true }) {
                 switches("On rows") {
@@ -998,7 +1004,7 @@ struct ThemeEditor: View {
                             Text("A").font(.system(size: 14 * size.scale, weight: .bold))
                         } action: {
                             // Few long titles fit on one line that big.
-                            change { $0.titleSize = size.rawValue; if size != .regular, $0.titleTicker != true, $0.display != true { $0.titleWraps = true } }
+                            change { $0.titleSize = size.rawValue; if size != .regular, $0.titleTicker != true, $0.titleLaps != true, $0.display != true { $0.titleWraps = true } }
                         }
                     }
                     // As big as the page: a layer, so its tools are those of the stickers.
@@ -1048,7 +1054,7 @@ struct ThemeEditor: View {
                 }
                 if spec.liveLyric == true { LyricNote().padding(.horizontal, 16) }
                 rare("The artist's own letters, size of all words, strips, a ticker, a pale screen",
-                     on: [(spec.artistFace ?? "same") != "same", spec.titleTags == true, spec.titleTicker == true, spec.display == true]) {
+                     on: [(spec.artistFace ?? "same") != "same", spec.titleTags == true, spec.titleTicker == true, spec.titleLaps == true, spec.display == true]) {
                 extras("Letters of the artist's name") {
                     ForEach(TitleFace.allCases) { face in
                         PictureChip(on: look.artistFace == face, label: face.name, id: "artist-\(face.rawValue)") {
@@ -1065,6 +1071,7 @@ struct ThemeEditor: View {
                 }
                 switches("Extras") {
                     toggle("On black strips", "Title and artist on black labels", "tag", id: "title-tags", \.titleTags, on: .nowPlaying)
+                    toggle("Long ones go round", "Once round, a rest, and again", "arrow.2.squarepath", id: "title-laps", \.titleLaps, on: .nowPlaying)
                     toggle("Long ones roll past", "Without stopping, like a news ticker", "arrow.left.and.right", id: "title-ticker", \.titleTicker, on: .nowPlaying)
                     toggle("In a pale screen", "Like an old music player's display", "rectangle.inset.filled", id: "title-display", \.display, on: .nowPlaying)
                 }
