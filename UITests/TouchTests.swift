@@ -778,9 +778,9 @@ final class TouchTests: XCTestCase {
             one.tapMini(in: app)
             XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8), theme)
             sleep(1)
-            // A long title goes round: its second copy waits off the screen.
+            // A long title goes round: its second copy waits off the screen, and the small player is behind the page.
             let names = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Queue song 1 '")).allElementsBoundByIndex
-            guard let name = names.last(where: { $0.frame.minX >= 0 && $0.frame.minX < 60 && !$0.frame.isEmpty }) else { XCTFail("\(theme): no title"); continue }
+            guard let name = names.last(where: { $0.frame.minX >= 0 && $0.frame.minX < 60 && !$0.frame.isEmpty && $0.frame.midY < app.windows.firstMatch.frame.height * 0.75 }) else { XCTFail("\(theme): no title"); continue }
             let at = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 130, dy: name.frame.midY))
             at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: -45, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.6)
             sleep(1)
