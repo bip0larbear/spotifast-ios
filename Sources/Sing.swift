@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Sing: the voice in the song turned down, as far as you like, so you can
-/// sing it yourself. iOS's own sound unit does it as the song plays, on the
-/// phone (`AudioOut.cutVoice`); nothing about the song is kept.
+/// sing it yourself. It's done as the song plays, on the phone
+/// (`VoiceCut`, `AudioOut.cutVoice`); nothing about the song is kept.
 @MainActor final class Sing: ObservableObject {
     static let shared = Sing()
     /// Not on a phone whose iOS can't turn a voice down. The demo shows it anyway.

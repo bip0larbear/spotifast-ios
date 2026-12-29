@@ -1420,8 +1420,11 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
 - **Lyrics in the player** start right under the song (`LyricsBody` `anchor`).
 - **Page ends**: a page whose big title folds as it is held at its end is held once more (Search).
 - **Sing** (`Sing.swift`, `VoiceCut.swift`, `AudioOut.cutVoice`): iOS's AUSoundIsolation with a mix below 0 takes the
-  voice away. It is in the sound's way only while on, before the speed. It hands the sound on 76 ms later (the finer
-  model, iOS 26: 133 ms), which `heardNow` and the visualizers take off. Measured by `tools/probe/sing.swift` on the
+  voice away. It is in the sound's way only while on, before the speed. Alone it buzzes: thin scraps of the singer stay
+  where its guess is off. `core/src/sing.rs` uses that guess only as a map: those places of the song itself are turned
+  down smoothly over time and pitch, high ones the most, so what is left is muffled. The slider is its `level`; at 1 the
+  song is itself. Late by iOS's 76 ms (finer model, iOS 26: 133 ms) and 46 ms more, which `heardNow` and the visualizers
+  take off. The price: instruments right under the singer are a little softer too. Measured by `tools/probe/sing.swift` on the
   branch `sing-probe`. Not told apart well: steady synths, which lose a little. A Core ML model would be the next step.
 - **Lyrics in the player**: other lines out of focus; looking around in them, the controls step back.
 - **Artist page with the name in the middle** (`artistMiddle`; unset, it follows `queueInside`).

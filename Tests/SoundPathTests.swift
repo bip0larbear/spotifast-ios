@@ -22,11 +22,17 @@ import XCTest
     /// Sing: with the voice let through whole the song goes on as it was, a
     /// little later; off again, nothing is left in its way.
     func testSingLeavesTheMusicAlone() async throws {
-        XCTAssertEqual(VoiceCut.mix(1), 0)
-        XCTAssertEqual(VoiceCut.mix(0), -100)
-        XCTAssertEqual(VoiceCut.mix(0.25), -75)
-        XCTAssertEqual(VoiceCut.mix(7), 0)
-        let audio = AudioOut { buffer, frames in for i in 0..<Int(frames) * 2 { buffer[i] = 0.2 } }
+        // Chords without a singer.
+        let chords: [Float] = (0..<400_000).map { i in
+            let turn: Double = 2 * .pi * Double(i) / AudioOut.rate
+            let low: Double = sin(110 * turn) + sin(165 * turn), high: Double = sin(220 * turn) + sin(277 * turn)
+            return Float((low + high) * 0.08)
+        }
+        func music(_ n: Int) -> Float { chords.indices.contains(n) ? chords[n] : 0 }
+        var n = 0
+        let audio = AudioOut { buffer, frames in
+            for i in 0..<Int(frames) { let x = music(n); buffer[2 * i] = x; buffer[2 * i + 1] = x; n += 1 }
+        }
         guard VoiceCut.ready else {
             let done = await audio.cutVoice(true)
             XCTAssertFalse(done, "it says it works where iOS can't")
@@ -37,11 +43,36 @@ import XCTest
         XCTAssertTrue(on)
         print("SING heard \(audio.voiceDelay * 1000) ms later")
         XCTAssertLessThan(audio.voiceDelay, 0.5)
+        let late = Int((audio.voiceDelay * AudioOut.rate).rounded())
+        /// How much of the chords is heard, and what else is.
+        func heardOf(_ sound: [Float], from first: Int) -> (kept: Float, other: Float) {
+            let span = 30_000..<min(sound.count, 80_000)
+            // The rest of the way takes a few samples of its own.
+            let near = 40_000..<44_000
+            func like(_ more: Int) -> Float { near.reduce(Float(0)) { $0 + sound[$1] * music(first + $1 - late - more) } }
+            let likes: [Float] = (0..<200).map { like($0 - 100) }
+            let more = likes.firstIndex(of: likes.max()!)! - 100
+            let whole = span.reduce(Float(0)) { let m = music(first + $1 - late - more); return $0 + m * m }
+            let kept = like(more) / whole
+            let other = span.reduce(Float(0)) { let d = sound[$1] - kept * music(first + $1 - late - more); return $0 + d * d } / whole
+            return (kept, other)
+        }
+        for level in [1.0, 0] {
+            audio.voiceLevel = level
+            let first = n
+            let (kept, other) = heardOf(try audio.rendered(frames: 80_000), from: first)
+            print("SING level \(level): \(kept) of the music, \(other) else")
+            XCTAssertEqual(kept, 1, accuracy: level == 1 ? 0.03 : 0.35, "the music isn't whole at \(level)")
+            XCTAssertLessThan(other, level == 1 ? 0.01 : 0.15, "something else is heard at \(level)")
+        }
         let off = await audio.cutVoice(false)
         XCTAssertTrue(off)
         XCTAssertEqual(audio.voiceDelay, 0)
+        let first = n
         let heard = try audio.rendered(frames: 8_192)
-        XCTAssertEqual(heard.last ?? 0, 0.2, accuracy: 0.01, "the way of the sound isn't whole after Sing")
+        func off(_ more: Int) -> Float { (6_000..<8_000).reduce(Float(0)) { max($0, abs(heard[$1] - music(first + $1 - more))) } }
+        let offs: [Float] = (0..<200).map { off($0 - 100) }
+        XCTAssertLessThan(offs.min()!, 0.01, "the way of the sound isn't whole after Sing")
     }
 
     /// A line of the words is a start and an end; an empty line ends the one before it.

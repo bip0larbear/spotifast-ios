@@ -22,7 +22,7 @@ final class AudioOut {
     /// `feed`: the tests' own sound in place of the engine's.
     init(feed: ((UnsafeMutablePointer<Float>, UInt32) -> Void)? = nil) {
         let format = AVAudioFormat(standardFormatWithSampleRate: AudioOut.rate, channels: 2)!
-        let scratch = self.scratch
+        let scratch = self.scratch, voicePlace = self.voicePlace
         source = AVAudioSourceNode(format: format) { _, _, frameCount, audioBufferList -> OSStatus in
             let buffers = UnsafeMutableAudioBufferListPointer(audioBufferList)
             guard buffers.count >= 2,
@@ -36,6 +36,7 @@ final class AudioOut {
                     left[Int(done) + i] = scratch[2 * i]
                     right[Int(done) + i] = scratch[2 * i + 1]
                 }
+                voicePlace.cut?.run(left + Int(done), right + Int(done), Int(n))
                 done += n
             }
             return noErr
@@ -108,12 +109,13 @@ final class AudioOut {
 
     // MARK: The voice in the song (Sing)
 
-    /// Between the song and its speed, only while Sing is on: off, the sound
-    /// goes the way it always did.
-    private var voice: AVAudioUnitEffect?
+    /// Right where the song comes in, before its speed, and only while Sing is
+    /// on: off, the sound goes the way it always did.
+    private final class VoicePlace: @unchecked Sendable { var cut: VoiceCut? }
+    private let voicePlace = VoicePlace()
     private var voiceWanted = false
     /// How much of the voice is left, 0 to 1.
-    var voiceLevel = 1.0 { didSet { if let voice { VoiceCut.set(voiceLevel, on: voice) } } }
+    var voiceLevel = 1.0 { didSet { voicePlace.cut?.level = Float(voiceLevel) } }
     /// How much later the sound is heard for it, in seconds of the song.
     private(set) var voiceDelay = 0.0
 
@@ -121,39 +123,29 @@ final class AudioOut {
     @MainActor @discardableResult
     func cutVoice(_ on: Bool) async -> Bool {
         voiceWanted = on
-        var made: AVAudioUnitEffect?
-        if on, voice == nil {
+        var made: VoiceCut?
+        if on, voicePlace.cut == nil {
             made = await VoiceCut.make()
             guard made != nil else { return false }
         }
         // Tapped again meanwhile.
-        guard voiceWanted == on, (voice != nil) != on else { return voiceWanted == on }
+        guard voiceWanted == on, (voicePlace.cut != nil) != on else { return voiceWanted == on }
         // Changed in a moment of silence, or it's heard as a click.
         if engine.isRunning {
             engine.mainMixerNode.outputVolume = 0
             try? await Task.sleep(for: .milliseconds(40))
-            guard voiceWanted == on, (voice != nil) != on else {
+            guard voiceWanted == on, (voicePlace.cut != nil) != on else {
                 engine.mainMixerNode.outputVolume = loudness * gateLevel * sleepLevel
                 return voiceWanted == on
             }
         }
-        let format = AVAudioFormat(standardFormatWithSampleRate: AudioOut.rate, channels: 2)!
         engine.pause()
-        engine.disconnectNodeOutput(source)
-        if let made {
-            VoiceCut.set(voiceLevel, on: made)
-            engine.attach(made)
-            engine.connect(source, to: made, format: format)
-            engine.connect(made, to: varispeed, format: format)
-            voice = made
-            voiceDelay = made.auAudioUnit.latency
-        } else if let old = voice {
-            engine.disconnectNodeOutput(old)
-            engine.detach(old)
-            engine.connect(source, to: varispeed, format: format)
-            voice = nil
-            voiceDelay = 0
-        }
+        made?.level = Float(voiceLevel)
+        let old = voicePlace.cut
+        voicePlace.cut = made
+        voiceDelay = made?.delay ?? 0
+        // Never let go of on the audio thread.
+        if let old { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { withExtendedLifetime(old) {} } }
         if wantRunning { try? engine.start() }
         engine.mainMixerNode.outputVolume = loudness * gateLevel * sleepLevel
         return true
