@@ -103,6 +103,7 @@ def main():
              "  - Which buttons? White circle, Big circle, Symbol only, Square, Ring, Words, Record",
              "  - Name and Save. The phone shows the theme on Playing, Library, Album or Home first; or Try it in the app",
              "  - Surprise me: a whole new look on the first step; on the others, another choice for that step alone",
+             "  - Your photo opens a step of its own (pictures maker-p1 to p4, photo-step-*). In the maker its big button says Next; opened from All tools the same step says Use this and has Change more",
              "  - As it was: the first picture whenever a step found something finer than its own choices",
              "", "ALL TOOLS (behind the button of that name, on the same theme; Simple goes back; it opens where you left off; pictures editor-*)", ""]
     lines = first + lines
