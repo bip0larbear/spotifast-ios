@@ -415,6 +415,8 @@ struct LyricsBody: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var lyrics: LyricsStore
     @ObservedObject var clock: PlaybackClock
+    /// How far down the line being sung rests (0 to 1).
+    var anchor: CGFloat = 0.33
 
     var body: some View {
         if lyrics.loading {
@@ -424,7 +426,7 @@ struct LyricsBody: View {
             Text("No lyrics found for this song.").padding(40)
             Spacer()
         } else if lyrics.synced {
-            GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 30, spacing: 24, anchor: 0.33) { line in
+            GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 30, spacing: 24, anchor: anchor) { line in
                 if let ms = line.ms { model.seek(toMs: ms) }
             }
         } else {

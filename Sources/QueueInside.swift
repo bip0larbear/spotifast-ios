@@ -332,7 +332,7 @@ struct InsideLyrics: View {
     var body: some View {
         VStack(spacing: 0) {
             InsideNow(parts: parts).frame(height: QueueSizes().now).padding(.horizontal, 24)
-            LyricsBody(lyrics: lyrics, clock: model.clock)
+            LyricsBody(lyrics: lyrics, clock: model.clock, anchor: 0.12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
                 .mask {
