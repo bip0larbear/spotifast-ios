@@ -1,4 +1,5 @@
 import AVFoundation
+import spotifast_coreFFI
 
 /// The voice in the song turned down, in two steps. iOS's own sound unit tells
 /// a voice from the rest. Alone it leaves scraps of the singer that buzz and
