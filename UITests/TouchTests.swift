@@ -778,20 +778,23 @@ final class TouchTests: XCTestCase {
             one.tapMini(in: app)
             XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8), theme)
             sleep(1)
-            let name = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Queue song 1 '")).allElementsBoundByIndex.last!
-            let at = app.place(of: name)
+            // A long title goes round: its second copy waits off the screen.
+            let names = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Queue song 1 '")).allElementsBoundByIndex
+            guard let name = names.last(where: { $0.frame.minX >= 0 && $0.frame.minX < 60 && !$0.frame.isEmpty }) else { XCTFail("\(theme): no title"); continue }
+            let at = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 130, dy: name.frame.midY))
             at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: -45, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.6)
             sleep(1)
             XCTAssertTrue(app.text("Queue song 1 with a fairly long title").exists, "\(theme): a short swipe skipped")
             // From the right of the names: the finger stays on the smallest screen.
-            let right = at.withOffset(CGVector(dx: 50, dy: 0))
+            let right = at.withOffset(CGVector(dx: 40, dy: 0))
             right.press(forDuration: 0.05, thenDragTo: right.withOffset(CGVector(dx: -150, dy: 0)))
             XCTAssertTrue(app.text("Queue song 2 with a fairly long title").waitForExistence(timeout: 5), "\(theme): the swipe didn't skip")
             sleep(1)
             keep("names-2-\(theme)")
             // Far enough in that the button would start it over.
             sleep(4)
-            at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: 150, dy: 0)))
+            let left = at.withOffset(CGVector(dx: -70, dy: 0))
+            left.press(forDuration: 0.05, thenDragTo: left.withOffset(CGVector(dx: 150, dy: 0)))
             XCTAssertTrue(app.text("Queue song 1 with a fairly long title").waitForExistence(timeout: 5), "\(theme): the swipe back didn't go back")
         }
     }
