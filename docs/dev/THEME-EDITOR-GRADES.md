@@ -344,3 +344,19 @@ Built after it, not graded: sets leave the lettering alone and words over
 stickers have a soft edge, whole pictures of the looks, stickers dragged, sized
 and turned in the maker, your own main colour, a step for a photo's shape, a
 look at the other pages before saving, plain names for colour sets, a soft lamp.
+
+## 2026-12-29, round 14
+
+First timer 8.88 (9.3, 8.6, 8.8, 9.0, 8.7), passes, the best yet; on the fence
+8.44 (8.9, 8.0, 8.4, 8.9, 8.0); artist 8.36 (8.9, 7.9, 8.0, 8.7, 8.3). Not
+passed. Seen by two or three of them: a record made tiny by a long title, the
+circle photo touching the title, white letters over the yellow sun, set names
+pushed out of sight, only whole sets of stickers. "Record picked, Square saved"
+was the test's own last tap, not a lost choice.
+
+Built after it, not graded: single stickers (lamp, moon, paws, hearts) in the
+maker, size for the cover and the letters, bends there too, stickers on every
+page with one switch, a sun that stays round the cover, room for the record,
+square corners on the speed button and lyrics box where the theme asks for one
+shape, no smudge round words on bare paper, pictures of a song part-way through.
+Open: an own font, drawing by hand, photos inside letters.
