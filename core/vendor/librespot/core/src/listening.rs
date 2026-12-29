@@ -41,6 +41,8 @@ static UNHEARD: AtomicU64 = AtomicU64::new(0);
 static AHEAD: OnceLock<fn() -> Duration> = OnceLock::new();
 static TOLD: Mutex<(u64, String)> = Mutex::new((0, String::new()));
 /// For the app's log: how each went, never which song.
+/// Those of over half a minute: Spotify lists no shorter ones.
+static LONG: AtomicU64 = AtomicU64::new(0);
 static NOTES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 pub fn set_reporting(on: bool) {
@@ -75,6 +77,11 @@ pub fn ahead() -> Duration {
     AHEAD.get().map_or(Duration::ZERO, |probe| probe())
 }
 
+/// Accepted plays long enough for Spotify's own list.
+pub fn long_ones() -> u64 {
+    LONG.load(Ordering::Relaxed)
+}
+
 /// What the app's log hasn't got yet.
 pub fn take_notes() -> Vec<String> {
     NOTES.lock().map(|mut notes| std::mem::take(&mut *notes)).unwrap_or_default()
@@ -96,6 +103,9 @@ pub fn note_kept(played: Duration, why: &str) {
 /// How the last one went, for `told` and the log.
 pub fn note(result: &Result<(), Error>, played: Duration, took: Duration) {
     let (heard, took) = (played.as_secs(), took.as_millis());
+    if result.is_ok() && heard > 30 {
+        LONG.fetch_add(1, Ordering::Relaxed);
+    }
     write(match result {
         Ok(()) => format!("a play of {heard} s sent, Spotify accepted it ({took} ms)"),
         Err(error) => format!("a play of {heard} s sent, but it failed after {took} ms: {error}"),
@@ -417,6 +427,8 @@ mod tests {
         assert!(notes[1].starts_with("a play of 12 s sent, but it failed after 1000 ms") && notes[1].contains("no answer"));
         assert_eq!(notes[2], "a play of 9 s wasn't sent: switched off");
         assert!(take_notes().is_empty());
+        // One was accepted and long enough; short or failed ones don't count.
+        assert_eq!(long_ones(), 1);
     }
 
     #[tokio::test]

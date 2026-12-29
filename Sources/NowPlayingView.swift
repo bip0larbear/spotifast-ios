@@ -1073,9 +1073,15 @@ struct NowPlayingView: View {
     }
 
     private var speedBadge: some View {
+        HStack(spacing: 0) {
+            SingWord(tag: softInk).font(.caption.weight(.semibold)).foregroundStyle(softInk)
+            speedTag
+        }
+    }
+    private var speedTag: some View {
         let text = String(format: "%.2f", model.speed).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
         return SpeedOpener(open: $showBubble, more: { showSpeed = true }) {
-            HStack(spacing: 4) { SingWord(after: " ·"); Text(text + "×") }.font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(softInk)
+            Text(text + "×").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(softInk)
                 .padding(.horizontal, 9).padding(.vertical, 2)
                 .background(softInk.opacity(0.16), in: Capsule())
                 .frame(minWidth: 72, minHeight: 36, maxHeight: 36).contentShape(Rectangle())
@@ -1504,7 +1510,7 @@ struct ScrubBar: View {
     @Environment(\.theme) private var theme
     @Environment(\.playerInk) private var ink
     @ObservedObject var clock: PlaybackClock
-    /// Says when Sing is on, unless that is said elsewhere.
+    /// Says when Karaoke is on, unless that is said elsewhere.
     var sings = true
     @State private var dragging = false
     @State private var value: Double = 0

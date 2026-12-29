@@ -563,6 +563,11 @@ impl Engine {
         librespot_core::listening::told().1
     }
 
+    /// Accepted ones long enough for Spotify's Recently played.
+    pub fn plays_long(&self) -> u64 {
+        librespot_core::listening::long_ones()
+    }
+
     /// What the log hasn't got yet about them: how each went, never which song.
     pub fn plays_notes(&self) -> Vec<String> {
         librespot_core::listening::take_notes()

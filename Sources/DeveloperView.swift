@@ -64,9 +64,13 @@ struct DeveloperView: View {
                         LabeledContent("Since the app opened", value: model.playsTold)
                     }
                     .accessibilityIdentifier("playsTold")
+                    TimelineView(.periodic(from: .now, by: 3)) { _ in
+                        LabeledContent("In Recently played", value: model.playsListed ?? "After a full song")
+                    }
+                    .accessibilityIdentifier("playsListed")
                 }
             } header: { Text("Experiment") } footer: {
-                Text("Sends each song you hear on this device, and how long you really heard it, so it can count for Wrapped, listening time and suggestions. It may not count at all. Spotify has no official way for other apps to do this, so it uses Spotify’s own private messages, and Spotify could limit or close your account for it.")
+                Text("Sends each song you hear on this device, and how long you really heard it, so it can count for Wrapped, listening time and suggestions. Spotify lists only what you heard for more than 30 seconds, and it may not count at all. Spotify has no official way for other apps to do this, so it uses Spotify’s own private messages, and Spotify could limit or close your account for it.")
             }
             Section("Play a song link") {
                 TextField("Spotify song link", text: $songLink)

@@ -1119,6 +1119,30 @@ final class AppModel: ObservableObject {
     /// One line in the log for every play sent, and what Spotify said to it.
     private func notePlaysTold() {
         for note in engine?.playsNotes() ?? [] { DayLog.note("Tell Spotify what you play", Redact.text(note)) }
+        guard Self.tellsPlays, playsListed == nil, (engine?.playsLong() ?? 0) > 0 else { return }
+        playsListed = "Checking…"
+        let ended = Date()
+        Task { await lookForPlay(endedAt: ended) }
+    }
+    /// Accepted isn't listed: whether one shows in Spotify's Recently played,
+    /// looked up once or twice each time the app is opened. Nothing yet: nil.
+    private(set) var playsListed: String?
+    private func lookForPlay(endedAt: Date) async {
+        var last = "Couldn’t check"
+        for minutes in [3, 15] {
+            try? await Task.sleep(for: .seconds(max(1, endedAt.addingTimeInterval(Double(minutes) * 60).timeIntervalSinceNow)))
+            guard Self.tellsPlays else { playsListed = nil; return }
+            if let list = try? await SpotifyAPI.current?.recentlyPlayed() {
+                let there = Self.lists(Array(list.at.values), endedAt: endedAt)
+                last = there ? "Yes" : "No"
+                DayLog.note("Tell Spotify what you play", there ? "it's in Recently played" : "not in Recently played after \(minutes) minutes")
+                if there { break }
+            } else { DayLog.note("Tell Spotify what you play", "Recently played couldn't be checked") }
+        }
+        playsListed = last
+    }
+    nonisolated static func lists(_ played: [Date], endedAt: Date) -> Bool {
+        played.contains { abs($0.timeIntervalSince(endedAt)) < 120 }
     }
     /// How many Spotify took since the app opened, or what went wrong.
     var playsTold: String {

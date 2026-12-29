@@ -1419,7 +1419,7 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
   so that scrolling the queue back up doesn't close the player.
 - **Lyrics in the player** start right under the song (`LyricsBody` `anchor`).
 - **Page ends**: a page whose big title folds as it is held at its end is held once more (Search).
-- **Sing** (`Sing.swift`, `VoiceCut.swift`, `AudioOut.cutVoice`): iOS's AUSoundIsolation with a mix below 0 takes the
+- **Karaoke** (called Sing until 29 Dec, and still in the code: `Sing.swift`, `VoiceCut.swift`, `AudioOut.cutVoice`): iOS's AUSoundIsolation with a mix below 0 takes the
   voice away. It is in the sound's way only while on, before the speed. Alone it buzzes and pumps (what is left of the
   voice goes 10 dB up and down): `core/src/sing.rs` lays a quiet, dull, steady copy of the voice under it (song less iOS's
   rest, through a low pass), 2 to 3 times steadier, with the music a little fuller. The slider is its `level`; at 1 the song
@@ -1448,5 +1448,7 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
   ends, with the time really heard: sound thrown away by a skip or seek is taken off, a faster song counts for less,
   the same song loaded again further on is one play, under a second is none. Private messages of Spotify's, so the
   account is at risk; whether it counts for Wrapped isn't known. The log has a line for every play sent and
-  Spotify's answer (`plays_notes`), never which song. Accepted isn't the same as counted: the owner saw one arrive (29 Dec). A play cut off by closing the app isn't told.
+  Spotify's answer (`plays_notes`), never which song. Accepted isn't the same as counted: on 29 Dec plays
+  were accepted and not in Recently played. That test was a minute of skips, and Spotify lists only what was
+  heard for over 30 s, so it proves nothing yet: the app now looks itself (`lookForPlay`), 3 and 15 minutes after. A play cut off by closing the app isn't told.
   Home mixes in what played here (`HeardSongs.mixed`).

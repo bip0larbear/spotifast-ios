@@ -453,6 +453,14 @@ final class WidgetTests: XCTestCase {
     }
 
     /// Something else in a long break, never over a lyric.
+    /// The one Spotify lists ended when ours did, not an older one.
+    func testAPlayIsFoundInSpotifysList() {
+        let end = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertTrue(AppModel.lists([end.addingTimeInterval(-3_000), end.addingTimeInterval(-20)], endedAt: end))
+        XCTAssertFalse(AppModel.lists([end.addingTimeInterval(-3_000)], endedAt: end))
+        XCTAssertFalse(AppModel.lists([], endedAt: end))
+    }
+
     func testWhatStandsInABreak() {
         func line(_ n: Int, _ ms: Double, _ text: String) -> LyricLine { LyricLine(id: n, ms: ms, text: text) }
         let lines = [line(0, 8_000, "one"), line(1, 12_000, ""), line(2, 13_000, " "), line(3, 30_000, "two"), line(4, 33_000, ""), line(5, 35_000, "three"), line(6, 40_000, "")]

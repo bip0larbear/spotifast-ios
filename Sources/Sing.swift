@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Sing: the voice in the song turned down, as far as you like, so you can
+/// Karaoke ("sing" in the code): the voice in the song turned down, as far as you like, so you can
 /// sing it yourself. It's done as the song plays, on the phone
 /// (`VoiceCut`, `AudioOut.cutVoice`); nothing about the song is kept.
 @MainActor final class Sing: ObservableObject {
@@ -40,9 +40,9 @@ import SwiftUI
             HeardSound.singing = audio.voiceDelay
             if !done, on, !Demo.on {
                 self.on = false
-                AppModel.current?.say("Sing couldn’t start", icon: "exclamationmark.circle")
+                AppModel.current?.say("Karaoke couldn’t start", icon: "exclamationmark.circle")
             }
-            DayLog.note("Sing", on ? (done ? String(format: "on after %.0f ms, sound %.0f ms later", Date().timeIntervalSince(since) * 1000, audio.voiceDelay * 1000) : "didn't start") : "off")
+            DayLog.note("Karaoke", on ? (done ? String(format: "on after %.0f ms, sound %.0f ms later", Date().timeIntervalSince(since) * 1000, audio.voiceDelay * 1000) : "didn't start") : "off")
         }
     }
 }
@@ -51,9 +51,15 @@ import SwiftUI
 /// never a mystery where the singer went.
 struct SingWord: View {
     @ObservedObject private var sing = Sing.shared
-    var after = ""
+    /// A small tag of this color, beside the speed's; else only the word.
+    var tag: Color?
     var body: some View {
-        if sing.on { Text("Sing" + after).fixedSize().accessibilityIdentifier("singWord") }
+        if sing.on {
+            Text("Karaoke").fixedSize()
+                .padding(.horizontal, tag == nil ? 0 : 9).padding(.vertical, tag == nil ? 0 : 2)
+                .background((tag ?? .clear).opacity(0.16), in: Capsule())
+                .accessibilityIdentifier("singWord")
+        }
     }
 }
 
@@ -102,7 +108,7 @@ struct SingButton: View {
                 withAnimation(.spring(duration: 0.35, bounce: 0.15)) { held = false }
             })
         .accessibilityElement()
-        .accessibilityLabel("Sing")
+        .accessibilityLabel("Karaoke")
         .accessibilityValue(sing.on ? "On, voice at \(Int((sing.level * 100).rounded()))%" : "Off")
         .accessibilityHint("Turns the singer down")
         .accessibilityAddTraits(.isButton)
