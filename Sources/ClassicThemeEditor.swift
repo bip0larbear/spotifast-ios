@@ -268,12 +268,14 @@ struct ClassicThemeEditor: View {
                     ClassicChip(on: spec.coverTint == true, label: "Colour from cover", id: "bg-cover") {
                         Image(systemName: "photo.fill").font(.title3)
                     } action: { change { $0.coverTint = !($0.coverTint ?? false) } }
+                    if !spec.photoLeads {
                     ClassicChip(on: spec.artBlur == true, label: "Blurred art", id: "bg-blur") {
                         Image(systemName: "drop.halffull").font(.title3)
                     } action: { change { $0.artBlur = !($0.artBlur ?? false) } }
                     ClassicChip(on: spec.calmPlayer == true, label: "Calm", id: "bg-calm") {
                         Image(systemName: "circle.lefthalf.filled").font(.title3)
                     } action: { change { $0.calmPlayer = !($0.calmPlayer ?? false) } }
+                    }
                     ClassicChip(on: spec.glass == true, label: "Glass", id: "bg-glass") {
                         Image(systemName: "square.on.square.dashed").font(.title3)
                     } action: { change { $0.glass = !($0.glass ?? false) } }

@@ -117,6 +117,34 @@ final class ThemeFileTests: XCTestCase {
         XCTAssertNil(back.spec.picture)
     }
 
+    /// A photo in the cover's stead was painted over by the cover's own colours:
+    /// Now Playing had neither, only stickers on brown.
+    func testAPhotoThatLeadsIsNeverPaintedOver() throws {
+        var spec = ThemeSpec(from: .midnight, id: "a", name: "Mine")
+        spec.picture = "x"; spec.pictureLit = true; spec.noCover = true
+        // As saved by a build that let both be on.
+        spec.calmPlayer = true; spec.artBlur = true
+        let look = try XCTUnwrap(spec.theme())
+        XCTAssertFalse(look.calmPlayer || look.artBlur, "the cover's colours lie over the photo")
+        // Switched on later, in the editor.
+        var later = spec
+        later.calmPlayer = false; later.artBlur = false
+        let before = later
+        later.calmPlayer = true
+        later.settle(from: before)
+        XCTAssertNotEqual(later.calmPlayer, true)
+        // Beside the cover, a picture for the pages leaves the player as chosen.
+        spec.pictureLit = nil; spec.noCover = false
+        XCTAssertEqual(spec.theme()?.calmPlayer, true)
+        // Shared, or with the photo gone, the cover is back.
+        spec.noCover = true
+        XCTAssertNotEqual(try ThemeFile.read(ThemeFile.text(for: spec)).get().spec.noCover, true, "shared, there's nothing to see")
+        let had = spec
+        spec.picture = nil
+        spec.settle(from: had)
+        XCTAssertNotEqual(spec.noCover, true)
+    }
+
     func testAPictureIsMadeSmallAndTidiedAway() throws {
         let big = UIGraphicsImageRenderer(size: CGSize(width: 3000, height: 1000), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }())
             .jpegData(withCompressionQuality: 0.8) { UIColor.red.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 3000, height: 1000)) }

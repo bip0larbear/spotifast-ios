@@ -52,7 +52,10 @@ enum ThemeFile {
     }
 
     /// The plain text to share for a theme: known keys only.
-    static func text(for spec: ThemeSpec) -> String {
+    static func text(for own: ThemeSpec) -> String {
+        var spec = own
+        // Your photo stays with you: whoever gets the theme sees the cover instead of nothing.
+        if own.picture != nil { spec.bringCoverBack() }
         var fields: [String: Any] = [
             marker: 1, "name": spec.name, "background": spec.background, "tile": spec.tile,
             "text": spec.text, "dim": spec.dim, "accent": spec.accent,

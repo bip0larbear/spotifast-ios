@@ -173,7 +173,8 @@ extension ThemeSpec {
         if titleLaps == true, old.titleLaps != true { titleWraps = false; titleTicker = false }
         if display == true, old.display != true { titleWraps = false }
         // Now Playing shows one of them.
-        if picture != nil, old.picture != picture { artBlur = false }
+        if picture != nil, old.picture != picture { artBlur = false; calmPlayer = false }
+        if picture == nil, old.picture != nil { bringCoverBack() }
         // The card look keeps "…" in the row this takes away.
         if quiet == true, old.quiet != true, chrome == PlayerChrome.uploadPage.rawValue { chrome = PlayerChrome.standard.rawValue }
         else if quiet == true, chrome == PlayerChrome.uploadPage.rawValue { quiet = false }
@@ -187,7 +188,17 @@ extension ThemeSpec {
         dropHidden()
     }
 
+    /// Your photo is the picture on Now Playing, in the cover's stead: nothing
+    /// drawn from the cover may lie over it, or the page is left empty.
+    var photoLeads: Bool { picture != nil && (noCover == true || pictureLit == true) }
+
+    /// Without the photo there'd be no picture at all, unless the song's name is set big.
+    mutating func bringCoverBack() {
+        if noCover == true, layers?.contains(where: { $0.kind == .title }) != true { noCover = false }
+    }
+
     mutating func dropHidden() {
+        if photoLeads { calmPlayer = false; artBlur = false }
         if layout != PlayerLayout.classic.rawValue {
             if smallCover == true { smallCover = false }
             if noCover == true { noCover = false }
@@ -921,12 +932,17 @@ struct ThemeEditor: View {
                 switches("Bars and boxes") {
                     toggle("Frosted glass", "Bars and boxes you can see through", "square.on.square.dashed", id: "bg-glass", \.glass)
                 }
+                // Blur and calm paint over a photo that leads; then there's nothing to switch.
+                if spec.dark == false || !spec.photoLeads {
                 switches("Behind the song playing") {
                     if spec.dark == false {
                         toggle("Light player", "Now Playing as light as your pages", "sun.max", id: "bg-light", \.lightPlayer, on: .nowPlaying)
                     }
+                    if !spec.photoLeads {
                     toggle("Blurred cover", "The album cover, big and out of focus", "drop.halffull", id: "bg-blur", \.artBlur, on: .nowPlaying)
                     toggle("Calm player", "Quiet cover colours, plain sliders, your headphones' name", "circle.lefthalf.filled", id: "bg-calm", \.calmPlayer, on: .nowPlaying)
+                    }
+                }
                 }
             }
             .padding(.vertical, 12)

@@ -311,7 +311,7 @@ struct PhotoMood: Identifiable {
         spec.noCover = noCover; spec.smallCover = !noCover
         spec.coverScale = nil; spec.coverX = nil; spec.coverY = nil
         spec.coverTurn = nil; spec.titleTurn = nil; spec.coverInk = nil
-        spec.reflection = false; spec.artBlur = false; spec.artDrift = false; spec.tapToPlay = false
+        spec.reflection = false; spec.artBlur = false; spec.calmPlayer = false; spec.artDrift = false; spec.tapToPlay = false
         spec.chrome = PlayerChrome.standard.rawValue
         spec.titleSpot = TitleSpot.belowCover.rawValue; spec.titleSide = side.rawValue
         spec.seekBar = seek.rawValue

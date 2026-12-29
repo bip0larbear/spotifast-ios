@@ -564,7 +564,7 @@ struct ThemeSpec: Codable, Equatable {
                      playButton: PlayButtonStyle(rawValue: playButton ?? "") ?? .white,
                      glass: glass ?? false,
                      titleSpot: TitleSpot(rawValue: titleSpot ?? "") ?? .belowCover,
-                     artBlur: artBlur ?? false)
+                     artBlur: artBlur == true && !photoLeads)
             .with { t in
                 t.coverRoles = roles
                 t.layers = (layers ?? []).prefix(ThemeLayer.most).map { $0.tidy() }
@@ -596,7 +596,7 @@ struct ThemeSpec: Codable, Equatable {
                 t.barFolds = barFolds ?? false
                 t.playerGrows = playerGrows ?? false
                 t.queueInside = queueInside ?? false
-                t.calmPlayer = calmPlayer ?? false
+                t.calmPlayer = calmPlayer == true && !photoLeads
                 t.likeMark = LikeMark(rawValue: likeMark ?? "")
                 t.menus = MenuStyle(rawValue: menus ?? "") ?? .native
                 t.chrome = PlayerChrome(rawValue: chrome ?? "") ?? .standard
