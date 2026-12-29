@@ -54,8 +54,11 @@ import UIKit
         defer { holding = false }
         // Only a finger or its flick: the app's own moves know where they go.
         if page.isTracking || page.isDecelerating {
-            let stop = end(of: page) + give
-            if page.contentOffset.y > stop + 0.5 {
+            // Twice at most: holding it can fold the page's big title, which
+            // moves the end once more (Search went 65 points past for a moment).
+            for _ in 0..<2 {
+                let stop = end(of: page) + give
+                guard page.contentOffset.y > stop + 0.5 else { break }
                 page.contentOffset.y = stop
                 settle(page)
             }

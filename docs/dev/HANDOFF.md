@@ -1412,3 +1412,10 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
 - **Fewer buttons**: no Edit, star or "…" on each row; Save queue and Clear upcoming are in the song's "…". In the calm
   player the speed stands small between the times. The speed page lost its row of ready speeds and the end time
   (podcasts only); handles show in Edit.
+
+## Build 250: small fixes after 249
+
+- **The handle closes the player itself while the queue is open** (`HandlePull`): iOS's own pull was switched off there,
+  so that scrolling the queue back up doesn't close the player.
+- **Lyrics in the player** start right under the song (`LyricsBody` `anchor`).
+- **Page ends**: a page whose big title folds as it is held at its end is held once more (Search).

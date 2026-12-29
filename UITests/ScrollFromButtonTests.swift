@@ -159,7 +159,10 @@ final class ScrollFromButtonTests: XCTestCase {
         let bottom = (mini.isNull ? screenFrame.maxY - 100 : mini.minY - 20)
         // Only names used once: a drag is followed by finding the button again.
         let counts = Dictionary(all.filter { $0.elementType == .button }.map { (key($0), 1) }, uniquingKeysWith: +)
-        let buttons = all.filter { counts[key($0), default: 0] == 1 &&
+        // Bars stay where they are, wherever on the page they sit (the queue's
+        // is above its song controls).
+        let bars = all.filter { [.toolbar, .navigationBar, .tabBar].contains($0.elementType) }.map(\.frame)
+        let buttons = all.filter { button in counts[key(button), default: 0] == 1 && !bars.contains { $0.contains(CGPoint(x: button.frame.midX, y: button.frame.midY)) } }.filter {
             $0.elementType == .button && !key($0).isEmpty && $0.label != "Sheet Grabber"
                 && !$0.identifier.hasPrefix("tab-") && $0.identifier != "miniPlayer" && !$0.frame.isEmpty
                 && !$0.frame.intersects(mini)
