@@ -115,11 +115,14 @@ final class SidewaysTests: XCTestCase {
         let next = app.buttons["shelf-next1"].firstMatch
         XCTAssertTrue(next.waitForExistence(timeout: 5), "no songs to come")
         XCTAssertTrue(app.buttons["shelf-heard7"].exists, "nothing heard before")
+        let middle = app.windows.firstMatch.frame.midX
+        XCTAssertEqual(app.buttons["nowPlayingCover"].firstMatch.frame.midX, middle, accuracy: 6, "the song playing isn't in the middle")
         let said = next.label
         next.tap(); sleep(2)
         keep("own-shelf-tapped")
         let title = said.components(separatedBy: ", ").first ?? said
         XCTAssertTrue(app.text(title).firstMatch.waitForExistence(timeout: 5), "\(title) didn't play")
+        XCTAssertEqual(app.buttons["nowPlayingCover"].firstMatch.frame.midX, middle, accuracy: 6, "the song tapped didn't come to the middle")
         // Looked at, not played: its name shows, and it goes back by itself.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.3)))
         sleep(1)

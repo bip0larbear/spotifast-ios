@@ -552,7 +552,7 @@ struct CoverShelf: View {
             }
             .contentMargins(.horizontal, max(0, (room - side) / 2), for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $at)
+            .scrollPosition(id: $at, anchor: .center)
         }
         .onAppear { fill() }
         .onDisappear { back?.cancel(); looking = nil }
