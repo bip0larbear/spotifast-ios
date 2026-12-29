@@ -663,7 +663,7 @@ struct NowPlayingView: View {
             goToQueue: { showActions = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showQueue = true } },
             goToAlbum: track.albumId == nil ? nil : { showActions = false; showGo { model.goToAlbum(track) } },
             goToArtist: track.artistId == nil ? nil : { showActions = false; showGo { model.goToArtist(track) } },
-            setAside: { showActions = false; if model.aside.has(track.uri) { model.bringBack(track.uri) } else { model.setAside(track) } },
+            close: { showActions = false },
             credits: { showActions = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { creditsOf = track } })
     }
 

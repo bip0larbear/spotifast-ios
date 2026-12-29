@@ -20,7 +20,7 @@ enum ItemPlayer {
             return
         }
         let more = (item.kind == .playlist || item.kind == .liked) && loads.isGrowing(item)
-        let start = shuffled ? Int.random(in: 0..<tracks.count) : 0
+        let start = shuffled ? FreshShuffle.start(in: tracks) : 0
         model.play(tracks: tracks, start: start, shuffled: shuffled, from: item.name, source: item, more: more, whole: true)
     }
 

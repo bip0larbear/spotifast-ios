@@ -869,10 +869,14 @@ final class TouchTests: XCTestCase {
         app.scrollOn()
         app.scrollOn(to: row, pages: 2)
         row.press(forDuration: 1)
-        let aside = app.buttons["Set aside for 30 days"].firstMatch
+        let aside = app.buttons["Skip in lists"].firstMatch
         XCTAssertTrue(aside.waitForExistence(timeout: 5), "no such choice in the menu")
         aside.tap()
-        XCTAssertTrue(app.text("Set aside for 30 days").firstMatch.waitForExistence(timeout: 4), "nothing said so")
+        let month = app.buttons["For 30 days"].firstMatch
+        XCTAssertTrue(month.waitForExistence(timeout: 5) && app.buttons["Always"].firstMatch.exists, "no choice of how long")
+        sleep(1); keep("song-aside-choices")
+        month.tap()
+        XCTAssertTrue(app.text("Lists skip it for 30 days").firstMatch.waitForExistence(timeout: 4), "nothing said so")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "song-aside"; shot.lifetime = .keepAlways; add(shot)
         app.buttons["tab-Home"].tap()

@@ -40,10 +40,48 @@ final class QueueRulesTests: XCTestCase {
         (list, at) = aside.leftOut(of: songs, start: 3, picked: false)
         XCTAssertEqual(list[at].name, "1")
         XCTAssertEqual(aside.leftOut(of: [songs[0]], start: 0, picked: false).0.count, 1)
-        XCTAssertTrue(aside.has(songs[0].uri, now: now.addingTimeInterval(29 * 86_400)))
-        XCTAssertFalse(aside.has(songs[0].uri, now: now.addingTimeInterval(32 * 86_400)), "back by itself")
-        aside.bringBack(songs[0].uri)
-        XCTAssertFalse(aside.has(songs[0].uri))
+        XCTAssertTrue(aside.has(songs[0], now: now.addingTimeInterval(29 * 86_400)))
+        XCTAssertFalse(aside.has(songs[0], now: now.addingTimeInterval(32 * 86_400)), "back by itself")
+        aside.bringBack(songs[0])
+        XCTAssertFalse(aside.has(songs[0]))
+        aside.put(songs[0], forGood: true)
+        XCTAssertTrue(aside.has(songs[0], now: now.addingTimeInterval(9_999 * 86_400)), "always is always")
+    }
+
+    /// An artist left out takes their songs along, also those with others.
+    func testAnArtistCanBeSkipped() throws {
+        func song(_ n: Int, _ by: String...) -> Track {
+            Track(uri: "spotify:track:\(n)", name: "\(n)", artists: by.joined(separator: ", "), album: "", durationMs: 1, cover: nil, artistRefs: by.map { ArtistRef(id: $0, name: $0) })
+        }
+        let songs = [song(0, "A"), song(1, "B"), song(2, "B", "A"), song(3, "C")]
+        var aside = SongsAside()
+        aside.put(artist: ArtistRef(id: "A", name: "A"))
+        XCTAssertEqual(aside.leftOut(of: songs, start: 0, picked: false).0.map(\.name), ["1", "3"])
+        XCTAssertEqual(aside.leftOut(of: [songs[0], songs[2]], start: 0, picked: false).0.count, 2, "their own page still plays")
+        let read = try JSONDecoder().decode(SongsAside.self, from: JSONEncoder().encode(aside))
+        XCTAssertEqual(read, aside)
+        XCTAssertTrue(try JSONDecoder().decode(SongsAside.self, from: Data(#"{"songs":[]}"#.utf8)).isEmpty, "saved by an older build")
+        aside.bringBack(songs[2])
+        XCTAssertTrue(aside.isEmpty)
+    }
+
+    /// What was heard lately comes last, and nothing is lost.
+    func testFreshShuffleLeavesHeardSongsForLast() {
+        let songs = (0..<60).map { Track(uri: "\($0)", name: "\($0)", artists: "", album: "", durationMs: 1, cover: nil) }
+        let now = Date(), day = 86_400.0
+        var heard: [String: Double] = [:]
+        for n in 0..<10 { heard["\(n)"] = now.timeIntervalSince1970 - 60 }
+        for n in 10..<20 { heard["\(n)"] = now.timeIntervalSince1970 - 3 * day }
+        for n in 20..<30 { heard["\(n)"] = now.timeIntervalSince1970 - 30 * day }
+        let mix = FreshShuffle.mixed(songs, heard: heard, now: now).compactMap { Int($0.name) }
+        XCTAssertEqual(Set(mix), Set(0..<60))
+        XCTAssertEqual(Set(mix.suffix(10)), Set(0..<10), "heard just now isn't last")
+        XCTAssertEqual(Set(mix[40..<50]), Set(10..<20))
+        XCTAssertNotEqual(mix, FreshShuffle.mixed(songs, heard: heard, now: now).compactMap { Int($0.name) }, "not mixed")
+        var many: [String: Double] = [:]
+        for n in 0..<FreshShuffle.most { many["x\(n)"] = Double(n + 1) }
+        let kept = FreshShuffle.noted("new", in: many, now: now)
+        XCTAssertEqual(kept.count, FreshShuffle.most); XCTAssertNotNil(kept["new"]); XCTAssertNil(kept["x0"])
     }
 
     func testTheSleepTimerFadesOutAtItsEndOnly() {

@@ -468,7 +468,7 @@ final class AppModel: ObservableObject {
         if shuffled {
             var rest = tracks
             let first = rest.remove(at: start)
-            queue = [first] + Self.spreadByArtist(rest.shuffled())
+            queue = [first] + Self.spreadByArtist(FreshShuffle.mixed(rest))
             index = 0
         } else {
             queue = tracks
@@ -687,37 +687,59 @@ final class AppModel: ObservableObject {
     func clearHeard() {
         let before = heard
         heard.songs = heard.songs.suffix(1).filter { $0.uri == uri }
+        FreshShuffle.forget()
         say("History cleared", icon: "clock") { [weak self] in self?.heard = before }
     }
 
-    /// Lists skip it for a month, the one playing too. What you queued yourself stays.
-    func setAside(_ track: Track) {
-        aside.put(track)
-        if !controlsElsewhere, playing, queue.indices.contains(index), queue[index].uri == track.uri { next() }
-        let before = queue, order = originalOrder, was = index, now = queue.indices.contains(index) ? queue[index].uri : nil
+    func setAside(_ track: Track, _ choice: AsideChoice) {
+        let was = aside
+        switch choice {
+        case .month: aside.put(track)
+        case .forGood: aside.put(track, forGood: true)
+        case .artist(let artist): aside.put(artist: artist)
+        }
+        leaveOut(choice.said, undoing: was)
+    }
+
+    func setAside(artist: ArtistRef) {
+        let was = aside
+        aside.put(artist: artist)
+        leaveOut(AsideChoice.artist(artist).said, undoing: was)
+    }
+
+    /// Lists skip what's set aside, the song playing too. What you queued yourself stays.
+    private func leaveOut(_ said: String, undoing asideBefore: SongsAside) {
+        let out = aside, before = queue
+        var passed = 0
+        if !controlsElsewhere, playing, queue.indices.contains(index), out.has(queue[index]) {
+            // Straight to one that stays, not through all of an artist's.
+            while index + 1 < queue.count, userQueued == 0, out.has(queue[index + 1]), queue[(index + 1)...].contains(where: { !out.has($0) }) { queue.remove(at: index + 1); passed += 1 }
+            next()
+        }
+        let order = originalOrder, was = index + passed, now = queue.indices.contains(index) ? queue[index] : nil
         let first = index + 1 + userQueued
         if index >= 0, first <= queue.count {
             // The ones before it too, for when the list starts over.
-            let past = queue[..<index].filter { $0.uri != track.uri }
-            queue = past + queue[index..<first] + queue[first...].filter { $0.uri != track.uri }
+            let past = queue[..<index].filter { !out.has($0) }
+            queue = past + queue[index..<first] + queue[first...].filter { !out.has($0) }
             index = past.count
-            if now != track.uri { originalOrder.removeAll { $0.uri == track.uri } }
+            originalOrder.removeAll { out.has($0) && $0.uri != now?.uri }
             saveSession()
             preloadNext()
         }
         let after = queue, at = index
-        say("Set aside for \(SongsAside.days) days", icon: "archivebox") { [weak self] in
+        say(said, icon: "archivebox") { [weak self] in
             guard let self else { return }
-            aside.bringBack(track.uri)
+            aside = asideBefore
             // Back in its place, unless the queue has moved on since.
             if queue == after, index == at { queue = before; index = was; originalOrder = order; saveSession(); preloadNext() }
         }
     }
 
-    func bringBack(_ uri: String) {
-        aside.bringBack(uri)
-        say("Lists play it again", icon: "arrow.uturn.backward")
-    }
+    func bringBack(_ track: Track) { aside.bringBack(track); sayBack() }
+    func bringBack(song uri: String) { aside.bringBack(song: uri); sayBack() }
+    func bringBack(artist: ArtistRef) { aside.bringBack(artist: artist.id); sayBack() }
+    private func sayBack() { say("Back in lists", icon: "arrow.uturn.backward") }
 
     func clearUpcoming() {
         guard queue.indices.contains(index) else { return }
@@ -737,7 +759,7 @@ final class AppModel: ObservableObject {
         if shuffle {
             // Your queued songs stay next; only the playlist's rest is mixed.
             let rest = restStart < queue.count ? Array(queue[restStart...]) : []
-            queue = Array(queue[0...index]) + kept + Self.spreadByArtist(rest.shuffled())
+            queue = Array(queue[0...index]) + kept + Self.spreadByArtist(FreshShuffle.mixed(rest))
         } else if !originalOrder.isEmpty, let at = originalOrder.firstIndex(of: current) {
             queue = originalOrder
             index = at
@@ -813,6 +835,7 @@ final class AppModel: ObservableObject {
         durationMs = Double(track.durationMs)
         positionMs = 0
         if track.cover != coverUrl { setCover(track.cover) }
+        if let last = heard.songs.last, last.uri != track.uri { FreshShuffle.ended(last.uri, since: heard.since) }
         heard.started(track)
         let from = startAtMs ?? firstMs(of: track.uri)
         positionMs = from
@@ -2438,7 +2461,7 @@ extension AppModel {
     /// More songs of the page being played arrived: add the new ones to the queue.
     func appendLoaded(_ all: [Track], source: MusicItem) {
         guard expectsMore, playingSource?.id == source.id, all.count > sourceCount else { return }
-        let fresh = all[sourceCount...].filter { (playsExplicit || $0.explicit != true) && !aside.has($0.uri) }
+        let fresh = all[sourceCount...].filter { (playsExplicit || $0.explicit != true) && !aside.has($0) }
         sourceCount = all.count
         originalOrder += fresh
         if shuffle {
@@ -2447,7 +2470,7 @@ extension AppModel {
             // The very next song and your queued songs stay where they are.
             let keep = min(queue.count, index + 2 + userQueued)
             let rest = Array(queue[keep...]) + fresh
-            queue = Array(queue[..<keep]) + Self.spreadByArtist(rest.shuffled())
+            queue = Array(queue[..<keep]) + Self.spreadByArtist(FreshShuffle.mixed(rest))
         } else {
             queue += fresh
         }

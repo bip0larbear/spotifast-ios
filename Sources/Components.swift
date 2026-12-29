@@ -648,7 +648,7 @@ struct TrackRow: View {
             }
             Spacer(minLength: 0)
         }
-        .opacity(track.explicit == true && !model.playsExplicit || model.aside.has(track.uri) ? 0.4 : 1)
+        .opacity(track.explicit == true && !model.playsExplicit || model.aside.has(track) ? 0.4 : 1)
         .contentShape(Rectangle())
     }
 
@@ -693,7 +693,7 @@ struct TrackRow: View {
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         }
-        .opacity(track.explicit == true && !model.playsExplicit || model.aside.has(track.uri) ? 0.4 : 1)
+        .opacity(track.explicit == true && !model.playsExplicit || model.aside.has(track) ? 0.4 : 1)
         .contentShape(Rectangle())
     }
 

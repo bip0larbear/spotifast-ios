@@ -48,8 +48,8 @@ for a few stays off or inside a page opened on purpose, and what one screen gets
 
 | # | What | Who has it | Why | Work | Status |
 |---|---|---|---|---|---|
-| 1 | Fresh shuffle: what you heard lately comes last | asked for on Spotify's forum for years | the loudest shuffle complaint: the same songs again | small | next |
-| 2 | Never play this artist or song | Spotify has artists only; asked for as "Never play this content again" | "Set aside" ends after a month | small | next |
+| 1 | Fresh shuffle: what you heard lately comes last | asked for on Spotify's forum for years | the loudest shuffle complaint: the same songs again | small | built, off by default (Settings, Playback): the last week's songs come last |
+| 2 | Never play this artist or song | Spotify has artists only; asked for as "Never play this content again" | "Set aside" ends after a month | small | built: Skip in lists, for a month, always, or everything by an artist |
 | 3 | Lyrics translated and spelled out | Apple Music, Deezer | fits Sing; iOS translates on the phone | medium | next |
 | 4 | Feel the beat: the phone taps along | Apple Music (Music Haptics) | our sound bands are there already; only while the app is open | medium | next |
 | 5 | Songs twice in a playlist: find and remove | Spicetify add-ons | long playlists; asks first, as it changes the account | small | next |

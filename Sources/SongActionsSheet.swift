@@ -8,7 +8,7 @@ struct SongActions {
     var goToQueue: () -> Void
     var goToAlbum: (() -> Void)?
     var goToArtist: (() -> Void)?
-    var setAside: () -> Void
+    var close: () -> Void
     var credits: () -> Void
 }
 
@@ -22,6 +22,7 @@ struct SongActionsSheet: View {
     let coverUrl: String?
     let actions: SongActions
     @State private var sleepPage = false
+    @State private var asidePage = false
 
     var body: some View {
         NavigationStack {
@@ -39,13 +40,18 @@ struct SongActionsSheet: View {
                     if let go = actions.goToAlbum { button("square.stack", "Go to album", id: "action-goToAlbum", go) }
                     if let go = actions.goToArtist { button("music.mic", "Go to artist", id: "action-goToArtist", go) }
                     button("info.circle", "Credits", id: "action-credits", actions.credits)
-                    button(model.aside.has(track.uri) ? "arrow.uturn.backward" : "archivebox", model.aside.has(track.uri) ? "Play it again in lists" : "Set aside for \(SongsAside.days) days", id: "action-setAside", actions.setAside)
+                    if model.aside.has(track) {
+                        button("arrow.uturn.backward", "Play it again in lists", id: "action-setAside") { actions.close(); model.bringBack(track) }
+                    } else {
+                        button("archivebox", "Skip in lists", id: "action-setAside") { asidePage = true }
+                    }
                     button("moon.zzz", sleepTitle, id: "action-sleep") { sleepPage = true }
                 }
                 .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 12)
             }
             .background(theme.background.ignoresSafeArea())
             .navigationDestination(isPresented: $sleepPage) { SleepTimerPage().cleanBack() }
+            .navigationDestination(isPresented: $asidePage) { AsidePage(track: track, done: actions.close).cleanBack() }
             .toolbar(.hidden, for: .navigationBar)
         }
         .presentationBackground(theme.background)

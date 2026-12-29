@@ -620,7 +620,7 @@ struct ItemView: View {
     /// Now Playing, so it can turn shuffle off too.
     private func shufflePlay() {
         if isThisPlaying { model.toggleShuffle() }
-        else { model.play(tracks: ordered, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item, more: loadingMore, whole: true) }
+        else { model.play(tracks: ordered, start: FreshShuffle.start(in: tracks), shuffled: true, from: item.name, source: item, more: loadingMore, whole: true) }
     }
 
     /// Follow or save, the "…" and the order: the same on every layout.
@@ -677,6 +677,7 @@ struct ItemView: View {
             Button { model.openArtist(artistLinks) } label: { Label("Go to artist", systemImage: "music.mic") }
         }
         PinButton(item: item)
+        if item.kind == .artist { ArtistAsideButton(artist: ArtistRef(id: item.id, name: item.name)) }
         // Beside this menu there.
         if !middle, let url = ItemPlayer.shareURL(item) {
             ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }

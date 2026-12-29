@@ -18,6 +18,7 @@ struct SettingsView: View {
     @State private var showPhoneSignIn = false
     @State private var showAccount = false
     @State private var showDeveloper = false
+    @AppStorage(FreshShuffle.key) private var freshShuffle = false
     private var appName: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Spotifast" }
 
     var body: some View {
@@ -56,15 +57,20 @@ struct SettingsView: View {
                     Text(perSongSpeed ? "A song you slow down or speed up plays at that speed next time. Other songs use the speed you last picked." : "One speed for everything, like the PC app. Turn on to let a song remember its own.")
                 }
                 Section {
+                    Toggle("Fresh shuffle", isOn: $freshShuffle).accessibilityIdentifier("freshShuffle")
+                } footer: {
+                    Text(freshShuffle ? "Shuffle leaves songs you heard in the last week for last." : "Shuffle is fully random. Turn on to leave songs you heard in the last week for last.")
+                }
+                Section {
                     Toggle("Play explicit songs", isOn: $model.playsExplicit)
                         .accessibilityIdentifier("playExplicit")
                 } footer: {
                     Text(model.playsExplicit ? "Turn off to skip songs Spotify marks as explicit." : "Songs Spotify marks as explicit are greyed out and skipped. Music you bring over from another device plays as it is.")
                 }
                 // Only for those who use it.
-                if !model.aside.songs.isEmpty {
+                if !model.aside.isEmpty {
                     Section {
-                        SettingsRow(title: "Songs set aside", icon: "archivebox", detail: "\(model.aside.songs.count)") { showAside = true }
+                        SettingsRow(title: "Skipped in lists", icon: "archivebox", detail: "\(model.aside.count)") { showAside = true }
                             .accessibilityIdentifier("asideRow")
                     }
                 }
