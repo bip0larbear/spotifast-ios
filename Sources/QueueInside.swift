@@ -51,8 +51,15 @@ struct QueueSizes: Equatable {
     var row: CGFloat = 57, now: CGFloat = 88, modes: CGFloat = 54, heading: CGFloat = 52, historyHead: CGFloat = 44
     /// Songs above the one playing, and those you queued.
     var heard = 0, queued = 0
+    /// Where the list itself has the song playing and the second heading. iOS
+    /// only guesses at rows it hasn't drawn, so adding them up was off.
+    var nowTop: CGFloat?, secondTop: CGFloat?
+    /// The rows of those two in the list.
+    var nowRow: Int { heard == 0 ? 0 : heard + 1 }
+    var secondRow: Int { nowRow + 3 + queued }
     /// Where the song playing starts: the list opens here.
-    var home: CGFloat { heard == 0 ? 0 : historyHead + CGFloat(heard) * row }
+    var home: CGFloat { nowTop ?? guess }
+    private var guess: CGFloat { heard == 0 ? 0 : historyHead + CGFloat(heard) * row }
 }
 
 /// What stays at the top while the songs go by under it.
@@ -68,7 +75,8 @@ struct QueuePin: Equatable {
     static func at(_ y: CGFloat, _ s: QueueSizes) -> QueuePin {
         let modes = s.home + s.now
         if y > modes {
-            return QueuePin(songs: true, second: s.queued > 0 && y > modes + s.heading / 2 + CGFloat(s.queued) * s.row)
+            let second = s.secondTop ?? modes + s.modes + s.heading + CGFloat(s.queued) * s.row
+            return QueuePin(songs: true, second: s.queued > 0 && y > second - s.modes - s.heading / 2)
         }
         guard s.heard > 0, y > 0, y < s.home else { return QueuePin() }
         return QueuePin(history: true, push: max(0, y - (s.home - s.historyHead)))
@@ -83,26 +91,50 @@ struct QueuePin: Equatable {
 /// changes: the songs themselves aren't drawn again.
 @MainActor final class QueueScroll: ObservableObject {
     @Published private(set) var pin = QueuePin()
-    @Published var sizes = QueueSizes()
+    @Published var sizes = QueueSizes() { didSet { if sizes != oldValue { again() } } }
+    /// Nothing above: only from here a pull closes the player.
+    @Published private(set) var atTop = false
+    private weak var page: UIScrollView?
     /// At the song playing, where the list opens.
     private(set) var home = true
     /// Where the list starts on the screen: a pull from above it closes the player.
     var top: CGFloat = 0
-    private var watching: NSKeyValueObservation?
+    private var watching: [NSKeyValueObservation] = []
     enum Ask { case save, clear }
     /// From the song's "…", which is the player's.
     let asks = PassthroughSubject<Ask, Never>()
 
     func watch(_ page: UIScrollView) {
         page.showsVerticalScrollIndicator = false
-        watching = page.observe(\.contentOffset, options: [.initial]) { [weak self] page, _ in
-            MainActor.assumeIsolated { self?.moved(to: page.contentOffset.y + page.adjustedContentInset.top) }
-        }
+        self.page = page
+        watching = [page.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.look() } },
+                    // Rows drawn for the first time turn out higher or lower than guessed.
+                    page.observe(\.contentSize) { [weak self] _, _ in MainActor.assumeIsolated { self?.again() } }]
+        again()
     }
 
-    func moved(to y: CGFloat) {
+    /// When the list has settled: asked while it lays itself out, it would start over.
+    private func again() { DispatchQueue.main.async { [weak self] in self?.look() } }
+
+    private func look() {
+        guard let page else { return }
+        var real = sizes
+        if let list = page as? UICollectionView, list.numberOfSections > 0 {
+            func top(_ row: Int) -> CGFloat? {
+                guard row < list.numberOfItems(inSection: 0) else { return nil }
+                return list.collectionViewLayout.layoutAttributesForItem(at: IndexPath(item: row, section: 0))?.frame.minY
+            }
+            real.nowTop = top(sizes.nowRow)
+            if sizes.queued > 0 { real.secondTop = top(sizes.secondRow) }
+        }
+        moved(to: page.contentOffset.y + page.adjustedContentInset.top, real)
+    }
+
+    private func moved(to y: CGFloat, _ sizes: QueueSizes) {
         home = abs(y - sizes.home) < 24
-        let now = QueuePin.at(y, sizes)
+        if atTop != (y < 1) { atTop = y < 1 }
+        // Half a point off is still home.
+        let now = QueuePin.at(abs(y - sizes.home) < 1 ? sizes.home : y, sizes)
         if now != pin { pin = now }
     }
 }
@@ -245,6 +277,16 @@ struct QueueInside: View {
 }
 
 enum InsidePage { case queue, lyrics }
+
+/// iOS closes a player that grows by a pull anywhere on it. Not while a list
+/// or words are being scrolled there: only from the top of the list.
+struct HoldsStill: ViewModifier {
+    @ObservedObject var scroll: QueueScroll
+    let page: InsidePage?
+    func body(content: Content) -> some View {
+        content.interactiveDismissDisabled(page == .lyrics || page == .queue && !scroll.atTop)
+    }
+}
 
 /// Leaves for the queue or the lyrics, but keeps its room: nothing under it moves.
 struct GivesWay: ViewModifier {

@@ -44,6 +44,12 @@ final class QueueInsideTests: XCTestCase {
         XCTAssertEqual(QueuePin.at(s.home - 20, s).push, 24, "the song playing pushes History away")
         XCTAssertEqual(QueuePin.at(-30, s), QueuePin(), "pulled past the top")
         XCTAssertEqual(QueueSizes().home, 0)
+        // What the list says goes before what was added up.
+        var real = s
+        real.nowTop = 250; real.secondTop = 500
+        XCTAssertEqual(QueuePin.at(250, real), QueuePin())
+        XCTAssertTrue(QueuePin.at(500 - 54, real).second)
+        XCTAssertEqual([s.nowRow, s.secondRow, QueueSizes().nowRow], [5, 10, 0])
         XCTAssertFalse(QueuePin.at(10, QueueSizes()).history)
     }
 }

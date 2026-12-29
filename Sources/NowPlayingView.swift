@@ -109,8 +109,7 @@ struct NowPlayingView: View {
     var body: some View {
         pulledPage
         .onChange(of: insideWanted) { _, page in turnInside(to: page) }
-        // Lyrics have no list iOS could tell a scroll from a pull by.
-        .interactiveDismissDisabled(inside == .lyrics)
+        .modifier(HoldsStill(scroll: insideScroll, page: inside))
         .overlay(alignment: .top) {
             if let text = model.toast ?? model.loadNote, !previewing {
                 ToastLabel(text: text, icon: model.toast == nil ? "hourglass" : model.toastIcon).font(.footnote.weight(.semibold))
@@ -222,6 +221,8 @@ struct NowPlayingView: View {
                         withAnimation(.spring(duration: 0.3)) { pull = 0 }
                         return
                     }
+                    // iOS is kept from closing it then; the handle still does.
+                    if Growing.on(theme), inside != nil, value.startLocation.y < insideScroll.top, value.translation.height > 90 { dismiss(); return }
                     if pull > 140 || (pull > 40 && value.predictedEndTranslation.height > 400) {
                         closing = true
                         dismiss()
@@ -1088,7 +1089,8 @@ struct NowPlayingView: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        .padding(.horizontal, 24).padding(.top, short ? 4 : 12).padding(.bottom, 6)
+        // The headphones' name hangs under it.
+        .padding(.horizontal, 24).padding(.top, short ? 4 : 12).padding(.bottom, calm ? 14 : 6)
     }
 
     /// The play button in the theme's style.
@@ -1452,7 +1454,7 @@ struct RoutePicker: View {
         Button { Haptics.tick(); showDevices = true } label: {
             Image(systemName: device?.icon ?? ThisDevice.icon)
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(device == nil ? ink : theme.switchOn)
+                .foregroundStyle(device == nil || theme.calmPlayer ? ink : theme.switchOn)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())

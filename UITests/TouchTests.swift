@@ -696,6 +696,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(now.waitForExistence(timeout: 5) && shuffle.waitForExistence(timeout: 5), "no queue in the player")
         sleep(1)
         keep("inside-1-queue")
+        XCTAssertFalse(app.buttons.matching(identifier: "clearHistory").allElementsBoundByIndex.contains { $0.isHittable }, "it opens on History, not on the song playing")
         XCTAssertEqual([play.frame, queue.frame, words.frame], before, "the buttons moved")
         XCTAssertTrue(now.isHittable && shuffle.isHittable && app.buttons["queueCrossfade"].isHittable && queue.isSelected)
         let was = shuffle.value as? String
@@ -711,7 +712,10 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(play.isHittable && queue.isSelected, "scrolling closed the queue")
         // Back past the song playing: what played before it.
         let clear = app.buttons.matching(identifier: "clearHistory")
-        for _ in 0..<6 where !clear.allElementsBoundByIndex.contains(where: { $0.isHittable }) { list.swipeDown(velocity: .slow) }
+        for _ in 0..<6 where !clear.allElementsBoundByIndex.contains(where: { $0.isHittable }) {
+            list.swipeDown(velocity: .slow)
+            guard list.exists else { XCTFail("scrolling back up closed the player"); return }
+        }
         sleep(1)
         keep("inside-3-history")
         XCTAssertTrue(clear.allElementsBoundByIndex.contains { $0.isHittable }, "no History over the song playing")
@@ -723,6 +727,9 @@ final class TouchTests: XCTestCase {
         keep("inside-4-lyrics")
         XCTAssertEqual([play.frame, queue.frame, words.frame], before, "the buttons moved for the lyrics")
         XCTAssertFalse(queue.isSelected)
+        app.descendants(matching: .any)["insideLyrics"].firstMatch.swipeDown()
+        sleep(1)
+        XCTAssertTrue(words.exists && words.isSelected, "looking back through the lyrics closed the player")
         words.tap()
         XCTAssertTrue(app.descendants(matching: .any)["insideLyrics"].waitForNonExistence(timeout: 5), "the lyrics stayed")
         XCTAssertTrue(app.descendants(matching: .any)["nowPlayingCover"].waitForExistence(timeout: 5), "the cover didn't come back")
@@ -735,6 +742,15 @@ final class TouchTests: XCTestCase {
         keep("inside-5-back")
         app.buttons["speedButton"].tap()
         XCTAssertTrue(app.sliders["speedSlider"].waitForExistence(timeout: 5), "no way to the speed")
+        app.navigationBars["Playback speed"].buttons["Close"].tap()
+        // Pulled by its handle, the player still closes with the queue open.
+        sleep(1)
+        queue.tap()
+        XCTAssertTrue(now.waitForExistence(timeout: 5))
+        sleep(1)
+        let handle = app.buttons["closeNowPlaying"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        handle.press(forDuration: 0.05, thenDragTo: handle.withOffset(CGVector(dx: 0, dy: 400)))
+        XCTAssertTrue(queue.waitForNonExistence(timeout: 5), "a pull on the handle doesn't close the player")
     }
 
     /// The themes that show what the editor can swap, each on Home and playing,
