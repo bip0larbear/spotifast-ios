@@ -55,6 +55,14 @@ final class SideLookTests: XCTestCase {
         XCTAssertEqual(FlapTitle.rows("", columns: 12), [""])
     }
 
+    func testAFlickRestsOnACover() {
+        XCTAssertEqual(CoverShelf.rest(from: 8, thrown: 0.4, count: 20), 8)
+        XCTAssertEqual(CoverShelf.rest(from: 8, thrown: -2.7, count: 20), 11)
+        XCTAssertEqual(CoverShelf.rest(from: 8, thrown: 30, count: 20), 0)
+        XCTAssertEqual(CoverShelf.rest(from: 8, thrown: -30, count: 20), 19)
+        XCTAssertEqual(CoverShelf.rest(from: 0, thrown: -3, count: 0), 0)
+    }
+
     func testTheShelfHasHistoryLeftAndTheQueueRight() {
         func song(_ n: Int) -> Track { Track(uri: "s\(n)", name: "\(n)", artists: "", album: "", durationMs: 1, cover: nil) }
         let row = ShelfSong.row(heard: (0..<50).map(song), now: song(100), queue: (100..<200).map(song), index: 0)

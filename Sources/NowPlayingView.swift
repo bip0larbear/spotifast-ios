@@ -1544,7 +1544,7 @@ struct NowPlayingView: View {
                 $0.waveScroll = false; $0.waveBubbles = false
                 if $0.seekBar == .mirror { $0.seekBar = .wave } else if $0.seekBar == .arc, look != .disc { $0.seekBar = .line }
             })
-            .overlay(alignment: .bottom) { if speed, spots.speed == nil { speedBadge.offset(y: look.drawsTrack ? 7 : 2) } }
+            .overlay(alignment: .bottom) { if speed, spots.speed == nil { speedBadge.offset(y: look == .blocks || look == .ticket ? 15 : look.drawsTrack ? 7 : 2) } }
             .stands(in: place, .top)
         if speed, let spot = spots.speed { speedBadge.position(x: grid.x(spot.x), y: grid.y(spot.y)) }
         if let volume = spots.volume { SystemVolume().environment(\.playerInk, deckInk(look)).stands(in: grid.rect(volume)) }

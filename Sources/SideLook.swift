@@ -519,61 +519,79 @@ struct CoverShelf: View {
     @Binding var looking: ShelfSong?
     let openArt: () -> Void
     @State private var songs: [ShelfSong] = []
-    @State private var at: String?
+    /// The song in the middle, in between while a finger moves them.
+    @State private var at: Double = 0
+    @State private var from: Double?
     @State private var back: Task<Void, Never>?
     @State private var turning = false
+    /// From one cover to the next.
+    private var step: CGFloat { side * 0.84 }
+    private var here: Double { Double(songs.firstIndex { $0.kind == .now } ?? 0) }
 
     var body: some View {
-        // The nearest to the middle lies on top.
-        let middle = songs.firstIndex { $0.id == at } ?? 0
-        GeometryReader { geo in
-            let room = geo.size.width, side = side
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: -side * 0.16) {
-                    ForEach(Array(songs.enumerated()), id: \.element.id) { place, song in
-                        Button { tap(song) } label: { Cover(url: song.cover, radius: radius).frame(width: side, height: side) }
-                            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-                            .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
-                            .visualEffect { content, box in
-                                let off = (box.frame(in: .scrollView(axis: .horizontal)).midX - room / 2) / side
-                                let near = min(1, max(-1, off)), far = abs(near)
-                                return content
-                                    .scaleEffect(1 - 0.2 * far)
-                                    .rotation3DEffect(.degrees(-46 * near), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
-                                    .brightness(-0.16 * far - 0.06 * min(3, max(0, abs(off) - 1)))
-                            }
-                            .zIndex(-Double(abs(place - middle)))
-                            .accessibilityLabel(song.said)
-                            .accessibilityIdentifier(song.kind == .now ? "nowPlayingCover" : "shelf-\(song.id)")
-                    }
+        ShelfRow(at: at, songs: songs, side: side, radius: radius, tap: tap)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .simultaneousGesture(DragGesture(minimumDistance: 8)
+                .onChanged { drag in
+                    guard !turning, from != nil || abs(drag.translation.width) > abs(drag.translation.height) else { return }
+                    let start = from ?? at
+                    from = start
+                    back?.cancel()
+                    // Past either end it gives a little.
+                    let to = start - Double(drag.translation.width / step), last = Double(songs.count - 1)
+                    at = to < 0 ? to * 0.3 : to > last ? last + (to - last) * 0.3 : to
+                    look()
                 }
-                .frame(height: geo.size.height)
-                .scrollTargetLayout()
-            }
-            .contentMargins(.horizontal, max(0, (room - side) / 2), for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $at, anchor: .center)
-        }
-        .onAppear { fill() }
-        .onDisappear { back?.cancel(); looking = nil }
-        .onChange(of: at) { _, now in moved(to: now) }
-        .onChange(of: model.uri) { _, now in turn(to: now) }
-        .onChange(of: model.queue.count) { _, _ in if !turning { fill() } }
+                .onEnded { drag in
+                    guard let start = from else { return }
+                    from = nil
+                    let to = Self.rest(from: start, thrown: Double(drag.predictedEndTranslation.width / step), count: songs.count)
+                    withAnimation(.smooth(duration: 0.45)) { at = to }
+                    look()
+                    goBackLater()
+                })
+            .onAppear { fill() }
+            .onDisappear { back?.cancel(); looking = nil }
+            .onChange(of: model.uri) { _, now in turn(to: now) }
+            .onChange(of: model.queue.count) { _, _ in if !turning, from == nil, looking == nil { fill() } }
     }
+
+    /// Where a flick comes to rest: on a cover, never past an end.
+    static func rest(from: Double, thrown: Double, count: Int) -> Double { min(Double(max(0, count - 1)), max(0, (from - thrown).rounded())) }
 
     private func fill() {
         songs = ShelfSong.all(model)
-        if at != ShelfSong.here { at = ShelfSong.here }
+        at = here
+    }
+
+    private func look() {
+        let place = Int(at.rounded())
+        let song = songs.indices.contains(place) && songs[place].kind != .now ? songs[place] : nil
+        if looking != song { looking = song }
+    }
+
+    private func goBackLater() {
+        back?.cancel()
+        guard looking != nil else { return }
+        back = Task {
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth(duration: 0.5)) { at = here }
+            looking = nil
+        }
     }
 
     /// The next song's cover comes to the middle first; then it is the one playing.
     private func turn(to uri: String) {
         back?.cancel()
-        let from = songs.firstIndex { $0.kind == .now } ?? 0
-        let to = songs.indices.filter { songs[$0].uri == uri && songs[$0].kind != .now }.min { abs($0 - from) < abs($1 - from) }
+        from = nil
+        let was = Int(here)
+        let to = songs.indices.filter { songs[$0].uri == uri && songs[$0].kind != .now }.min { abs($0 - was) < abs($1 - was) }
         guard let to else { return settle() }
         turning = true
-        withAnimation(.smooth(duration: 0.4)) { at = songs[to].id }
+        looking = nil
+        withAnimation(.smooth(duration: 0.4)) { at = Double(to) }
         back = Task {
             try? await Task.sleep(for: .milliseconds(430))
             guard !Task.isCancelled else { return }
@@ -588,25 +606,44 @@ struct CoverShelf: View {
         looking = nil
     }
 
-    private func moved(to id: String?) {
-        guard !turning else { return }
-        let song = songs.first { $0.id == id }
-        looking = song?.kind == .now ? nil : song
-        back?.cancel()
-        guard looking != nil else { return }
-        back = Task {
-            try? await Task.sleep(for: .seconds(8))
-            guard !Task.isCancelled else { return }
-            withAnimation(.smooth(duration: 0.5)) { at = ShelfSong.here }
-        }
-    }
-
     private func tap(_ song: ShelfSong) {
-        guard !TouchWatch.shared.moved else { return }
+        guard !TouchWatch.shared.moved, from == nil else { return }
         switch song.kind {
-        case .now: openArt()
+        case .now: if looking == nil { openArt() } else { back?.cancel(); looking = nil; withAnimation(.smooth(duration: 0.4)) { at = here } }
         case .heard: model.playAgain(song.track)
         case .next(let i): if model.queue.indices.contains(i), model.queue[i].uri == song.uri { model.jump(to: i) }
+        }
+    }
+}
+
+/// The covers near the middle, each where it belongs at every moment of a
+/// flick; the others aren't there at all.
+private struct ShelfRow: View, Animatable {
+    var at: Double
+    let songs: [ShelfSong]
+    let side: CGFloat
+    let radius: CGFloat
+    let tap: (ShelfSong) -> Void
+    var animatableData: Double { get { at } set { at = newValue } }
+    private static let near = 5
+
+    var body: some View {
+        let middle = Int(at.rounded())
+        ZStack {
+            ForEach(Array(songs.enumerated()).filter { abs($0.offset - middle) <= Self.near }, id: \.element.id) { place, song in
+                let off = Double(place) - at, turned = min(1, max(-1, off)), far = abs(turned)
+                Button { tap(song) } label: { Cover(url: song.cover, radius: radius).frame(width: side, height: side) }
+                    .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+                    .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
+                    .brightness(-0.16 * far - 0.06 * min(3, max(0, abs(off) - 1)))
+                    .scaleEffect(1 - 0.2 * far)
+                    .rotation3DEffect(.degrees(-46 * turned), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+                    // The ones at the sides stand a little off the middle one.
+                    .offset(x: side * (0.84 * off * (1 - 0.3 * far) + 0.3 * turned))
+                    .zIndex(-abs(off))
+                    .accessibilityLabel(song.said)
+                    .accessibilityIdentifier(song.kind == .now ? "nowPlayingCover" : "shelf-\(song.id)")
+            }
         }
     }
 }
