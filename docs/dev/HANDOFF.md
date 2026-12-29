@@ -381,6 +381,7 @@ before calling a UI change done.
 6a. With local files (owner, 22 Dec): **the rest of what regular Spotify
    plays, not just music.** Podcasts first: the engine already plays
    `spotify:episode:` links (`core/src/engine.rs`), so the work is in the app:
+   (the player to aim for is in PODCASTS.md)
    saved shows in Library, a show page (episodes newest first, played /
    unplayed, duration left), resume where you stopped, mark as played, skip
    15 s back / 30 s ahead instead of song skip, speed and the chain as for

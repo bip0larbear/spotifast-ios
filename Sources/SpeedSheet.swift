@@ -30,7 +30,7 @@ struct SpeedSheet: View {
         NavigationStack {
             List {
                 Section {
-                    VStack(spacing: 6) {
+                    VStack(spacing: 10) {
                         HStack {
                             step(-0.05, "minus")
                             Text(speedText + "×")
@@ -40,12 +40,15 @@ struct SpeedSheet: View {
                                 .animation(.snappy, value: model.speed)
                             step(0.05, "plus")
                         }
+                        SpeedFinish(clock: model.clock)
+                        SpeedPicks()
                         HStack(spacing: 10) {
-                            Text("0.25×").font(.footnote).foregroundStyle(theme.dim)
+                            Image(systemName: "tortoise.fill").font(.footnote).foregroundStyle(theme.dim).accessibilityHidden(true)
                             Slider(value: Binding(get: { model.speed }, set: { model.setSpeed($0) }), in: 0.25...2, step: 0.05)
+                                .accessibilityLabel("Speed").accessibilityValue(speedText + "×")
                                 .accessibilityIdentifier("speedSlider")
                                 .tint(.white)
-                            Text("2×").font(.footnote).foregroundStyle(theme.dim)
+                            Image(systemName: "hare.fill").font(.footnote).foregroundStyle(theme.dim).accessibilityHidden(true)
                         }
                     }
                     .listRowBackground(Color.clear)

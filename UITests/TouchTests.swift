@@ -638,6 +638,23 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["itemPlayButton"].waitForExistence(timeout: 5))
     }
 
+    /// One tap for a usual speed, and the time the song then ends.
+    func testSpeedsInOneTap() {
+        app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+        let speed = app.buttons["speedButton"]
+        XCTAssertTrue(speed.waitForExistence(timeout: 8))
+        speed.tap()
+        let fast = app.buttons["pick-1.5"], usual = app.buttons["pick-1"], ends = app.staticTexts["speedFinish"]
+        XCTAssertTrue(fast.waitForExistence(timeout: 5) && ends.exists, "no speeds to tap, or no end time")
+        usual.tap()
+        XCTAssertTrue(usual.isSelected)
+        fast.tap()
+        XCTAssertTrue(fast.isSelected && !usual.isSelected, "the tap changed nothing")
+        keep("speed-picks")
+        app.navigationBars["Playback speed"].buttons["Close"].tap()
+        XCTAssertTrue(speed.waitForExistence(timeout: 5) && speed.label.contains("1.5"), "the button says \(speed.label)")
+    }
+
     /// The queue has the song's position and buttons, as a page and inside the player.
     func testTheQueuePlaysAndClosesBothWays() {
         let usual = app.launchArguments
