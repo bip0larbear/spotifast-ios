@@ -1389,7 +1389,7 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
 - **The queue** has the position and back, play, next in every theme (`QueuePlayer`), or is part of Now Playing where a
   theme asks (`queueInside`). While songs are moved the buttons go away: on a small phone they left one song in view.
 - **Repeat a part, Start and end** share one picker (`SpanPicker`): the song's shape, two handles, and the lyrics' lines.
-- **Speeds in one tap**, with when it will end (`SpeedPicks`). Podcasts: `PODCASTS.md`.
+- **Speeds in one tap** came and went again (249). When it will end is for podcasts (`SpeedFinish`, `PODCASTS.md`).
 - **Credits** come from Spotify's own service (`core/src/engine.rs`, `SongCredits`).
 - **Search** loads saved albums and followed artists itself; it used to find them only after Library had been opened.
 - **The equalizer makes room** before it raises a band, so loud songs don't clip. Lossless is not possible: Spotify
@@ -1398,3 +1398,17 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
   compiler gave up. Add a sheet to `body`, a background to `ground`, and keep them apart.
 - The volume slider's middle can only be judged on a real phone: a simulator doesn't draw it.
 - In UI tests `isHittable` is true for a row that lies under the mini player. Scroll once first.
+
+## Build 249: the queue and lyrics take the cover's place (29 Dec)
+
+- **`QueueInside.swift`.** No page is laid over the player any more. The cover flies to a small place at the top, and
+  the seek bar, buttons, volume and bottom row are the player's own and stay where they are. The same button closes it.
+  Only for themes with `queueInside`; sideways and on wide screens the usual pages open.
+- **History** is what really played on this phone (`HeardSongs`): kept on the phone only, 60 songs, never in the log.
+  Skipped within five seconds isn't heard. Spotify's own list fills it once.
+- **What stays at the top** follows from how far the list is scrolled and fixed row heights (`QueuePin`). Songs under
+  it are masked away, not covered: no colour matches the cover's behind them. The list itself doesn't watch the
+  scrolling, or a queue of thousands would be made anew at every step.
+- **Fewer buttons**: no Edit, star or "…" on each row; Save queue and Clear upcoming are in the song's "…". In the calm
+  player the speed stands small between the times. The speed page lost its row of ready speeds and the end time
+  (podcasts only); handles show in Edit.
