@@ -62,8 +62,8 @@ struct StarterLook: Identifiable {
             $0.radius = 24; $0.coverScale = 0.46; $0.coverX = 0.5; $0.coverY = 0
             $0.titleFace = "script"; $0.titleSize = "large"; $0.titleWraps = true; $0.titleSide = "middle"
             $0.playButton = "bigRound"; $0.seekBar = "dots"
-            $0.layers = [ThemeLayer(shape: "ring", x: 0.5, y: 0.216, size: 0.52, strength: 0.9),
-                         ThemeLayer(shape: "ring", x: 0.5, y: 0.216, size: 0.6, colour: "#3CE7FF", strength: 0.5)]
+            $0.layers = [ThemeLayer(shape: "ring", x: 0.5, y: 0.224, size: 0.41, strength: 0.9),
+                         ThemeLayer(shape: "ring", x: 0.5, y: 0.224, size: 0.48, colour: "#3CE7FF", strength: 0.5)]
         },
         StarterLook(id: "lamp", name: "By the lamp", palette: "Lamplight") {
             $0.font = "rounded"; $0.radius = 24; $0.coverScale = 0.62; $0.coverX = 0.5; $0.coverY = 0.5

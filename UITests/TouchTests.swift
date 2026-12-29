@@ -1239,6 +1239,7 @@ final class TouchTests: XCTestCase {
         let size = app.sliders["coverSize"], cover = app.descendants(matching: .any)["canvas-cover"].firstMatch
         XCTAssertTrue(size.waitForExistence(timeout: 5), "no slider for the cover's size")
         let big = cover.frame
+        app.bring(size, below: app.buttons["tool-cover"], by: 60)
         size.slide(to: 0.3); sleep(2)
         let small = cover.frame
         XCTAssertLessThan(small.width, big.width * 0.8, "the cover didn't get smaller")
@@ -1282,6 +1283,7 @@ final class TouchTests: XCTestCase {
         let cover = app.descendants(matching: .any)["canvas-cover"].firstMatch
         XCTAssertTrue(app.sliders["coverSize"].waitForExistence(timeout: 5))
         let before = cover.frame.width
+        app.bring(app.sliders["coverSize"], below: app.buttons["tool-cover"], by: 60)
         app.sliders["coverSize"].slide(to: 1); sleep(1)
         XCTAssertGreaterThan(cover.frame.width, before, "the cover didn't grow past its space")
         func turn(_ id: String) {

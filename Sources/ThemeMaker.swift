@@ -682,9 +682,11 @@ extension ThemeSpec {
             if bend == .straight, start.titleLayer == nil {
                 new.layers?.remove(at: at)
                 if new.layers?.isEmpty == true { new.layers = nil }
-                new.noTitle = start.noTitle; new.noCover = start.noCover; new.smallCover = start.smallCover; new.layout = start.layout
-                new.coverScale = start.coverScale; new.coverX = start.coverX; new.coverY = start.coverY
-                new.reflection = start.reflection; new.seekBar = start.seekBar
+                new.noTitle = start.noTitle
+                MixKeep.cover.carry(from: start, to: &new)
+                MixKeep.timeline.carry(from: start, to: &new)
+                new.dropHidden()
+                return new
             } else { new.layer(at) { $0.bend = bend == .straight ? nil : bend.rawValue } }
         } else if bend != .straight, (layers?.count ?? 0) < ThemeLayer.most {
             var one = ThemeLayer.fresh(.title)

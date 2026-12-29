@@ -113,6 +113,17 @@ final class ThemeMakerTests: XCTestCase {
         }
     }
 
+    /// Over a photo the sun goes to a corner: in the middle it hid the face.
+    func testTheSunLeavesAPhotoAlone() throws {
+        let sunrise = try XCTUnwrap(LayerSet.all.first { $0.id == "sunrise" })
+        var spec = ThemeSpec(from: Theme.everything[0], id: "own-t", name: "T")
+        spec.picture = "own-photo"; spec.noCover = true; spec.layers = sunrise.layers
+        sunrise.dress(&spec)
+        let screen = CGSize(width: 375, height: 667), sun = try XCTUnwrap(spec.layers?.last).frame(in: screen)
+        XCTAssertFalse(sun.contains(CGPoint(x: screen.width / 2, y: screen.height * 0.26)))
+        XCTAssertGreaterThan(sun.minX, screen.width * 0.6)
+    }
+
     /// Three lines of title don't shrink a cover that was small already.
     func testALongTitleLeavesTheCover() {
         let small = CoverPlace(scale: 0.46, x: 0.5, y: 0)

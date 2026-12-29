@@ -506,6 +506,8 @@ struct LayerSet: Identifiable {
             ThemeLayer(shape: "rays", x: 0.5, y: 0.225, size: 1.1, colour: "#FF9F43", strength: 0.28),
             // Round a smaller cover, and clear of the words above and below it.
             ThemeLayer(shape: "circle", x: 0.5, y: 0.225, size: 0.48, colour: "#FFC145")]) {
+            // Over a photo it would hide whoever is on it: up in the corner instead.
+            if $0.picture != nil, let sun = $0.layers?.firstIndex(where: { $0.kind == .circle }) { $0.layer(sun) { $0.x = 0.86; $0.y = 0.15; $0.size = 0.24 } }
             guard $0.sizesCover, $0.smallCover != true, $0.coverScale == nil else { return }
             $0.coverScale = 0.46; $0.coverX = 0.5; $0.coverY = 0
             $0.reflection = false
