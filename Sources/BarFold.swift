@@ -2,8 +2,9 @@ import SwiftUI
 import UIKit
 
 /// When the mini player and the tabs draw together into one small bar: on
-/// the way down a page, and back on the way up or at its top. A little
-/// movement either way changes nothing, so a resting thumb doesn't.
+/// the way down a page, and back at its top (or by a tap on the tab): on the
+/// way up it stays small, out of the way of what you scrolled back for. A
+/// little movement changes nothing, so a resting thumb doesn't.
 struct FoldRule {
     static let far: CGFloat = 36
     private var last: CGFloat?, run: CGFloat = 0
@@ -18,7 +19,7 @@ struct FoldRule {
         let step = y - last
         if step * run < 0 { run = 0 }
         run += step
-        return run > Self.far && y > top + 60 ? true : run < -Self.far ? false : nil
+        return run > Self.far && y > top + 60 ? true : nil
     }
 }
 

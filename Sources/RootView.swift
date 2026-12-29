@@ -331,6 +331,9 @@ struct MiniPlayer: View {
                         .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn).lineLimit(1)
                         .labelStyle(.titleAndIcon)
                         .accessibilityLabel("Playing on \(device.name)")
+                } else if theme.titleLaps {
+                    // Goes round along with the title.
+                    Marquee(text: model.artist, font: .caption, laps: true).foregroundStyle(ink.opacity(0.72))
                 } else {
                     Text(model.artist).font(.caption).foregroundStyle(ink.opacity(0.72)).lineLimit(1)
                 }

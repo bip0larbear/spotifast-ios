@@ -35,7 +35,7 @@ final class SearchHelpTests: XCTestCase {
         XCTAssertNil(go(20), "a little is nothing")
         XCTAssertEqual(go(60), true)
         XCTAssertNil(go(40))
-        XCTAssertEqual(go(10), false, "back up")
+        XCTAssertNil(go(10), "on the way up it stays small")
         XCTAssertEqual(go(400), true)
         XCTAssertEqual(go(1000), true)
         XCTAssertNil(go(1028)); XCTAssertNil(go(1000), "the end springing back is not reading up")

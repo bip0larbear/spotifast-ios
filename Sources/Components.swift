@@ -939,7 +939,7 @@ struct Marquee: View {
             .frame(maxWidth: hug && textWidth > 0 && overflow <= 1 ? textWidth : .infinity, alignment: .leading)
             .overlay(alignment: .leading) {
                 GeometryReader { box in
-                    HStack(spacing: Self.gap) {
+                    HStack(spacing: laps ? Self.lapGap : Self.gap) {
                         Text(text).font(font).lineLimit(1).fixedSize()
                             .background(GeometryReader { t in Color.clear.onAppear { textWidth = t.size.width }.onChange(of: t.size.width) { textWidth = t.size.width } })
                         if ticker || laps { Text(text).font(font).lineLimit(1).fixedSize() }
@@ -955,7 +955,7 @@ struct Marquee: View {
                 if overflow <= 1 || reduceMotion { Text(text).font(font).lineLimit(1) }
             }
             .mask(LinearGradient(stops: overflow > 1 && !reduceMotion
-                                 ? [.init(color: .clear, location: 0), .init(color: .black, location: 0.03),
+                                 ? [.init(color: laps && shift == 0 ? .black : .clear, location: 0), .init(color: .black, location: 0.03),
                                     .init(color: .black, location: 0.94), .init(color: .clear, location: 1)]
                                  : [.init(color: .black, location: 0), .init(color: .black, location: 1)],
                                  startPoint: .leading, endPoint: .trailing))
@@ -967,7 +967,7 @@ struct Marquee: View {
             .onDisappear { runner?.cancel() }
     }
 
-    private static let gap: CGFloat = 40
+    private static let gap: CGFloat = 40, lapGap: CGFloat = 30
 
     private func restart() {
         runner?.cancel()
@@ -978,16 +978,16 @@ struct Marquee: View {
         if ticker || laps {
             // One lap is the text and the gap; the copy after it then sits
             // exactly where the text started, so the jump back can't be seen.
-            let lap = textWidth + Self.gap
+            let lap = textWidth + (laps ? Self.lapGap : Self.gap)
             runner = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(1.5))
                 while !Task.isCancelled {
                     if laps {
-                        try? await Task.sleep(for: .seconds(1.5))
+                        try? await Task.sleep(for: .seconds(2))
                         if Task.isCancelled { return }
                     }
-                    let seconds = Double(lap) / 35
-                    withAnimation(laps ? .easeInOut(duration: seconds) : .linear(duration: seconds)) { shift = -lap }
+                    let seconds = Double(lap) / (laps ? 44 : 35)
+                    withAnimation(laps ? .timingCurve(0.3, 0.1, 0.6, 1, duration: seconds) : .linear(duration: seconds)) { shift = -lap }
                     try? await Task.sleep(for: .seconds(seconds))
                     if Task.isCancelled { return }
                     var t = Transaction(); t.disablesAnimations = true

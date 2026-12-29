@@ -638,8 +638,8 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["itemPlayButton"].waitForExistence(timeout: 5))
     }
 
-    /// For themes that ask for it: small on the way down, whole on the way up,
-    /// and a tap on the tab brings it back.
+    /// For themes that ask for it: small on the way down, whole at the top or
+    /// by a tap on the tab.
     func testTheBarShrinksOnTheWayDown() {
         app.terminate()
         app.launchArguments += ["-demoFold"]
@@ -658,8 +658,8 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 4), "the tabs didn't come back")
         app.swipeUp()
         XCTAssertTrue(small.waitForExistence(timeout: 4))
-        app.swipeDown()
-        XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 4), "going up didn't bring the tabs back")
+        for _ in 0..<4 where !app.buttons["tab-Home"].exists { app.swipeDown() }
+        XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 4), "the top didn't bring the tabs back")
         keep("bar-whole")
     }
 
