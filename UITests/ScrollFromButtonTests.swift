@@ -167,7 +167,10 @@ final class ScrollFromButtonTests: XCTestCase {
                 && !$0.identifier.hasPrefix("tab-") && !["miniPlayer", "saveQueue", "clearUpcoming"].contains($0.identifier) && !$0.frame.isEmpty
                 && !$0.frame.intersects(mini)
         }
-        func inMiddle(_ f: CGRect) -> Bool { f.midY > top && f.midY < bottom && f.midX > 40 && f.midX < screenFrame.maxX - 40 }
+        // The queue's two buttons float over its rows: the finger goes on a row
+        // that stands clear of them.
+        let floating = all.filter { ["saveQueue", "clearUpcoming"].contains($0.identifier) && !$0.frame.isEmpty }.map { $0.frame.insetBy(dx: -400, dy: -12) }
+        func inMiddle(_ f: CGRect) -> Bool { !floating.contains { $0.contains(CGPoint(x: f.midX, y: f.midY)) } && f.midY > top && f.midY < bottom && f.midX > 40 && f.midX < screenFrame.maxX - 40 }
 
         // Up and down: drag up from a button in the middle of the page.
         // A page that fits its screen or sheet (common on iPad) has nothing to
