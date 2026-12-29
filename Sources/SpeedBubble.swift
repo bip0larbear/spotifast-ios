@@ -14,14 +14,14 @@ struct SpeedOpener<Face: View>: View {
     /// How far down the screen the number stands: the bubble opens over it, and
     /// under it only where there is no room above. iOS squeezes it otherwise.
     @State private var high = false
-    static let room: CGFloat = 215
+    private var room: CGFloat { 215 }
 
     var body: some View {
         Button { Haptics.tick(); open = true } label: {
             // Lit while its bubble is open: it says the speed being picked.
             face().shadow(color: .white.opacity(open ? 0.55 : 0), radius: 8).animation(.easeInOut(duration: 0.2), value: open)
                 .background(GeometryReader { geo in
-                    Color.clear.onChange(of: geo.frame(in: .global).minY < Self.room, initial: true) { _, now in high = now }
+                    Color.clear.onChange(of: geo.frame(in: .global).minY < room, initial: true) { _, now in high = now }
                 })
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
