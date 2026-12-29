@@ -40,6 +40,13 @@ final class SideLookTests: XCTestCase {
         }
     }
 
+    /// On the smallest phone Play keeps off the bar above it.
+    func testPlayStandsClearOfTheBar() {
+        let grid = SideGrid(at: SidePlaces(size: CGSize(width: 667, height: 375), insets: .init()))
+        let s = SideLook.shelf.spots
+        XCTAssertGreaterThan(grid.y(s.buttons) - grid.y(s.seek.midY), 26 + 24)
+    }
+
     func testTheBlocksAreReadLikeLines() {
         let size = CGSize(width: 200, height: 80)
         XCTAssertEqual(SideTrack.place(.blocks, CGPoint(x: 0, y: 5), size), 0, accuracy: 0.001)

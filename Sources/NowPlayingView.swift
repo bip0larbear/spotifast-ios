@@ -1501,10 +1501,12 @@ struct NowPlayingView: View {
         }()
         let face = theme.titleFace.uiFont(size).map { Font($0) } ?? .system(size: size, weight: .bold)
         let side = spots.middle ? HorizontalAlignment.center : .leading, place: Alignment = spots.middle ? .center : .topLeading
+        let explicit = (shelf?.track ?? currentTrack)?.explicit == true
         if look == .board {
             FlapTitle(title: model.title, artist: model.artist, accent: theme.switchOn)
+                .overlay(alignment: .bottomTrailing) { if explicit { ExplicitMark(ink: .white.opacity(0.72), ground: .black).padding(.trailing, 3).padding(.bottom, 7) } }
                 .contentShape(Rectangle()).gesture(swipe)
-                .accessibilityElement().accessibilityLabel(model.title + ", " + model.artist).accessibilityIdentifier("flapTitle")
+                .accessibilityElement().accessibilityLabel(model.title + ", " + model.artist + (explicit ? ", explicit" : "")).accessibilityIdentifier("flapTitle")
                 .stands(in: grid.rect(spots.names))
         } else {
             VStack(alignment: side, spacing: theme.titleTags ? 4 : 2) {
@@ -1522,8 +1524,12 @@ struct NowPlayingView: View {
                 Button {
                     if shelf == nil, let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } }
                 } label: {
-                    Text(by).font(theme.artistFace.uiFont(small).map { Font($0) } ?? .system(size: small)).artistNamed(theme).lineLimit(1)
-                        .foregroundStyle(ink.opacity(0.78)).tagged(theme.titleTags)
+                    HStack(spacing: 6) {
+                        if explicit { ExplicitMark(ink: ink.opacity(0.72), ground: ink == .white ? .black : theme.background) }
+                        Text(by).font(theme.artistFace.uiFont(small).map { Font($0) } ?? .system(size: small)).artistNamed(theme).lineLimit(1)
+                            .foregroundStyle(ink.opacity(0.78))
+                    }
+                    .tagged(theme.titleTags)
                 }
             }
             .frame(maxWidth: .infinity, alignment: spots.middle ? .center : .leading)

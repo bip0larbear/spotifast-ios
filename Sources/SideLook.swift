@@ -58,11 +58,11 @@ enum SideLook: String, CaseIterable, Identifiable {
         case .marquee:
             SideSpots(cover: CGRect(x: 82, y: 84, width: 220, height: 220), names: CGRect(x: 346, y: 60, width: 370, height: 72), size: 31,
                       like: CGPoint(x: 736, y: 92), more: CGPoint(x: 780, y: 92), seek: CGRect(x: 346, y: 142, width: 440, height: 60),
-                      buttons: 236, back: 446, play: 566, next: 686, volume: CGRect(x: 346, y: 286, width: 440, height: 30), row: 338, words: 366, route: 566, list: 766)
+                      buttons: 228, back: 446, play: 566, next: 686, volume: CGRect(x: 346, y: 272, width: 440, height: 30), row: 325, words: 366, route: 566, list: 766)
         case .shelf:
-            SideSpots(cover: CGRect(x: 0, y: 24, width: 874, height: 212), names: CGRect(x: 187, y: 240, width: 500, height: 50), size: 19, middle: true,
-                      like: CGPoint(x: 164, y: 352), more: CGPoint(x: 244, y: 352), seek: CGRect(x: 62, y: 288, width: 750, height: 40),
-                      buttons: 352, back: 335, play: 437, next: 539, row: 352, words: 84, route: 712, list: 790, speed: CGPoint(x: 630, y: 352))
+            SideSpots(cover: CGRect(x: 0, y: 24, width: 874, height: 212), names: CGRect(x: 187, y: 236, width: 500, height: 48), size: 19, middle: true,
+                      like: CGPoint(x: 164, y: 356), more: CGPoint(x: 244, y: 356), seek: CGRect(x: 62, y: 278, width: 750, height: 40),
+                      buttons: 356, back: 335, play: 437, next: 539, row: 356, words: 84, route: 712, list: 790, speed: CGPoint(x: 630, y: 356))
         case .ticket:
             SideSpots(cover: CGRect(x: 78, y: 58, width: 148, height: 148), names: CGRect(x: 248, y: 54, width: 352, height: 82), size: 33,
                       like: CGPoint(x: 686, y: 82), more: CGPoint(x: 768, y: 82), seek: CGRect(x: 78, y: 214, width: 522, height: 86), high: 54,
