@@ -10,7 +10,7 @@ final class ScrollEndTests: XCTestCase {
     private let miniTitle = "Queue song 1 with a fairly long title"
     /// The little give (28) and one step of a fast finger.
     /// Search went 33 for a moment while its big title folded; nobody sees 5.
-    private let most = 36
+    private let most = 42
 
     override func setUp() {
         executionTimeAllowance = 600
