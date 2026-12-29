@@ -691,6 +691,29 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(app.buttons["closeNowPlaying"].exists, "\(theme): the player closed with it")
             XCTAssertNotEqual(number.label, "Speed 1×", "\(theme): the number stayed")
         }
+        // A speed of your own, in the place of one of the six; still there after a start.
+        app.buttons["speedButton"].firstMatch.tap()
+        let keepIt = app.buttons["speedKeep"]
+        XCTAssertTrue(keepIt.waitForExistence(timeout: 5), "no plus on a new speed")
+        sleep(1)
+        let mine = keepIt.label.components(separatedBy: " ").first { $0.hasSuffix("×") }.map { String($0.dropLast()) } ?? ""
+        keepIt.tap()
+        sleep(1)
+        keep("bubble-5-replace")
+        XCTAssertFalse(app.buttons["speed-1"].isEnabled, "1 can be replaced")
+        app.buttons["speed-0.8"].tap()
+        XCTAssertTrue(app.buttons["speed-\(mine)"].waitForExistence(timeout: 5), "\(mine) isn't kept")
+        XCTAssertFalse(app.buttons["speed-0.8"].exists, "0.8 is still there")
+        sleep(1)
+        keep("bubble-6-kept")
+        app.terminate(); app.launch()
+        app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+        XCTAssertTrue(app.buttons["speedButton"].firstMatch.waitForExistence(timeout: 8))
+        sleep(1)
+        app.buttons["speedButton"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["speed-\(mine)"].waitForExistence(timeout: 5), "\(mine) is gone after a start")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        sleep(1)
         // The small player's.
         app.buttons["closeNowPlaying"].tap()
         let small = app.buttons["miniSpeed"].firstMatch
@@ -703,6 +726,30 @@ final class TouchTests: XCTestCase {
         app.buttons["speed-1"].tap()
         app.buttons["speedMore"].tap()
         XCTAssertTrue(app.navigationBars["Playback speed"].waitForExistence(timeout: 5), "More opens nothing")
+    }
+
+    /// The bubble in the manner of each theme, the row and the dial.
+    func testTheSpeedBubbleInEveryTheme() {
+        executionTimeAllowance = 600
+        for theme in ["spotifast", "ember-night", "studio-night", "photocopy", "redblack", "glass", "disc", "one-hand"] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", theme]
+            app.launch()
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+            let number = app.buttons["speedButton"].firstMatch
+            XCTAssertTrue(number.waitForExistence(timeout: 8), "\(theme): no speed")
+            sleep(1)
+            number.tap()
+            let one = app.buttons["speed-1"]
+            XCTAssertTrue(one.waitForExistence(timeout: 5), "\(theme): no speeds")
+            sleep(1)
+            keep("bubble-row-\(theme)")
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(app.buttons["speedMore"].frame), "\(theme): the bubble is cut off")
+            let at = one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: -60, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.2)
+            XCTAssertTrue(app.descendants(matching: .any)["speedDial"].firstMatch.waitForExistence(timeout: 3), "\(theme): no dial")
+            keep("bubble-dial-\(theme)")
+        }
     }
 
     /// The queue has the song's position and buttons.

@@ -1433,6 +1433,9 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
   with the controls, the queue (`InsideList`) or the words (`InsideLyrics`) in its middle (`QueueParts.alone`). Theme art
   set out for an upright page (stickers, letters) stays off it. Not an iPad or an unfolded phone (`SidePlaces.fits`).
   No Autoplay pill: Spotify doesn't give apps similar songs.
+- **Speed** (`SpeedBubble.swift`): every speed number opens a bubble (`SpeedOpener`), not the page; More has the page. Six
+  speeds, a dial on a swipe, + puts the speed in the place of one of the six (1× stays; songs and talk apart, `speedSpots`).
+  `SpeedLook` gives it the theme's colours, button shape and a dial like its position bar. Tests go in by `app.openSpeed()`.
 - **Plays aren't reported to Spotify** (librespot never has): Recently played there and Wrapped don't know of them.
   Settings > Developer > "Tell Spotify what you play" (`tellPlays`, OFF, must stay off by default) tries to:
   `listening.rs` in librespot's core and playback, from its withdrawn pull request 1759. One report a play, when it
