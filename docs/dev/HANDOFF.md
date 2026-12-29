@@ -1428,6 +1428,11 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
 - **Long titles** (`Marquee`): title and artist set off together (`LapsTogether`), the left fade comes and goes softly,
   and they start again after another page covered them. `SongLine` is a title or artist that goes round where the theme
   says so: small player, Now Playing, the queue and lyrics in it, the lyrics page and over a Canvas.
+- **On its side** (`Turning.swift`, `NowPlayingView.sidePage`): an iPhone turns only while Now Playing is open; Info.plist
+  stays upright and the app delegate's mask says otherwise. One page for every theme: cover (or Canvas) left, column right
+  with the controls, the queue (`InsideList`) or the words (`InsideLyrics`) in its middle (`QueueParts.alone`). Theme art
+  set out for an upright page (stickers, letters) stays off it. Not an iPad or an unfolded phone (`SidePlaces.fits`).
+  No Autoplay pill: Spotify doesn't give apps similar songs.
 - **Plays aren't reported to Spotify** (librespot never has): Recently played there and Wrapped don't know of them.
   Settings > Developer > "Tell Spotify what you play" (`tellPlays`, OFF, must stay off by default) tries to:
   `listening.rs` in librespot's core and playback, from its withdrawn pull request 1759. One report a play, when it
