@@ -114,7 +114,11 @@ import UIKit
         guard ResourceUse.shown, page.isTracking || page.isDecelerating || page === self.page else { return }
         if page !== self.page { self.page = page; furthest = 0 }
         let over = max(0, page.contentOffset.y - ScrollEnds.end(of: page))
-        furthest = max(furthest, over)
+        if over > furthest {
+            furthest = over
+            let inset = page.adjustedContentInset
+            label.accessibilityValue = "offset \(Int(page.contentOffset.y)), content \(Int(page.contentSize.height)), page \(Int(page.bounds.height)), top \(Int(inset.top)), bottom \(Int(inset.bottom)), \(page.isTracking ? "held" : page.isDecelerating ? "rolling" : "by itself")"
+        }
         label.text = "over \(Int(over.rounded())) furthest \(Int(furthest.rounded()))"
     }
 }

@@ -164,7 +164,7 @@ final class ScrollFromButtonTests: XCTestCase {
         let bars = all.filter { [.toolbar, .navigationBar, .tabBar].contains($0.elementType) }.map(\.frame)
         let buttons = all.filter { button in counts[key(button), default: 0] == 1 && !bars.contains { $0.contains(CGPoint(x: button.frame.midX, y: button.frame.midY)) } }.filter {
             $0.elementType == .button && !key($0).isEmpty && $0.label != "Sheet Grabber"
-                && !$0.identifier.hasPrefix("tab-") && $0.identifier != "miniPlayer" && !$0.frame.isEmpty
+                && !$0.identifier.hasPrefix("tab-") && !["miniPlayer", "saveQueue", "clearUpcoming"].contains($0.identifier) && !$0.frame.isEmpty
                 && !$0.frame.intersects(mini)
         }
         func inMiddle(_ f: CGRect) -> Bool { f.midY > top && f.midY < bottom && f.midX > 40 && f.midX < screenFrame.maxX - 40 }

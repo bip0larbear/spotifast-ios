@@ -44,7 +44,7 @@ final class ScrollEndTests: XCTestCase {
         add(shot)
         guard let read = meter() else { XCTFail("\(screen): nothing was scrolled", file: file, line: line); return }
         print("SCROLLEND \(screen): furthest \(read.furthest), at rest \(read.over)")
-        XCTAssertLessThanOrEqual(read.furthest, most, "\(screen) could be pushed \(read.furthest) points past its end", file: file, line: line)
+        XCTAssertLessThanOrEqual(read.furthest, most, "\(screen) could be pushed \(read.furthest) points past its end (\(app.staticTexts["scrollMeter"].firstMatch.value as? String ?? ""))", file: file, line: line)
         XCTAssertLessThanOrEqual(read.over, 1, "\(screen) stayed \(read.over) points past its end", file: file, line: line)
     }
 

@@ -41,6 +41,27 @@ app: **built** means the code and its tests are written; the release notes say w
 | 27 | Listening together (Jam) | Spotify | some | - | left out: Spotify closed it to apps |
 | 28 | Downloads for flights | all paid apps | many | - | left out: songs already played stay on the phone; more would break Spotify's rules |
 
+### Looked up again, 29 Dec: smaller things, hidden in other apps
+
+A standing job for the owner: look for these without being asked. Best first, for this app. The same rules: a tool
+for a few stays off or inside a page opened on purpose, and what one screen gets, every similar one gets.
+
+| # | What | Who has it | Why | Work | Status |
+|---|---|---|---|---|---|
+| 1 | Fresh shuffle: what you heard lately comes last | asked for on Spotify's forum for years | the loudest shuffle complaint: the same songs again | small | next |
+| 2 | Never play this artist or song | Spotify has artists only; asked for as "Never play this content again" | "Set aside" ends after a month | small | next |
+| 3 | Lyrics translated and spelled out | Apple Music, Deezer | fits Sing; iOS translates on the phone | medium | next |
+| 4 | Feel the beat: the phone taps along | Apple Music (Music Haptics) | our sound bands are there already; only while the app is open | medium | next |
+| 5 | Songs twice in a playlist: find and remove | Spicetify add-ons | long playlists; asks first, as it changes the account | small | next |
+| 6 | Play a whole album at random | Plexamp | album listeners | small | next |
+| 7 | Remember a moment in a song, with a note | Spicetify's Bookmark | musicians, long mixes | small | later |
+| 8 | A big clock and cover with the phone on its side | iOS's StandBy | desk and bedside | medium | later |
+| 9 | Guess the missing lyric | Deezer's lyrics quiz | fun, for the lyrics we have | medium | later |
+| 10 | Mixing songs by beat | Apple Music's AutoMix | needs each song's beat found on the phone | large | later, after crossfade is heard |
+
+Left out: hum to find a song (Spotify gives apps no such search), waking up to music (iOS lets no closed app start
+playing), song play counts and moods (closed to apps), wider sound than the phone's own.
+
 ## 2. Themes
 
 | # | What | Who has it | Who cares | Work | Status |
@@ -85,6 +106,10 @@ app: **built** means the code and its tests are written; the release notes say w
 
 ## 5. Sources
 
+- Looked up 29 Dec: [true shuffle](https://community.spotify.com/t5/Live-Ideas/Create-a-true-random-shuffle-option/idc-p/6793397/highlight/true),
+  [never play this again](https://community.spotify.com/t5/Live-Ideas/quot-Never-Play-This-Content-Again-quot-option-or-button/idi-p/7237405/page/2),
+  [Apple Music in iOS 26](https://www.macrumors.com/guide/ios-26-music/), [Deezer](https://freeyourmusic.com/blog/exploring-deezers-coolest-features),
+  [Plexamp](https://flathub.org/en/apps/com.plexamp.Plexamp), [Spicetify's add-ons](https://spicetify.app/docs/customization/extensions)
 - Spotify's forum: [repeat a part of a song](https://community.spotify.com/t5/Live-Ideas/Timed-Loop-AB-repeat-within-a-song/idi-p/5648839),
   [custom start and end times](https://community.spotify.com/t5/Live-Ideas/Music-Custom-Start-amp-Ending-Times-for-a-Track/idi-p/40013/highlight/true/page/42),
   [themes and backgrounds](https://community.spotify.com/t5/Live-Ideas/Allow-Users-to-Download-and-Apply-Custom-Themes-Backgrounds-to/idi-p/6993604)

@@ -120,7 +120,7 @@ struct QueueView: View {
                         .accessibilityIdentifier("saveQueue")
                 }
                 ToolbarItem(placement: .bottomBar) { Spacer() }
-                ToolbarItem(placement: .bottomBar) { BarButton("Clear upcoming", role: .destructive) { confirmClear = true }.disabled(!hasMore) }
+                ToolbarItem(placement: .bottomBar) { BarButton("Clear upcoming", role: .destructive) { confirmClear = true }.disabled(!hasMore).accessibilityIdentifier("clearUpcoming") }
                 ToolbarItem(placement: .topBarTrailing) { if !editing { BarButton("Close") { dismiss() } } }
             }
             }
