@@ -2185,7 +2185,10 @@ impl PlayerInternal {
 
     fn finish_listening(&mut self, reason: EndReason) {
         if let Some(report) = self.take_listening(reason) {
+            let ReportCommand::Report(_, _, play) = &report;
+            let played = play.played;
             if self.listening_reports.try_send(report).is_err() {
+                librespot_core::listening::note_kept(played, "too many waiting");
                 warn!("Listening report queue is full or closed; dropping completed report");
             }
         }

@@ -1116,6 +1116,10 @@ final class AppModel: ObservableObject {
         engine?.setTellPlays(on: on && !Demo.on)
         DayLog.note("Tell Spotify what you play", on ? "on" : "off")
     }
+    /// One line in the log for every play sent, and what Spotify said to it.
+    private func notePlaysTold() {
+        for note in engine?.playsNotes() ?? [] { DayLog.note("Tell Spotify what you play", Redact.text(note)) }
+    }
     /// How many Spotify took since the app opened, or what went wrong.
     var playsTold: String {
         let count = Int(engine?.playsTold() ?? 0), problem = engine?.playsProblem() ?? ""
@@ -2178,6 +2182,7 @@ final class AppModel: ObservableObject {
     func keepSystemPlayerRight(now: Date = Date()) {
         guard now.timeIntervalSince(checkedSystem) > 1 else { return }
         checkedSystem = now
+        notePlaysTold()
         if controlsElsewhere, let e = elsewhere {
             // Another device's song too: it could stay on the wrong spot.
             if systemLostIt || told.isOff(uri: e.uri, ms: e.nowMs, rate: e.playing ? 1 : 0, now: now) { updateLockScreen() }

@@ -563,6 +563,11 @@ impl Engine {
         librespot_core::listening::told().1
     }
 
+    /// What the log hasn't got yet about them: how each went, never which song.
+    pub fn plays_notes(&self) -> Vec<String> {
+        librespot_core::listening::take_notes()
+    }
+
     /// Where the song about to play is played from.
     pub fn set_play_context(&self, uri: Option<String>) {
         if let Ok(mut context) = self.play_context.lock() {

@@ -21,19 +21,21 @@ async fn run_reports(mut receiver: mpsc::Receiver<ReportCommand>, session: Sessi
         }
         // Turned off since: it stays here.
         if !listening::reporting() {
+            listening::note_kept(play.played, "switched off meanwhile");
             continue;
         }
         if generation != of {
             of = generation;
             reporter = ListeningReporter::new(session);
         }
+        let from = std::time::Instant::now();
         let result = tokio::time::timeout(Duration::from_secs(60), reporter.report(&play))
             .await
             .unwrap_or_else(|_| Err(Error::deadline_exceeded("timed out")));
         if let Err(error) = &result {
             warn!("Unable to report a play: {error}");
         }
-        listening::note(&result);
+        listening::note(&result, play.played, from.elapsed());
     }
 }
 

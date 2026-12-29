@@ -40,6 +40,8 @@ static UNHEARD: AtomicU64 = AtomicU64::new(0);
 /// How much sound is decoded and not yet heard.
 static AHEAD: OnceLock<fn() -> Duration> = OnceLock::new();
 static TOLD: Mutex<(u64, String)> = Mutex::new((0, String::new()));
+/// For the app's log: how each went, never which song.
+static NOTES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 pub fn set_reporting(on: bool) {
     REPORTING.store(on, Ordering::Relaxed);
@@ -73,8 +75,31 @@ pub fn ahead() -> Duration {
     AHEAD.get().map_or(Duration::ZERO, |probe| probe())
 }
 
-/// How the last one went, for `told`.
-pub fn note(result: &Result<(), Error>) {
+/// What the app's log hasn't got yet.
+pub fn take_notes() -> Vec<String> {
+    NOTES.lock().map(|mut notes| std::mem::take(&mut *notes)).unwrap_or_default()
+}
+
+fn write(note: String) {
+    if let Ok(mut notes) = NOTES.lock() {
+        if notes.len() < 50 {
+            notes.push(note);
+        }
+    }
+}
+
+/// One was heard, but isn't sent.
+pub fn note_kept(played: Duration, why: &str) {
+    write(format!("a play of {} s wasn't sent: {why}", played.as_secs()));
+}
+
+/// How the last one went, for `told` and the log.
+pub fn note(result: &Result<(), Error>, played: Duration, took: Duration) {
+    let (heard, took) = (played.as_secs(), took.as_millis());
+    write(match result {
+        Ok(()) => format!("a play of {heard} s sent, Spotify accepted it ({took} ms)"),
+        Err(error) => format!("a play of {heard} s sent, but it failed after {took} ms: {error}"),
+    });
     if let Ok(mut told) = TOLD.lock() {
         match result {
             Ok(()) => *told = (told.0 + 1, String::new()),
@@ -379,6 +404,20 @@ impl ListeningReporter {
 mod tests {
     use super::*;
     use protobuf::Message;
+
+    #[test]
+    fn every_play_is_written_down_once() {
+        take_notes();
+        note(&Ok(()), Duration::from_millis(187_400), Duration::from_millis(320));
+        note(&Err(Error::unavailable("no answer")), Duration::from_secs(12), Duration::from_secs(1));
+        note_kept(Duration::from_secs(9), "switched off");
+        let notes = take_notes();
+        assert_eq!(notes.len(), 3);
+        assert_eq!(notes[0], "a play of 187 s sent, Spotify accepted it (320 ms)");
+        assert!(notes[1].starts_with("a play of 12 s sent, but it failed after 1000 ms") && notes[1].contains("no answer"));
+        assert_eq!(notes[2], "a play of 9 s wasn't sent: switched off");
+        assert!(take_notes().is_empty());
+    }
 
     #[tokio::test]
     async fn transient_event_rejection_retries_the_same_payload() {
