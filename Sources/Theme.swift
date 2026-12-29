@@ -156,15 +156,19 @@ struct Theme: Identifiable, Equatable {
     /// The biggest is what the smallest iPhone's width has room for.
     var buttonScale: CGFloat { buttonSize.map { 0.7 + 0.54 * CGFloat(min(max($0, 0), 1)) } ?? 1 }
     static let usualButtons = 0.3 / 0.54
-    /// Where the timeline and the buttons stand: 0 is far up, over the cover,
-    /// 1 a little lower than usual; nil is their usual place.
+    /// Where the timeline and the buttons stand: 0 is far up, over the cover;
+    /// lower than usual they change places with the row under them (`low`).
+    /// nil is their usual place.
     var seekPlace: Double? = nil
     var buttonsPlace: Double? = nil
     /// Where Play sits; back and next stay together beside it.
     var buttonsSide = TitleSide.middle
     static let usualPlace = 0.8, placeRoom = 0.5
-    /// How far from the usual place, for the screen's height. Never up to the top bar.
-    static func shift(_ place: Double?) -> CGFloat { place.map { CGFloat(min(max($0, 0), 1) - usualPlace) * placeRoom / usualPlace } ?? 0 }
+    /// How far up from the usual place, for the screen's height. Never up to the top bar.
+    static func shift(_ place: Double?) -> CGFloat { place.map { CGFloat(min(max($0, 0), usualPlace) - usualPlace) * placeRoom / usualPlace } ?? 0 }
+    /// Under the row that's usually below: there is no free room there, so
+    /// moved down only a little it lay over that row's buttons.
+    static func low(_ place: Double?) -> Bool { (place ?? 0) > usualPlace + 0.05 }
     /// The place after a drag, for the screen's height. Close to the usual one it is that.
     static func place(_ from: Double?, moved: CGFloat) -> Double? {
         let to = min(max((from ?? usualPlace) + Double(moved) * usualPlace / placeRoom, 0), 1)

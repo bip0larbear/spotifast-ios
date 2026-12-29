@@ -308,7 +308,8 @@ final class ThemeLettersTests: XCTestCase {
     /// Dragged rows stay on the screen, clear of the top bar, and snap home.
     func testRowsMoveWithinTheScreen() {
         XCTAssertEqual(Theme.shift(nil), 0); XCTAssertEqual(Theme.shift(Theme.usualPlace), 0, accuracy: 0.001)
-        XCTAssertEqual(Theme.shift(0), -0.5, accuracy: 0.001); XCTAssertLessThan(Theme.shift(1), 0.13)
+        XCTAssertEqual(Theme.shift(0), -0.5, accuracy: 0.001); XCTAssertEqual(Theme.shift(1), 0, accuracy: 0.001, "no room under the usual place")
+        XCTAssertTrue(Theme.low(1)); XCTAssertTrue(Theme.low(0.9)); XCTAssertFalse(Theme.low(nil)); XCTAssertFalse(Theme.low(Theme.usualPlace)); XCTAssertFalse(Theme.low(0))
         XCTAssertEqual(Theme.shift(Theme.place(nil, moved: -0.2)), -0.2, accuracy: 0.001)
         XCTAssertNil(Theme.place(nil, moved: 0.01)); XCTAssertEqual(Theme.place(nil, moved: -3), 0); XCTAssertEqual(Theme.place(nil, moved: 3), 1)
     }

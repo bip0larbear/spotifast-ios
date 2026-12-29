@@ -1108,8 +1108,27 @@ struct NowPlayingView: View {
     }
 
     /// The live lyric line, title, seek bar, controls and footer.
+    private func seekRow(wide: Bool) -> some View { Boxed { seekRowParts(wide: wide) } }
+    @ViewBuilder private func seekRowParts(wide: Bool) -> some View {
+        if !theme.noSeek {
+            ScrubBar(clock: model.clock)
+                .editorPart(.seek, "canvas-seek")
+                // Tap-to-play: from edge to edge of the card, over the art.
+                .padding(.horizontal, theme.tapsArt && !wide ? 6 : 24).padding(.top, short ? 6 : 16)
+                .padding(.bottom, theme.tapsArt && !wide ? 18 : 0)
+                .offset(y: wide || theme.tapsArt ? 0 : Theme.shift(theme.seekPlace) * PhoneShape.size.height)
+        }
+    }
+
+    private func buttonsRow(wide: Bool) -> some View {
+        controls.editorPart(.buttons, "canvas-buttons")
+            .offset(y: wide ? 0 : Theme.shift(theme.buttonsPlace) * PhoneShape.size.height).zIndex(theme.buttonsPlace == nil ? 0 : 2)
+    }
+
     private func lowerStack(wide: Bool) -> some View { Boxed { lowerStackParts(wide: wide) } }
     @ViewBuilder private func lowerStackParts(wide: Bool) -> some View {
+        let shown = theme.display && (theme.titleSpot == .belowCover || wide)
+        let seekLow = !wide && !theme.tapsArt && !shown && Theme.low(theme.seekPlace)
         VStack(spacing: 0) {
             // Not over a Canvas, as in Spotify: the Lyrics card has the words.
             if theme.liveLyric, video == nil {
@@ -1119,21 +1138,17 @@ struct NowPlayingView: View {
             }
             if theme.display, theme.titleSpot == .belowCover || wide { displayPanel } else {
             if theme.titleSpot == .belowCover || wide { titleRow }
-            if !theme.noSeek { ScrubBar(clock: model.clock)
-                .editorPart(.seek, "canvas-seek")
-                // Tap-to-play: from edge to edge of the card, over the art.
-                .padding(.horizontal, theme.tapsArt && !wide ? 6 : 24).padding(.top, short ? 6 : 16)
-                .padding(.bottom, theme.tapsArt && !wide ? 18 : 0)
-                .offset(y: wide || theme.tapsArt ? 0 : Theme.shift(theme.seekPlace) * PhoneShape.size.height)
-                // Moved over the title, it's still the one a finger finds.
-                .zIndex(theme.seekPlace == nil ? 0 : 1) }
+            // Moved over the title, it's still the one a finger finds.
+            if !seekLow { seekRow(wide: wide).zIndex(theme.seekPlace == nil ? 0 : 1) }
             }
             if !theme.tapsArt || wide {
-                controls.editorPart(.buttons, "canvas-buttons")
-                    .offset(y: wide ? 0 : Theme.shift(theme.buttonsPlace) * PhoneShape.size.height).zIndex(theme.buttonsPlace == nil ? 0 : 2)
+                let low = !wide && Theme.low(theme.buttonsPlace)
+                if !low { buttonsRow(wide: wide) }
                 // Another device's volume has its own slider below.
                 if theme.volumeBar, !model.mirroring { SystemVolume().padding(.horizontal, 28).padding(.top, short ? 4 : 14) }
+                if seekLow { seekRow(wide: wide) }
                 if handset || quiet { handsetRow.editorPart(.buttons, "canvas-footer") } else { footer.editorPart(.buttons, "canvas-footer") }
+                if low { buttonsRow(wide: wide).padding(.bottom, short ? 4 : 12) }
             }
             // Using the phone as a remote: the device's volume, and a way
             // to bring the song back here.

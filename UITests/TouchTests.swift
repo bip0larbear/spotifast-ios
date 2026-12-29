@@ -710,6 +710,13 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(app.buttons["queueButton"].waitForExistence(timeout: 8), "\(theme): Now Playing didn't open")
             sleep(2)
             keep("showing-\(theme)-player")
+            // A big Play once lay over Share and the queue in the row under it.
+            let play = app.buttons["playPause"].frame
+            for other in ["queueButton", "lyricsButton", "shareSong", "shuffleButton", "repeatButton"] where app.buttons[other].exists {
+                let frame = app.buttons[other].frame.insetBy(dx: 10, dy: 10)
+                XCTAssertFalse(play.insetBy(dx: 4, dy: 4).intersects(frame), "\(theme): Play lies over \(other)")
+                XCTAssertTrue(app.buttons[other].isHittable, "\(theme): \(other) can't be reached")
+            }
         }
     }
 
