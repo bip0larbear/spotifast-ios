@@ -571,6 +571,9 @@ struct TrackRow: View {
     var swipes = true
     /// The playlist or Liked Songs this row is in, for "Remove from…".
     var context: MusicItem? = nil
+    /// In the player's own queue: only the cover and the names, in the
+    /// player's colours. The same menu on press and hold.
+    var plain: (ink: Color, soft: Color)? = nil
     @State private var slide: CGFloat = 0
     @State private var armed = false
 
@@ -627,7 +630,27 @@ struct TrackRow: View {
     /// The moving bars lie on the cover, where there is one.
     private var barsOnCover: Bool { theme.coverBars && showCover && model.uri == track.uri }
 
-    private var content: some View {
+    @ViewBuilder private var content: some View {
+        if let plain { plainContent(plain.ink, plain.soft) } else { usualContent }
+    }
+
+    private func plainContent(_ ink: Color, _ soft: Color) -> some View {
+        HStack(spacing: 12) {
+            Cover(url: track.cover, radius: 6).frame(width: 48, height: 48)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(track.name).font(.body).foregroundStyle(ink).lineLimit(1)
+                    if track.explicit == true { ExplicitMark(ink: soft.opacity(0.75), ground: .black.opacity(0.75)) }
+                }
+                Text(track.artists).font(.subheadline).foregroundStyle(soft.opacity(0.8)).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .opacity(track.explicit == true && !model.playsExplicit || model.aside.has(track.uri) ? 0.4 : 1)
+        .contentShape(Rectangle())
+    }
+
+    private var usualContent: some View {
         HStack(spacing: 12) {
             if showCover {
                 Cover(url: track.cover, radius: 4).frame(width: theme.rows.song, height: theme.rows.song)

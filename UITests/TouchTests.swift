@@ -638,27 +638,24 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["itemPlayButton"].waitForExistence(timeout: 5))
     }
 
-    /// One tap for a usual speed, and the time the song then ends.
-    func testSpeedsInOneTap() {
+    /// The speed, a slider and your presets: nothing twice, no end time on a song.
+    func testTheSpeedPageIsPlain() {
         app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
         let speed = app.buttons["speedButton"]
         XCTAssertTrue(speed.waitForExistence(timeout: 8))
         speed.tap()
-        let fast = app.buttons["pick-1.5"], usual = app.buttons["pick-1"], ends = app.staticTexts["speedFinish"]
-        XCTAssertTrue(fast.waitForExistence(timeout: 5) && ends.exists, "no speeds to tap, or no end time")
-        usual.tap()
-        XCTAssertTrue(usual.isSelected)
-        fast.tap()
-        XCTAssertTrue(fast.isSelected && !usual.isSelected, "the tap changed nothing")
-        keep("speed-picks")
+        XCTAssertTrue(app.sliders["speedSlider"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["speedFinish"].exists, "an end time on a song")
+        XCTAssertFalse(app.images["dragHandle"].exists, "handles outside Edit")
+        keep("speed-page")
         app.navigationBars["Playback speed"].buttons["Close"].tap()
-        XCTAssertTrue(speed.waitForExistence(timeout: 5) && speed.label.contains("1.5"), "the button says \(speed.label)")
+        XCTAssertTrue(speed.waitForExistence(timeout: 5))
     }
 
-    /// The queue has the song's position and buttons, as a page and inside the player.
-    func testTheQueuePlaysAndClosesBothWays() {
+    /// The queue has the song's position and buttons.
+    func testTheQueuePlaysAndCloses() {
         let usual = app.launchArguments
-        for (theme, inside) in [("midnight", false), ("ember-night", false), ("moving-glass", true)] {
+        for theme in ["midnight", "ember-night"] {
             app.terminate()
             app.launchArguments = usual + ["-theme", theme]
             app.launch()
@@ -675,16 +672,69 @@ final class TouchTests: XCTestCase {
             XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", was), object: play)], timeout: 5), .completed, "\(theme): Play did nothing")
             app.buttons["queueNext"].tap()
             XCTAssertTrue(app.buttons["queueShuffle"].isHittable && app.buttons["queueRepeat"].isHittable, theme)
-            if inside {
-                XCTAssertTrue(app.buttons["queueCrossfade"].isHittable)
-                app.swipeUp()
-                keep("queue-\(theme)-scrolled")
-                XCTAssertTrue(play.isHittable, "scrolling the list closed the queue")
-                app.buttons["queueDone"].tap()
-            } else { app.navigationBars["Queue"].buttons["Close"].tap() }
+            app.navigationBars["Queue"].buttons["Close"].tap()
             XCTAssertTrue(play.waitForNonExistence(timeout: 5), "\(theme): the queue stayed")
             XCTAssertTrue(open.waitForExistence(timeout: 5) && open.isHittable, "\(theme): Now Playing went too")
         }
+    }
+
+    /// In the player the queue and the lyrics take the cover's place: the
+    /// buttons under them don't move, and the same button closes them.
+    func testTheQueueAndLyricsInsideThePlayer() {
+        executionTimeAllowance = 600
+        app.terminate()
+        app.launchArguments += ["-theme", "moving-glass", "-demoLyrics"]
+        app.launch()
+        app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+        let queue = app.buttons["queueButton"], words = app.buttons["lyricsButton"], play = app.buttons["playPause"]
+        XCTAssertTrue(queue.waitForExistence(timeout: 8))
+        sleep(1)
+        keep("inside-0-player")
+        let before = [play.frame, queue.frame, words.frame]
+        queue.tap()
+        let now = app.buttons["queueNow"], shuffle = app.buttons["queueShuffle"]
+        XCTAssertTrue(now.waitForExistence(timeout: 5) && shuffle.waitForExistence(timeout: 5), "no queue in the player")
+        sleep(1)
+        keep("inside-1-queue")
+        XCTAssertEqual([play.frame, queue.frame, words.frame], before, "the buttons moved")
+        XCTAssertTrue(now.isHittable && shuffle.isHittable && app.buttons["queueCrossfade"].isHittable && queue.isSelected)
+        let was = shuffle.value as? String
+        shuffle.tap()
+        XCTAssertNotEqual(shuffle.value as? String, was, "Shuffle did nothing")
+        shuffle.tap()
+        let list = app.descendants(matching: .any)["insideSongs"].firstMatch
+        // On: the pills and the heading stay, the song playing goes.
+        list.swipeUp()
+        sleep(1)
+        keep("inside-2-down")
+        XCTAssertTrue(app.buttons.matching(identifier: "queueShuffle").allElementsBoundByIndex.contains { $0.isHittable }, "the pills went with the songs")
+        XCTAssertTrue(play.isHittable && queue.isSelected, "scrolling closed the queue")
+        // Back past the song playing: what played before it.
+        let clear = app.buttons.matching(identifier: "clearHistory")
+        for _ in 0..<6 where !clear.allElementsBoundByIndex.contains(where: { $0.isHittable }) { list.swipeDown(velocity: .slow) }
+        sleep(1)
+        keep("inside-3-history")
+        XCTAssertTrue(clear.allElementsBoundByIndex.contains { $0.isHittable }, "no History over the song playing")
+        XCTAssertTrue(app.buttons["closeNowPlaying"].exists, "scrolling closed the player")
+        // From one straight to the other, and closed by the same button.
+        words.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["insideLyrics"].waitForExistence(timeout: 5), "no lyrics in the player")
+        sleep(1)
+        keep("inside-4-lyrics")
+        XCTAssertEqual([play.frame, queue.frame, words.frame], before, "the buttons moved for the lyrics")
+        XCTAssertFalse(queue.isSelected)
+        words.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["insideLyrics"].waitForNonExistence(timeout: 5), "the lyrics stayed")
+        XCTAssertTrue(app.descendants(matching: .any)["nowPlayingCover"].waitForExistence(timeout: 5), "the cover didn't come back")
+        queue.tap()
+        XCTAssertTrue(now.waitForExistence(timeout: 5))
+        sleep(1)
+        now.tap()
+        XCTAssertTrue(now.waitForNonExistence(timeout: 5), "a tap on the small cover didn't bring the big one back")
+        sleep(1)
+        keep("inside-5-back")
+        app.buttons["speedButton"].tap()
+        XCTAssertTrue(app.sliders["speedSlider"].waitForExistence(timeout: 5), "no way to the speed")
     }
 
     /// The themes that show what the editor can swap, each on Home and playing,

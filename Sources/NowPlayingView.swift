@@ -14,6 +14,7 @@ struct NowPlayingView: View {
     @State private var creditsOf: Track?
     @State private var showArt = false
     @State private var showLyrics = false
+    @State private var sharingLyrics = false
     @State private var drag: CGFloat = 0
     /// How far the screen has been pulled down to close.
     @State private var pull: CGFloat = 0
@@ -46,6 +47,16 @@ struct NowPlayingView: View {
     @AppStorage(CanvasRest.key) private var restAfter = CanvasRest.usual
     /// On a wide screen the video stands beside the controls: they stay.
     @State private var wideNow = false
+    /// The queue or the lyrics in the cover's place: what is there, whether
+    /// it's up, and the cover on its way between its two places.
+    @State private var inside: InsidePage?
+    @State private var insideUp = false
+    @State private var coverFlying = false
+    @State private var insideTurn = 0
+    /// Not watched here: only the list redraws while it's scrolled.
+    @State private var insideScroll = QueueScroll()
+    private var opensInside: Bool { QueueInside.fits(theme) && !wideNow && !previewing }
+    private var insideWanted: InsidePage? { opensInside ? (showLyrics ? .lyrics : showQueue ? .queue : nil) : nil }
     /// The smallest iPhones (SE): less air around the title and controls, so
     /// the cover keeps its size.
     @State private var short = false
@@ -97,13 +108,9 @@ struct NowPlayingView: View {
     // In steps: as one expression it was more than the compiler takes in.
     var body: some View {
         pulledPage
-        .overlay {
-            if showQueue, QueueInside.fits(theme) {
-                Boxed { QueueInside(shown: $showQueue, showLyrics: $showLyrics, showDevices: $showDevices) }
-                    .cleanTaps().environment(\.theme, darkTheme).transition(.opacity)
-            }
-        }
-        .animation(.easeInOut(duration: 0.25), value: showQueue)
+        .onChange(of: insideWanted) { _, page in turnInside(to: page) }
+        // Lyrics have no list iOS could tell a scroll from a pull by.
+        .interactiveDismissDisabled(inside == .lyrics)
         .overlay(alignment: .top) {
             if let text = model.toast ?? model.loadNote, !previewing {
                 ToastLabel(text: text, icon: model.toast == nil ? "hourglass" : model.toastIcon).font(.footnote.weight(.semibold))
@@ -119,7 +126,7 @@ struct NowPlayingView: View {
         .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, darkTheme) }
         // This phone's outputs and your Spotify devices, in one list.
         .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().presentationDetents([.medium, .large]) }
-        .sheet(isPresented: Binding(get: { showQueue && !QueueInside.fits(theme) }, set: { showQueue = $0 })) { QueueView().cleanTaps().roomySheet().environment(\.theme, darkTheme) }
+        .sheet(isPresented: Binding(get: { showQueue && !opensInside }, set: { showQueue = $0 })) { QueueView().cleanTaps().roomySheet().environment(\.theme, darkTheme) }
         .fullScreenCover(isPresented: $showArt) {
             ArtViewer(url: model.coverUrl, goToAlbum: currentTrack?.albumId == nil ? nil : { goToAlbum() })
         }
@@ -137,7 +144,53 @@ struct NowPlayingView: View {
                     .presentationDragIndicator(.visible)
             }
         }
-        .fullScreenCover(isPresented: $showLyrics) { LyricsView().cleanTaps() }
+        .fullScreenCover(isPresented: Binding(get: { showLyrics && !opensInside }, set: { showLyrics = $0 })) { LyricsView().cleanTaps() }
+        .sheet(isPresented: $sharingLyrics) {
+            LyricsShareView(lines: LyricsStore.shared.lines, current: LyricsStore.shared.current(at: model.clock.ms), base: (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase)
+                .cleanTaps().environment(\.theme, darkTheme)
+        }
+    }
+
+    /// The cover flies to its small place and back; everything under it stays.
+    private func turnInside(to page: InsidePage?) {
+        insideTurn += 1
+        let turn = insideTurn, open = page != nil
+        if inside != nil, insideUp, let page {
+            withAnimation(.easeInOut(duration: 0.25)) { inside = page }
+            return
+        }
+        coverFlying = true
+        if let page { inside = page }
+        // The next frame: it has to be there, still big, before it can move.
+        DispatchQueue.main.async {
+            withAnimation(.smooth(duration: 0.38)) { insideUp = open }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.44) {
+            guard turn == insideTurn else { return }
+            coverFlying = false
+            if !open { inside = nil }
+        }
+    }
+
+    private func closeInside() { showQueue = false; showLyrics = false }
+    private func toggleQueue() { if opensInside { showLyrics = false; showQueue.toggle() } else { showQueue = true } }
+    private func toggleLyrics() { if opensInside { showQueue = false; showLyrics.toggle() } else { showLyrics = true } }
+
+    /// The plain cover flies; any other picture only fades.
+    private var coverFlies: Bool {
+        video == nil && theme.layout == .classic && !theme.noCover && theme.coverPlace == nil && !(model.mirroring && inside == .queue)
+    }
+
+    private func insidePage(_ page: InsidePage, _ places: [PlayerPlaces.Part: Anchor<CGRect>]) -> some View {
+        Boxed {
+            QueueInside(page: page, places: places,
+                        parts: QueueParts(scroll: insideScroll, ink: ink, soft: softInk, coverComes: coverFlying && coverFlies,
+                                          like: AnyView(likeButton), more: AnyView(nativeMenu), close: closeInside),
+                        on: insideUp, flies: coverFlies,
+                        coverInsets: EdgeInsets(top: short ? 4 : 20, leading: 24, bottom: theme.reflection ? (short ? 18 : 30) : 0, trailing: 24))
+        }
+        .background { if video != nil { Color.black.opacity(insideUp ? 0.55 : 0).ignoresSafeArea().allowsHitTesting(false) } }
+        .cleanTaps().environment(\.theme, darkTheme)
     }
 
     /// The page over its background, following a pull down.
@@ -160,7 +213,8 @@ struct NowPlayingView: View {
                 .updating($pullTouch) { _, touching, _ in touching = true }
                 .onChanged { value in
                     // Growing themes: iOS shrinks the page after the finger itself.
-                    guard !Growing.on(theme), axis(for: value) == .vertical, !scrolledDown else { return }
+                    guard !Growing.on(theme), axis(for: value) == .vertical, !scrolledDown,
+                          inside == nil || value.startLocation.y < insideScroll.top else { return }
                     pull = max(0, value.translation.height)
                 }
                 .onEnded { value in
@@ -191,7 +245,8 @@ struct NowPlayingView: View {
         .foregroundStyle(ink)
         .environment(\.playerInk, softInk)
         // Not over a Canvas: the video is the picture then.
-        .overlay { if video == nil { LayerArt(look: theme, place: .overPlayer).ignoresSafeArea().environment(\.songNames, SongNames(title: model.title, artist: model.artist)) } }
+        .overlay { if video == nil, inside == nil { LayerArt(look: theme, place: .overPlayer).ignoresSafeArea().environment(\.songNames, SongNames(title: model.title, artist: model.artist)) } }
+        .overlayPreferenceValue(PlayerPlaces.self) { places in if let inside { insidePage(inside, places) } }
         .overlay { if theme.grain { Grain(wear: theme.wear) } }
         .background {
             ZStack {
@@ -218,7 +273,7 @@ struct NowPlayingView: View {
                     try? await Task.sleep(for: .seconds(0.5))
                     guard !Task.isCancelled else { return }
                     let quiet = CanvasRest.isDue(alone: Date().timeIntervalSince(max(since, TouchWatch.shared.lastTouch)), after: restAfter)
-                    if quiet, !bare, !wideNow, model.playing, !scrolledDown, !showSpeed, !showQueue, !showDevices, !showActions, !showLyrics, !showArt,
+                    if quiet, !bare, !wideNow, model.playing, !scrolledDown, !showSpeed, !showQueue, inside == nil, !showDevices, !showActions, !showLyrics, !showArt,
                        savingTrack == nil, creditsOf == nil, !UIAccessibility.isVoiceOverRunning {
                         withAnimation(.easeInOut(duration: 0.5)) { bare = true }
                     }
@@ -289,18 +344,22 @@ struct NowPlayingView: View {
                     VStack(spacing: 0) {
                         VStack(spacing: 0) {
                             // Over what follows: its lower buttons hang down into it.
-                            topBar.background { if canvasLook == .slab { CanvasSlab(ruleOnTop: false).padding(.top, -400) } }.zIndex(1)
+                            topBar.playerPlace(.bar).background { if canvasLook == .slab { CanvasSlab(ruleOnTop: false).padding(.top, -400) } }.zIndex(1)
                             // Upload-page themes put the title at the top, over
                             // the art; there it stays over a Canvas left alone.
                             if theme.titleSpot == .top {
-                                titleRow.modifier(Faded(on: canvasLook == .card ? .constant(false) : $bare))
+                                titleRow.modifier(Faded(on: canvasLook == .card ? .constant(false) : $bare)).modifier(GivesWay(away: insideUp))
                             }
                             coverArea(wide: false)
-                                .overlay(alignment: .bottom) { if theme.titleSpot == .onCover { titleOnCover } }
+                                .playerPlace(.cover)
+                                // Flying, it's drawn over the page; else it fades like the title.
+                                .opacity(inside != nil && coverFlies ? 0 : insideUp ? 0 : 1)
+                                .allowsHitTesting(inside == nil).accessibilityHidden(inside != nil)
+                                .overlay(alignment: .bottom) { if theme.titleSpot == .onCover { titleOnCover.modifier(GivesWay(away: insideUp)) } }
                                 // Sized first, from what the title and controls leave.
                                 .layoutPriority(1)
-                            lowerStack(wide: false).background { visualizer }.modifier(CanvasGround(look: canvasLook)).modifier(Faded(on: $bare))
-                            if theme.tapsArt { uploadRow.modifier(Faded(on: $bare)) } else { Spacer(minLength: 4) }
+                            lowerStack(wide: false).background { visualizer.opacity(insideUp ? 0 : 1) }.modifier(CanvasGround(look: canvasLook)).modifier(Faded(on: $bare))
+                            if theme.tapsArt { uploadRow.modifier(Faded(on: $bare)) } else if spread { Color.clear.frame(height: 4) } else { Spacer(minLength: 4) }
                         }
                         .frame(height: max(420, geo.size.height - (theme.tapsArt || handset || quiet ? 0 : Self.lyricsPeek)))
                         // Some themes open the words from a button instead.
@@ -318,7 +377,7 @@ struct NowPlayingView: View {
                 // Rolled up, the page ends below the clock, not under it.
                 .clipShape(BelowClock(on: scrolledDown))
                 .overlay(alignment: .top) { if canvasLook == .slab, scrolledDown { Color.black.frame(height: 200).offset(y: -200).allowsHitTesting(false) } }
-                .scrollDisabled(control.on || bare)
+                .scrollDisabled(control.on || bare || inside != nil)
                 .overlay(alignment: .bottom) { if bare { idleRow.transition(.opacity) } }
                 .coordinateSpace(name: "playerScroll")
                 .onPreferenceChange(PlayerScrollKey.self) { scrolledDown = $0 < -2 }
@@ -464,8 +523,10 @@ struct NowPlayingView: View {
                             .minimumScaleFactor(0.45).allowsTightening(true)
                             .multilineTextAlignment(theme.titleSide.text).fixedSize(horizontal: false, vertical: true)
                     } else {
-                        Marquee(text: model.title, font: theme.title(.title2, .title2), ticker: theme.titleTicker, laps: theme.titleLaps, hug: theme.titleTags,
+                        Marquee(text: model.title, font: theme.title(.title2, .title2), ticker: theme.titleTicker, laps: theme.titleLaps, hug: theme.titleTags || markFollows,
                                 caps: theme.titleCaps, side: theme.titleSide.frame)
+                            .overlay(alignment: .trailing) { if markFollows { ExplicitMark(ink: softInk, ground: .black.opacity(0.75)).offset(x: 21) } }
+                            .padding(.trailing, markFollows ? 21 : 0)
                     }
                 }
                     .fontDesign(theme.titleDesign).fontWidth(theme.titleWidth)
@@ -474,7 +535,7 @@ struct NowPlayingView: View {
                     if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } }
                 } label: {
                     HStack(spacing: 6) {
-                        if currentTrack?.explicit == true { ExplicitMark(ink: titleInk.opacity(0.72), ground: titleInk == .white ? .black : theme.background) }
+                        if currentTrack?.explicit == true, !markFollows { ExplicitMark(ink: titleInk.opacity(0.72), ground: titleInk == .white ? .black : theme.background) }
                         Text(model.artist).font(theme.titleTags ? theme.artist(.subheadline, .subheadline) : theme.artist(.body, .body)).artistNamed(theme)
                             .foregroundStyle(calm && theme.titleSpot != .onCover ? softInk : titleInk.opacity(theme.titleTags ? 0.85 : 0.72)).lineLimit(1)
                     }
@@ -516,6 +577,17 @@ struct NowPlayingView: View {
         titleRow.padding(.horizontal, theme.layout == .fullArt || theme.noCover ? 0 : 12).padding(.bottom, 12)
             .shadow(color: .black.opacity(0.7), radius: 6)
             .modifier(Faded(on: $bare))
+    }
+
+    /// The calm player has it behind the title, in the cover's colour.
+    private var markFollows: Bool {
+        calm && currentTrack?.explicit == true && theme.titleSpot == .belowCover && theme.titleSide == .left && !theme.titleWraps && !theme.titleTags
+    }
+    /// The calm player's rows share the room under the cover between them.
+    private var spread: Bool { calm && handset && !theme.tapsArt && !wideNow }
+    /// There the speed stands small between the times, not as a button of its own.
+    private var smallSpeed: Bool {
+        spread && !theme.noSeek && !theme.display && ![SeekBarStyle.mirror, .arc].contains(theme.seekBar) && !model.mirroring && model.part?.uri != model.uri
     }
 
     /// The phone-player frame.
@@ -617,6 +689,14 @@ struct NowPlayingView: View {
                 }
                 Button { creditsOf = track } label: { Label("Credits", systemImage: "info.circle") }
                 AsideButton(track: track)
+            }
+            // In the player the queue and the lyrics have no buttons of their own for these.
+            if inside == .queue, !model.mirroring {
+                Button { insideScroll.asks.send(.save) } label: { Label("Save queue as playlist…", systemImage: "square.and.arrow.down") }
+                Button(role: .destructive) { insideScroll.asks.send(.clear) } label: { Label("Clear upcoming", systemImage: "xmark.circle") }
+            }
+            if inside == .lyrics, !LyricsStore.shared.lines.isEmpty {
+                Button { sharingLyrics = true } label: { Label("Share lyrics…", systemImage: "quote.bubble") }
             }
             Menu {
                 ForEach([5, 15, 30, 45, 60], id: \.self) { minutes in
@@ -966,14 +1046,35 @@ struct NowPlayingView: View {
         }
     }
 
+    /// Lit while what it opens is in the player; the same button closes it.
+    private func opener(_ symbol: String, lit: Bool) -> some View {
+        Image(systemName: symbol).font(.title3)
+            .foregroundStyle(lit ? Color.black.opacity(0.75) : ink)
+            .frame(width: 36, height: 36)
+            .background(softInk.opacity(lit ? 0.85 : 0), in: Circle())
+            .hitTarget()
+    }
+
+    private var speedBadge: some View {
+        let text = String(format: "%.2f", model.speed).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
+        return Button { showSpeed = true } label: {
+            Text(text + "×").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(softInk)
+                .padding(.horizontal, 9).padding(.vertical, 2)
+                .background(softInk.opacity(0.16), in: Capsule())
+                .frame(width: 72, height: 36).contentShape(Rectangle())
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+        .accessibilityLabel("Speed \(text)×").accessibilityIdentifier("speedButton")
+    }
+
     /// The phone player's bottom row: speed, lyrics, where it plays, queue.
     private var handsetRow: some View { Boxed { handsetRowParts } }
     @ViewBuilder private var handsetRowParts: some View {
         HStack(spacing: 0) {
             Group {
-                if !model.mirroring { roundSpeed }
-                Button { showLyrics = true } label: { Image(systemName: "quote.bubble").font(.title3).hitTarget() }
-                    .accessibilityLabel("Lyrics").accessibilityIdentifier("lyricsButton")
+                if !model.mirroring, !smallSpeed { roundSpeed }
+                Button { toggleLyrics() } label: { opener("quote.bubble", lit: insideUp && inside == .lyrics) }
+                    .accessibilityLabel("Lyrics").accessibilityAddTraits(inside == .lyrics ? .isSelected : []).accessibilityIdentifier("lyricsButton")
                 RoutePicker(showDevices: $showDevices).frame(width: 44, height: 44)
                     .overlay(alignment: .bottom) {
                         if calm, let name = model.outputDevice?.name {
@@ -981,8 +1082,8 @@ struct NowPlayingView: View {
                                 .accessibilityHidden(true)
                         }
                     }
-                Button { showQueue = true } label: { Image(systemName: "list.bullet").font(.title3).hitTarget() }
-                    .accessibilityLabel("Queue").accessibilityIdentifier("queueButton")
+                Button { toggleQueue() } label: { opener("list.bullet", lit: insideUp && inside == .queue) }
+                    .accessibilityLabel("Queue").accessibilityAddTraits(inside == .queue ? .isSelected : []).accessibilityIdentifier("queueButton")
             }
             .frame(maxWidth: .infinity)
         }
@@ -1112,17 +1213,21 @@ struct NowPlayingView: View {
     @ViewBuilder private func seekRowParts(wide: Bool) -> some View {
         if !theme.noSeek {
             ScrubBar(clock: model.clock)
+                // Level with the times; most of what takes the finger hangs under them.
+                .overlay(alignment: .bottom) { if smallSpeed, !wide { speedBadge.offset(y: 2) } }
                 .editorPart(.seek, "canvas-seek")
                 // Tap-to-play: from edge to edge of the card, over the art.
                 .padding(.horizontal, theme.tapsArt && !wide ? 6 : 24).padding(.top, short ? 6 : 16)
                 .padding(.bottom, theme.tapsArt && !wide ? 18 : 0)
-                .offset(y: wide || theme.tapsArt ? 0 : Theme.shift(theme.seekPlace) * PhoneShape.size.height)
+                .playerPlace(.seek)
+                // Under the queue every row is in its usual place.
+                .offset(y: wide || theme.tapsArt || insideUp ? 0 : Theme.shift(theme.seekPlace) * PhoneShape.size.height)
         }
     }
 
     private func buttonsRow(wide: Bool) -> some View {
-        controls.editorPart(.buttons, "canvas-buttons")
-            .offset(y: wide ? 0 : Theme.shift(theme.buttonsPlace) * PhoneShape.size.height).zIndex(theme.buttonsPlace == nil ? 0 : 2)
+        controls.editorPart(.buttons, "canvas-buttons").playerPlace(.buttons)
+            .offset(y: wide || insideUp ? 0 : Theme.shift(theme.buttonsPlace) * PhoneShape.size.height).zIndex(theme.buttonsPlace == nil ? 0 : 2)
     }
 
     private func lowerStack(wide: Bool) -> some View { Boxed { lowerStackParts(wide: wide) } }
@@ -1135,18 +1240,23 @@ struct NowPlayingView: View {
                 LiveLyricLine(clock: model.clock)
                     .editorPart(.title, "canvas-lyric")
                     .padding(.horizontal, 24).padding(.top, 14)
+                    .modifier(GivesWay(away: insideUp && !wide))
             }
-            if theme.display, theme.titleSpot == .belowCover || wide { displayPanel } else {
-            if theme.titleSpot == .belowCover || wide { titleRow }
+            if theme.display, theme.titleSpot == .belowCover || wide { displayPanel.playerPlace(.seek) } else {
+            if theme.titleSpot == .belowCover || wide { titleRow.modifier(GivesWay(away: insideUp && !wide)) }
             // Moved over the title, it's still the one a finger finds.
             if !seekLow { seekRow(wide: wide).zIndex(theme.seekPlace == nil ? 0 : 1) }
             }
             if !theme.tapsArt || wide {
                 let low = !wide && Theme.low(theme.buttonsPlace)
+                let air = spread && !wide
+                if air { Spacer(minLength: 0) }
                 if !low { buttonsRow(wide: wide) }
+                if air { Spacer(minLength: 0) }
                 // Another device's volume has its own slider below.
                 if theme.volumeBar, !model.mirroring { SystemVolume().padding(.horizontal, 28).padding(.top, short ? 4 : 14) }
                 if seekLow { seekRow(wide: wide) }
+                if air { Spacer(minLength: 0) }
                 if handset || quiet { handsetRow.editorPart(.buttons, "canvas-footer") } else { footer.editorPart(.buttons, "canvas-footer") }
                 if low { buttonsRow(wide: wide).padding(.bottom, short ? 4 : 12) }
             }

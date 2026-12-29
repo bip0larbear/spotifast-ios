@@ -44,7 +44,6 @@ import XCTest
         XCTAssertEqual(SpeedFinish.left(from: 60_000, to: 300_000, speed: 2), 120_000)
         XCTAssertEqual(SpeedFinish.left(from: 60_000, to: 300_000, speed: 0.5), 480_000)
         XCTAssertEqual(SpeedFinish.left(from: 310_000, to: 300_000, speed: 1), 0)
-        XCTAssertEqual(SpeedPicks.speeds.map(SpeedPicks.name), ["0.75", "0.85", "1", "1.15", "1.25", "1.5"])
     }
 
     /// At normal speed with the equalizer flat, what Spotify sent is what is heard.

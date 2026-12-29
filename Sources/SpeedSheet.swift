@@ -40,8 +40,8 @@ struct SpeedSheet: View {
                                 .animation(.snappy, value: model.speed)
                             step(0.05, "plus")
                         }
-                        SpeedFinish(clock: model.clock)
-                        SpeedPicks()
+                        // Worth knowing for an hour of talk, not for a song.
+                        if model.uri.contains(":episode:") { SpeedFinish(clock: model.clock) }
                         HStack(spacing: 10) {
                             Image(systemName: "tortoise.fill").font(.footnote).foregroundStyle(theme.dim).accessibilityHidden(true)
                             Slider(value: Binding(get: { model.speed }, set: { model.setSpeed($0) }), in: 0.25...2, step: 0.05)
@@ -54,10 +54,6 @@ struct SpeedSheet: View {
                     .listRowBackground(Color.clear)
                 }
                 Section {
-                    if model.presets.count > 1 {
-                        GestureHint(key: "presets", text: "Touch and hold ≡ to reorder your presets. Swipe left on one to delete it.")
-                            .listRowBackground(Color.clear)
-                    }
                     ForEach(model.presets) { preset in
                         Button { model.apply(preset) } label: {
                             HStack {
@@ -66,7 +62,6 @@ struct SpeedSheet: View {
                                 Text(String(format: "%.2f", preset.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×").foregroundStyle(theme.dim)
                                 Image(systemName: "checkmark").accessibilityHidden(true).foregroundStyle(theme.link)
                                     .opacity(isOn(preset) ? 1 : 0)
-                                if model.presets.count > 1 { DragHandle(color: theme.dim) }
                             }
                         }
                         .foregroundStyle(theme.text)

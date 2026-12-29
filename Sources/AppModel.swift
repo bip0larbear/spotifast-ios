@@ -156,6 +156,8 @@ final class AppModel: ObservableObject {
     /// The equalizer settings you saved (see `OwnSounds`).
     /// Songs that lists skip for a month.
     @Published private(set) var aside = SongsAside.saved() { didSet { if aside != oldValue { aside.keep() } } }
+    /// Songs that played here, for History over the queue.
+    @Published private(set) var heard = HeardSongs.saved() { didSet { if heard != oldValue { heard.keep() } } }
     @Published var ownSounds = OwnSounds.saved() { didSet { if ownSounds != oldValue { ownSounds.keep() } } }
     /// A song was asked for and has not started making sound yet.
     @Published var loading = false
@@ -670,6 +672,23 @@ final class AppModel: ObservableObject {
         if minutes != nil || atEndOfSong { say("Sleep timer set") }
     }
 
+    /// A song from History, now; what was to come still comes after it.
+    func playAgain(_ track: Track) {
+        if controlsElsewhere { addToQueue(track); return }
+        guard queue.indices.contains(index) else { startFresh(with: track); return }
+        queue.insert(track, at: index + 1)
+        userQueued += 1
+        next()
+    }
+
+    func seedHeard(_ older: [Track]) { heard.seed(older) }
+
+    func clearHeard() {
+        let before = heard
+        heard.songs = heard.songs.suffix(1).filter { $0.uri == uri }
+        say("History cleared", icon: "clock") { [weak self] in self?.heard = before }
+    }
+
     /// Lists skip it for a month, the one playing too. What you queued yourself stays.
     func setAside(_ track: Track) {
         aside.put(track)
@@ -793,6 +812,7 @@ final class AppModel: ObservableObject {
         durationMs = Double(track.durationMs)
         positionMs = 0
         if track.cover != coverUrl { setCover(track.cover) }
+        heard.started(track)
         let from = startAtMs ?? firstMs(of: track.uri)
         positionMs = from
         startEngine(link: track.uri, from: from)

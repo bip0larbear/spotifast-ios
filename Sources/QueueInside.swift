@@ -1,0 +1,486 @@
+import Combine
+import SwiftUI
+import UIKit
+
+/// The songs that really played on this phone, oldest first, for History over
+/// the queue. Not the list's earlier songs: started in the middle, those never
+/// played. Kept on the phone only.
+struct HeardSongs: Equatable, Codable {
+    static let key = "heardSongs", most = 60
+    /// A song skipped sooner than this wasn't heard.
+    static let least: TimeInterval = 5
+    var songs: [Track] = []
+    var since: Date?
+    /// What Spotify had of before is in: once, or cleared songs came back.
+    var seeded: Bool?
+
+    static func saved() -> HeardSongs {
+        guard !Demo.on else { return HeardSongs(songs: Demo.tracks("Earlier", count: 8)) }
+        return UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(HeardSongs.self, from: $0) } ?? HeardSongs()
+    }
+
+    func keep() {
+        guard !Demo.on else { return }
+        if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key) }
+    }
+
+    mutating func started(_ track: Track, at now: Date = Date()) {
+        guard songs.last?.uri != track.uri else { return }
+        if let since, now.timeIntervalSince(since) < Self.least, !songs.isEmpty { songs.removeLast() }
+        since = now
+        guard songs.last?.uri != track.uri else { return }
+        songs.append(track)
+        if songs.count > Self.most { songs.removeFirst(songs.count - Self.most) }
+    }
+
+    mutating func seed(_ older: [Track]) {
+        guard seeded != true, !older.isEmpty else { return }
+        seeded = true
+        let known = Set(songs.map(\.uri))
+        songs = Array((older.reversed().filter { !known.contains($0.uri) } + songs).suffix(Self.most))
+    }
+
+    /// What played before this song.
+    func before(_ uri: String) -> [Track] { songs.last?.uri == uri ? Array(songs.dropLast()) : songs }
+}
+
+/// How high the parts of the queue in the player are. Fixed, so where each one
+/// stands is known from how far the list is scrolled, also for rows that
+/// aren't there at the moment.
+struct QueueSizes: Equatable {
+    var row: CGFloat = 57, now: CGFloat = 88, modes: CGFloat = 54, heading: CGFloat = 52, historyHead: CGFloat = 44
+    /// Songs above the one playing, and those you queued.
+    var heard = 0, queued = 0
+    /// Where the song playing starts: the list opens here.
+    var home: CGFloat { heard == 0 ? 0 : historyHead + CGFloat(heard) * row }
+}
+
+/// What stays at the top while the songs go by under it.
+struct QueuePin: Equatable {
+    /// Shuffle and the rest, with the heading of the songs to come.
+    var songs = false
+    /// That heading is the second one: past the songs you queued.
+    var second = false
+    var history = false
+    /// How far the song playing has pushed History up.
+    var push: CGFloat = 0
+
+    static func at(_ y: CGFloat, _ s: QueueSizes) -> QueuePin {
+        let modes = s.home + s.now
+        if y > modes {
+            return QueuePin(songs: true, second: s.queued > 0 && y > modes + s.heading / 2 + CGFloat(s.queued) * s.row)
+        }
+        guard s.heard > 0, y > 0, y < s.home else { return QueuePin() }
+        return QueuePin(history: true, push: max(0, y - (s.home - s.historyHead)))
+    }
+
+    /// The songs are hidden this far down, not just covered: there is no
+    /// colour that would match the cover's behind them.
+    func height(_ s: QueueSizes) -> CGFloat { songs ? s.modes + s.heading : history ? s.historyHead - push : 0 }
+}
+
+/// Follows the list as it's scrolled, and tells only when something at its top
+/// changes: the songs themselves aren't drawn again.
+@MainActor final class QueueScroll: ObservableObject {
+    @Published private(set) var pin = QueuePin()
+    @Published var sizes = QueueSizes()
+    /// At the song playing, where the list opens.
+    private(set) var home = true
+    /// Where the list starts on the screen: a pull from above it closes the player.
+    var top: CGFloat = 0
+    private var watching: NSKeyValueObservation?
+    enum Ask { case save, clear }
+    /// From the song's "…", which is the player's.
+    let asks = PassthroughSubject<Ask, Never>()
+
+    func watch(_ page: UIScrollView) {
+        page.showsVerticalScrollIndicator = false
+        watching = page.observe(\.contentOffset, options: [.initial]) { [weak self] page, _ in
+            MainActor.assumeIsolated { self?.moved(to: page.contentOffset.y + page.adjustedContentInset.top) }
+        }
+    }
+
+    func moved(to y: CGFloat) {
+        home = abs(y - sizes.home) < 24
+        let now = QueuePin.at(y, sizes)
+        if now != pin { pin = now }
+    }
+}
+
+/// Finds the list it lies in.
+struct QueueSpy: UIViewRepresentable {
+    let scroll: QueueScroll
+    final class Finder: UIView {
+        weak var scroll: QueueScroll?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            var next = superview
+            while let view = next {
+                if let page = view as? UIScrollView { scroll?.watch(page); return }
+                next = view.superview
+            }
+        }
+    }
+    func makeUIView(context: Context) -> Finder {
+        let view = Finder()
+        view.scroll = scroll; view.isUserInteractionEnabled = false
+        return view
+    }
+    func updateUIView(_ view: Finder, context: Context) { view.scroll = scroll }
+}
+
+/// The songs fade out where they leave: short under what stays at the top,
+/// longer above the song's position.
+struct QueueFade: View {
+    @ObservedObject var scroll: QueueScroll
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: scroll.pin.height(scroll.sizes))
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 8)
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 56)
+        }
+    }
+}
+
+/// A row that isn't there while the same thing stays at the top.
+struct QueueUnpinned<Row: View>: View {
+    @ObservedObject var scroll: QueueScroll
+    let away: (QueuePin) -> Bool
+    @ViewBuilder let row: Row
+    var body: some View {
+        let gone = away(scroll.pin)
+        row.opacity(gone ? 0 : 1).accessibilityHidden(gone)
+    }
+}
+
+/// Only this is drawn again as what stays at the top changes.
+struct QueuePinned<Top: View>: View {
+    @ObservedObject var scroll: QueueScroll
+    @ViewBuilder let top: (QueuePin) -> Top
+    var body: some View { top(scroll.pin) }
+}
+
+/// What the player hands to the queue inside it.
+struct QueueParts {
+    let scroll: QueueScroll
+    let ink: Color, soft: Color
+    /// The cover is still on its way from its big place.
+    let coverComes: Bool
+    let like: AnyView, more: AnyView
+    let close: () -> Void
+}
+
+/// Where the parts of the player's page are, for the room between them.
+struct PlayerPlaces: PreferenceKey {
+    enum Part { case bar, cover, seek, buttons }
+    static let defaultValue: [Part: Anchor<CGRect>] = [:]
+    static func reduce(value: inout [Part: Anchor<CGRect>], nextValue: () -> [Part: Anchor<CGRect>]) { value.merge(nextValue()) { $1 } }
+}
+
+extension View {
+    func playerPlace(_ part: PlayerPlaces.Part) -> some View { anchorPreference(key: PlayerPlaces.self, value: .bounds) { [part: $0] } }
+}
+
+/// The queue as part of Now Playing, for themes that ask for it: the cover
+/// draws together into the first row, the songs come up beside it, and the
+/// song's position and the buttons stay right where they are.
+struct QueueInside: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.theme) private var theme
+    let page: InsidePage
+    let places: [PlayerPlaces.Part: Anchor<CGRect>]
+    let parts: QueueParts
+    /// Open, or on the way out.
+    let on: Bool
+    /// The big cover flies here; else it only fades.
+    let flies: Bool
+    /// Between the cover and its place's edges.
+    let coverInsets: EdgeInsets
+    static let cover: CGFloat = 72
+
+    static func fits(_ theme: Theme) -> Bool { theme.queueInside && !theme.tapsArt }
+
+    var body: some View {
+        GeometryReader { geo in
+            let top = places[.bar].map { geo[$0].maxY } ?? 0
+            let foot = [places[.seek], places[.buttons]].compactMap { $0.map { geo[$0].minY } }.min() ?? geo.size.height
+            let room = CGRect(x: 0, y: top, width: geo.size.width, height: max(0, foot - top - 2))
+            ZStack {
+                switch page {
+                case .queue: QueueView(parts: parts).transition(.opacity)
+                case .lyrics: InsideLyrics(parts: parts).transition(.opacity)
+                }
+            }
+                .frame(width: room.width, height: room.height)
+                .offset(y: room.minY)
+                .opacity(on ? 1 : 0)
+                .onAppear { parts.scroll.top = geo.frame(in: .global).minY + top }
+            if flies, parts.coverComes, let place = places[.cover] { flying(from: big(in: geo[place]), room: room) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("queueInside")
+    }
+
+    /// Square, in the middle of its place.
+    private func big(in place: CGRect) -> CGRect {
+        let high = place.height - coverInsets.top - coverInsets.bottom
+        let side = max(1, min(place.width - coverInsets.leading - coverInsets.trailing, high))
+        return CGRect(x: place.midX - side / 2, y: place.minY + coverInsets.top + (high - side) / 2, width: side, height: side)
+    }
+
+    /// Drawn once at its big size and shrunk: a new picture at every step stuttered.
+    private func flying(from big: CGRect, room: CGRect) -> some View {
+        let playing = model.audible || model.loading
+        let side = big.width * (playing ? 1 : 0.9), small = Self.cover / max(1, big.width)
+        let start = CGPoint(x: big.midX - side / 2, y: big.midY - side / 2)
+        return Cover(url: model.coverUrl, radius: on ? 8 / small : theme.coverRadius)
+            .frame(width: big.width, height: big.width)
+            .shadow(color: .black.opacity(on ? 0 : 0.35), radius: 14, y: 8)
+            .scaleEffect(on ? small : side / max(1, big.width), anchor: .topLeading)
+            .offset(x: on ? 24 : start.x, y: on ? room.minY + 8 : start.y)
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+enum InsidePage { case queue, lyrics }
+
+/// Leaves for the queue or the lyrics, but keeps its room: nothing under it moves.
+struct GivesWay: ViewModifier {
+    let away: Bool
+    func body(content: Content) -> some View { content.opacity(away ? 0 : 1).allowsHitTesting(!away).accessibilityHidden(away) }
+}
+
+/// The song playing, small: a tap brings the cover back.
+struct InsideNow: View {
+    @EnvironmentObject private var model: AppModel
+    let parts: QueueParts
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button { parts.close() } label: {
+                HStack(spacing: 12) {
+                    Cover(url: model.coverUrl, radius: 8).frame(width: QueueInside.cover, height: QueueInside.cover)
+                        .opacity(parts.coverComes ? 0 : 1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(model.title).font(.headline).foregroundStyle(parts.ink).lineLimit(1)
+                            if model.nowTrack?.explicit == true { ExplicitMark(ink: parts.soft, ground: .black.opacity(0.75)) }
+                        }
+                        Text(model.artist).font(.subheadline).foregroundStyle(parts.soft.opacity(0.85)).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+            .accessibilityHint("Back to the cover")
+            .accessibilityIdentifier("queueNow")
+            parts.like
+            parts.more
+        }
+    }
+}
+
+/// The words in the cover's place, with the same small cover over them.
+struct InsideLyrics: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject private var lyrics = LyricsStore.shared
+    let parts: QueueParts
+
+    var body: some View {
+        VStack(spacing: 0) {
+            InsideNow(parts: parts).frame(height: QueueSizes().now).padding(.horizontal, 24)
+            LyricsBody(lyrics: lyrics, clock: model.clock)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+                .mask {
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 56)
+                    }
+                }
+                .contentShape(Rectangle())
+            // Whose words these are.
+            if !lyrics.source.isEmpty, !lyrics.lines.isEmpty {
+                Text("Lyrics from \(lyrics.source)").font(.caption2).foregroundStyle(parts.soft.opacity(0.7)).accessibilityIdentifier("lyricsSource")
+            }
+        }
+        .foregroundStyle(parts.ink)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("insideLyrics")
+        .task(id: model.uri) { await lyrics.load(model: model) }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    }
+}
+
+/// The list inside the player.
+struct InsideList: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var library: Library
+    let parts: QueueParts
+    /// Not watched by the list: with thousands of songs it can't be made anew at every step.
+    private let scroll: QueueScroll
+    @AppStorage(Crossfade.key) private var crossfade = 0
+    /// The length picked last, so off and on again brings it back.
+    @AppStorage("crossfadeLast") private var lastFade = 4
+    @ScaledMetric(relativeTo: .body) private var row: CGFloat = 57
+    @ScaledMetric(relativeTo: .headline) private var heading: CGFloat = 52
+    private static let edge: CGFloat = 24, here = "now"
+
+    init(parts: QueueParts) { self.parts = parts; scroll = parts.scroll }
+
+    private var past: [Track] { model.heard.before(model.uri) }
+    private var sizes: QueueSizes { QueueSizes(row: row, heading: heading, heard: past.count, queued: model.userQueued) }
+
+    var body: some View {
+        GeometryReader { room in
+            ScrollViewReader { list in
+                songs(high: room.size.height)
+                    .mask { QueueFade(scroll: scroll) }
+                    .overlay(alignment: .top) { QueuePinned(scroll: scroll) { pinned($0) } }
+                    .clipped()
+                    .onAppear {
+                        model.seedHeard(library.recent)
+                        scroll.sizes = sizes
+                        list.scrollTo(Self.here, anchor: .top)
+                        // Once more when the rows above are in.
+                        DispatchQueue.main.async { list.scrollTo(Self.here, anchor: .top) }
+                    }
+                    .onChange(of: sizes) { _, now in
+                        let home = scroll.home
+                        scroll.sizes = now
+                        // The next song: it takes the top again, if you were there.
+                        if home { DispatchQueue.main.async { withAnimation(.snappy(duration: 0.35)) { list.scrollTo(Self.here, anchor: .top) } } }
+                    }
+            }
+        }
+    }
+
+    private func songs(high: CGFloat) -> some View {
+        let first = model.index + 1, rest = first + model.userQueued
+        let all = Array(model.queue.enumerated()), s = sizes
+        let after = max(0, model.queue.count - rest)
+        let below = s.now + s.modes + CGFloat((model.userQueued > 0 ? 1 : 0) + (after > 0 || model.userQueued == 0 ? 1 : 0)) * s.heading
+            + CGFloat(model.userQueued + after) * s.row
+        return List {
+            Group {
+                if !past.isEmpty {
+                    QueueUnpinned(scroll: scroll, away: \.history) { history }
+                    ForEach(Array(past.enumerated()), id: \.offset) { pair in
+                        Button { model.playAgain(pair.element) } label: { song(pair.element) }
+                            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+                            .accessibilityHint("Plays it again")
+                            .frame(height: s.row).padding(.horizontal, Self.edge)
+                            .id("heard\(pair.offset)")
+                    }
+                }
+                InsideNow(parts: parts).frame(height: s.now).padding(.horizontal, Self.edge).background { QueueSpy(scroll: scroll) }.id(Self.here)
+                QueueUnpinned(scroll: scroll, away: \.songs) { modes }
+                if model.userQueued > 0 {
+                    QueueUnpinned(scroll: scroll, away: \.songs) { headingRow(second: false) }
+                    ForEach(all.filter { $0.offset >= first && $0.offset < rest }, id: \.offset) { coming($0.element, at: $0.offset, high: s.row) }
+                        .onMove { from, to in model.moveQueue(from: IndexSet(from.map { $0 + first }), to: to + first) }
+                        .onDelete { model.removeFromQueue(at: IndexSet($0.map { $0 + first })) }
+                }
+                if after > 0 || model.userQueued == 0 {
+                    let alone = model.userQueued == 0
+                    QueueUnpinned(scroll: scroll, away: { $0.songs && ($0.second || alone) }) { headingRow(second: true) }
+                }
+                ForEach(all.filter { $0.offset >= rest }, id: \.offset) { coming($0.element, at: $0.offset, high: s.row) }
+                    .onMove { from, to in model.moveQueue(from: IndexSet(from.map { $0 + rest }), to: to + rest) }
+                    .onDelete { model.removeFromQueue(at: IndexSet($0.map { $0 + rest })) }
+                // So a short queue still opens with the song playing at the top,
+                // and the last song can come clear of the fade.
+                Color.clear.frame(height: max(40, high - below))
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        }
+        .listStyle(.plain)
+        .environment(\.defaultMinListRowHeight, 1)
+        .environment(\.rowGround, .clear)
+        .scrollContentBackground(.hidden)
+        .contentMargins(.vertical, 0, for: .scrollContent)
+        .accessibilityIdentifier("insideSongs")
+    }
+
+    private func song(_ track: Track) -> some View { TrackRow(track: track, swipes: false, plain: (parts.ink, parts.soft)) }
+
+    private func coming(_ track: Track, at place: Int, high: CGFloat) -> some View {
+        HStack(spacing: 4) {
+            Button { model.jump(to: place) } label: { song(track) }.buttonStyle(CleanTapStyle(pressedOpacity: 1))
+            DragHandle(color: parts.soft.opacity(0.6))
+        }
+        .frame(height: high).padding(.horizontal, Self.edge)
+    }
+
+    private var modes: some View {
+        HStack(spacing: 12) {
+            mode("Shuffle", "shuffle", on: model.shuffle, value: model.shuffle ? "On" : "Off", id: "queueShuffle") { model.toggleShuffle() }
+            mode("Repeat", model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, value: ["Off", "All", "One"][model.repeatMode], id: "queueRepeat") { model.cycleRepeat() }
+            mode("Crossfade", "circle.lefthalf.filled.righthalf.striped.horizontal", on: crossfade != 0, value: Crossfade.name(crossfade), id: "queueCrossfade") {
+                if crossfade != 0 { lastFade = crossfade; crossfade = 0 } else { crossfade = max(2, lastFade) }
+                // The one of the three whose picture not everyone knows.
+                model.say(crossfade == 0 ? "Crossfade off" : "Crossfade on · \(Crossfade.name(crossfade))")
+            }
+        }
+        .padding(.horizontal, Self.edge)
+        .frame(height: sizes.modes)
+    }
+
+    private func mode(_ title: String, _ symbol: String, on: Bool, value: String, id: String, _ action: @escaping () -> Void) -> some View {
+        Button { Haptics.tick(); action() } label: {
+            Image(systemName: symbol).font(.body.weight(.semibold))
+                .foregroundStyle(on ? Color.black.opacity(0.75) : parts.ink)
+                .frame(maxWidth: .infinity).frame(height: 38)
+                .background(on ? parts.soft.opacity(0.85) : parts.ink.opacity(0.12), in: Capsule())
+                .frame(height: 44).contentShape(Rectangle())
+        }
+        // Of its own, or a list row fires all three.
+        .buttonStyle(CleanTapStyle())
+        .accessibilityLabel(title).accessibilityValue(value).accessibilityIdentifier(id)
+    }
+
+    private func headingRow(second: Bool) -> some View {
+        let yours = !second && model.userQueued > 0
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(yours ? "Queued by you" : "Continue playing").font(.headline).foregroundStyle(parts.ink)
+            if yours || !model.playingFrom.isEmpty {
+                Text(yours ? "Plays first" : "From \(model.playingFrom)").font(.footnote).foregroundStyle(parts.soft.opacity(0.85))
+            }
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Self.edge)
+        .frame(height: sizes.heading)
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+    }
+
+    private var history: some View {
+        HStack {
+            Text("History").font(.headline).foregroundStyle(parts.ink).accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button { model.clearHeard() } label: { Text("Clear").font(.subheadline).foregroundStyle(parts.soft).hitTarget() }
+                .buttonStyle(CleanTapStyle()).accessibilityLabel("Clear history").accessibilityIdentifier("clearHistory")
+        }
+        .padding(.horizontal, Self.edge)
+        .frame(height: sizes.historyHead)
+    }
+
+    /// The same rows again, over the songs, in the very place they'd reach.
+    @ViewBuilder private func pinned(_ pin: QueuePin) -> some View {
+        if pin.songs {
+            VStack(spacing: 0) {
+                modes
+                headingRow(second: pin.second || model.userQueued == 0)
+            }
+            .background { Color.clear.contentShape(Rectangle()).onTapGesture {} }
+        } else if pin.history {
+            history.background { Color.clear.contentShape(Rectangle()).onTapGesture {} }
+                .offset(y: -pin.push)
+        }
+    }
+}
