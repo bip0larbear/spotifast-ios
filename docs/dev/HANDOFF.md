@@ -1358,3 +1358,22 @@ In tests open links with `XCUIDevice.shared.system.open`: `XCUIApplication.open`
 change there needs the judges first.
 
 The car fixes of 224/225 and fast skips are confirmed by the owner on the real car and phone (27 Dec).
+
+## Builds 245 to 247, and what is next (28 Dec)
+
+- **Pages stop just past their end** (`ScrollEnds.swift`, 246). It watches every scroll view. Setting the offset from
+  inside its own watcher must never be answered again: on Search the end moves as the field folds away, and the
+  answers piled up until the app closed (246, seen on iOS 26 in the tests). 247 has the guard, and
+  `ScrollEndsTests` recreates it. Stay off 246.
+- **Equalizer**: 23 ready sounds, and the owner's own to save, rename, delete and undo (246). The sound playing and
+  Save stay in sight under the bands (247).
+- **One name per song for Apple's player** (246), so a lyric line in the title shouldn't make the Watch think the
+  song changed. Not confirmed on a real Watch. The Watch's own Playing Next list is Apple's: no app can fill it.
+  A Watch app of our own could; first find out whether one installs when signed with a free Apple ID.
+- **The simple theme maker** (`ThemeMaker.swift`) is what the new editor opens with: one question at a time, all the
+  tools behind a button. Behind the new editor's switch, which stays off until the judges pass it
+  (`THEME-EDITOR-GRADES.md`). Not in 247.
+- **"Themes freezes" was the test Macs**, not the app: a simulator just started keeps the whole Mac busy, and taps
+  took a minute. `settle` in `ci-test.sh` waits for that first (3 minutes at most); after it, Themes opened in 1.2 to
+  1.5 s twelve times of twelve. `ThemesOpenTests` keeps watch. The owner's phone logs show no freeze on a page.
+- A run that says "cancelled" without a machine never ran. Run it again; it says nothing about the app.
