@@ -15,11 +15,11 @@ enum Demo {
 
     static let on = ProcessInfo.processInfo.arguments.contains("-demo")
 
-    /// With `-demoFresh`: the look a new install has, whatever theme the test
-    /// before this one left on.
     /// Any theme with the bar that shrinks, with `-demoFold`.
     static let folds = on && ProcessInfo.processInfo.arguments.contains("-demoFold")
 
+    /// With `-demoFresh`: the look a new install has, whatever theme the test
+    /// before this one left on.
     static func startFresh() {
         guard on, ProcessInfo.processInfo.arguments.contains("-demoFresh") else { return }
         for key in ["theme", "appearance", "customThemes", "newThemeEditor", "easyThemeMaker", SongsAside.key] { UserDefaults.standard.removeObject(forKey: key) }
