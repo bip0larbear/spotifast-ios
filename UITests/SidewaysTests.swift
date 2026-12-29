@@ -74,7 +74,9 @@ final class SidewaysTests: XCTestCase {
             try open(theme, ["-sideLooks", "YES"])
             turn(.landscapeLeft)
             sleep(1)
-            let more = app.buttons.matching(NSPredicate(format: "identifier == 'moreButton' OR label == 'More'")).allElementsBoundByIndex.last { app.windows.firstMatch.frame.contains($0.frame) && $0.frame.width > 20 }
+            // The posts on a feed behind the page have a … too.
+            let own = app.buttons.matching(identifier: "moreButton")
+            let more = (own.count > 0 ? own : app.buttons.matching(NSPredicate(format: "label == 'More'"))).allElementsBoundByIndex.last { app.windows.firstMatch.frame.contains($0.frame) && $0.frame.width > 20 }
             guard let more else { XCTFail("\(theme): no …"); continue }
             app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: more.frame.midX, dy: more.frame.midY)).tap()
             let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'action-' OR label BEGINSWITH 'Save in playlist' OR label BEGINSWITH 'Go to a'")).firstMatch

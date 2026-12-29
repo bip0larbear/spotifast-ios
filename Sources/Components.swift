@@ -692,6 +692,7 @@ struct TrackRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+            .accessibilityLabel("More for \(track.name)")
         }
         .opacity(track.explicit == true && !model.playsExplicit || model.aside.has(track) ? 0.4 : 1)
         .contentShape(Rectangle())
