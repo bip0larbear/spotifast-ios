@@ -49,6 +49,48 @@
       "background": "#2B2C2E", "tile": "#3C3E41", "text": "#F3F3F1", "dim": "#B9BABA", "accent": "#F4D03F",
       "dark": true, "coverTint": false, "font": "narrow", "radius": 0, "oneShape": true, "titleFace": "poster", "titleSize": "huge", "titleCaps": true, "titleWraps": true, "wear": 0.35,
       "playButton": "square", "seekBar": "line", "home": "feed", "rows": "roomy", "tabs": "chips", "header": "banner", "headings": "bold", "stripes": true
+    },
+    {
+      "id": "moving-glass", "name": "Moving glass", "detail": "Glass, with a bar that shrinks and a player that grows",
+      "background": "#121212", "tile": "#2A2A2A", "text": "#FFFFFF", "dim": "#A7A7A7", "accent": "#FF456B",
+      "dark": true, "coverTint": true, "radius": 12, "layout": "classic", "chrome": "handset", "glass": true, "artBlur": true,
+      "playButton": "bare", "seekBar": "line", "volumeBar": true, "coverBars": true, "rowLines": true,
+      "titleLaps": true, "barFolds": true, "playerGrows": true,
+      "home": "covers", "library": "menu", "tabs": "buttons", "header": "centered", "bar": "floating"
+    },
+    {
+      "id": "tape-deck", "name": "Tape deck", "detail": "Buttons that are words, and lights that move with the music",
+      "background": "#14120F", "tile": "#2A261F", "text": "#F6EBD6", "dim": "#B9AA8E", "accent": "#7BE0A3",
+      "dark": true, "coverTint": false, "font": "monospaced", "radius": 4, "coverScale": 0.7, "coverX": 0.5, "coverY": 0.4,
+      "titleFace": "typewriter", "titleSize": "large", "titleCaps": true, "titleLaps": true, "visualizer": "blocks", "miniVisualizer": true,
+      "playButton": "words", "seekBar": "blocks", "home": "list", "rows": "compact", "tabs": "buttons", "header": "split", "headings": "rule"
+    },
+    {
+      "id": "pinned-up", "name": "Pinned up", "detail": "A crooked cover and title on a wall of shapes",
+      "background": "#F6D44B", "tile": "#EBC22F", "text": "#1B1710", "dim": "#4F4320", "accent": "#A8233A",
+      "dark": false, "lightPlayer": true, "coverTint": false, "font": "rounded", "radius": 6, "oneShape": true,
+      "coverScale": 0.74, "coverX": 0.5, "coverY": 0.42, "coverTurn": 0.38, "titleTurn": 0.6,
+      "titleFace": "poster", "titleSize": "huge", "titleWraps": true,
+      "layers": [
+        { "shape": "rays", "colour": "#F9E07C", "x": 0.5, "y": 0.34, "size": 1 },
+        { "shape": "star", "colour": "#A8233A", "x": 0.86, "y": 0.14, "size": 0.2, "turn": 14, "front": true },
+        { "shape": "flower", "colour": "#FFFFFF", "x": 0.12, "y": 0.55, "size": 0.2, "front": true }
+      ],
+      "playButton": "square", "seekBar": "dots", "home": "covers", "header": "centered", "headings": "bold"
+    },
+    {
+      "id": "still-water", "name": "Still water", "detail": "Hardly any controls: a cover, a title and a ring to play",
+      "background": "#0E1B1E", "tile": "#1C3136", "text": "#E8F4F3", "dim": "#96B3B3", "accent": "#8FD3C8",
+      "dark": true, "coverTint": false, "radius": 24, "fadeTo": "#071012", "quiet": true, "noSeek": true, "outlineIcons": true, "barFolds": true,
+      "coverScale": 0.72, "coverX": 0.5, "coverY": 0.5, "titleSide": "middle", "titleFace": "modern", "titleSize": "large", "titleWraps": true,
+      "playButton": "outline", "home": "covers", "library": "menu", "header": "centered", "bar": "floating", "headings": "small"
+    },
+    {
+      "id": "one-hand", "name": "One hand", "detail": "Big buttons on the right, down where your thumb is",
+      "background": "#1B1230", "tile": "#33244F", "text": "#F7F1FF", "dim": "#BBA9D6", "accent": "#FFB000",
+      "dark": true, "coverTint": false, "font": "rounded", "radius": 16, "buttonSize": 0.85, "buttonsSide": "right", "buttonsPlace": 0.9,
+      "titleSize": "large", "titleWraps": true, "pillMini": true, "visualizer": "hills",
+      "titleSpot": "onCover", "playButton": "record", "seekBar": "wave", "home": "tiles", "rows": "roomy", "tabs": "chips", "header": "wash"
     }
   ]
 }

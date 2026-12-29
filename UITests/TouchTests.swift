@@ -638,6 +638,28 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["itemPlayButton"].waitForExistence(timeout: 5))
     }
 
+    /// The themes that show what the editor can swap, each on Home and playing,
+    /// and Glass beside its moving version.
+    func testTheShowingThemesOpen() {
+        executionTimeAllowance = 600
+        let usual = app.launchArguments
+        for theme in ["glass", "moving-glass", "tape-deck", "pinned-up", "still-water", "one-hand"] {
+            app.terminate()
+            app.launchArguments = usual + ["-theme", theme]
+            app.launch()
+            XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 15), theme)
+            sleep(1)
+            keep("showing-\(theme)-home")
+            app.swipeUp()
+            sleep(1)
+            keep("showing-\(theme)-scrolled")
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+            XCTAssertTrue(app.buttons["queueButton"].waitForExistence(timeout: 8), "\(theme): Now Playing didn't open")
+            sleep(2)
+            keep("showing-\(theme)-player")
+        }
+    }
+
     /// For themes that ask for it: small on the way down, whole at the top or
     /// by a tap on the tab.
     func testTheBarShrinksOnTheWayDown() {
@@ -3009,6 +3031,10 @@ final class TouchTests: XCTestCase {
         app.scrollOn()
         keep("gallery-2")
         app.scrollOn()
+        for page in 4..<9 where !app.buttons["sendInTheme"].firstMatch.exists {
+            keep("gallery-page-\(page)")
+            app.scrollOn()
+        }
         XCTAssertTrue(app.buttons["sendInTheme"].firstMatch.waitForExistence(timeout: 5), "no way to send one in")
         keep("gallery-3")
         // All of it below the title bar: a press on its middle must not land on the bar.

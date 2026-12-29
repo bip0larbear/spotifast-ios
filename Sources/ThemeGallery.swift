@@ -14,6 +14,9 @@ enum Gallery {
         return ThemeFile.readPack(data)
     }
 
+    /// Any of them by its id, for pictures of the test app.
+    static let shown: [Theme] = Demo.on ? packed().compactMap { $0.theme() } : []
+
     /// The newest list, or nil when it can't be had: the packed one stays.
     static func newest() async -> [ThemeSpec]? {
         let session = URLSession(configuration: .ephemeral)

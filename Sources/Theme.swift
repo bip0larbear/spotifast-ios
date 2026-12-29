@@ -317,6 +317,7 @@ struct Theme: Identifiable, Equatable {
     static func named(_ id: String) -> Theme {
         let current = renamed[id] ?? id
         if let exact = everything.first(where: { $0.id == current }) { return exact }
+        if let shown = Gallery.shown.first(where: { $0.id == current }) { return shown }
         // A family id: its dark look (`current(_:)` picks by appearance).
         return everything.first { $0.family == current && $0.scheme == .dark } ?? everything.first { $0.family == current } ?? midnight
     }

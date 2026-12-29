@@ -260,6 +260,25 @@ final class ThemeFileTests: XCTestCase {
         }
     }
 
+    /// Someone looking through the themes meets nearly every part the editor
+    /// can swap: in a built-in theme or in one of More themes.
+    func testTheThemesShowWhatTheEditorCanDo() {
+        let themes = Theme.builtIn + Gallery.packed().compactMap { $0.theme() }
+        func all<S: CaseIterable & Hashable>(_ part: KeyPath<Theme, S>, _ what: String) {
+            let missing = Set(S.allCases).subtracting(themes.map { $0[keyPath: part] })
+            XCTAssertTrue(missing.isEmpty, "\(what): no theme shows \(missing)")
+        }
+        all(\.seekBar, "seek bar"); all(\.playButton, "play button"); all(\.layout, "layout"); all(\.titleSpot, "title's place"); all(\.discStyle, "disc")
+        all(\.home, "Home"); all(\.library, "Library"); all(\.rows, "rows"); all(\.tabs, "tabs"); all(\.header, "header"); all(\.bar, "tab bar"); all(\.headings, "headings")
+        let parts: [(String, KeyPath<Theme, Bool>)] = [
+            ("titleLaps", \.titleLaps), ("barFolds", \.barFolds), ("playerGrows", \.playerGrows), ("miniVisualizer", \.miniVisualizer), ("quiet", \.quiet), ("noSeek", \.noSeek),
+            ("grain", \.grain), ("noCover", \.noCover), ("oneShape", \.oneShape), ("reflection", \.reflection), ("stripes", \.stripes), ("volumeBar", \.volumeBar), ("glass", \.glass)]
+        for (name, part) in parts { XCTAssertTrue(themes.contains { $0[keyPath: part] }, "no theme shows \(name)") }
+        XCTAssertTrue(themes.contains { !$0.layers.isEmpty }, "no theme has stickers")
+        XCTAssertTrue(themes.contains { $0.coverTurn != 0 }, "no theme tilts the cover")
+        XCTAssertTrue(themes.contains { $0.visualizer != .none }, "no theme moves with the music")
+    }
+
     /// The gallery inside the app: every theme loads whole, nothing in it is
     /// left out, and its words can be read in both looks.
     func testTheGalleryIsWholeAndReadable() throws {
