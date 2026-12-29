@@ -957,7 +957,11 @@ struct Marquee: View {
     @State private var textWidth: CGFloat = 0
     @State private var boxWidth: CGFloat = 0
     @State private var shift: CGFloat = 0
+    /// How much the words fade out on the left: only while they go out there.
+    @State private var edge: Double = 0
     @State private var runner: Task<Void, Never>?
+    @State private var me = UUID()
+    @Environment(\.lapPace) private var together
 
     var body: some View {
         let overflow = textWidth - boxWidth
@@ -981,44 +985,73 @@ struct Marquee: View {
             .overlay(alignment: side) {
                 if overflow <= 1 || reduceMotion { Text(text).font(font).lineLimit(1) }
             }
-            .mask(LinearGradient(stops: overflow > 1 && !reduceMotion
-                                 ? [.init(color: laps && shift == 0 ? .black : .clear, location: 0), .init(color: .black, location: 0.03),
-                                    .init(color: .black, location: 0.94), .init(color: .clear, location: 1)]
-                                 : [.init(color: .black, location: 0), .init(color: .black, location: 1)],
-                                 startPoint: .leading, endPoint: .trailing))
+            .mask {
+                if overflow > 1 && !reduceMotion {
+                    HStack(spacing: 0) {
+                        // Only while words go out on this side, and coming and
+                        // going softly: they start at the very edge.
+                        LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                            .overlay { Color.black.opacity(1 - edge) }.frame(width: Self.fade)
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: Self.fade)
+                    }
+                } else { Color.black }
+            }
             .clipped()
             .accessibilityElement().accessibilityLabel(self.text).accessibilityAddTraits(.isStaticText)
             .onChange(of: text) { restart() }
             .onChange(of: textWidth) { restart() }
             .onChange(of: boxWidth) { restart() }
-            .onDisappear { runner?.cancel() }
+            // Stopped off screen, so it has to start again: it stood still for
+            // good once another page had covered it.
+            .onAppear { restart() }
+            .onDisappear { runner?.cancel(); together?.laps[me] = nil }
     }
 
-    private static let gap: CGFloat = 40, lapGap: CGFloat = 30
+    private static let gap: CGFloat = 40, lapGap: CGFloat = 30, fade: CGFloat = 14
 
     private func restart() {
         runner?.cancel()
-        shift = 0
+        var still = Transaction(); still.disablesAnimations = true
+        withTransaction(still) { shift = 0; edge = 0 }
+        together?.laps[me] = nil
         let distance = textWidth - boxWidth + 16
         // In the theme editor it stands still: caught halfway it looks cut off.
         guard distance > 17, !reduceMotion, ticker || !previewing else { return }
-        if ticker || laps {
+        if laps {
             // One lap is the text and the gap; the copy after it then sits
             // exactly where the text started, so the jump back can't be seen.
-            let lap = textWidth + (laps ? Self.lapGap : Self.gap)
+            let lap = textWidth + Self.lapGap, seconds = Double(lap) / 44
+            let pace = together ?? LapPace()
+            pace.laps[me] = seconds
+            pace.start = Date()
+            runner = Task { @MainActor in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(pace.wait()))
+                    if Task.isCancelled { return }
+                    withAnimation(.easeOut(duration: 0.4)) { edge = 1 }
+                    withAnimation(.timingCurve(0.3, 0.1, 0.6, 1, duration: seconds)) { shift = -lap }
+                    try? await Task.sleep(for: .seconds(seconds - 0.5))
+                    if Task.isCancelled { return }
+                    withAnimation(.easeInOut(duration: 0.5)) { edge = 0 }
+                    try? await Task.sleep(for: .seconds(0.5))
+                    if Task.isCancelled { return }
+                    withTransaction(still) { shift = 0 }
+                }
+            }
+            return
+        }
+        if ticker {
+            let lap = textWidth + Self.gap, seconds = Double(lap) / 35
             runner = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(1.5))
+                if Task.isCancelled { return }
+                withAnimation(.easeOut(duration: 0.4)) { edge = 1 }
                 while !Task.isCancelled {
-                    if laps {
-                        try? await Task.sleep(for: .seconds(2))
-                        if Task.isCancelled { return }
-                    }
-                    let seconds = Double(lap) / (laps ? 44 : 35)
-                    withAnimation(laps ? .timingCurve(0.3, 0.1, 0.6, 1, duration: seconds) : .linear(duration: seconds)) { shift = -lap }
+                    withAnimation(.linear(duration: seconds)) { shift = -lap }
                     try? await Task.sleep(for: .seconds(seconds))
                     if Task.isCancelled { return }
-                    var t = Transaction(); t.disablesAnimations = true
-                    withTransaction(t) { shift = 0 }
+                    withTransaction(still) { shift = 0 }
                 }
             }
             return
@@ -1028,13 +1061,58 @@ struct Marquee: View {
                 try? await Task.sleep(for: .seconds(2.5))
                 if Task.isCancelled { return }
                 let seconds = Double(distance) / 30
+                withAnimation(.easeOut(duration: 0.4)) { edge = 1 }
                 withAnimation(.linear(duration: seconds)) { shift = -distance }
                 try? await Task.sleep(for: .seconds(seconds + 2))
                 if Task.isCancelled { return }
-                withAnimation(.easeOut(duration: 0.3)) { shift = 0 }
+                withAnimation(.easeOut(duration: 0.3)) { shift = 0; edge = 0 }
                 try? await Task.sleep(for: .seconds(0.3))
             }
         }
+    }
+}
+
+/// Lines that go round together: they set off at the same moment, and the
+/// shorter one waits for the longer one before the next lap.
+final class LapPace {
+    static let rest = 3.0
+    /// How long each line takes for a lap, in seconds.
+    var laps: [UUID: Double] = [:]
+    var start = Date()
+
+    /// Until the next lap sets off.
+    func wait(now: Date = Date()) -> Double {
+        let round = Self.rest + (laps.values.max() ?? 0), gone = max(0, now.timeIntervalSince(start))
+        let next = (gone / round).rounded(.down) * round + Self.rest - gone
+        return next > -0.05 ? max(0, next) : next + round
+    }
+}
+
+private struct LapPaceKey: EnvironmentKey { static let defaultValue: LapPace? = nil }
+extension EnvironmentValues {
+    var lapPace: LapPace? {
+        get { self[LapPaceKey.self] }
+        set { self[LapPaceKey.self] = newValue }
+    }
+}
+
+/// Around a title and its artist, so both go round as one.
+struct LapsTogether<Content: View>: View {
+    @ViewBuilder let content: Content
+    @State private var pace = LapPace()
+    var body: some View { content.environment(\.lapPace, pace) }
+}
+
+/// A title or an artist beside a small cover: goes round in themes whose long
+/// titles do, and ends in dots in the others.
+struct SongLine: View {
+    @Environment(\.theme) private var theme
+    let text: String
+    let font: Font
+    init(_ text: String, font: Font) { self.text = text; self.font = font }
+    var body: some View {
+        if theme.titleLaps, !theme.titleTags { Marquee(text: text, font: font, laps: true, hug: true) }
+        else { Text(text).font(font).lineLimit(1) }
     }
 }
 

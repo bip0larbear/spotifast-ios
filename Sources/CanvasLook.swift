@@ -181,8 +181,10 @@ struct CanvasIdle<Like: View>: View {
             let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
             VStack(spacing: 5) {
                 lyric(centered: true).padding(.horizontal, -24).padding(.bottom, 4)
-                Text(model.title).font(theme.title(.headline, .headline, .semibold)).titled(theme).lineLimit(1)
-                Text(model.artist).font(.subheadline).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                LapsTogether { VStack(spacing: 5) {
+                    SongLine(model.title, font: theme.title(.headline, .headline, .semibold)).textCase(theme.titleCase).fontDesign(theme.titleDesign).fontWidth(theme.titleWidth)
+                    SongLine(model.artist, font: .subheadline).foregroundStyle(.white.opacity(0.75))
+                } }
                 IdleTimes(clock: model.clock)
             }
             .padding(.horizontal, 44)
@@ -217,10 +219,11 @@ struct CanvasIdle<Like: View>: View {
     }
 
     private func names(upper: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(model.title).font(theme.title(.headline, .headline, .semibold)).titled(theme, upper: upper).lineLimit(1)
-            Text(model.artist).font(.subheadline).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
-        }
+        LapsTogether { VStack(alignment: .leading, spacing: 2) {
+            SongLine(model.title, font: theme.title(.headline, .headline, .semibold))
+                .textCase(upper ? .uppercase : theme.titleCase).fontDesign(theme.titleDesign).fontWidth(theme.titleWidth)
+            SongLine(model.artist, font: .subheadline).foregroundStyle(.white.opacity(0.72))
+        } }
     }
 }
 

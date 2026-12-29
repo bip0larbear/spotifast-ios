@@ -48,6 +48,20 @@ final class QueueInsideTests: XCTestCase {
         XCTAssertEqual(heard.mixed(with: theirs, at: at, most: 2).count, 2)
     }
 
+    /// The title and the artist set off together, lap after lap.
+    func testLongLinesGoRoundTogether() {
+        let pace = LapPace(), rest = LapPace.rest
+        let title = UUID(), artist = UUID()
+        pace.laps = [title: 8, artist: 5]
+        func wait(after seconds: Double) -> Double { pace.wait(now: pace.start.addingTimeInterval(seconds)) }
+        XCTAssertEqual(wait(after: 0), rest, accuracy: 0.001)
+        XCTAssertEqual(wait(after: rest + 5), 3 + rest, accuracy: 0.001, "the short one waits for the long one")
+        XCTAssertEqual(wait(after: rest + 8), rest, accuracy: 0.001)
+        XCTAssertEqual(wait(after: rest + 0.01), 0, accuracy: 0.001, "a moment late still goes along")
+        pace.laps[title] = nil
+        XCTAssertEqual(wait(after: rest + 5), rest, accuracy: 0.001)
+    }
+
     func testTheHeadingStaysWhileSongsGoUnderIt() {
         let s = QueueSizes(heard: 4, queued: 2)
         XCTAssertEqual(s.home, 44 + 4 * 57)

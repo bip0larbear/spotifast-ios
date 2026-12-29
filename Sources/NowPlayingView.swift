@@ -506,7 +506,7 @@ struct NowPlayingView: View {
         .padding(.horizontal, 12).padding(.top, 4)
     }
 
-    private var titleRow: some View { Boxed { titleRowParts } }
+    private var titleRow: some View { Boxed { LapsTogether { titleRowParts } } }
     @ViewBuilder private var titleRowParts: some View {
         HStack(alignment: .center) {
             if video != nil, theme.layout != .disc { canvasSwitch.padding(.trailing, 4) }
@@ -535,8 +535,8 @@ struct NowPlayingView: View {
                 } label: {
                     HStack(spacing: 6) {
                         if currentTrack?.explicit == true, !markFollows { ExplicitMark(ink: titleInk.opacity(0.72), ground: titleInk == .white ? .black : theme.background) }
-                        Text(model.artist).font(theme.titleTags ? theme.artist(.subheadline, .subheadline) : theme.artist(.body, .body)).artistNamed(theme)
-                            .foregroundStyle(calm && theme.titleSpot != .onCover ? softInk : titleInk.opacity(theme.titleTags ? 0.85 : 0.72)).lineLimit(1)
+                        SongLine(model.artist, font: theme.titleTags ? theme.artist(.subheadline, .subheadline) : theme.artist(.body, .body)).artistNamed(theme)
+                            .foregroundStyle(calm && theme.titleSpot != .onCover ? softInk : titleInk.opacity(theme.titleTags ? 0.85 : 0.72))
                     }
                     .tagged(theme.titleTags)
                     .fixedSize(horizontal: theme.titleTags, vertical: false)
@@ -598,17 +598,17 @@ struct NowPlayingView: View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
                 Group { if canvasFile != nil { canvasSwitch } else { Color.clear } }.frame(width: 46, height: 46)
-                VStack(spacing: 1) {
+                LapsTogether { VStack(spacing: 1) {
                     Marquee(text: model.title, font: theme.title(.headline, .headline, .semibold, grows: false), ticker: theme.titleTicker, laps: theme.titleLaps, hug: true, caps: theme.titleCaps)
                         .fontDesign(theme.titleDesign).fontWidth(theme.titleWidth)
                     Button { if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } } } label: {
                         HStack(spacing: 5) {
                             if currentTrack?.explicit == true { ExplicitMark(ink: DisplayFace.ink.opacity(0.7), ground: .white) }
-                            Text(model.artist).font(theme.artist(.subheadline, .subheadline)).artistNamed(theme).opacity(0.75).lineLimit(1)
+                            SongLine(model.artist, font: theme.artist(.subheadline, .subheadline)).artistNamed(theme).opacity(0.75)
                         }
                     }
                     .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-                }
+                } }
                 .frame(maxWidth: .infinity)
                 likeButton(DisplayFace.ink)
             }

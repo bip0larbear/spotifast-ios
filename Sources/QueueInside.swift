@@ -351,13 +351,13 @@ struct InsideNow: View {
                 HStack(spacing: 12) {
                     Cover(url: model.coverUrl, radius: 8).frame(width: QueueInside.cover, height: QueueInside.cover)
                         .opacity(parts.coverComes ? 0 : 1)
-                    VStack(alignment: .leading, spacing: 2) {
+                    LapsTogether { VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(model.title).font(.headline).foregroundStyle(parts.ink).lineLimit(1)
+                            SongLine(model.title, font: .headline).foregroundStyle(parts.ink)
                             if model.nowTrack?.explicit == true { ExplicitMark(ink: parts.soft, ground: .black.opacity(0.75)) }
                         }
-                        Text(model.artist).font(.subheadline).foregroundStyle(parts.soft.opacity(0.85)).lineLimit(1)
-                    }
+                        SongLine(model.artist, font: .subheadline).foregroundStyle(parts.soft.opacity(0.85))
+                    } }
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())

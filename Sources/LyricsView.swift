@@ -193,10 +193,10 @@ struct LyricsView: View {
                 }
                 .accessibilityIdentifier("closeLyrics")
                 Spacer()
-                VStack(spacing: 1) {
-                    Text(model.title).font(.footnote.weight(.bold)).lineLimit(1)
-                    Text(model.artist).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
-                }
+                LapsTogether { VStack(spacing: 1) {
+                    SongLine(model.title, font: .footnote.weight(.bold))
+                    SongLine(model.artist, font: .caption).foregroundStyle(.white.opacity(0.7))
+                } }
                 Spacer()
                 Button { sharing = true } label: {
                     Image(systemName: "square.and.arrow.up").font(.title3.weight(.semibold))

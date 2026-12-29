@@ -1425,6 +1425,9 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
   branch `sing-probe`. Not told apart well: steady synths, which lose a little. A Core ML model would be the next step.
 - **Lyrics in the player**: other lines out of focus; looking around in them, the controls step back.
 - **Artist page with the name in the middle** (`artistMiddle`; unset, it follows `queueInside`).
+- **Long titles** (`Marquee`): title and artist set off together (`LapsTogether`), the left fade comes and goes softly,
+  and they start again after another page covered them. `SongLine` is a title or artist that goes round where the theme
+  says so: small player, Now Playing, the queue and lyrics in it, the lyrics page and over a Canvas.
 - **Plays aren't reported to Spotify** (librespot never has): Recently played there and Wrapped don't know of them.
   Settings > Developer > "Tell Spotify what you play" (`tellPlays`, OFF, must stay off by default) tries to:
   `listening.rs` in librespot's core and playback, from its withdrawn pull request 1759. One report a play, when it

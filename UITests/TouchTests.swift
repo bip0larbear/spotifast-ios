@@ -855,6 +855,42 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["artistFollow"].waitForExistence(timeout: 8), "the artist's page didn't open")
     }
 
+    /// The small player's long title goes round, also after Now Playing covered it.
+    func testALongTitleKeepsGoingRound() {
+        app.terminate()
+        app.launchArguments += ["-theme", "moving-glass", "-demoArt", "-demoPlaying"]
+        app.launch()
+        let mini = app.descendants(matching: .any)["miniPlayer"].firstMatch
+        XCTAssertTrue(mini.waitForExistence(timeout: 10))
+        /// How often it looked different over a lap or so.
+        func moves(_ when: String) -> Int {
+            let title = mini.staticTexts.matching(NSPredicate(format: "label CONTAINS 'fairly long title'")).firstMatch
+            guard title.waitForExistence(timeout: 5) else { XCTFail("no title in the small player \(when)"); return 0 }
+            let place = title.frame
+            var last = Data(), changes = 0
+            for n in 0..<14 {
+                let shot = XCUIScreen.main.screenshot()
+                let full = shot.image, scale = CGFloat(full.cgImage?.width ?? 1) / app.frame.width
+                let part = full.cgImage?.cropping(to: place.applying(CGAffineTransform(scaleX: scale, y: scale)))
+                let data = part.flatMap { UIImage(cgImage: $0).pngData() } ?? Data()
+                if n > 0, data != last { changes += 1 }
+                last = data
+                if [3, 7, 11].contains(n) { let a = XCTAttachment(data: data, uniformTypeIdentifier: "public.png"); a.name = "round-\(when)-\(n)"; a.lifetime = .keepAlways; add(a) }
+                usleep(500_000)
+            }
+            return changes
+        }
+        XCTAssertGreaterThan(moves("first"), 2, "the title stands still")
+        app.buttons["tab-Home"].tap()
+        mini.tapMini(in: app)
+        let close = app.buttons["closeNowPlaying"]
+        XCTAssertTrue(close.waitForExistence(timeout: 8))
+        sleep(1)
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 6))
+        XCTAssertGreaterThan(moves("after"), 2, "the title stands still once Now Playing was open")
+    }
+
     /// Set aside from a row's menu: greyed, listed in Settings, and brought back there.
     func testASongCanBeSetAside() {
         app.terminate()

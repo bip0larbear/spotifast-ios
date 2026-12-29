@@ -316,7 +316,7 @@ struct MiniPlayer: View {
                 .offset(x: peek * 0.25)
                 .accessibilityIdentifier(peeked == nil ? "miniCover" : "miniPeekCover")
             }
-            VStack(alignment: .leading, spacing: 1) {
+            LapsTogether { VStack(alignment: .leading, spacing: 1) {
                 Marquee(text: peeked?.name ?? model.title, font: .footnote.weight(.semibold), laps: theme.titleLaps)
                 if let peeked {
                     Text(peeked.artists).font(.caption).foregroundStyle(ink.opacity(0.72)).lineLimit(1)
@@ -338,7 +338,7 @@ struct MiniPlayer: View {
                 } else {
                     Text(model.artist).font(.caption).foregroundStyle(ink.opacity(0.72)).lineLimit(1)
                 }
-            }
+            } }
             Spacer(minLength: 0)
             if pill, !small {
                 Button { Haptics.tick(); showDevices = true } label: {
