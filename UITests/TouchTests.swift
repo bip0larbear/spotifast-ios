@@ -2384,7 +2384,7 @@ final class TouchTests: XCTestCase {
     func testTheSimpleMaker() {
         executionTimeAllowance = 600
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-newThemeEditor", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoAt", "52000", "-demoFresh", "-newThemeEditor", "YES"]
         app.launch()
         app.buttons["settingsButton"].firstMatch.tap()
         XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 8))
@@ -2420,6 +2420,15 @@ final class TouchTests: XCTestCase {
             picture.tapHere(in: app)
             XCTAssertTrue(picture.turnsSelected(), "\(tile) in \(step) isn't marked")
             snap("\(n)-\(step)-picked")
+            if step == "title" {
+                app.buttons["lettersSmaller"].tap()
+                app.buttons["makerBend-arch"].tap()
+                XCTAssertTrue(app.buttons["makerBend-arch"].turnsSelected(), "the title doesn't bend")
+                snap("4-title-bent")
+                app.buttons["makerBend-straight"].tap()
+                XCTAssertTrue(app.buttons["makerBend-straight"].turnsSelected())
+                XCTAssertTrue(picture.isSelected, "bending lost the letters")
+            }
             guard step == "layers" else { continue }
             // The sun, touched on the phone, then dragged and made smaller.
             let phone = app.otherElements["themePreview"].firstMatch
@@ -2430,11 +2439,19 @@ final class TouchTests: XCTestCase {
             let from = phone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 30, dy: 20)))
             snap("\(n)-sticker-moved")
+            // One sticker more, on top of the set.
+            app.buttons["stickerDone"].tap()
+            app.buttons["makerExtra-moon"].tap()
+            XCTAssertTrue(app.buttons["makerExtra-moon"].turnsSelected(), "a single sticker doesn't go on")
+            snap("\(n)-one-more")
+            undo.tap()
         }
         XCTAssertGreaterThan(app.buttons["makerSurprise"].frame.width, 118, "no room for its words")
-        // Back to the look's own button, and the rest kept.
+        // Another button and back, and the rest kept.
         app.buttons["play-square"].tap()
         XCTAssertTrue(app.buttons["play-square"].turnsSelected())
+        undo.tap()
+        XCTAssertTrue(app.buttons["play-record"].turnsSelected())
         app.buttons["step-cover"].tap()
         XCTAssertTrue(app.buttons["cover-vinyl"].turnsSelected(), "the cover was lost on the way")
         app.buttons["step-buttons"].tap()
@@ -2445,6 +2462,9 @@ final class TouchTests: XCTestCase {
         app.segmentedControls["makerPages"].buttons["Home"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["screenPreview-home"].waitForExistence(timeout: 5), "Home isn't shown")
         snap("8-name-home")
+        app.switches["stickersEverywhere"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["screenPreview-home"].exists, "Home went away")
+        snap("8-name-home-stickers")
         app.buttons["makerBack"].tap()
         XCTAssertTrue(app.buttons["step-buttons"].turnsSelected())
         app.buttons["allTools"].tap()
@@ -2465,7 +2485,7 @@ final class TouchTests: XCTestCase {
     func testAPhotoInTheSimpleMaker() {
         executionTimeAllowance = 600
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-demoPlaying", "-demoFresh", "-newThemeEditor", "YES"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-demoPlaying", "-demoAt", "52000", "-demoFresh", "-newThemeEditor", "YES"]
         app.launch()
         app.buttons["settingsButton"].firstMatch.tap()
         XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 8))
@@ -2486,7 +2506,9 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(night.turnsSelected(within: 25))
         snap("p1-photo-night")
         app.buttons["photoUse"].tap()
-        XCTAssertTrue(app.buttons["step-cover"].turnsSelected(within: 10), "its shape isn't next")
+        XCTAssertTrue(app.buttons["step-colours"].turnsSelected(within: 10), "its colours aren't next")
+        app.buttons["makerNext"].tap()
+        XCTAssertTrue(app.buttons["shape-full"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["shape-full"].isSelected)
         snap("p2-shape")
         app.buttons["shape-circle"].tapHere(in: app)
@@ -2495,6 +2517,16 @@ final class TouchTests: XCTestCase {
         app.buttons["step-colours"].tap()
         XCTAssertTrue(app.buttons["ownColour"].waitForExistence(timeout: 5))
         snap("p3-colours")
+        app.buttons["step-layers"].tap()
+        let moon = app.buttons["makerExtra-moon"]
+        XCTAssertTrue(moon.waitForExistence(timeout: 5), "no single stickers")
+        XCTAssertTrue(app.buttons["makerExtra-glow"].isSelected, "Cosy night's lamp isn't lit")
+        moon.tap()
+        XCTAssertTrue(moon.turnsSelected(within: 10))
+        snap("p3-stickers-moon")
+        app.buttons["makerExtra-paws"].tap()
+        XCTAssertTrue(app.buttons["makerExtra-paws"].turnsSelected(within: 10))
+        snap("p3-stickers-paws")
         app.buttons["step-save"].tap()
         XCTAssertTrue(app.textFields["themeName"].waitForExistence(timeout: 5))
         app.buttons["saveTheme"].tap()

@@ -397,7 +397,7 @@ struct NowPlayingView: View {
                 }
                 if !model.playingFrom.isEmpty { Text(model.playingFrom).font(.footnote.weight(.bold)).lineLimit(1) }
             }
-            .modifier(ReadableOverStickers(theme: theme, ink: ink))
+            .modifier(ReadableOverStickers(theme: theme, ink: ink, from: 0.02, to: 0.11))
             .contentShape(Rectangle())
             .onTapGesture {
                 guard !TouchWatch.shared.moved else { return }
@@ -420,8 +420,8 @@ struct NowPlayingView: View {
                         Color.clear.frame(height: 1).accessibilityElement().accessibilityLabel(model.title)
                     } else if theme.titleWraps {
                         // Big letters over several lines, as on a poster.
-                        Text(model.title).font(theme.title(.title2, .title2)).textCase(theme.titleCase).lineLimit(theme.pictureLit && theme.noCover ? 2 : 3)
-                            // Two over a photo, whose face is right above. Smaller rather than cut off with dots.
+                        Text(model.title).font(theme.title(.title2, .title2)).textCase(theme.titleCase).lineLimit(theme.pictureLit && theme.noCover || theme.layout == .disc ? 2 : 3)
+                            // Two over a photo, whose face is right above, and under a record, which three made tiny. Smaller rather than cut off with dots.
                             .minimumScaleFactor(0.45).allowsTightening(true)
                             .multilineTextAlignment(theme.titleSide.text).fixedSize(horizontal: false, vertical: true)
                     } else {
@@ -457,7 +457,7 @@ struct NowPlayingView: View {
                 }
             }
             .frame(maxWidth: theme.titleWraps || theme.titleSide != .left ? .infinity : nil, alignment: theme.titleSide.frame)
-            .modifier(ReadableOverStickers(theme: theme, ink: titleInk))
+            .modifier(ReadableOverStickers(theme: theme, ink: titleInk, from: theme.noTitle ? 0.47 : 0.37, to: 0.56))
             .modifier(TitleSlant(theme: theme))
             Spacer(minLength: 8)
             if video == nil || theme.layout == .disc { canvasSwitch }
@@ -1021,7 +1021,7 @@ struct NowPlayingView: View {
                 }
                 .font(.footnote.weight(.semibold))
                 .padding(.vertical, 6).padding(.horizontal, 11)
-                .background(abs(model.speed - 1) > 0.001 ? theme.switchOn : ink.opacity(0.15), in: Capsule())
+                .background(abs(model.speed - 1) > 0.001 ? theme.switchOn : ink.opacity(0.15), in: theme.oneShape && theme.coverRadius < 14 ? AnyShape(RoundedRectangle(cornerRadius: theme.coverRadius, style: .continuous)) : AnyShape(Capsule()))
                 .foregroundStyle(abs(model.speed - 1) > 0.001 ? theme.switchOn.ink(preferring: .black) : ink)
                 .hitTarget()
             }
@@ -1249,7 +1249,7 @@ struct LyricsPreview: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .background(ink == .white ? .black.opacity(0.28) : ink.opacity(0.09), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(ink == .white ? .black.opacity(0.28) : ink.opacity(0.09), in: RoundedRectangle(cornerRadius: theme.oneShape ? min(theme.coverRadius, 12) : 12, style: .continuous))
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         // Not every line of the song in one breath.

@@ -70,7 +70,9 @@ struct ThemeMaker<Phone: View>: View {
         }
     }
 
-    private var question: String { tool.question(photo: spec.picture != nil) }
+    private var question: String {
+        tool == .layers && spec.layers?.isEmpty == false ? "Drag them on the phone" : tool.question(photo: spec.picture != nil)
+    }
 
     private var top: some View {
         HStack(spacing: 8) {
@@ -167,14 +169,26 @@ struct ThemeMaker<Phone: View>: View {
             VStack(spacing: 12) {
                 Picker("Page", selection: $screen) { ForEach(CanvasScreen.allCases) { Text($0.title).tag($0) } }
                     .pickerStyle(.segmented).accessibilityIdentifier("makerPages")
-                Text("That's your theme. Type its name at the top, or keep this one.").font(.subheadline).foregroundStyle(theme.dim).multilineTextAlignment(.center)
+                Text("Name it at the top, or keep this name.").font(.subheadline).foregroundStyle(theme.dim).lineLimit(1).minimumScaleFactor(0.7)
                 big("Try it in the app first", "play.fill", theme.tile, theme.text, id: "testTheme", tryIt).frame(maxWidth: 280)
-                Text("You can change it any time from Themes.").font(.caption).foregroundStyle(theme.dim)
+                if spec.layers?.contains(where: { !ThemeLayer.sung.contains($0.kind) }) == true {
+                    Toggle("Stickers on every page", isOn: Binding(get: { spec.stickersEverywhere }, set: { on in
+                        // The page you look at stays, to see them come and go.
+                        let page = screen
+                        var new = spec
+                        new.stickersEverywhere = on
+                        apply(new)
+                        screen = page
+                    }))
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).tint(look.switchOn).accessibilityIdentifier("stickersEverywhere")
+                } else {
+                    Text("You can change it any time from Themes.").font(.caption).foregroundStyle(theme.dim)
+                }
             }
             .padding(.horizontal, 20).padding(.vertical, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(spacing: 0) {
-            if tool == .layers, spec.layers?.isEmpty == false { stickerRow }
+            tools
             ScrollView(.vertical, showsIndicators: false) {
                 WrapRow(least: 100, gap: 10, line: 12) { choices }.padding(.horizontal, 16).padding(.vertical, 12)
             }
@@ -183,7 +197,59 @@ struct ThemeMaker<Phone: View>: View {
         }
     }
 
-    /// For the sticker you touched; before that, how to.
+    /// Finer touches for this step's part, always in the same place.
+    @ViewBuilder private var tools: some View {
+        switch tool {
+        case .layers: stickerRow
+        case .title: letterRow
+        case .cover where spec.sizesCover: coverRow
+        default: EmptyView()
+        }
+    }
+
+    private var coverRow: some View {
+        HStack(spacing: 4) {
+            Text("Size of the cover").foregroundStyle(theme.text)
+            Spacer(minLength: 4)
+            tweak("minus", "Smaller cover", id: "coverSmaller") { $0.sizeCover(by: 1 / 1.15) }
+            tweak("plus", "Bigger cover", id: "coverBigger") { $0.sizeCover(by: 1.15) }
+        }
+        .font(.subheadline.weight(.semibold)).padding(.horizontal, 16).frame(height: 46)
+    }
+
+    /// Size, and with no photo behind, the bends.
+    private var letterRow: some View {
+        HStack(spacing: 4) {
+            tweak("textformat.size.smaller", "Smaller letters", id: "lettersSmaller") { $0.sizeTitle(up: false) }
+            tweak("textformat.size.larger", "Bigger letters", id: "lettersBigger") { $0.sizeTitle(up: true) }
+            if spec.picture == nil {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(LetterBend.allCases) { bend in
+                            capsule(bend.name, nil, on: spec.titleBend == bend, id: "makerBend-\(bend.rawValue)") { apply(spec.bending(bend, from: before[.title] ?? spec)) }
+                        }
+                    }
+                    .padding(.trailing, 16)
+                }
+            } else { Spacer(minLength: 0) }
+        }
+        .padding(.leading, 12).frame(height: 46)
+    }
+
+    private func capsule(_ label: String, _ symbol: String?, on: Bool, id: String, _ act: @escaping () -> Void) -> some View {
+        Button { Haptics.tick(); act() } label: {
+            HStack(spacing: 5) {
+                if let symbol { Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).accessibilityHidden(true) }
+                Text(label).font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize()
+            }
+            .foregroundStyle(on ? theme.background : theme.text)
+            .padding(.horizontal, 12).frame(height: 34).background(on ? theme.text : theme.tile, in: Capsule())
+            .frame(height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(label).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier(id)
+    }
+
+    /// For the sticker you touched; before that, single ones to put on.
     @ViewBuilder private var stickerRow: some View {
         HStack(spacing: 4) {
             if let at = sticker, let one = spec.layers.flatMap({ $0.indices.contains(at) ? $0[at] : nil }) {
@@ -193,12 +259,27 @@ struct ThemeMaker<Phone: View>: View {
                 tweak("plus", "Bigger", id: "stickerBigger") { $0.layer(at) { $0.size = min(1.6, $0.size * 1.15) } }
                 tweak("rotate.right", "Turn", id: "stickerTurn") { $0.layer(at) { $0.turn += 15 } }
                 tweak("trash", "Remove", id: "stickerRemove") { $0.layers?.remove(at: at); if $0.layers?.isEmpty == true { $0.layers = nil } }
+                Button { sticker = nil } label: { Text("Done").font(.subheadline.weight(.bold)).foregroundStyle(theme.text).padding(.leading, 6).frame(height: 44).contentShape(Rectangle()) }
+                    .accessibilityHint("Back to the stickers to add").accessibilityIdentifier("stickerDone")
             } else {
-                Image(systemName: "hand.draw").accessibilityHidden(true)
-                Text("Drag any of them on the phone").lineLimit(1).minimumScaleFactor(0.8)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(PhotoExtra.allCases) { extra in
+                            let on = extra.isOn(spec)
+                            capsule(extra.name, extra.symbol, on: on, id: "makerExtra-\(extra.rawValue)") {
+                                var new = spec
+                                extra.put(!on, &new)
+                                new.settle(from: spec)
+                                apply(new)
+                            }
+                            .disabled(!on && !extra.fits(spec))
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .padding(.horizontal, -16)
             }
         }
-        .font(.subheadline).foregroundStyle(theme.dim)
         .padding(.horizontal, 16).frame(height: 46).frame(maxWidth: .infinity)
     }
 
@@ -244,9 +325,9 @@ struct ThemeMaker<Phone: View>: View {
             .accessibilityLabel("Your own main colour").accessibilityHint("Opens every colour").accessibilityIdentifier("ownColour")
             ForEach(Palette.friendly) { colours($0) }
         case .layers:
-            if before[tool]?.layers?.isEmpty == false { choice("As it was", id: "as-it-was", before[tool] ?? spec) { ThemePreview(look: $0) } }
-            choice("None", id: "extra-none", bare) { ThemePreview(look: $0) }
-            ForEach(LayerSet.all) { set in choice(set.name, id: "extra-\(set.id)", wearing(set)) { ThemePreview(look: $0) } }
+            if before[tool]?.layers?.isEmpty == false { choice("As it was", id: "as-it-was", before[tool] ?? spec, high: low) { ThemePreview(look: $0) } }
+            choice("None", id: "extra-none", bare, high: low) { ThemePreview(look: $0) }
+            ForEach(LayerSet.all) { set in choice(set.name, id: "extra-\(set.id)", wearing(set), high: low) { ThemePreview(look: $0) } }
         default:
             // Something finer than these, from a finished look or All tools.
             if let part = tool.part, let old = before[tool], let was = dress(old), !options.contains(where: { $0.shows(was) }) {
@@ -267,14 +348,16 @@ struct ThemeMaker<Phone: View>: View {
     }
 
     private var tall: CGFloat { 150 }
+    /// Under a row of tools, so the names below still show.
+    private var low: CGFloat { 122 }
 
     /// A theme's own picture, big enough to tell what it is.
-    private func choice<Picture: View>(_ label: String, id: String, _ new: ThemeSpec, @ViewBuilder _ picture: @escaping (Theme) -> Picture) -> some View {
+    private func choice<Picture: View>(_ label: String, id: String, _ new: ThemeSpec, high: CGFloat = 150, @ViewBuilder _ picture: @escaping (Theme) -> Picture) -> some View {
         let chosen = new == spec, worn = dress(new) ?? look
         return Button { sticker = nil; apply(new) } label: {
             // All of it: the letters at the top are often the best part.
-            tile(label, chosen: chosen, high: tall) {
-                Boxed { picture(worn).frame(width: 144, height: 220).scaleEffect(tall / 220).frame(height: tall) }
+            tile(label, chosen: chosen, high: high) {
+                Boxed { picture(worn).frame(width: 144, height: 220).scaleEffect(high / 220).frame(height: high) }
                     .frame(maxWidth: .infinity).background(worn.background)
             }
         }
@@ -563,6 +646,56 @@ extension EditorTool {
 }
 
 extension ThemeSpec {
+    /// Whether every sticker shows behind Home, Library and albums too. The song's own name stays on Now Playing.
+    var stickersEverywhere: Bool {
+        get { let all = (layers ?? []).filter { !ThemeLayer.sung.contains($0.kind) }; return !all.isEmpty && all.allSatisfy { $0.pages == true } }
+        set { layers = layers?.map { var one = $0; if !ThemeLayer.sung.contains(one.kind) { one.pages = newValue ? true : nil }; return one } }
+    }
+
+    /// Whether the cover is a square that can be made bigger or smaller.
+    var sizesCover: Bool { picture == nil && noCover != true && (layout ?? PlayerLayout.classic.rawValue) == PlayerLayout.classic.rawValue }
+
+    mutating func sizeCover(by times: Double) {
+        let now = coverScale ?? (smallCover == true ? CoverPlace.small.scale : 1)
+        let new = min(max(now * times, CoverPlace.scales.lowerBound), CoverPlace.scales.upperBound)
+        if smallCover == true { coverX = CoverPlace.small.x; coverY = CoverPlace.small.y; smallCover = false }
+        if abs(new - 1) < 0.03, coverTurn == nil { coverScale = nil; coverX = nil; coverY = nil }
+        else { coverScale = new; coverX = coverX ?? 0.5; coverY = coverY ?? 0.5 }
+    }
+
+    private var titleLayer: Int? { layers?.firstIndex { $0.kind == .title } }
+    var titleBend: LetterBend { titleLayer.flatMap { layers?[$0].bend }.flatMap { LetterBend(rawValue: $0) } ?? .straight }
+
+    mutating func sizeTitle(up: Bool) {
+        if let at = titleLayer { return layer(at) { $0.size = min(1.6, max(0.2, up ? $0.size * 1.12 : $0.size / 1.12)) } }
+        let all = TitleSize.allCases, now = titleSize.flatMap { TitleSize(rawValue: $0) }.flatMap { all.firstIndex(of: $0) } ?? 0
+        let new = all[min(max(now + (up ? 1 : -1), 0), all.count - 1)]
+        titleSize = new.rawValue
+        if new != .regular, titleTicker != true, display != true { titleWraps = true }
+    }
+
+    /// The title bent. A bent one is big and stands where the cover would;
+    /// straight again, both are back as `start` had them.
+    func bending(_ bend: LetterBend, from start: ThemeSpec) -> ThemeSpec {
+        var new = self
+        if let at = titleLayer {
+            if bend == .straight, start.titleLayer == nil {
+                new.layers?.remove(at: at)
+                if new.layers?.isEmpty == true { new.layers = nil }
+                new.noTitle = start.noTitle; new.noCover = start.noCover; new.smallCover = start.smallCover; new.layout = start.layout
+                new.coverScale = start.coverScale; new.coverX = start.coverX; new.coverY = start.coverY
+                new.reflection = start.reflection; new.seekBar = start.seekBar
+            } else { new.layer(at) { $0.bend = bend == .straight ? nil : bend.rawValue } }
+        } else if bend != .straight, (layers?.count ?? 0) < ThemeLayer.most {
+            var one = ThemeLayer.fresh(.title)
+            one.bend = bend.rawValue; one.face = titleFace; one.tall = 0.6
+            new.layers = (layers ?? []) + [one.tidy()]
+            new.noTitle = true; new.noCover = true
+        }
+        new.settle(from: self)
+        return new
+    }
+
     /// This theme with one part of another look, and nothing else changed.
     func wearing(_ part: MixKeep, of donor: ThemeSpec) -> ThemeSpec {
         var new = self

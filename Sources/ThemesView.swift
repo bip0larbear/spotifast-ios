@@ -417,8 +417,11 @@ struct ThemePreview: View {
 
     private var title: some View {
         VStack(alignment: .leading, spacing: look.titleTags ? 3 : 3) {
-            Text("Song title").font(small(11)).textCase(look.titleCase).foregroundStyle(titleInk)
-                .lineLimit(1).fixedSize().tagged(look.titleTags)
+            // Set big somewhere else on the page.
+            if !look.noTitle {
+                Text("Song title").font(small(11)).textCase(look.titleCase).foregroundStyle(titleInk)
+                    .lineLimit(1).fixedSize().tagged(look.titleTags)
+            }
             Text("Artist").font(look.artist(small: 9)).foregroundStyle(titleInk.opacity(0.75))
                 .lineLimit(1).fixedSize().tagged(look.titleTags)
         }
@@ -522,12 +525,13 @@ struct ThemePreview: View {
                 } else {
                 if look.chrome != .handset { Image(systemName: "shuffle") }
                 Spacer()
+                if look.buttonsSide == .left { playButton; Spacer() }
                 Image(systemName: "backward.fill")
                 Spacer()
-                playButton
-                Spacer()
+                if look.buttonsSide == .middle { playButton; Spacer() }
                 Image(systemName: "forward.fill")
                 Spacer()
+                if look.buttonsSide == .right { playButton; Spacer() }
                 if look.chrome != .handset { Image(systemName: "repeat") }
                 }
             }

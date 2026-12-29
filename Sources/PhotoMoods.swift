@@ -20,8 +20,9 @@ struct CoverPlace: Equatable {
     }
 
     func frame(in room: CGSize) -> CGRect {
-        let whole = scale > 1 ? min(room.width, 560) : min(room.width, room.height, 560)
-        let side = max(0, whole) * scale
+        // A long title leaves a low space; a cover that was small already keeps its size there.
+        let whole = scale > 1 ? min(room.width, 560) : min(room.width, max(room.height, room.width * 0.72), 560)
+        let side = scale > 1 ? max(0, whole) * scale : min(max(0, whole) * scale, max(0, room.height))
         // Too tall for its space: down behind the title, never up over the top bar.
         return CGRect(x: (room.width - side) * x, y: max(0, room.height - side) * y, width: side, height: side)
     }
@@ -99,8 +100,20 @@ struct TitleSlant: ViewModifier {
 struct ReadableOverStickers: ViewModifier {
     let theme: Theme
     let ink: Color
+    /// Where the words stand, in shares of the screen's height.
+    let from, to: CGFloat
+
+    /// Only with something really behind them: on bare paper the edge was a smudge.
+    static func needed(_ layers: [ThemeLayer], from: CGFloat, to: CGFloat, in screen: CGSize) -> Bool {
+        layers.contains { layer in
+            guard layer.front != true, layer.kind != .glow, layer.kind != .frame, !ThemeLayer.sung.contains(layer.kind) else { return false }
+            let box = layer.frame(in: screen)
+            return box.minY < to * screen.height && box.maxY > from * screen.height
+        }
+    }
+
     @ViewBuilder func body(content: Content) -> some View {
-        if theme.layers.contains(where: { $0.front != true && $0.kind != .glow && $0.kind != .frame }) {
+        if Self.needed(theme.layers, from: from, to: to, in: PhoneShape.size) {
             let edge = ink.ink(preferring: .black)
             content.shadow(color: edge.opacity(0.55), radius: 1.5).shadow(color: edge.opacity(0.55), radius: 5)
         } else { content }

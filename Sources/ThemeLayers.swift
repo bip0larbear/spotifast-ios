@@ -503,8 +503,13 @@ struct LayerSet: Identifiable {
     /// Some in the theme's own colours, some in the colours they're known by.
     static let all = [
         LayerSet(id: "sunrise", name: "Sunrise", layers: [
-            ThemeLayer(shape: "rays", x: 0.5, y: 0.27, size: 1.1, colour: "#FF9F43", strength: 0.28),
-            ThemeLayer(shape: "circle", x: 0.5, y: 0.25, size: 0.72, colour: "#FFC145")]),
+            ThemeLayer(shape: "rays", x: 0.5, y: 0.225, size: 1.1, colour: "#FF9F43", strength: 0.28),
+            // Round a smaller cover, and clear of the words above and below it.
+            ThemeLayer(shape: "circle", x: 0.5, y: 0.225, size: 0.48, colour: "#FFC145")]) {
+            guard $0.sizesCover, $0.smallCover != true, $0.coverScale == nil else { return }
+            $0.coverScale = 0.46; $0.coverX = 0.5; $0.coverY = 0
+            $0.reflection = false
+        },
         LayerSet(id: "poster", name: "Gig poster", layers: [
             ThemeLayer(shape: "stripe", x: 0.5, y: 0.2, size: 1.6, turn: -14),
             ThemeLayer(shape: "stripe", x: 0.5, y: 0.5, size: 1.6, turn: -14, strength: 0.6),

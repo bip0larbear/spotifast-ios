@@ -325,6 +325,8 @@ final class AppModel: ObservableObject {
             signedInAs = needsSignIn ? nil : Demo.account
             // Looks like it plays; the clock stands still.
             playing = ProcessInfo.processInfo.arguments.contains("-demoPlaying")
+            // For pictures: a song part of the way through.
+            if UserDefaults.standard.double(forKey: "demoAt") > 0 { positionMs = UserDefaults.standard.double(forKey: "demoAt") }
             if Demo.startSound() {
                 // Apple's own player for real, told again and again as with lyrics in it.
                 setUpLockScreen()

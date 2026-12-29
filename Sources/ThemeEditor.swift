@@ -522,8 +522,8 @@ struct ThemeEditor: View {
     private func endPhoto() {
         switch photoKeeps {
         case nil: undo()
-        // In the simple maker its shape is next, and Save a touch away.
-        case true: if easy { tool = .cover } else { save() }
+        // In the simple maker the next step is next, and Save a touch away.
+        case true: if easy { tool = .colours } else { save() }
         default: break
         }
     }

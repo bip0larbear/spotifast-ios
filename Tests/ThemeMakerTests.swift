@@ -63,4 +63,61 @@ final class ThemeMakerTests: XCTestCase {
         let record = try XCTUnwrap(MakerOption.of(.cover, disc: false).first { $0.id == "cover-vinyl" }).on(gig)
         XCTAssertNil(record.titleTurn)
     }
+
+    /// Bent and straight again, a theme is as it was.
+    func testBendingComesBack() throws {
+        for start in starts where start.layers?.contains(where: { $0.kind == .title }) != true {
+            let bent = start.bending(.arch, from: start)
+            XCTAssertEqual(bent.titleBend, .arch, start.layout ?? "")
+            XCTAssertEqual(try XCTUnwrap(bent.theme()).layers.filter { $0.kind == .title }.count, 1)
+            let back = try XCTUnwrap(bent.bending(.wave, from: start).bending(.straight, from: start).theme()), was = try XCTUnwrap(start.theme())
+            XCTAssertEqual(back.layers, was.layers)
+            XCTAssertEqual(back.noTitle, was.noTitle)
+            XCTAssertEqual(EditorTool.cover.mark(back), EditorTool.cover.mark(was))
+            XCTAssertEqual(EditorTool.seek.mark(back), EditorTool.seek.mark(was))
+        }
+    }
+
+    func testCoverAndLettersGrowAndShrink() {
+        var spec = ThemeSpec(from: Theme.everything[0], id: "own-t", name: "T")
+        spec.layout = PlayerLayout.classic.rawValue; spec.noCover = false
+        for _ in 0..<20 { spec.sizeCover(by: 1 / 1.15) }
+        XCTAssertEqual(spec.coverScale ?? 0, CoverPlace.scales.lowerBound, accuracy: 0.001)
+        for _ in 0..<40 { spec.sizeCover(by: 1.15) }
+        XCTAssertEqual(spec.coverScale ?? 0, CoverPlace.scales.upperBound, accuracy: 0.001)
+        for _ in 0..<5 { spec.sizeTitle(up: true) }
+        XCTAssertEqual(spec.titleSize, TitleSize.huge.rawValue)
+        for _ in 0..<5 { spec.sizeTitle(up: false) }
+        XCTAssertEqual(spec.titleSize, TitleSize.regular.rawValue)
+    }
+
+    func testStickersOnEveryPage() {
+        var spec = ThemeSpec(from: Theme.everything[0], id: "own-t", name: "T")
+        XCTAssertFalse(spec.stickersEverywhere)
+        spec.layers = StarterLook.sleeve
+        spec.stickersEverywhere = true
+        XCTAssertTrue(spec.stickersEverywhere)
+        XCTAssertTrue(spec.layers?.filter { ThemeLayer.sung.contains($0.kind) }.allSatisfy { $0.pages != true } == true)
+        spec.stickersEverywhere = false
+        XCTAssertEqual(spec.layers, StarterLook.sleeve)
+    }
+
+    /// The sun stands round the cover, not under the title; bare paper needs no edge round its words.
+    func testWordsStayReadable() throws {
+        let sun = try XCTUnwrap(LayerSet.all.first { $0.id == "sunrise" }?.layers.last)
+        for screen in [CGSize(width: 375, height: 667), CGSize(width: 393, height: 852), CGSize(width: 440, height: 956)] {
+            let box = sun.frame(in: screen)
+            XCTAssertLessThan(box.maxY, screen.height * 0.37)
+            XCTAssertFalse(ReadableOverStickers.needed(StarterLook.concrete, from: 0.47, to: 0.56, in: screen))
+            XCTAssertTrue(ReadableOverStickers.needed([ThemeLayer(shape: "circle", x: 0.5, y: 0.5, size: 0.7)], from: 0.37, to: 0.56, in: screen))
+        }
+    }
+
+    /// Three lines of title don't shrink a cover that was small already.
+    func testALongTitleLeavesTheCover() {
+        let small = CoverPlace(scale: 0.46, x: 0.5, y: 0)
+        let roomy = small.frame(in: CGSize(width: 375, height: 270)), low = small.frame(in: CGSize(width: 375, height: 170))
+        XCTAssertEqual(roomy.width, low.width, accuracy: 1)
+        XCTAssertLessThanOrEqual(CoverPlace(scale: 0.9, x: 0.5, y: 0.5).frame(in: CGSize(width: 375, height: 170)).maxY, 170.5)
+    }
 }
