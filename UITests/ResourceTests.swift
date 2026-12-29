@@ -63,7 +63,7 @@ final class ResourceTests: XCTestCase {
         launch()
         app.text(miniTitle).firstMatch.tapMini(in: app)
         XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))
-        app.buttons["speedButton"].tap()
+        app.openSpeed()
         let slider = app.sliders["speedSlider"]
         XCTAssertTrue(slider.waitForExistence(timeout: 5), "no speed slider")
         sleep(1)
@@ -95,7 +95,7 @@ final class ResourceTests: XCTestCase {
         launch()
         app.text(miniTitle).firstMatch.tapMini(in: app)
         XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))
-        app.buttons["speedButton"].tap()
+        app.openSpeed()
         sleep(1)
         let eq = app.buttons["Equalizer"].firstMatch
         app.scrollOn(to: eq, pages: 1)

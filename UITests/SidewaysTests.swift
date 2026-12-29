@@ -126,7 +126,12 @@ final class SidewaysTests: XCTestCase {
     func testSheets() throws {
         try open("midnight")
         turn(.landscapeLeft)
-        app.buttons["speedButton"].tap()
+        app.buttons["speedButton"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["speed-1.25"].waitForExistence(timeout: 5), "no speed bubble")
+        sleep(1)
+        keep("speed-bubble")
+        XCTAssertTrue(app.buttons["speed-1.25"].isHittable && app.buttons["speedMore"].isHittable, "the bubble is cut off")
+        app.buttons["speedMore"].tap()
         let bar = app.navigationBars["Playback speed"]
         XCTAssertTrue(bar.waitForExistence(timeout: 5))
         sleep(1)

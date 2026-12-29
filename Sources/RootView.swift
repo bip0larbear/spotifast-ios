@@ -295,6 +295,7 @@ struct MiniPlayer: View {
     /// White on the theme's own colors; light glass takes the theme's text color.
     private var ink: Color { theme.glass && theme.scheme == .light ? theme.text : .white }
     @State private var showSpeed = false
+    @State private var showBubble = false
     @State private var showDevices = false
     /// Whether the song is in Liked Songs; nil until known.
     @ObservedObject private var likes = LikedCache.shared
@@ -362,7 +363,7 @@ struct MiniPlayer: View {
                 .accessibilityIdentifier("miniSave")
             }
             // On the pill and beside Next only when it isn't the usual speed: there is less room.
-            if !small, (!model.mirroring && !(pill || skips)) || offSpeed { Button { showSpeed = true } label: {
+            if !small, (!model.mirroring && !(pill || skips)) || offSpeed || showBubble { SpeedOpener(open: $showBubble, id: "miniSpeed", more: { showSpeed = true }) {
                 Text(String(format: "%.2f", model.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×")
                     .font(.caption.weight(.bold)).monospacedDigit()
                     .lineLimit(1).fixedSize()
@@ -370,8 +371,7 @@ struct MiniPlayer: View {
                     .background(offSpeed ? theme.switchOn : ink.opacity(0.18), in: Capsule())
                     .foregroundStyle(offSpeed ? theme.switchOn.ink(preferring: .black) : ink)
                     .hitTarget()
-            }
-            .buttonStyle(CleanTapStyle(pressedOpacity: 1)) }
+            } }
             if !pill { Button { model.togglePause() } label: {
                 Group {
                     if model.loading { ProgressView().tint(ink) } else { Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title3) }

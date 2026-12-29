@@ -92,7 +92,7 @@ final class ScrollEndTests: XCTestCase {
             launch(); openNowPlaying()
             let button = app.buttons[id].firstMatch
             guard button.waitForExistence(timeout: 5) else { XCTFail("no \(name)"); continue }
-            button.tapHere(in: app)
+            if id == "speedButton" { app.openSpeed() } else { button.tapHere(in: app) }
             sleep(2)
             check(name)
         }
@@ -168,7 +168,7 @@ final class ScrollEndTests: XCTestCase {
 
     func testSoundsOfYourOwn() {
         launch(); openNowPlaying()
-        app.buttons["speedButton"].tap(); sleep(1)
+        app.openSpeed(); sleep(1)
         guard press(app.buttons["Equalizer"].firstMatch, "Equalizer") else { return }
         picture("eq-start")
         XCTAssertFalse(app.buttons["saveSound"].exists, "nothing to save yet")

@@ -83,6 +83,9 @@ final class ScreensTests: XCTestCase {
 
         tap(app.buttons["speedButton"], "speed button")
         sleep(1)
+        shot("speed-bubble")
+        tap(app.buttons["speedMore"], "speed More")
+        sleep(1)
         shot("speed-sheet")
         let eq = app.buttons["Equalizer"].firstMatch
         app.scrollOn(to: eq, pages: 1)

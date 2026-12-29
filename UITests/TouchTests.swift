@@ -192,7 +192,7 @@ final class TouchTests: XCTestCase {
 
     func testEqualizerBandsHoldTheSheetFromNowPlaying() {
         openNowPlaying()
-        app.buttons["speedButton"].tap()
+        app.openSpeed()
         let eq = app.buttons["Equalizer"].firstMatch
         XCTAssertTrue(eq.waitForExistence(timeout: 5), "no Equalizer in the speed sheet")
         app.scrollOn(to: eq, pages: 1)
@@ -643,13 +643,66 @@ final class TouchTests: XCTestCase {
         app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
         let speed = app.buttons["speedButton"]
         XCTAssertTrue(speed.waitForExistence(timeout: 8))
-        speed.tap()
+        app.openSpeed()
         XCTAssertTrue(app.sliders["speedSlider"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["speedFinish"].exists, "an end time on a song")
         XCTAssertFalse(app.images["dragHandle"].exists, "handles outside Edit")
         keep("speed-page")
         app.navigationBars["Playback speed"].buttons["Close"].tap()
         XCTAssertTrue(speed.waitForExistence(timeout: 5))
+    }
+
+    /// The bubble on the speed's number: a speed in one tap, a dial on a swipe,
+    /// reverb, and gone with a tap beside it. In the small player too.
+    func testTheSpeedBubble() {
+        executionTimeAllowance = 600
+        for theme in ["moving-glass", "midnight", "ember-day", "studio-day"] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", theme]
+            app.launch()
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+            let number = app.buttons["speedButton"].firstMatch
+            XCTAssertTrue(number.waitForExistence(timeout: 8), "\(theme): no speed")
+            sleep(1)
+            number.tap()
+            let faster = app.buttons["speed-1.25"]
+            XCTAssertTrue(faster.waitForExistence(timeout: 5), "\(theme): no speeds")
+            sleep(1)
+            keep("bubble-1-\(theme)")
+            faster.tap()
+            sleep(1)
+            XCTAssertTrue(faster.isSelected, "\(theme): 1.25 isn't picked")
+            keep("bubble-2-\(theme)")
+            // To the left is faster.
+            let at = faster.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: -90, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.2)
+            let dial = app.descendants(matching: .any)["speedDial"].firstMatch
+            XCTAssertTrue(dial.waitForExistence(timeout: 3), "\(theme): a swipe brings no dial")
+            let value = Double((dial.value as? String ?? "").replacingOccurrences(of: "×", with: "")) ?? 0
+            XCTAssertGreaterThan(value, 1.4, "\(theme): the swipe changed nothing")
+            keep("bubble-3-\(theme)")
+            app.buttons["Slower"].tap()
+            sleep(1)
+            XCTAssertLessThan(Double((dial.value as? String ?? "").replacingOccurrences(of: "×", with: "")) ?? 9, value, "\(theme): the tortoise does nothing")
+            app.buttons["speedReverb"].tap()
+            XCTAssertTrue(app.buttons["speedReverb"].turnsSelected(within: 3), "\(theme): no reverb")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+            XCTAssertTrue(dial.waitForNonExistence(timeout: 5), "\(theme): a tap beside it doesn't close it")
+            XCTAssertTrue(app.buttons["closeNowPlaying"].exists, "\(theme): the player closed with it")
+            XCTAssertNotEqual(number.label, "Speed 1×", "\(theme): the number stayed")
+        }
+        // The small player's.
+        app.buttons["closeNowPlaying"].tap()
+        let small = app.buttons["miniSpeed"].firstMatch
+        XCTAssertTrue(small.waitForExistence(timeout: 5), "no speed on the small player")
+        sleep(1)
+        small.tap()
+        XCTAssertTrue(app.buttons["speed-1"].waitForExistence(timeout: 5), "no bubble on the small player")
+        sleep(1)
+        keep("bubble-4-small")
+        app.buttons["speed-1"].tap()
+        app.buttons["speedMore"].tap()
+        XCTAssertTrue(app.navigationBars["Playback speed"].waitForExistence(timeout: 5), "More opens nothing")
     }
 
     /// The queue has the song's position and buttons.
@@ -746,7 +799,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(now.waitForNonExistence(timeout: 5), "a tap on the small cover didn't bring the big one back")
         sleep(1)
         keep("inside-5-back")
-        app.buttons["speedButton"].tap()
+        app.openSpeed()
         XCTAssertTrue(app.sliders["speedSlider"].waitForExistence(timeout: 5), "no way to the speed")
         app.navigationBars["Playback speed"].buttons["Close"].tap()
         // Pulled by its handle, the player still closes with the queue open.
@@ -950,7 +1003,7 @@ final class TouchTests: XCTestCase {
     func testAPartOfASongRepeats() {
         app.text(miniTitle).firstMatch.tapMini(in: app)
         XCTAssertTrue(app.buttons["speedButton"].waitForExistence(timeout: 5))
-        app.buttons["speedButton"].tap()
+        app.openSpeed()
         let action = app.buttons["repeatPart"]
         app.scrollOn(to: action, pages: 4)
         XCTAssertTrue(action.isHittable, "no Repeat a part")
@@ -979,7 +1032,7 @@ final class TouchTests: XCTestCase {
         app.launch()
         app.text(miniTitle).firstMatch.tapMini(in: app)
         XCTAssertTrue(app.buttons["speedButton"].waitForExistence(timeout: 8))
-        app.buttons["speedButton"].tap()
+        app.openSpeed()
         let action = app.buttons["repeatPart"]
         app.scrollOn(to: action, pages: 4)
         action.tap()
@@ -1012,7 +1065,7 @@ final class TouchTests: XCTestCase {
     func testASongStartsAndEndsWhereYouPick() {
         app.text(miniTitle).firstMatch.tapMini(in: app)
         XCTAssertTrue(app.buttons["speedButton"].waitForExistence(timeout: 5))
-        app.buttons["speedButton"].tap()
+        app.openSpeed()
         let row = app.buttons["songTrim"]
         app.scrollOn(to: row, pages: 4)
         row.tap()
@@ -1089,7 +1142,7 @@ final class TouchTests: XCTestCase {
             art.tap()
             XCTAssertTrue(app.buttons["shuffleButton"].waitForExistence(timeout: 5), "\(theme): no buttons while paused"); sleep(1)
             keep("\(theme)-paused")
-            app.buttons["speedButton"].tap()
+            app.openSpeed()
             XCTAssertTrue(app.navigationBars["Playback speed"].buttons["Close"].waitForExistence(timeout: 5), "\(theme): speed doesn't open")
             app.navigationBars["Playback speed"].buttons["Close"].tap(); sleep(1)
             app.buttons["queueButton"].tap()
@@ -3375,7 +3428,7 @@ final class TouchTests: XCTestCase {
 
     func testPresetsSaveDeleteAndOneDone() {
         openNowPlaying()
-        app.buttons["speedButton"].tap()
+        app.openSpeed()
         XCTAssertTrue(app.buttons["Save as preset…"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.text("Nightcore").exists, "built-in presets should be gone")
 

@@ -67,7 +67,7 @@ final class SwipeSafetyTests: XCTestCase {
         openNowPlaying()
         // The page behind still shows in the tree, under the sheet.
         behind = Set(everything().filter { $0.elementType == .button }.map { $0.identifier.isEmpty ? $0.label : $0.identifier })
-        app.buttons["speedButton"].tap()
+        app.openSpeed()
         // Until then the page under the sheet is what gets read.
         XCTAssertTrue(app.staticTexts["Playback speed"].waitForExistence(timeout: 10), "Speed didn't open")
         // Pulled all the way up: half open, only the page behind it is read.
@@ -79,7 +79,7 @@ final class SwipeSafetyTests: XCTestCase {
 
     func testEqualizer() {
         openNowPlaying()
-        app.buttons["speedButton"].tap()
+        app.openSpeed()
         sleep(1)
         let eq = app.buttons["Equalizer"].firstMatch
         app.scrollOn(to: eq, pages: 1)

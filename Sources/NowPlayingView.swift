@@ -6,6 +6,8 @@ struct NowPlayingView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var model: AppModel
     @State private var showSpeed = false
+    /// The small bubble on the speed's number.
+    @State private var showBubble = false
     @State private var showQueue = false
     @State private var showDevices = false
     @State private var showActions = false
@@ -285,7 +287,7 @@ struct NowPlayingView: View {
                     try? await Task.sleep(for: .seconds(0.5))
                     guard !Task.isCancelled else { return }
                     let quiet = CanvasRest.isDue(alone: Date().timeIntervalSince(max(since, TouchWatch.shared.lastTouch)), after: restAfter)
-                    if quiet, !bare, !wideNow, model.playing, !scrolledDown, !showSpeed, !showQueue, inside == nil, !showDevices, !showActions, !showLyrics, !showArt,
+                    if quiet, !bare, !wideNow, model.playing, !scrolledDown, !showSpeed, !showBubble, !showQueue, inside == nil, !showDevices, !showActions, !showLyrics, !showArt,
                        savingTrack == nil, creditsOf == nil, !UIAccessibility.isVoiceOverRunning {
                         withAnimation(.easeInOut(duration: 0.5)) { bare = true }
                     }
@@ -399,7 +401,7 @@ struct NowPlayingView: View {
             }
             Color.clear.allowsHitTesting(false)
                 .onChange(of: wide, initial: true) { wideNow = wide; if wide { bare = false } }
-                .onChange(of: side, initial: true) { _, now in sideNow = now; if now { scrolledDown = false } }
+                .onChange(of: side, initial: true) { _, now in sideNow = now; showBubble = false; if now { scrolledDown = false } }
                 .onChange(of: geo.size.height < 680, initial: true) { _, small in short = small }
         }
     }
@@ -860,14 +862,12 @@ struct NowPlayingView: View {
     private var roundSpeed: some View {
         let off = abs(model.speed - 1) > 0.001
         let text = String(format: "%.2f", model.speed).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
-        return Button { showSpeed = true } label: {
+        return SpeedOpener(open: $showBubble, more: { showSpeed = true }) {
             Text(text + "×").font(.system(size: 12, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                 .foregroundStyle(off ? theme.switchOn.ink(preferring: .black) : .white)
                 .frame(width: 36, height: 36)
                 .background(off ? theme.switchOn : Color.black.opacity(0.55), in: Circle())
         }
-        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        .accessibilityLabel("Speed \(text)×").accessibilityIdentifier("speedButton")
     }
 
     /// Where the cover was, over the Canvas: a tap hides the controls to
@@ -1073,14 +1073,12 @@ struct NowPlayingView: View {
 
     private var speedBadge: some View {
         let text = String(format: "%.2f", model.speed).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
-        return Button { showSpeed = true } label: {
+        return SpeedOpener(open: $showBubble, more: { showSpeed = true }) {
             HStack(spacing: 4) { SingWord(after: " ·"); Text(text + "×") }.font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(softInk)
                 .padding(.horizontal, 9).padding(.vertical, 2)
                 .background(softInk.opacity(0.16), in: Capsule())
                 .frame(minWidth: 72, minHeight: 36, maxHeight: 36).contentShape(Rectangle())
         }
-        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        .accessibilityLabel("Speed \(text)×").accessibilityIdentifier("speedButton")
     }
 
     /// The phone player's bottom row: speed, lyrics, where it plays, queue.
@@ -1184,7 +1182,7 @@ struct NowPlayingView: View {
     private func footerRow(named: Bool) -> some View { Boxed { footerRowParts(named: named) } }
     @ViewBuilder private func footerRowParts(named: Bool) -> some View {
         HStack {
-            if !model.mirroring { Button { showSpeed = true } label: {
+            if !model.mirroring { SpeedOpener(open: $showBubble, more: { showSpeed = true }) {
                 HStack(spacing: 6) {
                     Image(systemName: "speedometer").accessibilityHidden(true)
                     Text(speedText).monospacedDigit().lineLimit(1).fixedSize()
@@ -1194,8 +1192,7 @@ struct NowPlayingView: View {
                 .background(abs(model.speed - 1) > 0.001 ? theme.switchOn : ink.opacity(0.15), in: theme.oneShape && theme.coverRadius < 14 ? AnyShape(RoundedRectangle(cornerRadius: theme.coverRadius, style: .continuous)) : AnyShape(Capsule()))
                 .foregroundStyle(abs(model.speed - 1) > 0.001 ? theme.switchOn.ink(preferring: .black) : ink)
                 .hitTarget()
-            }
-            .accessibilityIdentifier("speedButton") }
+            } }
             if named { deviceName.fixedSize().padding(.leading, 10) }
             Spacer(minLength: 8)
             // Where the sound goes: AirPlay, Bluetooth, the phone.

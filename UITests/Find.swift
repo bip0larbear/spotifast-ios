@@ -105,6 +105,19 @@ extension XCUIApplication {
     }
 }
 
+extension XCUIApplication {
+    /// The page with everything about the speed, by way of its bubble.
+    func openSpeed() {
+        let number = buttons["speedButton"].firstMatch, more = buttons["speedMore"].firstMatch
+        XCTAssertTrue(number.waitForExistence(timeout: 5), "no speed button")
+        number.tap()
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "the speed bubble didn't open")
+        usleep(500_000)
+        more.tap()
+        XCTAssertTrue(navigationBars["Playback speed"].waitForExistence(timeout: 5), "More didn't open the speed page")
+    }
+}
+
 extension XCUIElement {
     /// Selected, or soon after: a slower phone draws it a moment later.
     func turnsSelected(within seconds: TimeInterval = 6) -> Bool { turns("isSelected == true", seconds) }
