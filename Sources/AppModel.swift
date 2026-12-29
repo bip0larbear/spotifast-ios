@@ -173,6 +173,9 @@ final class AppModel: ObservableObject {
     @Published var reverb = false
     @Published var customPresets: [SpeedPreset] = []
 
+    /// The song last loaded here, as Spotify describes it.
+    private var described: Track?
+
     var hasTrack: Bool { !uri.isEmpty }
     var canNext: Bool { index + 1 < queue.count || (repeatAll && !queue.isEmpty) }
     var canPrevious: Bool { hasTrack }
@@ -2432,9 +2435,6 @@ extension AppModel {
     var nowLiked: Bool? {
         uri == Self.sampleUri ? true : uri.isEmpty ? nil : LikedCache.shared.isLiked(uri, fromLiked: playsFromLiked)
     }
-
-    /// The song last loaded here, as Spotify describes it.
-    private var described: Track?
 
     var nowTrack: Track? {
         guard !uri.isEmpty else { return nil }
