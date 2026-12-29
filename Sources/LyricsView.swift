@@ -443,7 +443,11 @@ struct LyricsBody: View {
     var edges: (CGFloat, CGFloat) = (24, 24)
     var browsing: ((Bool) -> Void)? = nil
 
-    var body: some View {
+    /// One view whatever it shows: as a sentence and a space, everything put on
+    /// it by its page (the Sing button) was there twice.
+    var body: some View { VStack(spacing: 0) { words } }
+
+    @ViewBuilder private var words: some View {
         if lyrics.loading {
             Text("Looking for lyrics…").padding(40)
             Spacer()

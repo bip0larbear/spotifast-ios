@@ -2386,6 +2386,33 @@ final class TouchTests: XCTestCase {
     }
 
     /// The artist page: their picture with the name over it, followers,
+    /// A song without words has one Sing button too, in the player, over the
+    /// whole page and on its side.
+    func testOneSingButtonWithoutWords() {
+        executionTimeAllowance = 600
+        for theme in ["moving-glass", "glass", "midnight", "ember-night"] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", theme, "-singLevel", "0"]
+            app.launch()
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+            sleep(2)
+            let button = app.buttons["lyricsButton"], words = button.exists ? button : app.text("Lyrics").firstMatch
+            guard words.waitForExistence(timeout: 5) else { print("SING \(theme): no way to the words of a song without any"); continue }
+            words.tapHere(in: app)
+            let sing = app.buttons.matching(identifier: "singButton")
+            XCTAssertTrue(app.text("No lyrics found for this song.").firstMatch.waitForExistence(timeout: 12), "\(theme): the words didn't open")
+            XCTAssertEqual(sing.count, 1, "\(theme): Sing is there \(sing.count) times")
+            if sing.count == 1 { sing.firstMatch.tap(); sleep(1); XCTAssertEqual(sing.firstMatch.value as? String, "On, voice at 0%") }
+            keep("sing-no-words-\(theme)")
+            XCUIDevice.shared.orientation = .landscapeLeft
+            sleep(2)
+            XCTAssertEqual(sing.count, 1, "\(theme) on its side: Sing is there \(sing.count) times")
+            keep("sing-no-words-\(theme)-side")
+            XCUIDevice.shared.orientation = .portrait
+            sleep(1)
+        }
+    }
+
     /// Sing: a tap turns it on, a drag on it moves only the voice, the player
     /// says it's on, and another tap ends it. On both lyrics pages.
     func testSing() {

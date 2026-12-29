@@ -1,9 +1,9 @@
 import AVFoundation
 
 /// The voice in the song turned down, in two steps. iOS's own sound unit tells
-/// a voice from the rest. Alone it leaves thin scraps of the singer, which buzz;
-/// the engine's second step (`core/src/sing.rs`) takes those out, so that what
-/// is left sounds like someone behind a door. Runs on iOS's audio thread, as
+/// a voice from the rest. Alone it leaves scraps of the singer that buzz and
+/// pump; the engine's second step (`core/src/sing.rs`) lays a quiet, dull and
+/// steady voice under them, like someone behind a door. Runs on iOS's audio thread, as
 /// the song comes in.
 final class VoiceCut: @unchecked Sendable {
     private static let most = 4096
@@ -73,7 +73,7 @@ final class VoiceCut: @unchecked Sendable {
         guard let softener = spotifast_sing_new(samples) else { AudioUnitUninitialize(unit); AudioComponentInstanceDispose(unit); return nil }
         self.unit = unit
         self.softener = softener
-        delay = Double(samples + spotifast_sing_late()) / AudioOut.rate
+        delay = Double(samples) / AudioOut.rate
         time.mFlags = .sampleTimeValid
         var ask = AURenderCallbackStruct(inputProc: { me, _, _, _, frames, list in
             guard let list else { return noErr }

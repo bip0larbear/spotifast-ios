@@ -23,7 +23,7 @@ import XCTest
     /// little later; off again, nothing is left in its way.
     func testSingLeavesTheMusicAlone() async throws {
         // Chords without a singer.
-        let chords: [Float] = (0..<400_000).map { i in
+        let chords: [Float] = (0..<500_000).map { i in
             let turn: Double = 2 * .pi * Double(i) / AudioOut.rate
             let low: Double = sin(110 * turn) + sin(165 * turn), high: Double = sin(220 * turn) + sin(277 * turn)
             return Float((low + high) * 0.08)
@@ -53,7 +53,8 @@ import XCTest
             let likes: [Float] = (0..<200).map { like($0 - 100) }
             let more = likes.firstIndex(of: likes.max()!)! - 100
             let whole = span.reduce(Float(0)) { let m = music(first + $1 - late - more); return $0 + m * m }
-            let kept = like(more) / whole
+            let same = span.reduce(Float(0)) { $0 + sound[$1] * music(first + $1 - late - more) }
+            let kept = same / whole
             let other = span.reduce(Float(0)) { let d = sound[$1] - kept * music(first + $1 - late - more); return $0 + d * d } / whole
             return (kept, other)
         }
@@ -65,13 +66,21 @@ import XCTest
             XCTAssertEqual(kept, 1, accuracy: level == 1 ? 0.03 : 0.35, "the music isn't whole at \(level)")
             XCTAssertLessThan(other, level == 1 ? 0.01 : 0.15, "something else is heard at \(level)")
         }
-        let off = await audio.cutVoice(false)
-        XCTAssertTrue(off)
+        // With another speed and the echo on it still sounds, and no louder than it may.
+        for speed in [0.8, 1.5] {
+            audio.setSpeed(speed); audio.setReverb(true)
+            let sound = try audio.rendered(frames: 30_000).dropFirst(12_000)
+            let peak = sound.reduce(Float(0)) { max($0, abs($1)) }
+            XCTAssertTrue(sound.allSatisfy(\.isFinite) && peak > 0.05 && peak < 1, "at \(speed) with the echo: \(peak)")
+        }
+        audio.setSpeed(1); audio.setReverb(false)
+        let ended = await audio.cutVoice(false)
+        XCTAssertTrue(ended)
         XCTAssertEqual(audio.voiceDelay, 0)
         let first = n
         let heard = try audio.rendered(frames: 8_192)
-        func off(_ more: Int) -> Float { (6_000..<8_000).reduce(Float(0)) { max($0, abs(heard[$1] - music(first + $1 - more))) } }
-        let offs: [Float] = (0..<200).map { off($0 - 100) }
+        func apart(_ more: Int) -> Float { (6_000..<8_000).reduce(Float(0)) { max($0, abs(heard[$1] - music(first + $1 - more))) } }
+        let offs: [Float] = (0..<200).map { apart($0 - 100) }
         XCTAssertLessThan(offs.min()!, 0.01, "the way of the sound isn't whole after Sing")
     }
 
