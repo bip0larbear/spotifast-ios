@@ -49,6 +49,8 @@ final class LyricsStore: ObservableObject {
     }
 
     @Published var source = ""
+    /// The song that turned out to have none, so far as anyone knows.
+    var noneFor = ""
 
     func load(model: AppModel) async {
         let uri = model.uri
@@ -115,8 +117,10 @@ final class LyricsStore: ObservableObject {
         guard let found else {
             // Nothing yet: try again next time the screen opens.
             loadedFor = ""
+            noneFor = uri
             return
         }
+        noneFor = ""
         show(found)
         Self.cache[uri] = found
         if let data = try? JSONEncoder().encode(found) { try? data.write(to: Self.file(uri)) }

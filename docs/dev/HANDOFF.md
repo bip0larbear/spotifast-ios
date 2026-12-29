@@ -1439,6 +1439,9 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
 - **Speed** (`SpeedBubble.swift`): every speed number opens a bubble (`SpeedOpener`), not the page; More has the page. Six
   speeds, a dial on a swipe, + puts the speed in the place of one of the six (1× stays; songs and talk apart, `speedSpots`).
   `SpeedLook` gives it the theme's colours, button shape and a dial like its position bar. Tests go in by `app.openSpeed()`.
+- **When nobody sings** (`BetweenLines.swift`, Settings, under Lyrics in Apple's player; the song's name by itself): in a
+  break of 5 s or more, or a song without words, the title there is the playlist, a cheer, dancing emoji (a step a
+  second, not on the beat: iOS isn't told faster) or your own words. Never in a car.
 - **Plays aren't reported to Spotify** (librespot never has): Recently played there and Wrapped don't know of them.
   Settings > Developer > "Tell Spotify what you play" (`tellPlays`, OFF, must stay off by default) tries to:
   `listening.rs` in librespot's core and playback, from its withdrawn pull request 1759. One report a play, when it

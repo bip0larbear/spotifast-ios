@@ -2197,7 +2197,7 @@ final class AppModel: ObservableObject {
         let inCar = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .carAudio }
         if playerLine.follows(self, at: ms, inCar: inCar, now: now) {
             tellSystemAgain()
-            if playerLine.text != nil { lineNote.told += 1 }
+            if playerLine.text != nil, !playerLine.fills { lineNote.told += 1 }
         }
         if let say = lineNote.due(held: !systemLostIt, now: now) { DayLog.note("Lyrics in Apple's player", say) }
     }

@@ -275,6 +275,8 @@ struct PlayerLine {
     /// The lyric that goes in the album's place, for those who want it there.
     private(set) var later: String?
     private(set) var below = Below.song
+    /// The text is no lyric but what stands in a break.
+    private(set) var fills = false
 
     /// What stands where the album's name goes, while a line is shown. CarPlay
     /// has that third line; most of the phone's own screens show only two.
@@ -291,7 +293,7 @@ struct PlayerLine {
 
     /// Looks where the song is; true when Apple's player should be told.
     mutating func follows(_ model: AppModel, at ms: Double, inCar: Bool, now: Date = Date()) -> Bool {
-        var line: String?, after: String?, third: String?
+        var line: String?, after: String?, third: String?, filled = false
         let place = Below.chosen
         if Self.wanted, model.playing, !inCar || Self.allowedInCar, !model.uri.isEmpty {
             let lyrics = LyricsStore.shared, known = lyrics.isFor(model.uri)
@@ -306,8 +308,17 @@ struct PlayerLine {
                     if place == .lyric { third = coming.first }
                 }
             }
+            // Not in a car: nothing should move there for fun.
+            let between = BetweenLines.chosen
+            let aimed = LyricsActivity.aim(ms, speed: model.speed, playing: true)
+            if between != .song, Self.on, !inCar, known && !lyrics.loading || lyrics.noneFor == model.uri,
+               let start = BetweenLines.gap(known && lyrics.synced ? lyrics.lines : [], at: aimed),
+               let words = between.says(at: aimed, start: start, speed: model.speed, playlist: model.playingFrom,
+                                        own: UserDefaults.standard.string(forKey: BetweenLines.ownKey) ?? "", song: model.uri, room: CarText.lyric) {
+                (line, after, third, filled) = (words, nil, nil, true)
+            }
         }
-        defer { text = line; next = after; later = third; below = place }
+        defer { text = line; next = after; later = third; below = place; fills = filled }
         return line != text || after != next || third != later || line != nil && place != below
     }
 

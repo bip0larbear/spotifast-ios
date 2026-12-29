@@ -2051,6 +2051,12 @@ final class TouchTests: XCTestCase {
             XCTAssertEqual(more.value as? String, "0", "\(id): on without being asked for")
         }
         XCTAssertTrue(app.descendants(matching: .any)["albumPlaceInPlayer"].exists, "no choice for the album's place")
+        let between = app.descendants(matching: .any)["betweenLyrics"].firstMatch
+        for _ in 0..<4 where !(between.exists && between.isHittable) { app.swipeUp(velocity: .slow) }
+        between.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+        app.buttons["Your own words"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["betweenLyricsOwn"].waitForExistence(timeout: 4), "nowhere to write them")
+        app.swipeDown(velocity: .slow)
         let below = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         below.name = "lyrics-outside-more"; below.lifetime = .keepAlways; add(below)
         // The car's display: Custom brings a number to set.

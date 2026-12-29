@@ -452,6 +452,66 @@ final class WidgetTests: XCTestCase {
         lyrics.reload(model: model)
     }
 
+    /// Something else in a long break, never over a lyric.
+    func testWhatStandsInABreak() {
+        func line(_ n: Int, _ ms: Double, _ text: String) -> LyricLine { LyricLine(id: n, ms: ms, text: text) }
+        let lines = [line(0, 8_000, "one"), line(1, 12_000, ""), line(2, 13_000, " "), line(3, 30_000, "two"), line(4, 33_000, ""), line(5, 35_000, "three"), line(6, 40_000, "")]
+        func gap(_ ms: Double) -> Double? { BetweenLines.gap(lines, at: ms) }
+        XCTAssertEqual(gap(500), 0, "before the first line")
+        XCTAssertNil(gap(8_000)); XCTAssertNil(gap(11_999)); XCTAssertNil(gap(31_000))
+        XCTAssertEqual(gap(12_500), 12_000); XCTAssertEqual(gap(20_000), 12_000, "two empty lines are one break")
+        XCTAssertNil(gap(34_000), "too short to show anything")
+        XCTAssertEqual(gap(50_000), 40_000, "after the last line")
+        XCTAssertEqual(BetweenLines.gap([], at: 50_000), 0, "a song without words")
+        // Spotify's own words don't mark a break.
+        let bare = [line(0, 1_000, "hello there"), line(1, 40_000, "again"), line(2, 44_000, "and again")]
+        XCTAssertNil(BetweenLines.gap(bare, at: 6_900)); XCTAssertEqual(BetweenLines.gap(bare, at: 7_000), 7_000)
+        XCTAssertNil(BetweenLines.gap(bare, at: 40_000)); XCTAssertNil(BetweenLines.gap(bare, at: 45_000))
+
+        func says(_ kind: BetweenLines, _ ms: Double, playlist: String = "Gym", own: String = "", speed: Double = 1) -> String? {
+            kind.says(at: ms, start: 12_000, speed: speed, playlist: playlist, own: own, song: "a:b:c", room: 24)
+        }
+        XCTAssertNil(says(.song, 13_000))
+        XCTAssertEqual(says(.playlist, 13_000), "Gym")
+        XCTAssertNil(says(.playlist, 13_000, playlist: ""), "no playlist: the song's name")
+        XCTAssertNil(says(.own, 13_000, own: "  "))
+        XCTAssertEqual(says(.own, 13_000, own: "hey 👋"), "hey 👋")
+        XCTAssertEqual(says(.cheer, 12_100), says(.cheer, 29_000), "one cheer all through a break")
+        XCTAssertNotEqual(says(.dance, 12_100), says(.dance, 13_100))
+        XCTAssertEqual(says(.dance, 12_100, speed: 2), says(.dance, 13_100, speed: 2), "twice as restless at twice the speed")
+        let long = "a long text of my own that never fits in one go"
+        XCTAssertEqual(says(.own, 12_000, own: long), PlayerLine.split(long, room: 24)[0])
+        XCTAssertEqual(says(.own, 16_500, own: long), PlayerLine.split(long, room: 24)[1])
+        for text in BetweenLines.cheers + BetweenLines.steps { XCTAssertLessThanOrEqual(PlayerLine.width(text), 24, text) }
+    }
+
+    @MainActor func testABreakInApplesPlayer() async {
+        let center = MPNowPlayingInfoCenter.default(), before = center.nowPlayingInfo, lyrics = LyricsStore.shared
+        defer { center.nowPlayingInfo = before; for key in [PlayerLine.key, BetweenLines.key] { UserDefaults.standard.removeObject(forKey: key) } }
+        XCTAssertEqual(BetweenLines.chosen, .song, "the song's name until someone picks")
+        let model = AppModel(sample: ())
+        model.playing = true
+        await load(lyrics, model)
+        func shown() -> String? { center.nowPlayingInfo?[MPMediaItemPropertyTitle] as? String }
+        guard let first = lyrics.lines.dropFirst().first(where: { !$0.text.isEmpty }), let ms = first.ms else { return XCTFail("no words") }
+        UserDefaults.standard.set(true, forKey: PlayerLine.key)
+        UserDefaults.standard.set(BetweenLines.dance.rawValue, forKey: BetweenLines.key)
+        model.followLine(at: ms + 1)
+        XCTAssertEqual(shown(), PlayerLine.pieces(lyrics.lines, at: first.id).first?.text, "it stands over a lyric")
+        // The same song, now with none.
+        let words = lyrics.lines
+        defer { lyrics.lines = words; lyrics.synced = true }
+        lyrics.lines = []; lyrics.synced = false
+        do {
+            model.followLine(at: 500)
+            XCTAssertTrue(BetweenLines.steps.contains(shown() ?? ""), shown() ?? "nothing")
+            XCTAssertTrue((center.nowPlayingInfo?[MPMediaItemPropertyArtist] as? String)?.contains(model.title) == true, "the song's name is gone")
+            var line = PlayerLine()
+            _ = line.follows(model, at: 500, inCar: true)
+            XCTAssertNil(line.text, "it dances in the car")
+        }
+    }
+
     /// Looked at once a second while music plays: must cost nothing.
     @MainActor func testLookingAtApplesPlayerIsQuick() {
         let center = MPNowPlayingInfoCenter.default()
