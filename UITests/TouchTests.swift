@@ -760,8 +760,10 @@ final class TouchTests: XCTestCase {
 
     /// Its first and last row are there: iOS squeezes a bubble without room.
     private func theBubbleIsWhole(_ theme: String) {
-        let words = app.staticTexts["Swipe for more speeds"].firstMatch
-        XCTAssertTrue(app.buttons["speedReverb"].isHittable && app.buttons["speedMore"].isHittable && words.exists && words.isHittable, "\(theme): the bubble is cut off")
+        // Its last row is the hint, or your presets once there are some.
+        let words = app.staticTexts["Swipe for more speeds"].firstMatch, mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bubblePreset-'")).firstMatch
+        let last = words.exists ? words : mine
+        XCTAssertTrue(app.buttons["speedReverb"].isHittable && app.buttons["speedMore"].isHittable && last.exists && last.isHittable, "\(theme): the bubble is cut off")
     }
 
     /// The names follow the finger and the next song's come in beside them;
