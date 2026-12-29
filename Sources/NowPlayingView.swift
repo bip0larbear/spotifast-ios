@@ -221,8 +221,6 @@ struct NowPlayingView: View {
                         withAnimation(.spring(duration: 0.3)) { pull = 0 }
                         return
                     }
-                    // iOS is kept from closing it then; the handle still does.
-                    if Growing.on(theme), inside != nil, value.startLocation.y < insideScroll.top, value.translation.height > 90 { dismiss(); return }
                     if pull > 140 || (pull > 40 && value.predictedEndTranslation.height > 400) {
                         closing = true
                         dismiss()
@@ -345,7 +343,7 @@ struct NowPlayingView: View {
                     VStack(spacing: 0) {
                         VStack(spacing: 0) {
                             // Over what follows: its lower buttons hang down into it.
-                            topBar.playerPlace(.bar).background { if canvasLook == .slab { CanvasSlab(ruleOnTop: false).padding(.top, -400) } }.zIndex(1)
+                            topBar.playerPlace(.bar).modifier(PullsClosed(scroll: insideScroll, on: inside != nil)).background { if canvasLook == .slab { CanvasSlab(ruleOnTop: false).padding(.top, -400) } }.zIndex(1)
                             // Upload-page themes put the title at the top, over
                             // the art; there it stays over a Canvas left alone.
                             if theme.titleSpot == .top {

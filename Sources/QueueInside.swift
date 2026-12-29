@@ -94,6 +94,8 @@ struct QueuePin: Equatable {
     @Published var sizes = QueueSizes() { didSet { if sizes != oldValue { again() } } }
     /// Nothing above: only from here a pull closes the player.
     @Published private(set) var atTop = false
+    /// A finger went down on the handle: iOS may close the player after all.
+    @Published fileprivate(set) var byHandle = false
     private weak var page: UIScrollView?
     /// At the song playing, where the list opens.
     private(set) var home = true
@@ -282,7 +284,23 @@ struct HoldsStill: ViewModifier {
     @ObservedObject var scroll: QueueScroll
     let page: InsidePage?
     func body(content: Content) -> some View {
-        content.interactiveDismissDisabled(page == .lyrics || page == .queue && !scroll.atTop)
+        content.interactiveDismissDisabled(!scroll.byHandle && (page == .lyrics || page == .queue && !scroll.atTop))
+    }
+}
+
+/// The player's top, by which it can always be pulled closed.
+struct PullsClosed: ViewModifier {
+    let scroll: QueueScroll
+    let on: Bool
+    @GestureState private var touched = false
+    func body(content: Content) -> some View {
+        content
+            .simultaneousGesture(DragGesture(minimumDistance: 0).updating($touched) { _, now, _ in now = true }, including: on ? .all : .subviews)
+            .onChange(of: touched) { _, now in
+                if now { scroll.byHandle = true; return }
+                // iOS takes the finger over as it starts to pull: not taken back halfway.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { if !touched { scroll.byHandle = false } }
+            }
     }
 }
 
