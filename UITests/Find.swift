@@ -145,7 +145,9 @@ extension XCUIElement {
     func tapMini(in app: XCUIApplication) {
         // On the pill the device button comes before it.
         let devices = app.buttons["miniDevices"].firstMatch
-        let save = devices.exists ? devices : app.buttons["miniSave"].firstMatch
+        let like = app.buttons["miniSave"].firstMatch
+        // The small bar has only play.
+        let save = devices.exists ? devices : like.exists ? like : app.buttons["miniPlay"].firstMatch
         // Always there, not only when its middle is on a button now: a long
         // title moves between the look and the tap.
         guard save.exists else { tap(); return }
