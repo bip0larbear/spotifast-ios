@@ -99,7 +99,15 @@ final class ResourceTests: XCTestCase {
             XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8))
             sleep(3)
             let before = peak()
-            for _ in 0..<8 { app.buttons["nextButton"].firstMatch.tapHere(in: app); sleep(2) }
+            for _ in 0..<8 {
+                let next = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'forward' OR label == 'Next' OR identifier == 'nextButton'")).allElementsBoundByIndex.first { $0.isHittable }
+                if let next { next.tap() } else {
+                    // The uploads' page has none: a swipe does it.
+                    app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.4)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.4)))
+                }
+                sleep(2)
+            }
+            XCTAssertFalse(app.text(miniTitle).exists, "\(theme): the songs never changed")
             let after = peak()
             print(String(format: "Resources %@ player: peak %.0f MB, %.0f MB after eight songs", theme, before, after))
             checkAlive(theme)
