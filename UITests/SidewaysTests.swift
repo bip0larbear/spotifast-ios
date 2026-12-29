@@ -68,6 +68,24 @@ final class SidewaysTests: XCTestCase {
     func testEveryKindOfThemeA() throws { try themes(["moving-glass", "midnight", "ember-night", "ember-day", "studio-day", "studio-night"]) }
     func testEveryKindOfThemeB() throws { try themes(["spotifast", "photocopy", "redblack", "glass", "disc", "pinned-up"]) }
 
+    /// "…" really opens on every page, the app's sheet or iOS's menu.
+    private func more(_ list: [String]) throws {
+        for theme in list {
+            try open(theme, ["-sideLooks", "YES"])
+            turn(.landscapeLeft)
+            sleep(1)
+            let more = app.buttons.matching(NSPredicate(format: "identifier == 'moreButton' OR label == 'More'")).allElementsBoundByIndex.last { app.windows.firstMatch.frame.contains($0.frame) && $0.frame.width > 20 }
+            guard let more else { XCTFail("\(theme): no …"); continue }
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: more.frame.midX, dy: more.frame.midY)).tap()
+            let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'action-' OR label BEGINSWITH 'Save in playlist' OR label BEGINSWITH 'Go to a'")).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "\(theme): … doesn't open")
+            keep("more-\(theme)")
+        }
+    }
+
+    func testMoreOpensA() throws { try more(["ember-night", "studio-day", "photocopy", "redblack", "disc", "spotifast", "ticket-stub"]) }
+    func testMoreOpensB() throws { try more(["notebook", "two-inks", "departures", "blueprint", "record-club", "arcade", "tape-deck", "studio-night"]) }
+
     /// The pages built round a thing: nothing cut off, nothing over anything else, and it plays.
     private func pages(_ list: [String]) throws {
         for theme in list {
@@ -85,7 +103,8 @@ final class SidewaysTests: XCTestCase {
                 let b = id == "moreButton" ? menus.allElementsBoundByIndex.first { $0.isHittable } ?? menus.firstMatch : app.buttons[id].firstMatch
                 guard b.waitForExistence(timeout: 4) else { XCTFail("\(theme): no \(id)"); continue }
                 XCTAssertTrue(window.contains(b.frame), "\(theme): \(id) is cut off (\(b.frame))")
-                XCTAssertTrue(b.isHittable, "\(theme): \(id) can't be touched")
+                // iOS's own menu says no even where it opens; testMoreOpens taps it for real.
+                if id != "moreButton" { XCTAssertTrue(b.isHittable, "\(theme): \(id) can't be touched") }
                 frames.append((id, b.frame))
             }
             for (i, a) in frames.enumerated() {
