@@ -1596,7 +1596,7 @@ struct NowPlayingView: View {
                 .opacity(model.loading ? 0 : 1).overlay { if model.loading { ProgressView().tint(on) } }
                 .frame(width: 118, height: 48).background(theme.switchOn).contentShape(Rectangle())
         case .marquee:
-            Circle().fill(theme.switchOn).shadow(color: theme.switchOn.opacity(0.7), radius: 16).frame(width: 72, height: 72).overlay { playSymbol(.white, 30) }.contentShape(Circle())
+            Circle().fill(theme.switchOn).shadow(color: theme.switchOn.opacity(0.7), radius: 16).frame(width: 68, height: 68).overlay { playSymbol(.white, 28) }.contentShape(Circle())
         case .ticket:
             Circle().fill(theme.text).frame(width: 96, height: 96).overlay { playSymbol(theme.background, 40) }.contentShape(Circle())
         case .notebook:

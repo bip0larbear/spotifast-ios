@@ -56,8 +56,8 @@ enum SideLook: String, CaseIterable, Identifiable {
                       like: CGPoint(x: 404, y: 54), more: CGPoint(x: 450, y: 54), seek: CGRect(x: 62, y: 140, width: 404, height: 112), high: 80,
                       buttons: 290, back: 100, play: 264, next: 428, row: 350, words: 76, route: 264, list: 452)
         case .marquee:
-            SideSpots(cover: CGRect(x: 82, y: 84, width: 220, height: 220), names: CGRect(x: 346, y: 60, width: 370, height: 72), size: 31,
-                      like: CGPoint(x: 736, y: 92), more: CGPoint(x: 780, y: 92), seek: CGRect(x: 346, y: 142, width: 440, height: 60),
+            SideSpots(cover: CGRect(x: 82, y: 84, width: 220, height: 220), names: CGRect(x: 346, y: 56, width: 370, height: 72), size: 31,
+                      like: CGPoint(x: 736, y: 88), more: CGPoint(x: 780, y: 88), seek: CGRect(x: 346, y: 126, width: 440, height: 60),
                       buttons: 228, back: 446, play: 566, next: 686, volume: CGRect(x: 346, y: 272, width: 440, height: 30), row: 325, words: 366, route: 566, list: 766)
         case .shelf:
             SideSpots(cover: CGRect(x: 0, y: 24, width: 874, height: 212), names: CGRect(x: 187, y: 236, width: 500, height: 48), size: 19, middle: true,
