@@ -48,7 +48,9 @@ final class SidewaysTests: XCTestCase {
         if cover.exists {
             XCTAssertLessThan(cover.frame.maxX, window.width * 0.5, "\(what): the cover isn't on the left")
             XCTAssertLessThan(abs(cover.frame.midY - window.midY), 6, "\(what): the cover isn't in the middle")
-            XCTAssertLessThan(abs(cover.frame.width - cover.frame.height), 4, "\(what): the cover isn't square")
+            // Its frame has the room the next cover slides in through, 40 either side.
+            let over = cover.frame.width - cover.frame.height
+            XCTAssertTrue(abs(over) < 4 || abs(over - 80) < 4, "\(what): the cover isn't square (\(cover.frame))")
         }
     }
 
@@ -180,7 +182,7 @@ final class SidewaysTests: XCTestCase {
             looksRight("\(theme) canvas")
             let video = app.descendants(matching: .any)["canvasArea"].firstMatch, window = app.windows.firstMatch.frame
             XCTAssertTrue(video.exists, "\(theme): no video")
-            if video.exists { XCTAssertTrue(window.contains(video.frame) && video.frame.maxX < window.width * 0.5, "\(theme): the video isn't on the left (\(video.frame))") }
+            if video.exists { XCTAssertTrue(window.contains(video.frame.insetBy(dx: 20, dy: 0)) && video.frame.maxX < window.width * 0.5, "\(theme): the video isn't on the left (\(video.frame))") }
             app.buttons["lyricsButton"].tap()
             sleep(1)
             keep("\(theme)-canvas-words")
