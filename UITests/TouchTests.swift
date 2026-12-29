@@ -733,7 +733,9 @@ final class TouchTests: XCTestCase {
         XCTAssertFalse(queue.isSelected)
         drag(0.25, 0.6)
         sleep(1)
-        XCTAssertTrue(words.exists && words.isSelected, "looking back through the lyrics closed the player")
+        XCTAssertTrue(app.descendants(matching: .any)["insideLyrics"].exists, "looking back through the lyrics closed the player")
+        // The controls step back for it, then return.
+        XCTAssertTrue(words.waitForExistence(timeout: 8) && words.isSelected, "the buttons didn't come back")
         words.tap()
         XCTAssertTrue(app.descendants(matching: .any)["insideLyrics"].waitForNonExistence(timeout: 5), "the lyrics stayed")
         XCTAssertTrue(app.descendants(matching: .any)["nowPlayingCover"].waitForExistence(timeout: 5), "the cover didn't come back")
