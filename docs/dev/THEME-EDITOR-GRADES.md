@@ -360,3 +360,19 @@ page with one switch, a sun that stays round the cover, room for the record,
 square corners on the speed button and lyrics box where the theme asks for one
 shape, no smudge round words on bare paper, pictures of a song part-way through.
 Open: an own font, drawing by hand, photos inside letters.
+
+## 2026-12-29, sideways pages, round 1
+
+A page of its own for a phone on its side, in the app's own themes. Each judge scored each theme; one ships as the default only above 8.5 from all three.
+
+| Theme | Designer | Artist | Listener | |
+|---|---|---|---|---|
+| Studio, night | 8.8 | 8.6 | 8.7 | above the bar, its queue not seen yet |
+| Ember, night | 8.5 | 8.5 | 8.5 | on the bar, not above it |
+| Red and black | 8.5 | 8.3 | 8.6 | no |
+| Photocopy | 8.4 | 8.6 | 8.5 | no |
+| Disc | 8.6 | 8.5 | 8.4 | no |
+| Spotifast | 8.3 | 7.8 | 8.2 | no |
+| Studio, day | 7.6 | 7.8 | 7.8 | no: its queue was white on pale metal |
+
+All three said the pages beat what is there now, and that the queues fall back too far. Changed after it: a dark queue for Studio, whole and fewer bulbs with room for the handle, shade behind Ember's wave and its cover kept behind the queue, the times at the ends of Disc's ring, a black and white queue for Photocopy, and on the shelf a larger title, fewer buttons in the row and "Tap to play" on a cover you are only looking at.

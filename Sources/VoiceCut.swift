@@ -51,6 +51,9 @@ final class VoiceCut: @unchecked Sendable {
     /// Made away from the main thread: it reads its model from the disk.
     static func make() async -> VoiceCut? {
         guard ready else { return nil }
+        if let made = await Task.detached(priority: .userInitiated, operation: { VoiceCut() }).value { return made }
+        // iOS now and then refuses the first time; a moment later it's willing.
+        try? await Task.sleep(for: .milliseconds(250))
         return await Task.detached(priority: .userInitiated) { VoiceCut() }.value
     }
 
@@ -61,13 +64,21 @@ final class VoiceCut: @unchecked Sendable {
         var most = UInt32(Self.most)
         // The finer model where iOS has it.
         let fine = Self.range(Self.modelParameter, unit)?.contains(0) == true
-        guard AudioUnitSetProperty(unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0, &format, size) == noErr,
-              AudioUnitSetProperty(unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 0, &format, size) == noErr,
-              AudioUnitSetProperty(unit, kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, &most, 4) == noErr,
-              AudioUnitSetParameter(unit, Self.modelParameter, kAudioUnitScope_Global, 0, fine ? 0 : 1, 0) == noErr,
-              AudioUnitSetParameter(unit, Self.mixParameter, kAudioUnitScope_Global, 0, -100, 0) == noErr,
-              AudioUnitInitialize(unit) == noErr
-        else { AudioComponentInstanceDispose(unit); return nil }
+        // Which step was refused, for the log.
+        var step = 0, said = noErr
+        func accepted(_ status: OSStatus) -> Bool { step += 1; said = status; return status == noErr }
+        guard accepted(AudioUnitSetProperty(unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0, &format, size)),
+              accepted(AudioUnitSetProperty(unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 0, &format, size)),
+              accepted(AudioUnitSetProperty(unit, kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, &most, 4)),
+              accepted(AudioUnitSetParameter(unit, Self.modelParameter, kAudioUnitScope_Global, 0, fine ? 0 : 1, 0)),
+              accepted(AudioUnitSetParameter(unit, Self.mixParameter, kAudioUnitScope_Global, 0, -100, 0)),
+              accepted(AudioUnitInitialize(unit))
+        else {
+            AudioComponentInstanceDispose(unit)
+            let told = "step \(step) refused (\(said))"
+            Task { @MainActor in DayLog.note("Karaoke", told) }
+            return nil
+        }
         var late = 0.0, lateSize = UInt32(MemoryLayout<Double>.size)
         AudioUnitGetProperty(unit, kAudioUnitProperty_Latency, kAudioUnitScope_Global, 0, &late, &lateSize)
         let samples = UInt32(max(0, min(1, late)) * AudioOut.rate + 0.5)

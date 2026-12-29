@@ -3711,7 +3711,8 @@ final class ThemeEdgeTests: XCTestCase {
                 XCTAssertFalse(app.buttons["queueButton"].isHittable, "\(theme): the controls stayed")
                 XCTAssertTrue(app.buttons["closeNowPlaying"].isHittable, "\(theme): the top bar went too")
                 XCTAssertTrue(app.descendants(matching: .any)["canvasIdle"].firstMatch.exists, "\(theme): nothing left at the bottom")
-                XCTAssertTrue(app.buttons["likeButton"].isHittable, "\(theme): the saved mark went too")
+                // The controls that faded have one of their own.
+                XCTAssertTrue(app.buttons.matching(identifier: "likeButton").allElementsBoundByIndex.contains { $0.isHittable }, "\(theme): the saved mark went too")
                 XCTAssertTrue(app.descendants(matching: .any)["liveLyric"].firstMatch.isHittable, "\(theme): the line being sung went away")
                 let idle = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                 idle.name = "canvas-idle-\(theme)"; idle.lifetime = .keepAlways
