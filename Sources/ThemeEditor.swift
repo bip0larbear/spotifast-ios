@@ -112,6 +112,7 @@ extension ThemeSpec {
         if look.picture != nil { pictureX = look.pictureSpot.x; pictureY = look.pictureSpot.y; pictureZoom = look.pictureSpot.zoom }
         titleFace = look.titleFace.rawValue
         coverInk = look.coverInk == .natural ? nil : look.coverInk.rawValue
+        sideLook = look.sideLook == .split ? nil : look.sideLook.rawValue
         coverTurn = look.coverTurn == 0 ? nil : look.coverTurn / Tilt.cover / 2 + 0.5
         titleTurn = look.titleTurn == 0 ? nil : look.titleTurn / Tilt.title / 2 + 0.5
         artistFace = look.artistFace == .same ? nil : look.artistFace.rawValue

@@ -74,6 +74,8 @@ struct Theme: Identifiable, Equatable {
     /// whether they're all capitals (TitleType.swift).
     var titleFace: TitleFace = .same
     var artistFace: TitleFace = .same
+    /// How Now Playing is set out on a phone on its side (SideLook.swift).
+    var sideLook: SideLook = .split
     /// The cover's print, and how many degrees it and the title are turned.
     var coverInk: CoverInk = .natural
     var coverTurn: Double = 0
@@ -428,6 +430,8 @@ struct ThemeSpec: Codable, Equatable {
     var coverTurn: Double? = nil
     var titleTurn: Double? = nil
     var titleSize: String? = nil
+    /// "split", "ticket", "notebook"… (SideLook).
+    var sideLook: String? = nil
     var titleCaps: Bool? = nil
     var grain: Bool? = nil
     var wear: Double? = nil
@@ -583,6 +587,7 @@ struct ThemeSpec: Codable, Equatable {
                 t.pictureSpot = PictureSpot(x: pictureX, y: pictureY, zoom: pictureZoom)
                 t.titleFace = TitleFace(rawValue: titleFace ?? "") ?? .same
                 t.artistFace = TitleFace(rawValue: artistFace ?? "") ?? .same
+                t.sideLook = SideLook(rawValue: sideLook ?? "") ?? .split
                 t.coverInk = CoverInk(rawValue: coverInk ?? "") ?? .natural
                 t.coverTurn = Tilt.degrees(coverTurn, most: Tilt.cover)
                 t.titleTurn = Tilt.degrees(titleTurn, most: Tilt.title)

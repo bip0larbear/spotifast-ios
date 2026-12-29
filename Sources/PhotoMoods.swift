@@ -38,8 +38,12 @@ struct CoverPlace: Equatable {
 /// How the song's cover is printed on Now Playing.
 enum CoverInk: String, CaseIterable, Identifiable {
     case natural, mono, main, words
+    /// The words' colour for the dark of it and the main one for the light, as from two drums of ink.
+    case duo
+    /// In the page's own colours, as if printed on it.
+    case page
     var id: String { rawValue }
-    var name: String { switch self { case .natural: "As it is"; case .mono: "Black and white"; case .main: "Main colour"; case .words: "Words' colour" } }
+    var name: String { switch self { case .natural: "As it is"; case .mono: "Black and white"; case .main: "Main colour"; case .words: "Words' colour"; case .duo: "Two inks"; case .page: "Printed on the page" } }
 }
 
 /// How far something is turned: kept from 0 to 1, straight in the middle.
@@ -60,12 +64,22 @@ struct CoverDress: ViewModifier {
             printed(content).rotationEffect(.degrees(theme.coverTurn))
         }
     }
+    /// The dark parts lifted to one ink, the light ones held down to another.
+    private func inks(_ cover: Content, light: Color, dark: Color) -> some View {
+        cover.grayscale(1).contrast(1.3).colorMultiply(light)
+            .overlay { dark.blendMode(.screen) }
+            .compositingGroup()
+            .clipShape(RoundedRectangle(cornerRadius: theme.coverRadius, style: .continuous))
+    }
+
     @ViewBuilder private func printed(_ cover: Content) -> some View {
         switch theme.coverInk {
         case .natural: cover
         case .mono: cover.grayscale(1).contrast(1.1)
         case .main: cover.grayscale(1).contrast(1.15).colorMultiply(theme.switchOn)
         case .words: cover.grayscale(1).contrast(1.15).colorMultiply(theme.text)
+        case .duo: inks(cover, light: theme.switchOn, dark: theme.text)
+        case .page: inks(cover, light: theme.scheme == .dark ? theme.text : theme.background, dark: theme.scheme == .dark ? theme.background : theme.text)
         }
     }
 }

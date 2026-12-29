@@ -16,13 +16,13 @@
     {
       "id": "record-club", "name": "Record club", "detail": "A spinning record in a wood-brown room",
       "background": "#22160F", "tile": "#3A271B", "text": "#F8E9D2", "dim": "#C6A989", "accent": "#E88D3A",
-      "dark": true, "coverTint": false, "layout": "disc", "discStyle": "vinyl", "radius": 10, "titleFace": "soul", "titleSize": "large", "titleSide": "middle",
+      "sideLook": "disc", "dark": true, "coverTint": false, "layout": "disc", "discStyle": "vinyl", "radius": 10, "titleFace": "soul", "titleSize": "large", "titleSide": "middle",
       "grain": true, "playButton": "bigRound", "seekBar": "line", "home": "covers", "header": "centered", "tabs": "buttons"
     },
     {
       "id": "arcade", "name": "Arcade", "detail": "Square blocks and typed letters on black",
       "background": "#08080F", "tile": "#1A1A2E", "text": "#F4F4FF", "dim": "#A3A3C9", "accent": "#FF4FA3",
-      "dark": true, "coverTint": false, "font": "monospaced", "radius": 0, "oneShape": true, "playButton": "square", "seekBar": "blocks", "titleCaps": true,
+      "sideLook": "blocks", "dark": true, "coverTint": false, "font": "monospaced", "radius": 0, "oneShape": true, "playButton": "square", "seekBar": "blocks", "titleCaps": true,
       "home": "tiles", "rows": "compact", "tabs": "buttons", "header": "split", "headings": "small", "songLengths": true
     },
     {
@@ -61,7 +61,7 @@
     {
       "id": "tape-deck", "name": "Tape deck", "detail": "Buttons that are words, and lights that move with the music",
       "background": "#14120F", "tile": "#2A261F", "text": "#F6EBD6", "dim": "#B9AA8E", "accent": "#7BE0A3",
-      "dark": true, "coverTint": false, "font": "monospaced", "radius": 4, "coverScale": 0.7, "coverX": 0.5, "coverY": 0.4,
+      "sideLook": "deck", "dark": true, "coverTint": false, "font": "monospaced", "radius": 4, "coverScale": 0.7, "coverX": 0.5, "coverY": 0.4,
       "titleFace": "typewriter", "titleSize": "large", "titleCaps": true, "titleLaps": true, "visualizer": "blocks", "miniVisualizer": true,
       "playButton": "words", "seekBar": "blocks", "home": "list", "rows": "compact", "tabs": "buttons", "header": "split", "headings": "rule"
     },
@@ -91,6 +91,37 @@
       "dark": true, "coverTint": false, "font": "rounded", "radius": 16, "buttonSize": 0.85, "buttonsSide": "right", "buttonsPlace": 0.9,
       "titleSize": "large", "titleWraps": true, "pillMini": true, "visualizer": "hills",
       "titleSpot": "onCover", "playButton": "record", "seekBar": "wave", "home": "tiles", "rows": "roomy", "tabs": "chips", "header": "wash"
+    },
+    {
+      "id": "ticket-stub", "name": "Ticket stub", "detail": "A yellow show ticket, with its barcode for the song's position",
+      "background": "#F3C63F", "tile": "#EAB92C", "text": "#2B0F14", "dim": "#5A3420", "accent": "#8E1F35",
+      "sideLook": "ticket", "dark": false, "lightPlayer": true, "coverTint": false, "radius": 3, "titleFace": "slab", "titleSize": "huge", "titleWraps": true,
+      "grain": true, "playButton": "bigRound", "seekBar": "blocks", "home": "covers", "tabs": "buttons", "header": "split", "headings": "rule", "rowLines": true
+    },
+    {
+      "id": "notebook", "name": "Notebook", "detail": "Ruled paper, blue ink and a photo taped in",
+      "background": "#FBFBF7", "tile": "#E9EEF5", "text": "#1D2F6F", "dim": "#4F5F8F", "accent": "#C8324E",
+      "sideLook": "notebook", "dark": false, "lightPlayer": true, "coverTint": false, "radius": 2, "titleFace": "hand", "artistFace": "hand", "titleSize": "huge", "titleWraps": true,
+      "coverScale": 0.78, "coverX": 0.5, "coverY": 0.5, "coverTurn": 0.4, "grain": true, "outlineIcons": true, "playButton": "outline", "seekBar": "line",
+      "home": "list", "library": "plain", "tabs": "line", "header": "split", "bar": "words", "headings": "rule", "rowLines": true
+    },
+    {
+      "id": "two-inks", "name": "Two inks", "detail": "Pink and blue from a small press, a little out of line",
+      "background": "#FBF6EC", "tile": "#F4E4DA", "text": "#1B3B9C", "dim": "#44589F", "accent": "#E8408A",
+      "sideLook": "print", "dark": false, "lightPlayer": true, "coverTint": false, "radius": 0, "titleFace": "poster", "titleSize": "huge", "titleWraps": true, "coverInk": "duo",
+      "grain": true, "playButton": "bigRound", "seekBar": "line", "home": "tiles", "tabs": "chips", "header": "centered", "headings": "bold"
+    },
+    {
+      "id": "departures", "name": "Departures", "detail": "A station board whose letters turn over",
+      "background": "#101214", "tile": "#23272B", "text": "#F5F2E8", "dim": "#A9ADB0", "accent": "#FFC83D",
+      "sideLook": "board", "dark": true, "coverTint": false, "font": "narrow", "radius": 4, "titleSize": "huge", "titleWraps": true, "titleCaps": true,
+      "oneShape": true, "playButton": "square", "seekBar": "blocks", "home": "list", "rows": "compact", "library": "plain", "tabs": "buttons", "header": "split", "headings": "small", "rowLines": true, "songLengths": true
+    },
+    {
+      "id": "blueprint", "name": "Blueprint", "detail": "White lines on blue, with the cover measured up",
+      "background": "#12407A", "tile": "#1D5296", "text": "#EAF4FF", "dim": "#BFD8F2", "accent": "#FFD25A",
+      "sideLook": "blueprint", "dark": true, "coverTint": false, "font": "narrow", "radius": 0, "titleFace": "modern", "titleSize": "large", "titleWraps": true, "coverInk": "page", "coverScale": 0.86, "coverX": 0.5, "coverY": 0.5,
+      "outlineIcons": true, "playButton": "outline", "seekBar": "line", "home": "tiles", "tabs": "line", "header": "split", "headings": "rule", "rowLines": true
     }
   ]
 }

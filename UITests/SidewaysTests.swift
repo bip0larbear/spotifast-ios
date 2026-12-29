@@ -65,7 +65,63 @@ final class SidewaysTests: XCTestCase {
     }
 
     func testEveryKindOfThemeA() throws { try themes(["moving-glass", "midnight", "ember-night", "ember-day", "studio-day", "studio-night"]) }
-    func testEveryKindOfThemeB() throws { try themes(["spotifast", "photocopy", "redblack", "glass", "disc", "tape-deck", "pinned-up"]) }
+    func testEveryKindOfThemeB() throws { try themes(["spotifast", "photocopy", "redblack", "glass", "disc", "pinned-up"]) }
+
+    /// The pages built round a thing: nothing cut off, nothing over anything else, and it plays.
+    private func pages(_ list: [String]) throws {
+        for theme in list {
+            try open(theme, ["-sideLooks", "YES"])
+            keep("own-\(theme)-up")
+            turn(.landscapeLeft)
+            sleep(1)
+            keep("own-\(theme)")
+            let window = app.windows.firstMatch.frame
+            XCTAssertTrue(onSide, theme)
+            var frames: [(String, CGRect)] = []
+            for id in ["lyricsButton", "outputPicker", "queueButton", "previousButton", "playPause", "nextButton", "speedButton", "likeButton", "moreButton"] {
+                let b = app.buttons[id].firstMatch
+                guard b.waitForExistence(timeout: 4) else { XCTFail("\(theme): no \(id)"); continue }
+                XCTAssertTrue(window.contains(b.frame), "\(theme): \(id) is cut off (\(b.frame))")
+                XCTAssertTrue(b.isHittable, "\(theme): \(id) can't be touched")
+                frames.append((id, b.frame))
+            }
+            for (i, a) in frames.enumerated() {
+                for b in frames[(i + 1)...] where a.1.insetBy(dx: 8, dy: 8).intersects(b.1.insetBy(dx: 8, dy: 8)) { XCTFail("\(theme): \(a.0) \(a.1) lies over \(b.0) \(b.1)") }
+            }
+            let play = app.buttons["playPause"].firstMatch, was = play.label
+            play.tap(); sleep(1)
+            XCTAssertNotEqual(play.label, was, "\(theme): play does nothing")
+            play.tap()
+            app.buttons["queueButton"].tap(); sleep(1)
+            keep("own-\(theme)-queue")
+            looksRight("\(theme) queue", open: true)
+            app.buttons["queueButton"].tap(); sleep(1)
+            XCTAssertTrue(app.buttons["playPause"].firstMatch.isHittable, "\(theme): the page didn't come back")
+        }
+    }
+
+    func testOwnPagesA() throws { try pages(["ember-night", "studio-day", "photocopy", "redblack"]) }
+    func testOwnPagesB() throws { try pages(["disc", "spotifast", "ticket-stub", "notebook"]) }
+    func testOwnPagesC() throws { try pages(["two-inks", "departures", "blueprint", "record-club"]) }
+    func testOwnPagesD() throws { try pages(["studio-night", "arcade", "tape-deck"]) }
+
+    /// History on the left, the queue on the right: a tap plays one.
+    func testTheShelfPlaysWhatYouTap() throws {
+        try open("spotifast", ["-sideLooks", "YES"])
+        turn(.landscapeLeft)
+        let next = app.buttons["shelf-next1"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "no songs to come")
+        XCTAssertTrue(app.buttons["shelf-heard7"].exists, "nothing heard before")
+        let said = next.label
+        next.tap(); sleep(2)
+        keep("own-shelf-tapped")
+        let title = said.components(separatedBy: ", ").first ?? said
+        XCTAssertTrue(app.text(title).firstMatch.waitForExistence(timeout: 5), "\(title) didn't play")
+        // Looked at, not played: its name shows, and it goes back by itself.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.3)))
+        sleep(1)
+        keep("own-shelf-looking")
+    }
 
     /// The queue, the words and Sing in the column, then upright again.
     func testQueueWordsAndSing() throws {

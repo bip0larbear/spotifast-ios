@@ -234,7 +234,10 @@ struct DiscCover: View {
     @State private var atRest = true
 
     /// The ring leaves a gap at the bottom: it runs from 150° round to 390°.
-    private let start = 150.0, sweep = 240.0
+    /// Half off the screen, on a phone on its side, only the right of it shows.
+    var side = false
+    private var start: Double { side ? 308 : 150 }
+    private var sweep: Double { side ? 104 : 240 }
 
     var body: some View {
         GeometryReader { geo in

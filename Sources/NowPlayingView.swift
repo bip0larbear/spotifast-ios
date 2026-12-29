@@ -51,6 +51,14 @@ struct NowPlayingView: View {
     @AppStorage(CanvasRest.key) private var restAfter = CanvasRest.usual
     /// On a wide screen the video stands beside the controls: they stay.
     @State private var wideNow = false
+    /// The app's own themes too have pages of their own on their side.
+    @AppStorage(SideLook.key) private var sideLooks = SideLook.passed
+    private var sideLook: SideLook {
+        let look = SideLook.of(theme, own: sideLooks)
+        return look.needsCover && video != nil ? .split : look
+    }
+    /// The other songs on the shelf, while you look through them.
+    @State private var looking: ShelfSong?
     /// A phone on its side: `sidePage`.
     @State private var sideNow = false
     /// The queue or the lyrics in the cover's place: what is there, whether
@@ -299,6 +307,7 @@ struct NowPlayingView: View {
             }
         }
         // Set out for an upright page: on its side they'd lie over the words.
+        .background { if !sideNow, video == nil, theme.sideLook.hasPaper { SidePaper(look: theme.sideLook, theme: theme).ignoresSafeArea() } }
         .background { if !sideNow { LayerArt(look: theme, place: .behindPlayer).ignoresSafeArea().environment(\.songNames, SongNames(title: model.title, artist: model.artist)) } }
     }
 
@@ -1348,7 +1357,23 @@ struct NowPlayingView: View {
     /// theme gives it its colours, letters, buttons and position bar.
     private func sidePage(_ at: SidePlaces) -> some View { Boxed { sideParts(at) } }
     @ViewBuilder private func sideParts(_ at: SidePlaces) -> some View {
-        let top = at.top(open: insideUp, remote: model.mirroring)
+        let top = at.top(open: insideUp, remote: model.mirroring), look = sideLook
+        // With a list open, or another device's volume to show, every theme has
+        // the cover left and one column, on its own ground.
+        let own = look != .split && inside == nil && !model.mirroring
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            SideGround(look: look, theme: theme, grid: SideGrid(at: at), cover: model.coverUrl, playing: model.audible, open: !own)
+            if own { lookPage(look, SideGrid(at: at)).transition(.opacity) } else { splitPage(at, top: top).transition(.opacity) }
+        }
+        .animation(.easeInOut(duration: 0.25), value: own)
+        // The page is as low as it is, whatever the size of the letters.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .onAppear { insideScroll.left = at.insets.leading + at.columnX - 12; insideScroll.top = 0 }
+        .onDisappear { insideScroll.left = 0 }
+    }
+
+    private func splitPage(_ at: SidePlaces, top: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             Color.clear
             sideCover(at)
@@ -1370,17 +1395,237 @@ struct NowPlayingView: View {
             }
             .frame(width: at.columnWidth, height: max(1, at.foot - top))
             .offset(x: at.columnX, y: top)
-            Button { leave() } label: {
-                Capsule().fill(ink.opacity(0.45)).frame(width: 60, height: 5).frame(width: 200, height: 40).contentShape(Rectangle())
-            }
-            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-            .accessibilityLabel("Close").accessibilityIdentifier("closeNowPlaying")
-            .position(x: at.size.width / 2, y: at.handle)
+            sideHandle.position(x: at.size.width / 2, y: at.handle)
         }
-        // The page is as low as it is, whatever the size of the letters.
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .onAppear { insideScroll.left = at.insets.leading + at.columnX - 12; insideScroll.top = 0 }
-        .onDisappear { insideScroll.left = 0 }
+    }
+
+    private var sideHandle: some View {
+        Button { leave() } label: {
+            Capsule().fill(ink.opacity(0.45)).frame(width: 60, height: 5).frame(width: 200, height: 40).contentShape(Rectangle())
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+        .accessibilityLabel("Close").accessibilityIdentifier("closeNowPlaying")
+    }
+
+    // MARK: A page of the theme's own (SideLook)
+
+    private func lookPage(_ look: SideLook, _ grid: SideGrid) -> some View {
+        let spots = look.spots
+        return ZStack {
+            Color.clear
+            Boxed { lookCover(look, spots, grid) }
+            Boxed { lookNames(look, spots, grid) }
+            likeButton.position(x: grid.x(spots.like.x), y: grid.y(spots.like.y))
+            moreMenu.position(x: grid.x(spots.more.x), y: grid.y(spots.more.y))
+            Boxed { ZStack { lookSeek(look, spots, grid) } }
+            Boxed { ZStack { lookButtons(look, spots, grid) } }
+            Boxed { ZStack { lookRow(look, spots, grid) } }
+            sideHandle.scaleEffect(0.8).position(x: grid.at.size.width / 2, y: max(8, grid.y(look == .marquee ? 38 : 15)))
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+    }
+
+    @ViewBuilder private func lookCover(_ look: SideLook, _ spots: SideSpots, _ grid: SideGrid) -> some View {
+        switch look {
+        case .shelf:
+            if let place = spots.cover {
+                CoverShelf(side: place.height * grid.scale, radius: theme.coverRadius, looking: $looking) { showArt = true }
+                    .stands(in: CGRect(x: grid.all.minX, y: grid.y(place.minY), width: grid.all.width, height: place.height * grid.down))
+            }
+        case .poster:
+            // The cover is the whole page: the free middle of it swipes and opens it.
+            Color.clear.contentShape(Rectangle()).gesture(swipe)
+                .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
+                .accessibilityElement().accessibilityLabel("Album cover").accessibilityHint("Shows it full screen").accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("nowPlayingCover")
+                .stands(in: grid.rect(CGRect(x: 62, y: 114, width: 750, height: 60)))
+        case .disc:
+            DiscCover(url: model.coverUrl, spinning: model.audible, arc: theme.seekBar == .arc, clock: model.clock, side: true)
+                .frame(width: 516 * grid.scale, height: 516 * grid.scale)
+                .neighborCover(drag: drag, gap: 72, radius: 400, disc: true)
+                .offset(x: drag)
+                .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
+                .contentShape(.interaction, Circle())
+                .gesture(swipe)
+                .position(x: grid.x(175), y: grid.y(205))
+        default:
+            if let place = spots.cover { lookPicture(look, look == .blocks ? blocksCover(grid) : grid.square(place)) }
+        }
+    }
+
+    /// To the very edge of the glass, whatever the phone's shape.
+    private func blocksCover(_ grid: SideGrid) -> CGRect {
+        let left = grid.x(500)
+        return CGRect(x: left, y: grid.all.minY, width: grid.all.maxX - left, height: grid.all.height)
+    }
+
+    private func lookPicture(_ look: SideLook, _ place: CGRect) -> some View {
+        // Only the photocopier has no colours.
+        let copied = look == .blocks && theme.id == "photocopy"
+        let radius: CGFloat = look == .deck ? 4 : look == .marquee ? 0 : theme.coverRadius
+        return Group {
+            if let video {
+                LoopingVideo(file: video, rate: videoRate).accessibilityElement().accessibilityLabel("Canvas video").accessibilityIdentifier("canvasArea")
+            } else {
+                Cover(url: model.coverUrl, radius: radius)
+                    .grayscale(copied ? 1 : 0).contrast(copied ? 1.25 : 1)
+                    .modifier(CoverDress(theme: theme.with { $0.coverTurn = 0 }))
+                    .accessibilityElement()
+                    .accessibilityLabel("Album cover").accessibilityHint("Shows it full screen").accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("nowPlayingCover")
+            }
+        }
+        .frame(width: place.width, height: place.height)
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .modifier(CoverMount(look: look, accent: theme.switchOn))
+        .rotationEffect(.degrees(look == .notebook ? -4 : 0))
+        .neighborCover(drag: drag, gap: 40, radius: radius)
+        .offset(x: drag)
+        .frame(width: place.width + (look == .blocks ? 0 : 60), height: place.height + (look == .blocks ? 0 : 90))
+        // The next cover slides in here, not over the words.
+        .mask { Rectangle().padding(look == .blocks ? 0 : -8) }
+        .contentShape(.interaction, Rectangle())
+        .onTapGesture { if video == nil, !TouchWatch.shared.moved { showArt = true } }
+        .gesture(swipe)
+        .position(x: place.midX, y: place.midY)
+    }
+
+    @ViewBuilder private func lookNames(_ look: SideLook, _ spots: SideSpots, _ grid: SideGrid) -> some View {
+        let size = spots.size * grid.scale, small = max(15, size * 0.56)
+        let shelf = look == .shelf ? looking : nil
+        let title = shelf?.track.name ?? model.title
+        let by: String = {
+            guard let shelf else { return model.artist }
+            return shelf.track.artists + (shelf.kind == .heard ? ", heard before" : ", up next")
+        }()
+        let face = theme.titleFace.uiFont(size).map { Font($0) } ?? .system(size: size, weight: .bold)
+        let side = spots.middle ? HorizontalAlignment.center : .leading, place: Alignment = spots.middle ? .center : .topLeading
+        if look == .board {
+            FlapTitle(title: model.title, artist: model.artist, accent: theme.switchOn)
+                .contentShape(Rectangle()).gesture(swipe)
+                .accessibilityElement().accessibilityLabel(model.title + ", " + model.artist).accessibilityIdentifier("flapTitle")
+                .stands(in: grid.rect(spots.names))
+        } else {
+            VStack(alignment: side, spacing: theme.titleTags ? 4 : 2) {
+                Group {
+                    if spots.lines > 1 {
+                        Text(title).font(face).textCase(theme.titleCase).lineLimit(spots.lines).minimumScaleFactor(0.55).lineSpacing(-2)
+                            .multilineTextAlignment(spots.middle ? .center : .leading).fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Marquee(text: title, font: face, ticker: theme.titleTicker, laps: theme.titleLaps, hug: theme.titleTags, caps: theme.titleCaps, side: spots.middle ? .center : .leading)
+                    }
+                }
+                .fontDesign(theme.titleDesign).fontWidth(theme.titleWidth)
+                .modifier(OffPrint(on: look == .print, ink: theme.switchOn))
+                .tagged(theme.titleTags)
+                Button {
+                    if shelf == nil, let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } }
+                } label: {
+                    Text(by).font(theme.artistFace.uiFont(small).map { Font($0) } ?? .system(size: small)).artistNamed(theme).lineLimit(1)
+                        .foregroundStyle(ink.opacity(0.78)).tagged(theme.titleTags)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: spots.middle ? .center : .leading)
+            .modifier(SlidingNames(slide: slide, side: spots.middle ? .center : .leading) { track in
+                besideNames(track, title: face, artist: .system(size: small), spacing: 2, ink: ink, soft: ink.opacity(0.78), lines: spots.lines)
+            })
+            .contentShape(Rectangle())
+            .simultaneousGesture(namesSwipe)
+            .stands(in: grid.rect(spots.names), place)
+        }
+    }
+
+    @ViewBuilder private func lookSeek(_ look: SideLook, _ spots: SideSpots, _ grid: SideGrid) -> some View {
+        let speed = !model.mirroring && model.part?.uri != model.uri
+        let place = look == .poster ? CGRect(x: grid.all.minX, y: grid.y(spots.seek.minY), width: grid.all.width, height: spots.seek.height * grid.down) : grid.rect(spots.seek)
+        ScrubBar(clock: model.clock, sings: !speed && spots.speed == nil, face: look, high: look.drawsTrack ? spots.high * grid.down : 44)
+            .environment(\.theme, theme.with {
+                $0.waveScroll = false; $0.waveBubbles = false
+                if $0.seekBar == .mirror { $0.seekBar = .wave } else if $0.seekBar == .arc, look != .disc { $0.seekBar = .line }
+            })
+            .overlay(alignment: .bottom) { if speed, spots.speed == nil { speedBadge.offset(y: 2) } }
+            .stands(in: place, .top)
+        if speed, let spot = spots.speed { speedBadge.position(x: grid.x(spot.x), y: grid.y(spot.y)) }
+        if let volume = spots.volume { SystemVolume().stands(in: grid.rect(volume)) }
+    }
+
+    @ViewBuilder private func lookButtons(_ look: SideLook, _ spots: SideSpots, _ grid: SideGrid) -> some View {
+        let y = grid.y(spots.buttons), big = grid.scale
+        if look == .deck {
+            Button { model.previous() } label: { MetalKey(symbol: "backward.fill", width: 130 * grid.across, height: 74 * grid.down) }
+                .accessibilityLabel("Previous").accessibilityIdentifier("previousButton").position(x: grid.x(spots.back), y: y)
+            Button { model.togglePause() } label: { MetalKey(symbol: model.audible ? "pause.fill" : "play.fill", width: 274 * grid.across, height: 74 * grid.down, busy: model.loading) }
+                .accessibilityLabel(model.audible ? "Pause" : "Play").accessibilityIdentifier("playPause").position(x: grid.x(spots.play), y: y)
+            Button { model.next() } label: { MetalKey(symbol: "forward.fill", width: 130 * grid.across, height: 74 * grid.down) }
+                .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.6)
+                .accessibilityLabel("Next").accessibilityIdentifier("nextButton").position(x: grid.x(spots.next), y: y)
+        } else {
+            Button { model.previous() } label: { lookSkip(look, back: true) }
+                .accessibilityLabel("Previous").accessibilityIdentifier("previousButton").position(x: grid.x(spots.back), y: y)
+            Button { model.togglePause() } label: { lookPlay(look).scaleEffect(big) }
+                .accessibilityLabel(model.audible ? "Pause" : "Play").accessibilityIdentifier("playPause").position(x: grid.x(spots.play), y: spots.playY.map(grid.y) ?? y)
+            Button { model.next() } label: { lookSkip(look, back: false) }
+                .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)
+                .accessibilityLabel("Next").accessibilityIdentifier("nextButton").position(x: grid.x(spots.next), y: y)
+        }
+    }
+
+    @ViewBuilder private func lookSkip(_ look: SideLook, back: Bool) -> some View {
+        if look == .blocks {
+            Text(back ? "BACK" : "NEXT").font(.system(size: 21, weight: .bold, design: theme.fontDesign)).fixedSize().hitTarget(56)
+        } else {
+            Image(systemName: (back ? "backward" : "forward") + (look == .notebook ? "" : ".fill")).font(.title).hitTarget(56)
+        }
+    }
+
+    @ViewBuilder private func lookPlay(_ look: SideLook) -> some View {
+        switch look {
+        case .blocks:
+            let on = theme.switchOn.ink(preferring: .black)
+            Text(model.audible ? "PAUSE" : "PLAY").font(.system(size: 29, weight: .bold, design: theme.fontDesign)).foregroundStyle(on)
+                .opacity(model.loading ? 0 : 1).overlay { if model.loading { ProgressView().tint(on) } }
+                .frame(width: 118, height: 48).background(theme.switchOn).contentShape(Rectangle())
+        case .marquee:
+            Circle().fill(theme.switchOn).shadow(color: theme.switchOn.opacity(0.7), radius: 16).frame(width: 72, height: 72).overlay { playSymbol(.white, 30) }.contentShape(Circle())
+        case .ticket:
+            Circle().fill(theme.text).frame(width: 96, height: 96).overlay { playSymbol(theme.background, 40) }.contentShape(Circle())
+        case .notebook:
+            DrawnRing().stroke(ink, style: .init(lineWidth: 3.2, lineCap: .round)).frame(width: 76, height: 76).overlay { playSymbol(ink, 28) }.contentShape(Circle())
+        case .print:
+            Circle().fill(theme.switchOn).frame(width: 78, height: 78).overlay { playSymbol(ink, 34).offset(x: 3, y: 3) }.contentShape(Circle())
+        case .board:
+            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(theme.switchOn).frame(width: 74, height: 66).overlay { playSymbol(.black, 32) }.contentShape(Rectangle())
+        case .blueprint:
+            ZStack {
+                Circle().stroke(ink, lineWidth: 2).frame(width: 74, height: 74)
+                CrossHair().stroke(ink.opacity(0.7), style: .init(lineWidth: 0.8, dash: [8, 3, 2, 3])).frame(width: 96, height: 96)
+                Circle().fill(theme.background).frame(width: 46, height: 46)
+                playSymbol(ink, 28)
+            }
+            .contentShape(Circle())
+        default:
+            playButton.modifier(ButtonSize(scale: sideScale))
+        }
+    }
+
+    @ViewBuilder private func lookRow(_ look: SideLook, _ spots: SideSpots, _ grid: SideGrid) -> some View {
+        let y = grid.y(spots.row), deck = look == .deck
+        Button { toggleLyrics() } label: {
+            if deck { MetalKey(symbol: "quote.bubble", width: 110 * grid.across, height: 74 * grid.down) } else { opener("quote.bubble", lit: false) }
+        }
+        .accessibilityLabel("Lyrics").accessibilityIdentifier("lyricsButton").position(x: grid.x(spots.words), y: y)
+        RoutePicker(showDevices: $showDevices).frame(width: 44, height: 44)
+            .overlay(alignment: deck ? .leading : .bottom) {
+                if let name = model.outputDevice?.name, look != .shelf, look != .board {
+                    Text(name).font(.caption2.weight(.semibold)).lineLimit(1).frame(maxWidth: 150).fixedSize().foregroundStyle(softInk).offset(x: deck ? 42 : 0, y: deck ? 0 : 9)
+                        .accessibilityHidden(true)
+                }
+            }
+            .position(x: grid.x(spots.route), y: grid.y(spots.routeY ?? spots.row))
+        Button { toggleQueue() } label: {
+            if deck { MetalKey(symbol: "list.bullet", width: 110 * grid.across, height: 74 * grid.down) } else { opener("list.bullet", lit: false) }
+        }
+        .accessibilityLabel("Queue").accessibilityIdentifier("queueButton").position(x: grid.x(spots.list), y: y)
     }
 
     @ViewBuilder private func sideCover(_ at: SidePlaces) -> some View {
@@ -1572,10 +1817,17 @@ struct ScrubBar: View {
     @ObservedObject var clock: PlaybackClock
     /// Says when Karaoke is on, unless that is said elsewhere.
     var sings = true
+    /// Drawn as part of a page of its own (SideLook), this high.
+    var face: SideLook? = nil
+    var high: CGFloat = 44
     @State private var dragging = false
     @State private var value: Double = 0
     @State private var startMs: Double = 0
     @ObservedObject private var lyrics = LyricsStore.shared
+
+    private func time(_ text: String) -> some View {
+        Text(text).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(ink.opacity(0.8)).fixedSize()
+    }
 
     private var showsBubbles: Bool { theme.waveBubbles && theme.waveScroll && theme.seekBar == .mirror }
     private var mirrorHeight: CGFloat { (theme.waveScroll ? SeekTrack.slidingHeight : 64) + (showsBubbles && lyrics.synced ? 38 : 0) }
@@ -1593,15 +1845,26 @@ struct ScrubBar: View {
         let shown = dragging ? value : clock.ms
         // The arc is drawn around the disc; anywhere else it falls back to a line.
         let style: SeekBarStyle = theme.seekBar == .arc && theme.layout != .disc ? .line : theme.seekBar
+        let own = face?.drawsTrack == true ? face : nil, beside = face?.timesBeside == true
         VStack(spacing: 2) {
+            HStack(spacing: 12) {
+            if beside { time(Int(shown).clock) }
             GeometryReader { geo in
                 let width = geo.size.width
                 let x = width * min(1, max(0, shown / total))
+                Group {
+                if let own {
+                    SideTrack(look: own, fraction: min(1, max(0, shown / total)), dragging: dragging, loading: model.loading, bars: model.waveform,
+                              accent: own == .deck ? DeckDisplay.ink : theme.switchOn, ink: ink, label: "\(Int(shown).clock) | \(Int(total).clock)")
+                        .frame(height: high)
+                } else {
                 SeekTrack(style: style, fraction: min(1, max(0, shown / total)), width: width,
                           dragging: dragging, loading: model.loading, bars: model.waveform, accent: theme.switchOn,
                           label: "\(Int(shown).clock) \(theme.waveScroll ? "|" : "/") \(Int(total).clock)", scroll: theme.waveScroll, plain: theme.chrome == .handset,
                           bubbles: bubbleLines(total: total))
                     .frame(height: style == .mirror ? mirrorHeight : 44)
+                }
+                }
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { g in
@@ -1614,7 +1877,7 @@ struct ScrubBar: View {
                             // Drag the waveform itself: left moves on, right goes back.
                             value = ScrubBar.scrolledTo(from: startMs, drag: g.translation.width, width: width, total: total)
                         } else {
-                            value = total * min(1, max(0, g.location.x / width))
+                            value = total * SideTrack.place(own, g.location, CGSize(width: width, height: high))
                         }
                     }
                     .onEnded { _ in
@@ -1623,7 +1886,7 @@ struct ScrubBar: View {
                         ControlDrag.active = false
                     })
             }
-            .frame(height: style == .mirror ? mirrorHeight : style == .arc ? 0 : 44)
+            .frame(height: own != nil ? high : style == .mirror ? mirrorHeight : style == .arc ? 0 : 44)
             .opacity(style == .arc ? 0 : 1)
             .accessibilityElement()
             .accessibilityLabel("Song position")
@@ -1633,7 +1896,12 @@ struct ScrubBar: View {
                 model.seek(toMs: min(total, max(0, clock.ms + (direction == .increment ? step : -step))))
             }
             .task(id: model.uri + (showsBubbles ? "+" : "")) { if showsBubbles { await lyrics.load(model: model) } }
-            if style != .mirror {
+            if beside { time(Int(model.durationMs).clock) }
+            }
+            if beside || own == .poster {
+                // The times are at its ends, or drawn on it.
+                PartPill().frame(height: model.part?.uri == model.uri ? 20 : 0)
+            } else if style != .mirror {
                 HStack {
                     Text(Int(shown).clock)
                     Spacer()
@@ -1644,7 +1912,7 @@ struct ScrubBar: View {
                     Text(theme.chrome == .handset ? "-" + Int(max(0, model.durationMs - shown)).clock : Int(model.durationMs).clock)
                 }
                 .font(.caption).foregroundStyle(ink.opacity(0.72)).monospacedDigit()
-                .offset(y: style == .arc ? 0 : -8)
+                .offset(y: style == .arc ? 0 : own != nil ? 2 : -8)
             } else {
                 // The times are drawn on this waveform.
                 PartPill().frame(height: model.part?.uri == model.uri ? 30 : 0)

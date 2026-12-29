@@ -78,6 +78,7 @@ enum ThemeFile {
         if let v = spec.titleFace { fields["titleFace"] = v }
         if let v = spec.artistFace { fields["artistFace"] = v }
         if let v = spec.coverInk { fields["coverInk"] = v }
+        if let v = spec.sideLook { fields["sideLook"] = v }
         if let v = spec.titleSize { fields["titleSize"] = v }
         if let v = spec.titleSide { fields["titleSide"] = v }
         if let v = spec.buttonsSide { fields["buttonsSide"] = v }
@@ -197,7 +198,7 @@ enum ThemeFile {
     private static let places: [(String, WritableKeyPath<ThemeSpec, Double?>)] = [("coverScale", \.coverScale), ("coverX", \.coverX), ("coverY", \.coverY), ("wear", \.wear),
                                                                             ("coverTurn", \.coverTurn), ("titleTurn", \.titleTurn), ("buttonSize", \.buttonSize), ("seekPlace", \.seekPlace), ("buttonsPlace", \.buttonsPlace)]
 
-    private static let known: Set<String> = Set(["visualizer", "titleSpot", "menus", "chrome", "discStyle", "likeMark", "titleFace", "artistFace", "coverInk", "titleSize", "titleSide", "buttonsSide", "fadeTo", "textSize", otherLook, layersKey] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
+    private static let known: Set<String> = Set(["visualizer", "titleSpot", "menus", "chrome", "discStyle", "likeMark", "titleFace", "artistFace", "coverInk", "sideLook", "titleSize", "titleSide", "buttonsSide", "fadeTo", "textSize", otherLook, layersKey] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
                                                  "seekBar", "layout", "playButton", "glass"] + colourKeys)
 
     private static func read(fields: [String: Any], id: String, needsMarker: Bool) -> Swift.Result<Result, Problem> {
@@ -257,6 +258,7 @@ enum ThemeFile {
         spec.likeMark = pick("likeMark", from: LikeMark.allCases.map(\.rawValue))
         spec.titleFace = pick("titleFace", from: TitleFace.allCases.map(\.rawValue))
         spec.coverInk = pick("coverInk", from: CoverInk.allCases.map(\.rawValue))
+        spec.sideLook = pick("sideLook", from: SideLook.allCases.map(\.rawValue))
         spec.artistFace = pick("artistFace", from: TitleFace.allCases.map(\.rawValue))
         spec.titleSize = pick("titleSize", from: TitleSize.allCases.map(\.rawValue))
         spec.titleSide = pick("titleSide", from: TitleSide.allCases.map(\.rawValue))

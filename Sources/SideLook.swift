@@ -1,0 +1,711 @@
+import SwiftUI
+
+/// How Now Playing is set out on a phone on its side. Each is built round a
+/// thing, not a colour: a deck, a ticket, a page of a notebook.
+enum SideLook: String, CaseIterable, Identifiable {
+    /// The cover on the left, one column on the right.
+    case split
+    case poster, disc, deck, blocks, marquee, shelf, ticket, notebook, print, board, blueprint
+
+    var id: String { rawValue }
+
+    /// Those of the app's own themes. They are used once they are good enough
+    /// for everybody (`passed`), or by who turns them on (Settings > Themes).
+    static let own: [String: SideLook] = ["ember-night": .poster, "ember-day": .poster, "studio-night": .deck, "studio-day": .deck,
+                                          "photocopy": .blocks, "redblack": .marquee, "disc": .disc, "spotifast": .shelf]
+    static let key = "sideLooks"
+    static let passed = false
+
+    static func of(_ theme: Theme, own on: Bool) -> SideLook {
+        theme.sideLook != .split ? theme.sideLook : on ? own[theme.id] ?? .split : .split
+    }
+
+    /// No place on it for a video, which stands in the cover's place.
+    var needsCover: Bool { self == .poster || self == .shelf }
+    /// The times stand at the ends of the bar, not under it.
+    var timesBeside: Bool { self == .shelf || self == .board }
+    /// Its song position is drawn its own way (`SideTrack`).
+    var drawsTrack: Bool {
+        switch self {
+        case .poster, .deck, .blocks, .ticket, .notebook, .print, .board, .blueprint: true
+        case .split, .disc, .marquee, .shelf: false
+        }
+    }
+    /// What lies behind the song on an upright phone too.
+    var hasPaper: Bool { self == .notebook || self == .print || self == .blueprint }
+
+    /// Where everything stands, on a page 874 by 402 whose middle 750 are free
+    /// of the camera; `SideGrid` fits it to the phone.
+    var spots: SideSpots {
+        switch self {
+        case .split: SideSpots()
+        case .poster:
+            SideSpots(names: CGRect(x: 62, y: 34, width: 610, height: 78), size: 27, like: CGPoint(x: 744, y: 60), more: CGPoint(x: 792, y: 60),
+                      seek: CGRect(x: 0, y: 176, width: 874, height: 128), high: 128, buttons: 351, back: 330, play: 437, next: 544,
+                      row: 351, words: 84, route: 692, list: 790, speed: CGPoint(x: 196, y: 351))
+        case .disc:
+            SideSpots(names: CGRect(x: 482, y: 52, width: 240, height: 104), size: 31, lines: 2, like: CGPoint(x: 748, y: 80), more: CGPoint(x: 794, y: 80),
+                      seek: CGRect(x: 482, y: 176, width: 330, height: 40), buttons: 256, back: 540, play: 647, next: 754,
+                      volume: CGRect(x: 482, y: 302, width: 330, height: 30), row: 352, words: 496, route: 647, list: 798)
+        case .deck:
+            SideSpots(cover: CGRect(x: 68, y: 50, width: 164, height: 164), names: CGRect(x: 254, y: 46, width: 450, height: 66), size: 25,
+                      like: CGPoint(x: 740, y: 74), more: CGPoint(x: 788, y: 74), seek: CGRect(x: 254, y: 122, width: 552, height: 90), high: 56,
+                      buttons: 290, back: 231, play: 437, next: 643, volume: CGRect(x: 62, y: 345, width: 290, height: 30), row: 290, words: 107, route: 437, list: 767, routeY: 358)
+        case .blocks:
+            SideSpots(cover: CGRect(x: 500, y: 0, width: 374, height: 402), names: CGRect(x: 62, y: 30, width: 318, height: 100), size: 32, lines: 2,
+                      like: CGPoint(x: 404, y: 54), more: CGPoint(x: 450, y: 54), seek: CGRect(x: 62, y: 146, width: 404, height: 112), high: 82,
+                      buttons: 290, back: 100, play: 264, next: 428, row: 350, words: 76, route: 264, list: 452)
+        case .marquee:
+            SideSpots(cover: CGRect(x: 82, y: 84, width: 220, height: 220), names: CGRect(x: 346, y: 60, width: 370, height: 72), size: 31,
+                      like: CGPoint(x: 736, y: 92), more: CGPoint(x: 780, y: 92), seek: CGRect(x: 346, y: 142, width: 440, height: 60),
+                      buttons: 236, back: 446, play: 566, next: 686, volume: CGRect(x: 346, y: 286, width: 440, height: 30), row: 338, words: 366, route: 566, list: 766)
+        case .shelf:
+            SideSpots(cover: CGRect(x: 0, y: 24, width: 874, height: 212), names: CGRect(x: 187, y: 240, width: 500, height: 50), size: 19, middle: true,
+                      like: CGPoint(x: 164, y: 352), more: CGPoint(x: 244, y: 352), seek: CGRect(x: 62, y: 288, width: 750, height: 40),
+                      buttons: 352, back: 335, play: 437, next: 539, row: 352, words: 84, route: 712, list: 790, speed: CGPoint(x: 630, y: 352))
+        case .ticket:
+            SideSpots(cover: CGRect(x: 78, y: 58, width: 148, height: 148), names: CGRect(x: 248, y: 54, width: 352, height: 82), size: 33,
+                      like: CGPoint(x: 686, y: 82), more: CGPoint(x: 768, y: 82), seek: CGRect(x: 78, y: 218, width: 522, height: 86), high: 58,
+                      buttons: 292, back: 686, play: 727, next: 768, playY: 188, volume: CGRect(x: 248, y: 162, width: 352, height: 30), row: 332, words: 96, route: 339, list: 582)
+        case .notebook:
+            SideSpots(cover: CGRect(x: 84, y: 66, width: 196, height: 196), names: CGRect(x: 352, y: 38, width: 366, height: 80), size: 32,
+                      like: CGPoint(x: 744, y: 66), more: CGPoint(x: 790, y: 66), seek: CGRect(x: 352, y: 134, width: 452, height: 62), high: 40,
+                      buttons: 242, back: 458, play: 578, next: 698, volume: CGRect(x: 352, y: 294, width: 452, height: 30), row: 346, words: 368, route: 578, list: 788)
+        case .print:
+            SideSpots(cover: CGRect(x: 72, y: 60, width: 282, height: 282), names: CGRect(x: 402, y: 40, width: 316, height: 112), size: 37, lines: 2,
+                      like: CGPoint(x: 744, y: 70), more: CGPoint(x: 790, y: 70), seek: CGRect(x: 402, y: 160, width: 410, height: 58), high: 36,
+                      buttons: 254, back: 492, play: 607, next: 722, volume: CGRect(x: 402, y: 302, width: 410, height: 30), row: 350, words: 418, route: 607, list: 796)
+        case .board:
+            SideSpots(cover: CGRect(x: 62, y: 42, width: 150, height: 150), names: CGRect(x: 236, y: 42, width: 576, height: 166), size: 36,
+                      like: CGPoint(x: 164, y: 338), more: CGPoint(x: 244, y: 338), seek: CGRect(x: 62, y: 222, width: 750, height: 52), high: 40,
+                      buttons: 338, back: 335, play: 437, next: 539, row: 338, words: 84, route: 712, list: 790, speed: CGPoint(x: 630, y: 338))
+        case .blueprint:
+            SideSpots(cover: CGRect(x: 100, y: 82, width: 232, height: 232), names: CGRect(x: 404, y: 44, width: 312, height: 80), size: 32,
+                      like: CGPoint(x: 744, y: 68), more: CGPoint(x: 790, y: 68), seek: CGRect(x: 404, y: 138, width: 408, height: 62), high: 40,
+                      buttons: 250, back: 488, play: 608, next: 728, volume: CGRect(x: 404, y: 302, width: 408, height: 30), row: 350, words: 420, route: 608, list: 796)
+        }
+    }
+}
+
+struct SideSpots: Equatable {
+    var cover: CGRect?
+    var names = CGRect.zero
+    /// The title's letters, in points, and its lines.
+    var size: CGFloat = 20
+    var lines = 1
+    var middle = false
+    var like = CGPoint.zero, more = CGPoint.zero
+    var seek = CGRect.zero
+    /// The drawn part of the bar; the times are under it.
+    var high: CGFloat = 44
+    var buttons: CGFloat = 0, back: CGFloat = 0, play: CGFloat = 0, next: CGFloat = 0
+    /// Where Play isn't in one row with the others.
+    var playY: CGFloat?
+    var volume: CGRect?
+    var row: CGFloat = 0, words: CGFloat = 0, route: CGFloat = 0, list: CGFloat = 0
+    var routeY: CGFloat?
+    /// nil: between the times.
+    var speed: CGPoint?
+}
+
+/// The page's places on this phone.
+struct SideGrid: Equatable {
+    let at: SidePlaces
+    var across: CGFloat { at.size.width / 750 }
+    var down: CGFloat { at.full / 402 }
+    var scale: CGFloat { min(across, down) }
+    func x(_ v: CGFloat) -> CGFloat { (v - 62) * across }
+    func y(_ v: CGFloat) -> CGFloat { v * down - at.insets.top }
+    func rect(_ r: CGRect) -> CGRect { CGRect(x: x(r.minX), y: y(r.minY), width: r.width * across, height: r.height * down) }
+    /// As wide as high, whatever the phone's shape.
+    func square(_ r: CGRect) -> CGRect {
+        let side = min(r.width, r.height) * scale
+        return CGRect(x: x(r.midX) - side / 2, y: y(r.midY) - side / 2, width: side, height: side)
+    }
+    /// From edge to edge of the glass.
+    var all: CGRect { CGRect(x: -at.insets.leading, y: -at.insets.top, width: at.size.width + at.insets.leading + at.insets.trailing, height: at.full) }
+}
+
+extension View {
+    func stands(in r: CGRect, _ way: Alignment = .center) -> some View {
+        frame(width: max(1, r.width), height: max(1, r.height), alignment: way).position(x: r.midX, y: r.midY)
+    }
+}
+
+// MARK: - What the page is made of
+
+/// Behind the song: the deck's panel, the ticket, the notebook's lines.
+struct SideGround: View {
+    let look: SideLook
+    let theme: Theme
+    let grid: SideGrid
+    let cover: String?
+    var playing = false
+    /// The words or the queue are open: only what suits a list stays.
+    var open = false
+
+    var body: some View {
+        let all = grid.all
+        ZStack {
+            Color.clear
+            switch look {
+            case .split, .disc, .blocks, .board: EmptyView()
+            case .shelf:
+                if !open {
+                    // The floor the covers stand on.
+                    LinearGradient(colors: [.white.opacity(0.09), .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(width: all.width, height: 70 * grid.down).position(x: all.midX, y: grid.y(271))
+                }
+            case .poster:
+                if !open { FullArtBackground(url: cover, floor: .black, fills: true).stands(in: all) }
+            case .deck: deck(all)
+            case .marquee: marquee(all)
+            case .ticket: ticket(all)
+            case .notebook, .print, .blueprint: SidePaper(look: look, theme: theme, margin: grid.x(326) - all.minX).stands(in: all)
+            }
+            if look == .blueprint, !open, let place = look.spots.cover { Measures(of: grid.square(place)).stroke(theme.text.opacity(0.75), lineWidth: 1.2) }
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+    private func deck(_ all: CGRect) -> some View {
+        let panel = grid.rect(CGRect(x: 52, y: 34, width: 770, height: 196))
+        let light = theme.scheme == .light
+        return ZStack {
+            Ribs().fill(light ? Color(white: 0.8) : Color(white: 0.13)).stands(in: all)
+            if !open {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color(red: 0.027, green: 0.063, blue: 0.11))
+                    .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(LinearGradient(colors: [.black, .white.opacity(0.25)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5) }
+                    .stands(in: panel)
+            }
+        }
+        .background { (light ? Color(white: 0.87) : Color(white: 0.18)).stands(in: all) }
+    }
+
+    private func marquee(_ all: CGRect) -> some View {
+        ZStack {
+            RadialGradient(colors: [theme.switchOn.under(.black, 0.6), .black], center: .init(x: 0.5, y: 0.4), startRadius: 0, endRadius: all.width * 0.6).stands(in: all)
+            Bulbs(lit: playing).stands(in: CGRect(x: -8, y: grid.y(16), width: grid.at.size.width + 16, height: 368 * grid.down))
+        }
+    }
+
+    private func ticket(_ all: CGRect) -> some View {
+        let card = grid.rect(CGRect(x: 52, y: 38, width: 770, height: 326))
+        return ZStack {
+            theme.switchOn.under(.black, 0.38).stands(in: all)
+            TicketShape(tear: open ? nil : 0.744).fill(theme.background).shadow(color: .black.opacity(0.3), radius: 10, y: 5).stands(in: card)
+            if !open {
+                Path { p in
+                    p.move(to: CGPoint(x: card.minX + card.width * 0.744, y: card.minY + 22)); p.addLine(to: CGPoint(x: card.minX + card.width * 0.744, y: card.maxY - 22))
+                }
+                .stroke(theme.text.opacity(0.75), style: .init(lineWidth: 2.5, lineCap: .round, dash: [0.5, 8]))
+            }
+        }
+    }
+}
+
+/// Paper that is there upright too: ruled, squared, or with one big round of ink.
+struct SidePaper: View {
+    let look: SideLook
+    let theme: Theme
+    /// The red line down a notebook's page.
+    var margin: CGFloat = 34
+
+    var body: some View {
+        GeometryReader { geo in
+            switch look {
+            case .notebook:
+                Lines(step: 29, from: 52, upright: false).stroke(theme.text.opacity(0.3), lineWidth: 1)
+                Rectangle().fill(theme.switchOn.opacity(0.5)).frame(width: 1.5).offset(x: margin)
+            case .blueprint:
+                Lines(step: 16, from: 0, upright: false).stroke(theme.text.opacity(0.07), lineWidth: 1)
+                Lines(step: 16, from: 0, upright: true).stroke(theme.text.opacity(0.07), lineWidth: 1)
+                Lines(step: 80, from: 0, upright: false).stroke(theme.text.opacity(0.15), lineWidth: 1)
+                Lines(step: 80, from: 0, upright: true).stroke(theme.text.opacity(0.15), lineWidth: 1)
+            case .print:
+                let wide = geo.size.width > geo.size.height, across = wide ? geo.size.height : geo.size.width * 1.25
+                Circle().fill(theme.switchOn).frame(width: across, height: across)
+                    .position(x: wide ? geo.size.width * 0.235 : geo.size.width * 0.3, y: wide ? geo.size.height * 0.5 : geo.size.height * 0.26)
+            default: EmptyView()
+            }
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+private struct Lines: Shape {
+    let step: CGFloat, from: CGFloat
+    let upright: Bool
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        var at = from
+        let end = upright ? rect.width : rect.height
+        while at < end {
+            p.move(to: upright ? CGPoint(x: at, y: 0) : CGPoint(x: 0, y: at))
+            p.addLine(to: upright ? CGPoint(x: at, y: rect.height) : CGPoint(x: rect.width, y: at))
+            at += step
+        }
+        return p
+    }
+}
+
+/// Fine ribs down a metal face.
+private struct Ribs: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        var x: CGFloat = 0
+        while x < rect.width { p.addRect(CGRect(x: x, y: 0, width: 1, height: rect.height)); x += 3 }
+        return p
+    }
+}
+
+/// How wide and how high the cover is, as on a drawing.
+private struct Measures: Shape {
+    let of: CGRect
+    init(of rect: CGRect) { of = rect }
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        func line(_ a: CGPoint, _ b: CGPoint) { p.move(to: a); p.addLine(to: b) }
+        let up = of.minY - 24, side = of.minX - 24
+        line(CGPoint(x: of.minX, y: up), CGPoint(x: of.maxX, y: up)); line(CGPoint(x: side, y: of.minY), CGPoint(x: side, y: of.maxY))
+        for x in [of.minX, of.maxX] { line(CGPoint(x: x, y: up - 7), CGPoint(x: x, y: of.minY - 6)) }
+        for y in [of.minY, of.maxY] { line(CGPoint(x: side - 7, y: y), CGPoint(x: of.minX - 6, y: y)) }
+        p.addRect(of)
+        return p
+    }
+}
+
+/// A ticket: bitten in the middle of both ends, and where the stub tears off.
+struct TicketShape: Shape {
+    var tear: CGFloat?
+    func path(in rect: CGRect) -> Path {
+        var card = Path(roundedRect: rect, cornerRadius: 6)
+        func bite(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) { card = card.subtracting(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))) }
+        bite(rect.minX, rect.midY, 24); bite(rect.maxX, rect.midY, 24)
+        if let tear { bite(rect.minX + rect.width * tear, rect.minY, 13); bite(rect.minX + rect.width * tear, rect.maxY, 13) }
+        return card
+    }
+}
+
+/// The bulbs round a theatre's sign: every other one swaps while the music plays.
+private struct Bulbs: View {
+    let lit: Bool
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.6)) { time in
+            let beat = lit && !still ? Int(time.date.timeIntervalSinceReferenceDate / 0.6) % 2 : 0
+            Canvas { context, size in
+                let places = Self.places(size)
+                for (i, spot) in places.enumerated() {
+                    let on = lit && (still || i % 2 == beat)
+                    let ball = Path(ellipseIn: CGRect(x: spot.x - 4.5, y: spot.y - 4.5, width: 9, height: 9))
+                    if on { context.fill(Path(ellipseIn: CGRect(x: spot.x - 10, y: spot.y - 10, width: 20, height: 20)), with: .radialGradient(Gradient(colors: [Color.orange.opacity(0.55), .clear]), center: spot, startRadius: 2, endRadius: 10)) }
+                    context.fill(ball, with: .color(on ? Color(red: 1, green: 0.88, blue: 0.62) : Color(red: 0.55, green: 0.3, blue: 0.2)))
+                }
+            }
+        }
+    }
+
+    static func places(_ size: CGSize) -> [CGPoint] {
+        let r = CGRect(origin: .zero, size: size).insetBy(dx: 10, dy: 10)
+        guard r.width > 60, r.height > 60 else { return [] }
+        let across = max(2, Int(r.width / 29)), down = max(2, Int(r.height / 29))
+        var out: [CGPoint] = []
+        for i in 0..<across { out.append(CGPoint(x: r.minX + r.width * CGFloat(i) / CGFloat(across), y: r.minY)) }
+        for i in 0..<down { out.append(CGPoint(x: r.maxX, y: r.minY + r.height * CGFloat(i) / CGFloat(down))) }
+        for i in 0..<across { out.append(CGPoint(x: r.maxX - r.width * CGFloat(i) / CGFloat(across), y: r.maxY)) }
+        for i in 0..<down { out.append(CGPoint(x: r.minX, y: r.maxY - r.height * CGFloat(i) / CGFloat(down))) }
+        return out
+    }
+}
+
+// MARK: - The song's position
+
+/// The bar drawn as part of the page: a tuner's scale, a barcode, a marker's
+/// stroke. Touch stays in `ScrubBar`.
+struct SideTrack: View {
+    let look: SideLook
+    let fraction: Double
+    let dragging: Bool
+    let loading: Bool
+    let bars: [UInt8]?
+    let accent: Color
+    let ink: Color
+    var label = ""
+
+    static let rows = 4, across = 20
+    /// Where in the song a finger is. The blocks are read like lines of text.
+    static func place(_ look: SideLook?, _ spot: CGPoint, _ size: CGSize) -> Double {
+        let x = min(1, max(0, spot.x / max(1, size.width)))
+        guard look == .blocks else { return x }
+        let row = min(rows - 1, max(0, Int(spot.y / max(1, size.height) * CGFloat(rows))))
+        return (Double(row) + x) / Double(rows)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            drawn(geo.size).overlay { LoadingSweep(active: loading).mask(Rectangle()) }
+        }
+    }
+
+    @ViewBuilder private func drawn(_ size: CGSize) -> some View {
+        let x = size.width * fraction
+        switch look {
+        case .poster:
+            ZStack(alignment: .topLeading) {
+                VStack(spacing: 2) {
+                    WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .bottom, count: 146, rest: .white.opacity(0.9))
+                    WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .top, count: 146, rest: .white.opacity(0.9)).frame(height: size.height * 0.28).opacity(0.5)
+                }
+                Text(label).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.white)
+                    .padding(.horizontal, 7).padding(.vertical, 2).background(.black.opacity(0.9)).fixedSize()
+                    .position(x: min(max(x, 120), size.width - 120), y: size.height * 0.72)
+            }
+        case .notebook:
+            ZStack(alignment: .leading) {
+                Capsule().fill(accent.opacity(0.32)).frame(width: max(8, x), height: dragging ? 24 : 18).rotationEffect(.degrees(-0.4), anchor: .leading)
+                Rectangle().fill(ink).frame(height: 1.6)
+            }
+            .frame(maxHeight: .infinity)
+        case .print:
+            ZStack(alignment: .leading) {
+                Rectangle().fill(ink.opacity(0.18))
+                Rectangle().fill(accent).frame(width: x)
+                Rectangle().fill(ink.opacity(0.8)).frame(width: x).offset(x: 3, y: 3).blendMode(.multiply)
+            }
+            .frame(height: dragging ? 18 : 13).frame(maxHeight: .infinity)
+        case .blueprint:
+            ZStack(alignment: .leading) {
+                Rectangle().fill(ink.opacity(0.6)).frame(height: 1.2)
+                Rectangle().fill(ink).frame(width: x, height: 5)
+                HStack { Rectangle().fill(ink).frame(width: 1.2, height: 26); Spacer(minLength: 0); Rectangle().fill(ink).frame(width: 1.2, height: 26) }
+                Rectangle().fill(accent).frame(width: 3, height: dragging ? 38 : 30).offset(x: x - 1.5)
+            }
+            .frame(maxHeight: .infinity)
+        default:
+            Canvas { context, room in Self.marks(look, context, room, fraction, accent, ink) }
+        }
+    }
+
+    private static func marks(_ look: SideLook, _ context: GraphicsContext, _ size: CGSize, _ fraction: Double, _ accent: Color, _ ink: Color) {
+        let x = size.width * fraction
+        func box(_ r: CGRect, _ colour: Color) { context.fill(Path(r), with: .color(colour)) }
+        switch look {
+        case .deck:
+            // A tuner's scale with its red needle.
+            for i in 0...60 {
+                let at = size.width * CGFloat(i) / 60, high = size.height * (i % 10 == 0 ? 0.62 : 0.34)
+                box(CGRect(x: min(at, size.width - 2), y: (size.height - high) / 2, width: 2, height: high), accent.opacity(at <= x ? 1 : 0.32))
+            }
+            box(CGRect(x: min(max(x - 2, 0), size.width - 4), y: 0, width: 4, height: size.height), Color(red: 1, green: 0.35, blue: 0.3))
+        case .blocks:
+            let gap: CGFloat = 3.5, wide = (size.width - gap * CGFloat(across - 1)) / CGFloat(across), high = (size.height - gap * CGFloat(rows - 1)) / CGFloat(rows)
+            for n in 0..<(rows * across) {
+                let r = CGRect(x: CGFloat(n % across) * (wide + gap), y: CGFloat(n / across) * (high + gap), width: wide, height: high)
+                box(r, ink.opacity((Double(n) + 0.5) / Double(rows * across) <= fraction ? 1 : 0.2))
+            }
+        case .ticket:
+            let widths: [CGFloat] = [2, 4, 2, 6, 3, 2, 5], gaps: [CGFloat] = [3, 2, 5, 3]
+            var at: CGFloat = 0, i = 0
+            while at < size.width {
+                let wide = min(widths[i * 5 % 7], size.width - at)
+                box(CGRect(x: at, y: 0, width: wide, height: size.height), at <= x ? accent : ink.opacity(0.38))
+                at += wide + gaps[i * 3 % 4]; i += 1
+            }
+        case .board:
+            let count = 44, step = size.width / CGFloat(count)
+            for i in 0..<count {
+                let r = CGRect(x: CGFloat(i) * step, y: 0, width: step - 3, height: size.height)
+                context.fill(Path(roundedRect: r, cornerRadius: 2), with: .color((Double(i) + 0.5) / Double(count) <= fraction ? accent : ink.opacity(0.16)))
+            }
+        default: break
+        }
+    }
+}
+
+// MARK: - A departure board
+
+/// The title on flaps that turn over, in pages when it is long.
+struct FlapTitle: View {
+    let title: String, artist: String
+    let accent: Color
+    static let columns = 12, small = 24
+
+    /// Whole words in rows; a word too long for one goes on in the next.
+    nonisolated static func rows(_ text: String, columns: Int) -> [String] {
+        var out: [String] = [], line = ""
+        for word in text.uppercased().split(whereSeparator: \.isWhitespace) {
+            var word = String(word)
+            if !line.isEmpty, line.count + 1 + word.count > columns { out.append(line); line = "" }
+            while word.count > columns { out.append(String(word.prefix(columns))); word = String(word.dropFirst(columns)) }
+            if word.isEmpty { continue }
+            line += (line.isEmpty ? "" : " ") + word
+        }
+        if !line.isEmpty { out.append(line) }
+        return out.isEmpty ? [""] : out
+    }
+
+    var body: some View {
+        let title = Self.rows(title, columns: Self.columns), artist = Self.rows(artist, columns: Self.small)
+        GeometryReader { geo in
+            TimelineView(.periodic(from: .now, by: 5)) { time in
+                let turn = Int(time.date.timeIntervalSinceReferenceDate / 5)
+                let pages = (title.count + 1) / 2, page = pages > 1 ? turn % pages : 0
+                VStack(alignment: .leading, spacing: 5) {
+                    row(title.count > page * 2 ? title[page * 2] : "", Self.columns, geo.size.width, geo.size.height * 0.38, 0.62, accent)
+                    row(title.count > page * 2 + 1 ? title[page * 2 + 1] : "", Self.columns, geo.size.width, geo.size.height * 0.38, 0.62, accent)
+                    row(artist[artist.count > 1 ? turn % artist.count : 0], Self.small, geo.size.width, geo.size.height * 0.18, 0.66, .white)
+                }
+            }
+        }
+    }
+
+    private func row(_ words: String, _ count: Int, _ width: CGFloat, _ high: CGFloat, _ letter: CGFloat, _ colour: Color) -> some View {
+        let letters = Array(words), wide = (width - 3 * CGFloat(count - 1)) / CGFloat(count)
+        return HStack(spacing: 3) {
+            ForEach(0..<count, id: \.self) { i in
+                Flap(letter: i < letters.count ? String(letters[i]) : " ", wait: Double(i) * 0.03, size: high * letter, colour: colour).frame(width: max(1, wide), height: max(1, high))
+            }
+        }
+    }
+}
+
+private struct Flap: View {
+    let letter: String
+    let wait: Double
+    let size: CGFloat
+    let colour: Color
+    @State private var shown = " "
+    @State private var angle = 0.0
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 3, style: .continuous).fill(LinearGradient(colors: [Color(white: 0.2), Color(white: 0.13)], startPoint: .top, endPoint: .bottom))
+            Text(shown).font(.system(size: size, weight: .semibold).width(.condensed)).foregroundStyle(colour).lineLimit(1).minimumScaleFactor(0.5)
+            Rectangle().fill(.black.opacity(0.75)).frame(height: 1.5)
+        }
+        .rotation3DEffect(.degrees(angle), axis: (x: 1, y: 0, z: 0), perspective: 0.4)
+        .onAppear { shown = letter }
+        .onChange(of: letter) { _, now in
+            guard !still else { shown = now; return }
+            withAnimation(.easeIn(duration: 0.13).delay(wait)) { angle = -90 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait + 0.13) {
+                shown = now
+                var jump = Transaction(); jump.disablesAnimations = true
+                withTransaction(jump) { angle = 90 }
+                withAnimation(.easeOut(duration: 0.15)) { angle = 0 }
+            }
+        }
+    }
+}
+
+// MARK: - The shelf
+
+/// The covers side by side: what you heard before on the left, what comes on
+/// the right. Flick through them; a tap plays one, and left alone it comes
+/// back to the song playing.
+struct CoverShelf: View {
+    @EnvironmentObject private var model: AppModel
+    let side: CGFloat
+    let radius: CGFloat
+    /// The song being looked at, when it isn't the one playing.
+    @Binding var looking: ShelfSong?
+    let openArt: () -> Void
+    @State private var songs: [ShelfSong] = []
+    @State private var at: String?
+    @State private var back: Task<Void, Never>?
+    @State private var turning = false
+
+    var body: some View {
+        // The nearest to the middle lies on top.
+        let middle = songs.firstIndex { $0.id == at } ?? 0
+        GeometryReader { geo in
+            let room = geo.size.width, side = side
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: -side * 0.16) {
+                    ForEach(Array(songs.enumerated()), id: \.element.id) { place, song in
+                        Button { tap(song) } label: { Cover(url: song.cover, radius: radius).frame(width: side, height: side) }
+                            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+                            .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
+                            .visualEffect { content, box in
+                                let off = (box.frame(in: .scrollView(axis: .horizontal)).midX - room / 2) / side
+                                let near = min(1, max(-1, off)), far = abs(near)
+                                return content
+                                    .scaleEffect(1 - 0.2 * far)
+                                    .rotation3DEffect(.degrees(-46 * near), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+                                    .brightness(-0.16 * far - 0.06 * min(3, max(0, abs(off) - 1)))
+                            }
+                            .zIndex(-Double(abs(place - middle)))
+                            .accessibilityLabel(song.said)
+                            .accessibilityIdentifier(song.kind == .now ? "nowPlayingCover" : "shelf-\(song.id)")
+                    }
+                }
+                .frame(height: geo.size.height)
+                .scrollTargetLayout()
+            }
+            .contentMargins(.horizontal, max(0, (room - side) / 2), for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned)
+            .scrollPosition(id: $at)
+        }
+        .onAppear { fill() }
+        .onDisappear { back?.cancel(); looking = nil }
+        .onChange(of: at) { _, now in moved(to: now) }
+        .onChange(of: model.uri) { _, now in turn(to: now) }
+        .onChange(of: model.queue.count) { _, _ in if !turning { fill() } }
+    }
+
+    private func fill() {
+        songs = ShelfSong.all(model)
+        if at != ShelfSong.here { at = ShelfSong.here }
+    }
+
+    /// The next song's cover comes to the middle first; then it is the one playing.
+    private func turn(to uri: String) {
+        back?.cancel()
+        let from = songs.firstIndex { $0.kind == .now } ?? 0
+        let to = songs.indices.filter { songs[$0].uri == uri && songs[$0].kind != .now }.min { abs($0 - from) < abs($1 - from) }
+        guard let to else { return settle() }
+        turning = true
+        withAnimation(.smooth(duration: 0.4)) { at = songs[to].id }
+        back = Task {
+            try? await Task.sleep(for: .milliseconds(430))
+            guard !Task.isCancelled else { return }
+            settle()
+        }
+    }
+
+    private func settle() {
+        var still = Transaction(); still.disablesAnimations = true
+        withTransaction(still) { fill() }
+        turning = false
+        looking = nil
+    }
+
+    private func moved(to id: String?) {
+        guard !turning else { return }
+        let song = songs.first { $0.id == id }
+        looking = song?.kind == .now ? nil : song
+        back?.cancel()
+        guard looking != nil else { return }
+        back = Task {
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth(duration: 0.5)) { at = ShelfSong.here }
+        }
+    }
+
+    private func tap(_ song: ShelfSong) {
+        guard !TouchWatch.shared.moved else { return }
+        switch song.kind {
+        case .now: openArt()
+        case .heard: model.playAgain(song.track)
+        case .next(let i): if model.queue.indices.contains(i), model.queue[i].uri == song.uri { model.jump(to: i) }
+        }
+    }
+}
+
+struct ShelfSong: Identifiable, Equatable {
+    enum Kind: Equatable { case heard, now, next(Int) }
+    static let here = "now"
+    let id: String
+    let kind: Kind
+    let track: Track
+    var uri: String { track.uri }
+    var cover: String? { track.cover }
+    var said: String {
+        switch kind {
+        case .now: "Album cover"
+        case .heard: "\(track.name), \(track.artists), heard before"
+        case .next: "\(track.name), \(track.artists), up next"
+        }
+    }
+    static func == (a: ShelfSong, b: ShelfSong) -> Bool { a.id == b.id && a.uri == b.uri }
+
+    /// The last thirty heard, the song playing and the next forty.
+    @MainActor static func all(_ model: AppModel) -> [ShelfSong] {
+        let now = Track(uri: model.uri, name: model.title, artists: model.artist, album: model.albumName, durationMs: Int(model.durationMs), cover: model.coverUrl, albumId: nil, artistId: nil)
+        return row(heard: model.heard.before(model.uri), now: now, queue: model.controlsElsewhere ? [] : model.queue, index: model.index)
+    }
+
+    static func row(heard: [Track], now: Track, queue: [Track], index: Int) -> [ShelfSong] {
+        let before = heard.suffix(30).enumerated().map { ShelfSong(id: "heard\($0.offset)", kind: .heard, track: $0.element) }
+        let from = max(0, index + 1)
+        let coming = from < queue.count ? queue[from..<min(queue.count, from + 40)].enumerated().map { ShelfSong(id: "next\($0.offset)", kind: .next(from + $0.offset), track: $0.element) } : []
+        return before + [ShelfSong(id: here, kind: .now, track: now)] + coming
+    }
+}
+
+// MARK: - Small parts
+
+/// The blue of the deck's display.
+enum DeckDisplay { static let ink = Color(red: 0.55, green: 0.77, blue: 1) }
+
+/// A wide metal key with its sign pressed in.
+struct MetalKey: View {
+    let symbol: String
+    let width: CGFloat, height: CGFloat
+    var busy = false
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        shape.fill(LinearGradient(colors: [Color(white: 0.96), Color(white: 0.8), Color(white: 0.67)], startPoint: .top, endPoint: .bottom))
+            .overlay { shape.strokeBorder(LinearGradient(colors: [.white, Color(white: 0.5)], startPoint: .top, endPoint: .bottom), lineWidth: 1.2) }
+            .shadow(color: .black.opacity(0.45), radius: 3, y: 2)
+            .overlay {
+                if busy { ProgressView().tint(MetalFace.ink) } else {
+                    Image(systemName: symbol).font(.title2).foregroundStyle(MetalFace.ink).shadow(color: .white.opacity(0.8), radius: 0, y: 1)
+                }
+            }
+            .frame(width: width, height: height).contentShape(Rectangle())
+    }
+}
+
+/// What holds the cover: a gilded frame, or a photo's white card with tape.
+struct CoverMount: ViewModifier {
+    let look: SideLook
+    let accent: Color
+    func body(content: Content) -> some View {
+        switch look {
+        case .marquee:
+            content.padding(5).background(LinearGradient(colors: [Color(red: 1, green: 0.85, blue: 0.55), Color(red: 0.72, green: 0.5, blue: 0.22)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        case .notebook:
+            content.padding(.horizontal, 11).padding(.top, 11).padding(.bottom, 44).background(.white).shadow(color: .black.opacity(0.25), radius: 8, y: 5)
+                .overlay(alignment: .top) { Color(red: 1, green: 0.9, blue: 0.6).opacity(0.85).frame(width: 82, height: 25).rotationEffect(.degrees(-5)).offset(y: -13) }
+        default: content
+        }
+    }
+}
+
+/// The second colour a little beside the first, as from a hand-fed press.
+struct OffPrint: ViewModifier {
+    let on: Bool
+    let ink: Color
+    @ViewBuilder func body(content: Content) -> some View {
+        if on { content.background { content.foregroundStyle(ink).offset(x: -3, y: -2).accessibilityHidden(true) } } else { content }
+    }
+}
+
+/// A ring drawn by hand: it overshoots where it began.
+struct DrawnRing: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        for i in 0...60 {
+            let t = Double(i) / 60, turn = -1.9 + t * 6.75
+            let r = Double(rect.width) / 2 * (0.97 + 0.035 * sin(turn * 2 + 0.6) - 0.05 * t)
+            let spot = CGPoint(x: Double(rect.midX) + cos(turn) * r, y: Double(rect.midY) + sin(turn) * r)
+            if i == 0 { p.move(to: spot) } else { p.addLine(to: spot) }
+        }
+        return p
+    }
+}
+
+struct CrossHair: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.midX, y: rect.minY)); p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        p.move(to: CGPoint(x: rect.minX, y: rect.midY)); p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return p
+    }
+}
