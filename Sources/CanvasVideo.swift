@@ -151,6 +151,8 @@ final class LoopingVideoView: UIView {
         if url != file {
             stop()
             file = url
+            MemoryWatch.shared.step("video on")
+            ResourceUse.open.insert("video")
             let queue = AVQueuePlayer()
             // Only ever a picture: no sound, no AirPlay, and the phone may sleep.
             queue.isMuted = true
@@ -169,6 +171,7 @@ final class LoopingVideoView: UIView {
         player?.pause()
         looper?.disableLooping()
         (layer as? AVPlayerLayer)?.player = nil
+        if file != nil { MemoryWatch.shared.step("video off"); ResourceUse.open.remove("video") }
         looper = nil; player = nil; file = nil
     }
 }

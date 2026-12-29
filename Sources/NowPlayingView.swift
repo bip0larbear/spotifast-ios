@@ -308,6 +308,7 @@ struct NowPlayingView: View {
         }
         // Set out for an upright page: on its side they'd lie over the words.
         .background { if !sideNow, video == nil, theme.sideLook.hasPaper { SidePaper(look: theme.sideLook, theme: theme).ignoresSafeArea() } }
+        .background { OpenMark(name: sideNow ? "player on its side" : "player, \(theme.layout.rawValue)").id(sideNow) }
         .background { if !sideNow { LayerArt(look: theme, place: .behindPlayer).ignoresSafeArea().environment(\.songNames, SongNames(title: model.title, artist: model.artist)) } }
     }
 

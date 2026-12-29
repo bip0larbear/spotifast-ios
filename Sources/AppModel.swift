@@ -1615,6 +1615,7 @@ final class AppModel: ObservableObject {
         case .position:
             break // the heard position comes from the frames iOS played
         case .track(let uri, let title, let artist, let album, let duration, let cover, let albumId, let artists, let explicit):
+            if uri != self.uri, UIApplication.shared.applicationState == .active { MemoryWatch.shared.songBegan() }
             if uri != self.uri || waveform == nil { waveform = engine?.waveform(uri: uri).map { Array($0) } }
             self.uri = uri
             self.title = title
@@ -2196,6 +2197,7 @@ final class AppModel: ObservableObject {
                 if found != nil { break }
             }
             guard let image = found, let self, self.coverUrl == link else { return }
+            MemoryWatch.shared.step("cover \(Int(image.size.width * image.scale)) wide")
             self.artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
             let color = image.averageColor.map { Color(uiColor: $0.darkened()) }
             withAnimation(.easeInOut(duration: 0.6)) {

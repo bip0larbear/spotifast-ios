@@ -89,6 +89,25 @@ final class ResourceTests: XCTestCase {
         }
     }
 
+    /// The same with the player open and a video behind it, on each kind of page.
+    func testTheNextSongOverAVideo() {
+        for (theme, video) in [("spotifast", true), ("midnight", true), ("ember-night", false), ("moving-glass", false)] {
+            app.launchArguments = ["-demo", "-meter", "-demoArt", "-demoPlaying", "-demoLyrics", "-demoLate", "-demoAt", "180000", "-theme", theme] + (video ? ["-demoCanvas", "-canvasShown", "YES"] : [])
+            launch()
+            func peak() -> Double { Double(app.staticTexts["resourceMeter"].value as? String ?? "") ?? 0 }
+            app.text(miniTitle).firstMatch.tapMini(in: app)
+            XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8))
+            sleep(3)
+            let before = peak()
+            for _ in 0..<8 { app.buttons["nextButton"].firstMatch.tapHere(in: app); sleep(2) }
+            let after = peak()
+            print(String(format: "Resources %@ player: peak %.0f MB, %.0f MB after eight songs", theme, before, after))
+            checkAlive(theme)
+            XCTAssertGreaterThan(before, 1, "no peak read")
+            XCTAssertLessThan(after, before + 80, "\(theme): the next song takes far more memory for a moment")
+        }
+    }
+
     // MARK: Fast speed drags
 
     func testFastSpeedDragsStayLight() {

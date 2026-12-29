@@ -9,7 +9,7 @@ struct LyricLine: Identifiable, Codable {
 /// Finds the song's lyrics at LRCLIB: synced when it has them, plain if not.
 @MainActor
 final class LyricsStore: ObservableObject {
-    @Published var lines: [LyricLine] = [] { willSet { turn += 1 } }
+    @Published var lines: [LyricLine] = [] { willSet { turn += 1; MemoryWatch.shared.step("\(newValue.count) lines of lyrics") } }
     @Published var synced = false
     @Published var loading = false
     private var loadedFor = ""
