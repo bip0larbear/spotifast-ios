@@ -781,7 +781,9 @@ final class TouchTests: XCTestCase {
             at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: -45, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.6)
             sleep(1)
             XCTAssertTrue(app.text("Queue song 1 with a fairly long title").exists, "\(theme): a short swipe skipped")
-            at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: -150, dy: 0)))
+            // From the right of the names: the finger stays on the smallest screen.
+            let right = at.withOffset(CGVector(dx: 50, dy: 0))
+            right.press(forDuration: 0.05, thenDragTo: right.withOffset(CGVector(dx: -150, dy: 0)))
             XCTAssertTrue(app.text("Queue song 2 with a fairly long title").waitForExistence(timeout: 5), "\(theme): the swipe didn't skip")
             sleep(1)
             keep("names-2-\(theme)")
