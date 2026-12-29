@@ -551,14 +551,14 @@ struct ItemView: View {
 
     private func playOrPause() {
         if isThisPlaying { model.togglePause() }
-        else { model.play(tracks: ordered, start: 0, from: item.name, source: item, more: loadingMore) }
+        else { model.play(tracks: ordered, start: 0, from: item.name, source: item, more: loadingMore, whole: true) }
     }
 
     /// Playing this list already: the button is a switch, like the one on
     /// Now Playing, so it can turn shuffle off too.
     private func shufflePlay() {
         if isThisPlaying { model.toggleShuffle() }
-        else { model.play(tracks: ordered, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item, more: loadingMore) }
+        else { model.play(tracks: ordered, start: Int.random(in: 0..<max(1, tracks.count)), shuffled: true, from: item.name, source: item, more: loadingMore, whole: true) }
     }
 
     /// Follow or save, the "…" and the order: the same on every layout.

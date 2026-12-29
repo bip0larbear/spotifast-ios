@@ -603,6 +603,35 @@ final class TouchTests: XCTestCase {
         drags("The queue", 12)
     }
 
+    /// Set aside from a row's menu: greyed, listed in Settings, and brought back there.
+    func testASongCanBeSetAside() {
+        app.terminate()
+        app.launchArguments += ["-demoFresh"]
+        app.launch()
+        app.buttons["tab-Library"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1'")).firstMatch.tap()
+        let row = app.text("Playlist 1 song 2 with a fairly long title").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        row.press(forDuration: 1)
+        let aside = app.buttons["Set aside for 30 days"].firstMatch
+        XCTAssertTrue(aside.waitForExistence(timeout: 5), "no such choice in the menu")
+        aside.tap()
+        XCTAssertTrue(app.text("Set aside for 30 days").firstMatch.waitForExistence(timeout: 4), "nothing said so")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "song-aside"; shot.lifetime = .keepAlways; add(shot)
+        app.buttons["tab-Home"].tap()
+        app.buttons["settingsButton"].firstMatch.tap()
+        let listed = app.buttons["asideRow"]
+        app.scrollOn(to: listed, pages: 3)
+        listed.tap()
+        let back = app.buttons["bringBack"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        let page = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        page.name = "songs-aside-page"; page.lifetime = .keepAlways; add(page)
+        back.tap()
+        XCTAssertTrue(back.waitForNonExistence(timeout: 5), "it didn't come back")
+    }
+
     /// Explicit songs can be switched off: they grey out and are skipped.
     func testExplicitSongsCanBeSkipped() {
         app.terminate()

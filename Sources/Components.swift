@@ -666,7 +666,7 @@ struct TrackRow: View {
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         }
-        .opacity(track.explicit == true && !model.playsExplicit ? 0.4 : 1)
+        .opacity(track.explicit == true && !model.playsExplicit || model.aside.has(track.uri) ? 0.4 : 1)
         .contentShape(Rectangle())
     }
 
@@ -739,6 +739,7 @@ struct TrackRow: View {
         Button { model.addTarget = track } label: { Label("Save in playlist…", systemImage: "music.note.list") }
         if track.albumId != nil { Button { model.goToAlbum(track) } label: { Label("Go to album", systemImage: "square.stack") } }
         if track.artistId != nil { Button { model.goToArtist(track) } label: { Label("Go to artist", systemImage: "music.mic") } }
+        AsideButton(track: track)
         ShareLink(item: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? ""))!) {
             Label("Share", systemImage: "square.and.arrow.up")
         }

@@ -22,6 +22,30 @@ final class QueueRulesTests: XCTestCase {
         XCTAssertNil(ExplicitRule.clean([], start: 0))
     }
 
+    func testSongsSetAsideAreSkippedForAMonth() {
+        func song(_ n: Int) -> Track { Track(uri: "spotify:track:\(n)", name: "\(n)", artists: "", album: "", durationMs: 1, cover: nil) }
+        let songs = (0..<5).map(song), now = Date()
+        var aside = SongsAside()
+        XCTAssertEqual(aside.leftOut(of: songs, start: 2, picked: false).1, 2)
+        aside.put(songs[0]); aside.put(songs[2]); aside.put(songs[2])
+        XCTAssertEqual(aside.songs.count, 2)
+        // Play for the whole list goes to the next one.
+        var (list, at) = aside.leftOut(of: songs, start: 0, picked: false)
+        XCTAssertEqual(list.map(\.name), ["1", "3", "4"]); XCTAssertEqual(list[at].name, "1")
+        // One you tap yourself plays, and the other stays out.
+        (list, at) = aside.leftOut(of: songs, start: 2, picked: true)
+        XCTAssertEqual(list.map(\.name), ["1", "2", "3", "4"]); XCTAssertEqual(list[at].name, "2")
+        // None left after it: from the top. Nothing else at all: it plays whole.
+        aside.put(songs[4]); aside.put(songs[3])
+        (list, at) = aside.leftOut(of: songs, start: 3, picked: false)
+        XCTAssertEqual(list[at].name, "1")
+        XCTAssertEqual(aside.leftOut(of: [songs[0]], start: 0, picked: false).0.count, 1)
+        XCTAssertTrue(aside.has(songs[0].uri, now: now.addingTimeInterval(29 * 86_400)))
+        XCTAssertFalse(aside.has(songs[0].uri, now: now.addingTimeInterval(32 * 86_400)), "back by itself")
+        aside.bringBack(songs[0].uri)
+        XCTAssertFalse(aside.has(songs[0].uri))
+    }
+
     func testTheSleepTimerFadesOutAtItsEndOnly() {
         let now = Date()
         XCTAssertEqual(SleepFade.level(until: nil, now: now), 1)

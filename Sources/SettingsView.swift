@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var showThemes = false
     @State private var showIcons = false
     @State private var showEqualizer = false
+    @State private var showAside = false
     @State private var showPhoneSignIn = false
     @State private var showAccount = false
     @State private var showDeveloper = false
@@ -60,6 +61,13 @@ struct SettingsView: View {
                 } footer: {
                     Text(model.playsExplicit ? "Turn off to skip songs Spotify marks as explicit." : "Songs Spotify marks as explicit are greyed out and skipped. Music you bring over from another device plays as it is.")
                 }
+                // Only for those who use it.
+                if !model.aside.songs.isEmpty {
+                    Section {
+                        SettingsRow(title: "Songs set aside", icon: "archivebox", detail: "\(model.aside.songs.count)") { showAside = true }
+                            .accessibilityIdentifier("asideRow")
+                    }
+                }
                 LyricsOutsideSection()
                 CarDisplaySection()
                 SoundQualitySection()
@@ -88,6 +96,7 @@ struct SettingsView: View {
             .privacyCover()
             .navigationDestination(isPresented: $showThemes) { ThemesView().cleanBack() }
             .navigationDestination(isPresented: $showIcons) { AppIconView().cleanBack() }
+            .navigationDestination(isPresented: $showAside) { SongsAsideView().cleanBack() }
             .navigationDestination(isPresented: $showEqualizer) { EqualizerView().cleanBack() }
             .navigationDestination(isPresented: $showAccount) { AccountView().cleanBack() }
             .navigationDestination(isPresented: $showDeveloper) { DeveloperView().cleanBack() }

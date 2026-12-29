@@ -552,7 +552,8 @@ struct NowPlayingView: View {
             addToQueue: { showActions = false; model.addToQueue(track) },
             goToQueue: { showActions = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showQueue = true } },
             goToAlbum: track.albumId == nil ? nil : { showActions = false; showGo { model.goToAlbum(track) } },
-            goToArtist: track.artistId == nil ? nil : { showActions = false; showGo { model.goToArtist(track) } })
+            goToArtist: track.artistId == nil ? nil : { showActions = false; showGo { model.goToArtist(track) } },
+            setAside: { showActions = false; if model.aside.has(track.uri) { model.bringBack(track.uri) } else { model.setAside(track) } })
     }
 
     private var nativeMenu: some View {
@@ -571,6 +572,7 @@ struct NowPlayingView: View {
                 Button { savingTrack = track } label: { Label("Save in playlist…", systemImage: "text.badge.plus") }
                 if track.albumId != nil { Button { showGo { model.goToAlbum(track) } } label: { Label("Go to album", systemImage: "square.stack") } }
                 if track.artistId != nil { Button { showGo { model.goToArtist(track) } } label: { Label("Go to artist", systemImage: "music.mic") } }
+                AsideButton(track: track)
             }
             Menu {
                 ForEach([5, 15, 30, 45, 60], id: \.self) { minutes in

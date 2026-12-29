@@ -152,6 +152,8 @@ final class AppModel: ObservableObject {
     @Published var playingSource: MusicItem?
     @Published var eqGains: [Double] = Array(repeating: 0, count: 10)
     /// The equalizer settings you saved (see `OwnSounds`).
+    /// Songs that lists skip for a month.
+    @Published private(set) var aside = SongsAside.saved() { didSet { if aside != oldValue { aside.keep() } } }
     @Published var ownSounds = OwnSounds.saved() { didSet { if ownSounds != oldValue { ownSounds.keep() } } }
     /// A song was asked for and has not started making sound yet.
     @Published var loading = false
@@ -439,15 +441,17 @@ final class AppModel: ObservableObject {
     /// Plays `tracks` from `start`. With `shuffled`, the rest are mixed so
     /// songs by one artist don't come together.
     /// `asIs`: carried over from another device, explicit songs and all.
-    func play(tracks every: [Track], start from: Int = 0, shuffled: Bool = false, from name: String = "", source: MusicItem? = nil, more: Bool = false, asIs: Bool = false) {
+    /// `whole`: Play or Shuffle for the list, not one song in it picked.
+    func play(tracks every: [Track], start from: Int = 0, shuffled: Bool = false, from name: String = "", source: MusicItem? = nil, more: Bool = false, asIs: Bool = false, whole: Bool = false) {
         // The tap that ends a swipe must change nothing at all.
         guard every.indices.contains(from), Date() >= swipeUntil else { return }
         let playable: ([Track], Int)? = playsExplicit || asIs ? (every, from) : ExplicitRule.clean(every, start: from)
-        guard let (tracks, start) = playable else {
+        guard let (allowed, first) = playable else {
             say(every.count == 1 ? "Explicit songs are off in Settings" : "Every song here is explicit, and those are off in Settings", icon: "e.square")
             return
         }
-        if !shuffled, tracks[start].uri != every[from].uri { say("Skipped explicit songs", icon: "e.square") }
+        if !shuffled, allowed[first].uri != every[from].uri { say("Skipped explicit songs", icon: "e.square") }
+        let (tracks, start) = asIs ? (allowed, first) : aside.leftOut(of: allowed, start: first, picked: !whole)
         let kept = queuedByYou
         expectsMore = more
         sourceCount = every.count
@@ -662,6 +666,35 @@ final class AppModel: ObservableObject {
         sleepAt = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
         sleepAtEnd = atEndOfSong
         if minutes != nil || atEndOfSong { say("Sleep timer set") }
+    }
+
+    /// Lists skip it for a month, the one playing too. What you queued yourself stays.
+    func setAside(_ track: Track) {
+        aside.put(track)
+        if !controlsElsewhere, playing, queue.indices.contains(index), queue[index].uri == track.uri { next() }
+        let before = queue, order = originalOrder, was = index, now = queue.indices.contains(index) ? queue[index].uri : nil
+        let first = index + 1 + userQueued
+        if index >= 0, first <= queue.count {
+            // The ones before it too, for when the list starts over.
+            let past = queue[..<index].filter { $0.uri != track.uri }
+            queue = past + queue[index..<first] + queue[first...].filter { $0.uri != track.uri }
+            index = past.count
+            if now != track.uri { originalOrder.removeAll { $0.uri == track.uri } }
+            saveSession()
+            preloadNext()
+        }
+        let after = queue, at = index
+        say("Set aside for \(SongsAside.days) days", icon: "archivebox") { [weak self] in
+            guard let self else { return }
+            aside.bringBack(track.uri)
+            // Back in its place, unless the queue has moved on since.
+            if queue == after, index == at { queue = before; index = was; originalOrder = order; saveSession(); preloadNext() }
+        }
+    }
+
+    func bringBack(_ uri: String) {
+        aside.bringBack(uri)
+        say("Lists play it again", icon: "arrow.uturn.backward")
     }
 
     func clearUpcoming() {
@@ -2365,7 +2398,7 @@ extension AppModel {
     /// More songs of the page being played arrived: add the new ones to the queue.
     func appendLoaded(_ all: [Track], source: MusicItem) {
         guard expectsMore, playingSource?.id == source.id, all.count > sourceCount else { return }
-        let fresh = all[sourceCount...].filter { playsExplicit || $0.explicit != true }
+        let fresh = all[sourceCount...].filter { (playsExplicit || $0.explicit != true) && !aside.has($0.uri) }
         sourceCount = all.count
         originalOrder += fresh
         if shuffle {

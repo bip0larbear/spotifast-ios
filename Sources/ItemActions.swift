@@ -21,7 +21,7 @@ enum ItemPlayer {
         }
         let more = (item.kind == .playlist || item.kind == .liked) && loads.isGrowing(item)
         let start = shuffled ? Int.random(in: 0..<tracks.count) : 0
-        model.play(tracks: tracks, start: start, shuffled: shuffled, from: item.name, source: item, more: more)
+        model.play(tracks: tracks, start: start, shuffled: shuffled, from: item.name, source: item, more: more, whole: true)
     }
 
     static func shareURL(_ item: MusicItem) -> URL? {

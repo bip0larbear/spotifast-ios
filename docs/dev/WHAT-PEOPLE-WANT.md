@@ -36,7 +36,7 @@ app: **built** means the code and its tests are written; the release notes say w
 | 22 | Smart playlists with rules | Apple Music, Marvis Pro, spotifast-mobile | some | large | later |
 | 23 | Lyrics translated or spelled out | Apple Music | some | large | later, on the phone only |
 | 24 | More languages | all | many outside English | large | later: every text has to move first |
-| 25 | Set a song aside for a month | spotifast-mobile | few | small | later |
+| 25 | Set a song aside for a month | spotifast-mobile | few | small | built, in every song menu; Settings lists them while there are any |
 | 26 | Timed comments on the waveform | SoundCloud | few here | - | left out: needs a server and accounts |
 | 27 | Listening together (Jam) | Spotify | some | - | left out: Spotify closed it to apps |
 | 28 | Downloads for flights | all paid apps | many | - | left out: songs already played stay on the phone; more would break Spotify's rules |
