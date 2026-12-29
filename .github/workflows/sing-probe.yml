@@ -1,0 +1,33 @@
+name: Voice probe
+on:
+  push:
+    branches: [sing-probe]
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          say -v '?' | grep -iE "news|cello|organ|samantha" || true
+          mkdir -p sound
+          T="La la la, I will sing a little song for you tonight, and you can sing along with me until the morning light"
+          say -v "Good News" -o sound/sung.aiff "$T" || true
+          say -v "Samantha" -o sound/spoken.aiff "$T" || say -o sound/spoken.aiff "$T"
+          for f in sound/*.aiff; do afconvert -f WAVE -d LEI16@44100 "$f" "${f%.aiff}.wav"; done
+          swiftc -O tools/probe/sing.swift -o sing
+          ./sing sound/sung.wav sound/spoken.wav
+      - if: always()
+        run: |
+          xcrun --sdk iphonesimulator swiftc -O -target arm64-apple-ios17.0-simulator tools/probe/sing.swift -o sing-ios
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys;print([d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if 'iPhone' in d['name']][0])")
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" >/dev/null
+          mkdir -p sim; cp sound/sung.wav sim/
+          xcrun simctl spawn "$id" "$PWD/sing-ios" "$PWD/sim/sung.wav"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "sound-${{ matrix.os }}", path: "sound/*.wav" }
