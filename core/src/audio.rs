@@ -117,6 +117,7 @@ pub fn flush() {
     // The audio thread only ever try_locks, so this never makes it wait: it
     // plays a moment of silence instead.
     if let Ok(mut heard) = ring().consumer.lock() {
+        librespot_core::listening::add_unheard(heard.now.occupied_len() as u64);
         heard.now.clear();
         heard.last.clear();
         (heard.fade, heard.faded) = (0, 0);

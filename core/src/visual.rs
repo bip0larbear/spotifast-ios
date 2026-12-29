@@ -168,10 +168,9 @@ pub unsafe extern "C" fn spotifast_wave(out: *mut f32, points: u32, lag: u32, sp
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
 
-    /// One store of sound for them all: they take turns.
-    static TURN: Mutex<()> = Mutex::new(());
+    /// One store of sound for them all, the sound's own tests too: they take turns.
+    use crate::audio::TURN;
     const BANDS: usize = 48;
 
     fn play(hz: f32, volume: f32, frames: usize) {

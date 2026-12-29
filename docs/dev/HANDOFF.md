@@ -1426,4 +1426,9 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
 - **Lyrics in the player**: other lines out of focus; looking around in them, the controls step back.
 - **Artist page with the name in the middle** (`artistMiddle`; unset, it follows `queueInside`).
 - **Plays aren't reported to Spotify** (librespot never has): Recently played there and Wrapped don't know of them.
+  Settings > Developer > "Tell Spotify what you play" (`tellPlays`, OFF, must stay off by default) tries to:
+  `listening.rs` in librespot's core and playback, from its withdrawn pull request 1759. One report a play, when it
+  ends, with the time really heard: sound thrown away by a skip or seek is taken off, a faster song counts for less,
+  the same song loaded again further on is one play, under a second is none. Private messages of Spotify's, so the
+  account is at risk; whether it counts for Wrapped isn't known. A play cut off by closing the app isn't told.
   Home mixes in what played here (`HeardSongs.mixed`).

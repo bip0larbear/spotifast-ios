@@ -13,7 +13,7 @@ use std::{
     },
     task::{Context, Poll},
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 #[cfg(feature = "passthrough-decoder")]
@@ -29,6 +29,7 @@ use crate::{
         util::SeqGenerator,
     },
     decoder::{AudioDecoder, AudioPacket, AudioPacketPosition, SilentDecoder, SymphoniaDecoder},
+    listening::{self, LoadedAudioFile, PlaybackStatistics, ReportCommand},
     local_file::{LocalFileLookup, create_local_file_lookup},
     metadata::audio::{AudioFileFormat, AudioFiles, AudioItem},
     mixer::VolumeGetter,
@@ -37,6 +38,7 @@ use futures_util::{
     FutureExt, StreamExt, TryFutureExt, future, future::FusedFuture,
     stream::futures_unordered::FuturesUnordered,
 };
+use librespot_core::listening::EndReason;
 use librespot_metadata::{audio::UniqueFields, track::Tracks};
 
 use symphonia::core::io::MediaSource;
@@ -135,6 +137,10 @@ pub type SinkEventCallback = Box<dyn Fn(SinkStatus) + Send>;
 
 struct PlayerInternal {
     session: Session,
+    listening_reports: mpsc::Sender<ReportCommand>,
+    listening: Option<PlaybackStatistics>,
+    listening_generation: u64,
+    context_uri: Option<String>,
     config: PlayerConfig,
     commands: mpsc::UnboundedReceiver<PlayerCommand>,
     load_handles: Arc<Mutex<HashMap<thread::ThreadId, thread::JoinHandle<()>>>>,
@@ -225,6 +231,7 @@ enum PlayerCommand {
         track_id: SpotifyUri,
         play: bool,
         position_ms: u32,
+        context_uri: Option<String>,
     },
     Preload {
         track_id: SpotifyUri,
@@ -636,6 +643,10 @@ impl Player {
                 create_local_file_lookup(config.local_file_directories.as_slice());
 
             let internal = PlayerInternal {
+                listening_reports: listening::reporter(session.clone()),
+                listening: None,
+                listening_generation: 0,
+                context_uri: None,
                 session,
                 config,
                 commands: cmd_rx,
@@ -695,10 +706,23 @@ impl Player {
     }
 
     pub fn load(&self, track_id: SpotifyUri, start_playing: bool, position_ms: u32) {
+        self.load_with_context(track_id, start_playing, position_ms, None);
+    }
+
+    /// Loads a track with its originating album, playlist, or other context for
+    /// Spotify listening history. Seeking and pausing do not create new listens.
+    pub fn load_with_context(
+        &self,
+        track_id: SpotifyUri,
+        start_playing: bool,
+        position_ms: u32,
+        context_uri: Option<String>,
+    ) {
         self.command(PlayerCommand::Load {
             track_id,
             play: start_playing,
             position_ms,
+            context_uri,
         });
     }
 
@@ -858,6 +882,7 @@ struct PlayerLoadedTrackData {
     normalisation_data: NormalisationData,
     stream_loader_controller: StreamLoaderController,
     audio_item: AudioItem,
+    audio_file: Option<LoadedAudioFile>,
     bytes_per_second: usize,
     duration_ms: u32,
     stream_position_ms: u32,
@@ -916,6 +941,7 @@ enum PlayerState {
         play_request_id: u64,
         decoder: Decoder,
         audio_item: AudioItem,
+        audio_file: Option<LoadedAudioFile>,
         normalisation_data: NormalisationData,
         normalisation_factor: f64,
         stream_loader_controller: StreamLoaderController,
@@ -931,6 +957,7 @@ enum PlayerState {
         decoder: Decoder,
         normalisation_data: NormalisationData,
         audio_item: AudioItem,
+        audio_file: Option<LoadedAudioFile>,
         normalisation_factor: f64,
         stream_loader_controller: StreamLoaderController,
         bytes_per_second: usize,
@@ -1012,6 +1039,7 @@ impl PlayerState {
                 stream_position_ms,
                 is_explicit,
                 audio_item,
+                audio_file,
                 ..
             } => {
                 *self = EndOfTrack {
@@ -1022,6 +1050,7 @@ impl PlayerState {
                         normalisation_data,
                         stream_loader_controller,
                         audio_item,
+                        audio_file,
                         bytes_per_second,
                         duration_ms,
                         stream_position_ms,
@@ -1045,6 +1074,7 @@ impl PlayerState {
                 play_request_id,
                 decoder,
                 audio_item,
+                audio_file,
                 normalisation_data,
                 normalisation_factor,
                 stream_loader_controller,
@@ -1059,6 +1089,7 @@ impl PlayerState {
                     play_request_id,
                     decoder,
                     audio_item,
+                    audio_file,
                     normalisation_data,
                     normalisation_factor,
                     stream_loader_controller,
@@ -1087,6 +1118,7 @@ impl PlayerState {
                 play_request_id,
                 decoder,
                 audio_item,
+                audio_file,
                 normalisation_data,
                 normalisation_factor,
                 stream_loader_controller,
@@ -1102,6 +1134,7 @@ impl PlayerState {
                     play_request_id,
                     decoder,
                     audio_item,
+                    audio_file,
                     normalisation_data,
                     normalisation_factor,
                     stream_loader_controller,
@@ -1500,6 +1533,7 @@ impl PlayerTrackLoader {
                 stream_position_ms,
                 is_explicit: audio_item.is_explicit,
                 audio_item,
+                audio_file: None,
             });
         }
 
@@ -1694,6 +1728,10 @@ impl PlayerTrackLoader {
             stream_loader_controller.set_stream_mode();
 
             let is_explicit = audio_item.is_explicit;
+            let audio_file = Some(LoadedAudioFile {
+                id: file_id,
+                format,
+            });
 
             info!("<{}> ({} ms) loaded", audio_item.name, duration_ms);
             note_load(
@@ -1714,6 +1752,7 @@ impl PlayerTrackLoader {
                 normalisation_data,
                 stream_loader_controller,
                 audio_item,
+                audio_file,
                 bytes_per_second,
                 duration_ms,
                 stream_position_ms,
@@ -1797,6 +1836,7 @@ impl PlayerTrackLoader {
             duration_ms: duration.as_millis() as u32,
             stream_position_ms,
             is_explicit: false,
+            audio_file: None,
             audio_item: AudioItem {
                 duration_ms: duration.as_millis() as u32,
                 uri: track_uri.to_uri(),
@@ -2130,6 +2170,27 @@ impl Future for PlayerInternal {
 }
 
 impl PlayerInternal {
+    fn take_listening(&mut self, reason: EndReason) -> Option<ReportCommand> {
+        self.listening
+            .take()
+            .and_then(|stats| stats.finish(reason, SystemTime::now()))
+            .map(|report| {
+                ReportCommand::Report(
+                    self.listening_generation,
+                    self.session.clone(),
+                    Box::new(report),
+                )
+            })
+    }
+
+    fn finish_listening(&mut self, reason: EndReason) {
+        if let Some(report) = self.take_listening(reason) {
+            if self.listening_reports.try_send(report).is_err() {
+                warn!("Listening report queue is full or closed; dropping completed report");
+            }
+        }
+    }
+
     fn ensure_sink_running(&mut self) {
         if self.sink_status != SinkStatus::Running {
             trace!("== Starting sink ==");
@@ -2180,6 +2241,7 @@ impl PlayerInternal {
     }
 
     fn handle_player_stop(&mut self) {
+        self.finish_listening(EndReason::EndPlay);
         match self.state {
             PlayerState::Playing {
                 ref track_id,
@@ -2377,14 +2439,26 @@ impl PlayerInternal {
                         }
                     }
 
-                    if let Err(e) = self.sink.write(packet, &mut self.converter) {
-                        error!("{e}");
-                        self.handle_pause();
+                    let samples = match &packet {
+                        AudioPacket::Samples(data) => data.len(),
+                        AudioPacket::Raw(_) => 0,
+                    };
+                    match self.sink.write(packet, &mut self.converter) {
+                        Ok(()) => {
+                            if let Some(stats) = &mut self.listening {
+                                stats.written(samples, SystemTime::now());
+                            }
+                        }
+                        Err(e) => {
+                            error!("{e}");
+                            self.handle_pause();
+                        }
                     }
                 }
             }
 
             None => {
+                self.finish_listening(EndReason::TrackDone);
                 self.state.playing_to_end_of_track();
                 if let PlayerState::EndOfTrack {
                     ref track_id,
@@ -2410,6 +2484,14 @@ impl PlayerInternal {
         loaded_track: PlayerLoadedTrackData,
         start_playback: bool,
     ) {
+        // Spotifast: only while "Tell Spotify what you play" is on, and one
+        // still being counted goes on.
+        if self.listening.is_none() && librespot_core::listening::reporting() {
+            self.listening = loaded_track.audio_file.map(|file| {
+                librespot_core::listening::take_unheard();
+                PlaybackStatistics::new(track_id.clone(), file, self.context_uri.clone())
+            });
+        }
         let audio_item = Box::new(loaded_track.audio_item.clone());
 
         self.send_event(PlayerEvent::TrackChanged { audio_item });
@@ -2443,6 +2525,7 @@ impl PlayerInternal {
                 play_request_id,
                 decoder: loaded_track.decoder,
                 audio_item: loaded_track.audio_item,
+                audio_file: loaded_track.audio_file,
                 normalisation_data: loaded_track.normalisation_data,
                 normalisation_factor,
                 stream_loader_controller: loaded_track.stream_loader_controller,
@@ -2462,6 +2545,7 @@ impl PlayerInternal {
                 play_request_id,
                 decoder: loaded_track.decoder,
                 audio_item: loaded_track.audio_item,
+                audio_file: loaded_track.audio_file,
                 normalisation_data: loaded_track.normalisation_data,
                 normalisation_factor,
                 stream_loader_controller: loaded_track.stream_loader_controller,
@@ -2506,6 +2590,15 @@ impl PlayerInternal {
         play: bool,
         position_ms: u32,
     ) -> PlayerResult {
+        // Spotifast: the same song loaded again further on (a new connection,
+        // coming back to the app) is still the same play.
+        if !self
+            .listening
+            .as_ref()
+            .is_some_and(|play| play.goes_on(&track_id, position_ms))
+        {
+            self.finish_listening(EndReason::EndPlay);
+        }
         let play_request_id =
             play_request_id_option.unwrap_or(self.play_request_id_generator.get());
 
@@ -2588,6 +2681,7 @@ impl PlayerInternal {
                     stream_position_ms,
                     decoder,
                     audio_item,
+                    audio_file,
                     stream_loader_controller,
                     bytes_per_second,
                     duration_ms,
@@ -2599,6 +2693,7 @@ impl PlayerInternal {
                     stream_position_ms,
                     decoder,
                     audio_item,
+                    audio_file,
                     stream_loader_controller,
                     bytes_per_second,
                     duration_ms,
@@ -2612,6 +2707,7 @@ impl PlayerInternal {
                         normalisation_data,
                         stream_loader_controller,
                         audio_item,
+                        audio_file,
                         bytes_per_second,
                         duration_ms,
                         stream_position_ms,
@@ -2905,7 +3001,11 @@ impl PlayerInternal {
                 track_id,
                 play,
                 position_ms,
-            } => self.handle_command_load(track_id, None, play, position_ms)?,
+                context_uri,
+            } => {
+                self.context_uri = context_uri.filter(|uri| !uri.is_empty());
+                self.handle_command_load(track_id, None, play, position_ms)?;
+            }
 
             PlayerCommand::Preload { track_id } => self.handle_command_preload(track_id),
 
@@ -2919,7 +3019,12 @@ impl PlayerInternal {
 
             PlayerCommand::Stop => self.handle_player_stop(),
 
-            PlayerCommand::SetSession(session) => self.session = session,
+            PlayerCommand::SetSession(session) => {
+                // Spotifast: the song plays on over a new connection, so it
+                // stays one play, told over whichever is up when it ends.
+                self.session = session;
+                self.listening_generation = self.listening_generation.wrapping_add(1);
+            }
 
             PlayerCommand::AddEventSender(sender) => self.event_senders.push(sender),
 
@@ -3100,6 +3205,7 @@ impl PlayerInternal {
 
 impl Drop for PlayerInternal {
     fn drop(&mut self) {
+        self.finish_listening(EndReason::EndPlay);
         debug!("drop PlayerInternal[{}]", self.player_id);
 
         // Spotifast: loads nobody wants any more stop now; waiting for them
@@ -3540,6 +3646,7 @@ mod spotifast_tests {
             decoder: Box::new(Broken),
             normalisation_data: NormalisationData::default(),
             stream_loader_controller: StreamLoaderController::from_local_file(0),
+            audio_file: None,
             audio_item: AudioItem {
                 duration_ms: 200_000,
                 uri: song().to_uri(),
@@ -3570,6 +3677,10 @@ mod spotifast_tests {
         let (commands_tx, commands) = mpsc::unbounded_channel();
         let (events_tx, mut events) = mpsc::unbounded_channel();
         let mut player = PlayerInternal {
+            listening_reports: mpsc::channel(1).0,
+            listening: None,
+            listening_generation: 0,
+            context_uri: None,
             session: Session::new(SessionConfig::default(), None),
             config: PlayerConfig::default(),
             commands,

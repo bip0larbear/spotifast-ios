@@ -8,6 +8,7 @@ struct DeveloperView: View {
     @AppStorage(CrashNotes.key) private var lastClose = ""
     private let closes = UserDefaults.standard.stringArray(forKey: LastRun.key) ?? []
     @AppStorage(DeviceNotes.key) private var detailedLog = false
+    @AppStorage(AppModel.tellPlaysKey) private var tellPlays = false
     @State private var canvas = ""
     @ObservedObject private var waits = Waits.shared
     @State private var reach = ""
@@ -16,7 +17,7 @@ struct DeveloperView: View {
     var body: some View {
         List {
             Section {
-                Text("For testing the app. You don't need anything below to listen, and nothing here changes your account.")
+                Text("For testing the app. You don't need anything below to listen.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section {
@@ -53,6 +54,19 @@ struct DeveloperView: View {
                 ForEach(model.gapLog, id: \.self) { line in
                     Text(line).font(.footnote).foregroundStyle(.secondary)
                 }
+            }
+            Section {
+                Toggle("Tell Spotify what you play", isOn: $tellPlays)
+                    .accessibilityIdentifier("tellPlays")
+                    .onChange(of: tellPlays) { _, on in model.tellPlays(on) }
+                if tellPlays {
+                    TimelineView(.periodic(from: .now, by: 3)) { _ in
+                        LabeledContent("Since the app opened", value: model.playsTold)
+                    }
+                    .accessibilityIdentifier("playsTold")
+                }
+            } header: { Text("Experiment") } footer: {
+                Text("Sends each song you hear on this device, and how long you really heard it, so it can count for Wrapped, listening time and suggestions. It may not count at all. Spotify has no official way for other apps to do this, so it uses Spotify’s own private messages, and Spotify could limit or close your account for it.")
             }
             Section("Play a song link") {
                 TextField("Spotify song link", text: $songLink)

@@ -914,6 +914,8 @@ final class AppModel: ObservableObject {
         do {
             try audio.start()
             applySpeed(for: link)
+            engine?.connectSpeed(speed: Float(speed))
+            engine?.setPlayContext(uri: contextUri)
             let at = UInt32(max(0, ms))
             if crossing { try engine?.playOver(link: link, positionMs: at) } else { try engine?.play(link: link, positionMs: at) }
             needsLoad = false
@@ -1083,6 +1085,19 @@ final class AppModel: ObservableObject {
     // MARK: Spotify Connect ("Spotifast" in Spotify's device list)
 
     /// Whether Spotifast shows up in Spotify's device list (Settings).
+    /// Developer, off unless turned on: plays here count for Wrapped and
+    /// Spotify's suggestions.
+    static let tellPlaysKey = "tellPlays"
+    static var tellsPlays: Bool { !Demo.on && UserDefaults.standard.bool(forKey: tellPlaysKey) }
+    func tellPlays(_ on: Bool) {
+        engine?.setTellPlays(on: on && !Demo.on)
+        DayLog.note("Tell Spotify what you play", on ? "on" : "off")
+    }
+    /// How many Spotify took since the app opened, or what went wrong.
+    var playsTold: String {
+        let count = Int(engine?.playsTold() ?? 0), problem = engine?.playsProblem() ?? ""
+        return problem.isEmpty ? "\(count) sent" : "\(count) sent. The last one failed: \(Redact.text(problem))"
+    }
     static var showOnOtherDevices: Bool { UserDefaults.standard.object(forKey: "connectPresence") as? Bool ?? true }
 
     /// How Spotifast is named in Spotify's device list and to other devices:
@@ -1442,6 +1457,7 @@ final class AppModel: ObservableObject {
             Self.connectNameCache = Self.connectName
             engine?.setConnectName(name: Self.connectName, tablet: UIDevice.current.userInterfaceIdiom == .pad)
             engine?.setConnect(on: Self.showOnOtherDevices)
+            engine?.setTellPlays(on: Self.tellsPlays)
             // Opened while the PC plays: show it.
             if !playing { watchElsewhere() }
         case .signInFailed(let message):

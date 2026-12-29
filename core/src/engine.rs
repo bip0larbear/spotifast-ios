@@ -140,6 +140,8 @@ pub struct Engine {
     phone_sign_in: Mutex<Option<tokio::task::JoinHandle<()>>>,
     /// How Spotifast is named in Spotify's device list, and whether it's an iPad.
     connect_name: Arc<Mutex<(String, bool)>>,
+    /// The playlist, album or artist the next song is played from.
+    play_context: Mutex<Option<String>>,
 }
 
 #[uniffi::export]
@@ -178,6 +180,7 @@ impl Engine {
             connect_on: Arc::new(AtomicBool::new(true)),
             phone_sign_in: Mutex::new(None),
             connect_name: Arc::new(Mutex::new(("Spotifast iPhone".to_owned(), false))),
+            play_context: Mutex::new(None),
         }))
     }
 
@@ -530,12 +533,40 @@ impl Engine {
     /// The speed the music plays at, so the PC's progress keeps pace.
     pub fn connect_speed(&self, speed: f32) {
         Presence::set_speed(speed);
+        librespot_core::listening::set_speed(speed);
     }
 
     /// A song the PC sent is playing for real now.
     pub fn connect_adopt(&self, uri: String) {
         if let Some(p) = self.presence() {
             p.adopt(&uri);
+        }
+    }
+
+    /// Tells Spotify what was played here, for how long, so it counts for
+    /// Wrapped and suggestions. Off unless asked for: Spotify has no official
+    /// way for this, so it goes by its own apps' private messages.
+    pub fn set_tell_plays(&self, on: bool) {
+        librespot_core::listening::set_ahead(|| {
+            std::time::Duration::from_millis(audio::queued_frames() * 1000 / u64::from(audio::RATE))
+        });
+        librespot_core::listening::set_reporting(on);
+    }
+
+    /// Plays Spotify took since the app opened.
+    pub fn plays_told(&self) -> u64 {
+        librespot_core::listening::told().0
+    }
+
+    /// Why the last play couldn't be told; empty when it went well.
+    pub fn plays_problem(&self) -> String {
+        librespot_core::listening::told().1
+    }
+
+    /// Where the song about to play is played from.
+    pub fn set_play_context(&self, uri: Option<String>) {
+        if let Ok(mut context) = self.play_context.lock() {
+            *context = uri;
         }
     }
 
@@ -766,7 +797,8 @@ impl Engine {
         let live = live.as_ref().ok_or_else(|| EngineError::Failed("Not signed in yet".into()))?;
         librespot_playback::player::move_asked();
         if over { audio::fade_over() } else { audio::flush() }
-        live.player.load(uri, true, position_ms);
+        let from = self.play_context.lock().ok().and_then(|c| c.clone());
+        live.player.load_with_context(uri, true, position_ms, from);
         Ok(())
     }
 
