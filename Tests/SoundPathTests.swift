@@ -19,7 +19,6 @@ import XCTest
         return (given, heard)
     }
 
-    /// At normal speed with the equalizer flat, what Spotify sent is what is heard.
     /// Four minutes left at twice the speed is two.
     func testTheTimeLeftFollowsTheSpeed() {
         XCTAssertEqual(SpeedFinish.left(from: 60_000, to: 300_000, speed: 2), 120_000)
@@ -28,6 +27,7 @@ import XCTest
         XCTAssertEqual(SpeedPicks.speeds.map(SpeedPicks.name), ["0.75", "0.85", "1", "1.15", "1.25", "1.5"])
     }
 
+    /// At normal speed with the equalizer flat, what Spotify sent is what is heard.
     func testNothingIsLostAtNormalSpeed() throws {
         let (given, heard) = try out(loud: 0.9)
         XCTAssertGreaterThan(heard.count, 40_000)
