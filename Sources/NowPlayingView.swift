@@ -343,7 +343,7 @@ struct NowPlayingView: View {
                     VStack(spacing: 0) {
                         VStack(spacing: 0) {
                             // Over what follows: its lower buttons hang down into it.
-                            topBar.playerPlace(.bar).modifier(PullsClosed(scroll: insideScroll, on: inside != nil)).background { if canvasLook == .slab { CanvasSlab(ruleOnTop: false).padding(.top, -400) } }.zIndex(1)
+                            topBar.playerPlace(.bar).overlay { if handset, inside != nil { HandlePull { dismiss() } } }.background { if canvasLook == .slab { CanvasSlab(ruleOnTop: false).padding(.top, -400) } }.zIndex(1)
                             // Upload-page themes put the title at the top, over
                             // the art; there it stays over a Canvas left alone.
                             if theme.titleSpot == .top {

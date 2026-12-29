@@ -94,8 +94,6 @@ struct QueuePin: Equatable {
     @Published var sizes = QueueSizes() { didSet { if sizes != oldValue { again() } } }
     /// Nothing above: only from here a pull closes the player.
     @Published private(set) var atTop = false
-    /// A finger went down on the handle: iOS may close the player after all.
-    @Published fileprivate(set) var byHandle = false
     private weak var page: UIScrollView?
     /// At the song playing, where the list opens.
     private(set) var home = true
@@ -284,23 +282,26 @@ struct HoldsStill: ViewModifier {
     @ObservedObject var scroll: QueueScroll
     let page: InsidePage?
     func body(content: Content) -> some View {
-        content.interactiveDismissDisabled(!scroll.byHandle && (page == .lyrics || page == .queue && !scroll.atTop))
+        content.interactiveDismissDisabled(page == .lyrics || page == .queue && !scroll.atTop)
     }
 }
 
-/// The player's top, by which it can always be pulled closed.
-struct PullsClosed: ViewModifier {
-    let scroll: QueueScroll
-    let on: Bool
-    @GestureState private var touched = false
-    func body(content: Content) -> some View {
-        content
-            .simultaneousGesture(DragGesture(minimumDistance: 0).updating($touched) { _, now, _ in now = true }, including: on ? .all : .subviews)
-            .onChange(of: touched) { _, now in
-                if now { scroll.byHandle = true; return }
-                // iOS takes the finger over as it starts to pull: not taken back halfway.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { if !touched { scroll.byHandle = false } }
-            }
+/// Over the handle while a list or words are open: iOS is kept from closing the
+/// player then, so this takes the finger from the start and does it itself.
+struct HandlePull: View {
+    let close: () -> Void
+    @State private var done = false
+    var body: some View {
+        Color.clear.contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .onChanged { if $0.translation.height > 60, !done { done = true; close() } }
+                .onEnded { end in
+                    // A tap closes it too, as on the handle itself.
+                    let still = abs(end.translation.width) < 10 && abs(end.translation.height) < 10
+                    if !done, still || end.predictedEndTranslation.height > 160 { close() }
+                    done = false
+                })
+            .accessibilityHidden(true)
     }
 }
 
