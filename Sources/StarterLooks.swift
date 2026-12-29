@@ -69,7 +69,7 @@ struct StarterLook: Identifiable {
             $0.font = "rounded"; $0.radius = 24; $0.coverScale = 0.62; $0.coverX = 0.5; $0.coverY = 0.5
             $0.titleSize = "large"; $0.titleWraps = true; $0.titleSide = "middle"; $0.playButton = "bigRound"; $0.pillMini = true
             // One soft light behind the cover, not rings.
-            $0.layers = [ThemeLayer(shape: "glow", x: 0.5, y: 0.3, size: 1.9, colour: "#FFC27A", strength: 0.95)]
+            $0.layers = [ThemeLayer(shape: "glow", x: 0.5, y: 0.3, size: 1.6, colour: "#FFC27A", strength: 0.95)]
         },
         StarterLook(id: "diary", name: "Diary", palette: "Paper") {
             $0.lightPlayer = true; $0.radius = 2; $0.coverScale = 0.82; $0.coverX = 0.5; $0.coverY = 0.5; $0.coverTurn = 0.7
