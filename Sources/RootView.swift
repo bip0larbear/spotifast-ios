@@ -303,8 +303,10 @@ struct MiniPlayer: View {
     /// How far the mini player is dragged sideways: past a little, it shows
     /// the song a swipe would change to.
     @State private var peek: CGFloat = 0
+    @State private var slide = TitleSlide()
+    @GestureState private var touched = false
     private var offSpeed: Bool { abs(model.speed - 1) > 0.001 }
-    private var peeked: Track? { peek < -30 ? model.upNext : peek > 30 ? model.upPrevious : nil }
+    private var peeked: Track? { abs(peek) > 30 ? model.beside(next: peek < 0) : nil }
 
     var body: some View {
         // `pillMini`: a pill with the play button in a ring of progress, and
@@ -318,10 +320,8 @@ struct MiniPlayer: View {
                 .accessibilityIdentifier(peeked == nil ? "miniCover" : "miniPeekCover")
             }
             LapsTogether { VStack(alignment: .leading, spacing: 1) {
-                Marquee(text: peeked?.name ?? model.title, font: .footnote.weight(.semibold), laps: theme.titleLaps)
-                if let peeked {
-                    Text(peeked.artists).font(.caption).foregroundStyle(ink.opacity(0.72)).lineLimit(1)
-                } else if model.mirroring, let e = model.elsewhere {
+                Marquee(text: model.title, font: .footnote.weight(.semibold), laps: theme.titleLaps)
+                if model.mirroring, let e = model.elsewhere {
                     Label(e.device, systemImage: "desktopcomputer")
                         .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn).lineLimit(1)
                         .labelStyle(.titleAndIcon)
@@ -340,7 +340,13 @@ struct MiniPlayer: View {
                     Text(model.artist).font(.caption).foregroundStyle(ink.opacity(0.72)).lineLimit(1)
                 }
             } }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(SlidingNames(slide: slide) { track in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(track.name).font(.footnote.weight(.semibold)).lineLimit(1).fixedSize()
+                    Text(track.artists).font(.caption).foregroundStyle(ink.opacity(0.72)).lineLimit(1).fixedSize()
+                }
+            })
             if pill, !small {
                 Button { Haptics.tick(); showDevices = true } label: {
                     Image(systemName: model.outputDevice?.icon ?? ThisDevice.icon).font(.body)
@@ -405,17 +411,25 @@ struct MiniPlayer: View {
         .onTapGesture { if !TouchWatch.shared.moved { open() } }
         .gesture(
             DragGesture(minimumDistance: 24)
+                .updating($touched) { _, touching, _ in touching = true }
                 .onChanged { value in
                     let w = value.translation.width, h = value.translation.height
-                    peek = abs(w) > abs(h) ? w : 0
+                    let across = abs(w) > abs(h)
+                    peek = across ? w : 0
+                    if across { slide.move(w, model: model) } else { slide.letGo() }
                 }
                 .onEnded { value in
                     let w = value.translation.width, h = value.translation.height
-                    withAnimation(.spring(duration: 0.25)) { peek = 0 }
-                    if abs(w) > abs(h), abs(w) > 60 { if w < 0 { model.next() } else { model.previous() } }
-                    else if h < -40 { open() }
+                    let across = abs(w) > abs(h)
+                    let goes = across && TitleSlide.way(across: w, thrown: value.predictedEndTranslation.width) != .stay
+                    // The cover it peeked at stays until the song is there.
+                    if goes { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { peek = 0 } } else { withAnimation(.spring(duration: 0.25)) { peek = 0 } }
+                    if across { slide.end(w, thrown: value.predictedEndTranslation.width, model: model) } else { slide.letGo() }
+                    if !across, h < -40 { open() }
                 }
         )
+        // iOS took the touch over.
+        .onChange(of: touched) { _, on in if !on, !slide.busy { slide.letGo(); withAnimation(.spring(duration: 0.25)) { peek = 0 } } }
     }
 
     private var ringPlay: some View {

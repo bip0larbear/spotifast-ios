@@ -155,9 +155,48 @@ final class QueueRulesTests: XCTestCase {
         model.play(link: "spotify:track:x")
         XCTAssertNil(model.playingSource, "the playlist's page still shows as playing")
         XCTAssertEqual(model.playingFrom, "")
-        model.handle(.track(uri: "spotify:track:x", title: "X", artist: "A", album: "B", durationMs: 1000, coverUrl: nil))
+        model.handle(.track(uri: "spotify:track:x", title: "X", artist: "A", album: "B", durationMs: 1000, coverUrl: nil, albumId: "b", artists: [SongArtist(id: "a", name: "A")], explicit: true))
         XCTAssertEqual(model.queue.map(\.uri), ["spotify:track:x"])
         XCTAssertFalse(model.canNext)
+        XCTAssertEqual(model.nowTrack?.albumId, "b", "no Go to album")
+        XCTAssertEqual(model.nowTrack?.artistList.map(\.id), ["a"], "no Go to artist")
+        XCTAssertEqual(model.nowTrack?.explicit, true)
+    }
+
+    /// A swipe goes to the song it showed, and shows nothing it can't bring.
+    func testASwipeNeedsEnoughOfAPush() {
+        XCTAssertEqual(TitleSlide.way(across: -40, thrown: -60), .stay)
+        XCTAssertEqual(TitleSlide.way(across: -90, thrown: -90), .next)
+        XCTAssertEqual(TitleSlide.way(across: -40, thrown: -300), .next)
+        XCTAssertEqual(TitleSlide.way(across: 90, thrown: 90), .back)
+        XCTAssertEqual(TitleSlide.way(across: 40, thrown: -300), .stay, "thrown back the other way")
+    }
+    @MainActor func testASwipeBackGoesBack() {
+        let model = AppModel(sample: ())
+        model.queue = (0..<3).map { Track(uri: "spotify:track:\($0)", name: "\($0)", artists: "", album: "", durationMs: 200_000, cover: nil) }
+        model.index = 1; model.positionMs = 90_000
+        XCTAssertEqual(model.beside(next: false)?.name, "0")
+        model.swiped(next: false)
+        XCTAssertEqual(model.index, 0)
+    }
+
+    /// Sent over by another device in the middle of a queue: named, but
+    /// without its pages, it had no Go to album until played afresh.
+    @MainActor func testASongHandedOverGetsItsPages() {
+        let model = AppModel(sample: ())
+        let bare = Track(uri: "spotify:track:x", name: "X", artists: "A", album: "B", durationMs: 1000, cover: nil)
+        let full = Track(uri: "spotify:track:y", name: "Mine", artists: "A", album: "B", durationMs: 1000, cover: nil, albumId: "mine")
+        model.queue = [bare, full]; model.index = 0
+        func plays(_ uri: String) { model.handle(.track(uri: uri, title: "X", artist: "A", album: "B", durationMs: 1000, coverUrl: nil, albumId: "b", artists: [SongArtist(id: "a", name: "A")], explicit: false)) }
+        plays("spotify:track:x")
+        XCTAssertEqual(model.nowTrack?.albumId, "b")
+        XCTAssertEqual(model.queue.map(\.uri), [bare.uri, full.uri])
+        // One that has them keeps its own.
+        model.index = 1; plays("spotify:track:y")
+        XCTAssertEqual(model.nowTrack?.albumId, "mine")
+        // Not in the queue at all (Spotify swapped it for its twin).
+        plays("spotify:track:z")
+        XCTAssertEqual(model.nowTrack?.albumId, "b")
     }
 
     func testJumpingPastQueuedSongsDropsThem() {

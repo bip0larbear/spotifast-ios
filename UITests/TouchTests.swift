@@ -698,10 +698,35 @@ final class TouchTests: XCTestCase {
         // A speed of your own, in the place of one of the six; still there after a start.
         app.buttons["speedButton"].firstMatch.tap()
         let keepIt = app.buttons["speedKeep"]
-        XCTAssertTrue(keepIt.waitForExistence(timeout: 5), "no plus on a new speed")
+        XCTAssertTrue(keepIt.waitForExistence(timeout: 5), "no plus in the bubble")
         sleep(1)
+        // A preset, saved and used right there.
+        keepIt.tap()
+        let save = app.buttons["Save as a preset"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "the plus offers no preset")
+        save.tap()
+        let preset = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bubblePreset-'")).firstMatch
+        XCTAssertTrue(preset.waitForExistence(timeout: 5), "the preset isn't in the bubble")
+        XCTAssertTrue(preset.isSelected)
+        sleep(1)
+        app.buttons["speed-1"].tap()
+        sleep(1)
+        XCTAssertFalse(preset.isSelected, "still picked at another speed")
+        keep("bubble-7-preset")
+        preset.tap()
+        sleep(1)
+        XCTAssertTrue(preset.isSelected, "the preset does nothing")
+        // Karaoke, from here too.
+        let karaoke = app.buttons["speedKaraoke"], sung = karaoke.isSelected
+        karaoke.tap()
+        sleep(1)
+        XCTAssertNotEqual(karaoke.isSelected, sung, "Karaoke does nothing")
+        keep("bubble-8-karaoke")
         let mine = keepIt.label.components(separatedBy: " ").first { $0.hasSuffix("×") }.map { String($0.dropLast()) } ?? ""
         keepIt.tap()
+        let place = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Put '")).firstMatch
+        XCTAssertTrue(place.waitForExistence(timeout: 5), "it can't go in the row")
+        place.tap()
         sleep(1)
         keep("bubble-5-replace")
         XCTAssertFalse(app.buttons["speed-1"].isEnabled, "1 can be replaced")
@@ -737,6 +762,34 @@ final class TouchTests: XCTestCase {
     private func theBubbleIsWhole(_ theme: String) {
         let words = app.staticTexts["Swipe for more speeds"].firstMatch
         XCTAssertTrue(app.buttons["speedReverb"].isHittable && app.buttons["speedMore"].isHittable && words.exists && words.isHittable, "\(theme): the bubble is cut off")
+    }
+
+    /// The names follow the finger and the next song's come in beside them;
+    /// a swipe back plays the song before, however far this one is.
+    func testTheNamesSlideToTheNextSong() {
+        executionTimeAllowance = 600
+        for theme in ["moving-glass", "midnight", "glass", "ember-night"] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoAt", "52000", "-theme", theme]
+            app.launch()
+            let one = app.text("Queue song 1 with a fairly long title").firstMatch
+            one.tapMini(in: app)
+            XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8), theme)
+            sleep(1)
+            let name = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Queue song 1 '")).allElementsBoundByIndex.last!
+            let at = app.place(of: name)
+            at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: -45, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.6)
+            sleep(1)
+            XCTAssertTrue(app.text("Queue song 1 with a fairly long title").exists, "\(theme): a short swipe skipped")
+            at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: -150, dy: 0)))
+            XCTAssertTrue(app.text("Queue song 2 with a fairly long title").waitForExistence(timeout: 5), "\(theme): the swipe didn't skip")
+            sleep(1)
+            keep("names-2-\(theme)")
+            // Far enough in that the button would start it over.
+            sleep(4)
+            at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: 150, dy: 0)))
+            XCTAssertTrue(app.text("Queue song 1 with a fairly long title").waitForExistence(timeout: 5), "\(theme): the swipe back didn't go back")
+        }
     }
 
     /// The bubble in the manner of each theme, the row and the dial.

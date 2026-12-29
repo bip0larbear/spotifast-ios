@@ -184,6 +184,13 @@ final class AppModel: ObservableObject {
     /// The song a swipe right would play; a queued song playing isn't kept,
     /// so it's the playlist's song before, as `previous()` plays.
     var upPrevious: Track? { queue.indices.contains(index - 1) ? queue[index - 1] : nil }
+    /// What a swipe would bring. Another device's queue isn't known here.
+    func beside(next: Bool) -> Track? { controlsElsewhere ? nil : next ? upNext : upPrevious }
+    /// A swipe goes to the song it showed. Back used to start this one over
+    /// after its first seconds, as the button does, whatever came into view.
+    func swiped(next: Bool) {
+        if next { self.next() } else { previous(always: true) }
+    }
     @Published var presetList: [SpeedPreset] = []
     var presets: [SpeedPreset] { presetList }
 
@@ -781,12 +788,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func previous() {
+    /// `always`: also further into the song, which else starts over.
+    func previous(always: Bool = false) {
         if controlsElsewhere { skipElsewhere(next: false); return }
         stopHold()
         var state = queueState
         let first = firstMs(of: currentUri)
-        if positionMs > first + 3000 || (index == 0 && !nowQueued) || !state.previous() {
+        if !always && positionMs > first + 3000 || (index == 0 && !nowQueued) || !state.previous() {
             seek(toMs: first)
         } else {
             queueState = state
@@ -1222,7 +1230,9 @@ final class AppModel: ObservableObject {
     private func showElsewhere(device: String, uri: String, positionMs: UInt32, durationMs: UInt32, playing remotePlaying: Bool,
                                shuffle remoteShuffle: Bool, repeatOn: Bool) {
         guard !device.isEmpty, !uri.isEmpty else { elsewhere = nil; return }
-        let known = elsewhere?.uri == uri ? elsewhere?.track : nil
+        // A song this phone knows needn't be asked for.
+        let mine = described?.uri == uri ? described : queue.first { $0.uri == uri && $0.albumId != nil }
+        let known = elsewhere?.uri == uri ? elsewhere?.track : mine
         // Connect says repeat on or off; keep "this song" if the Web API said so.
         let repeatMode = repeatOn ? max(1, elsewhere?.repeatMode ?? 1) : 0
         elsewhere = Elsewhere(device: device, uri: uri, positionMs: Double(positionMs), durationMs: Double(durationMs),
@@ -1230,7 +1240,14 @@ final class AppModel: ObservableObject {
                               repeatMode: repeatMode, volume: elsewhere?.volume)
         guard known == nil else { return }
         Task { @MainActor in
-            guard let track = await SpotifyAPI.current?.track(uri: uri), self.elsewhere?.uri == uri else { return }
+            var found = await SpotifyAPI.current?.track(uri: uri)
+            if found == nil {
+                // A weak moment: once more, or it stays without a name and pages.
+                try? await Task.sleep(for: .seconds(8))
+                guard self.elsewhere?.uri == uri, self.elsewhere?.track == nil else { return }
+                found = await SpotifyAPI.current?.track(uri: uri)
+            }
+            guard let track = found, self.elsewhere?.uri == uri else { return }
             self.elsewhere?.track = track
             self.updateLockScreen()
         }
@@ -1464,13 +1481,15 @@ final class AppModel: ObservableObject {
 
     /// The song playing is always in the queue, with its name: one started
     /// from a link alone goes in now that Spotify said what it is.
+    /// One another device handed over came without its album's and artists'
+    /// pages, and had no Go to album: it gets those too.
     private func fillQueue(_ track: Track) {
         if queue.isEmpty {
             queue = [track]
             index = 0
             originalOrder = queue
             saveSession()
-        } else if queue.indices.contains(index), queue[index].uri == track.uri, queue[index].name.isEmpty {
+        } else if queue.indices.contains(index), queue[index].uri == track.uri, queue[index].name.isEmpty || queue[index].albumId == nil && track.albumId != nil {
             queue[index] = track
             saveSession()
         }
@@ -1592,14 +1611,17 @@ final class AppModel: ObservableObject {
             savePosition()
         case .position:
             break // the heard position comes from the frames iOS played
-        case .track(let uri, let title, let artist, let album, let duration, let cover):
+        case .track(let uri, let title, let artist, let album, let duration, let cover, let albumId, let artists, let explicit):
             if uri != self.uri || waveform == nil { waveform = engine?.waveform(uri: uri).map { Array($0) } }
             self.uri = uri
             self.title = title
             self.artist = artist
             self.albumName = album
             durationMs = Double(duration)
-            fillQueue(Track(uri: uri, name: title, artists: artist, album: album, durationMs: Int(duration), cover: cover))
+            let refs = artists.map { ArtistRef(id: $0.id, name: $0.name) }
+            described = Track(uri: uri, name: title, artists: artist, album: album, durationMs: Int(duration), cover: cover,
+                              albumId: albumId, artistId: refs.first?.id, artistRefs: refs.isEmpty ? nil : refs, explicit: explicit ? true : nil)
+            if let described { fillQueue(described) }
             if cover != coverUrl { setCover(cover) }
             applySpeed(for: uri)
             preloadNext()
@@ -2410,8 +2432,17 @@ extension AppModel {
         uri == Self.sampleUri ? true : uri.isEmpty ? nil : LikedCache.shared.isLiked(uri, fromLiked: playsFromLiked)
     }
 
+    /// The song last loaded here, as Spotify describes it.
+    private var described: Track?
+
     var nowTrack: Track? {
         guard !uri.isEmpty else { return nil }
+        let track = listedNow
+        // Never without its pages when they're known.
+        if track.albumId == nil, let described, described.uri == uri { return described }
+        return track
+    }
+    private var listedNow: Track {
         if mirroring, let track = elsewhere?.track, track.uri == uri { return track }
         if queue.indices.contains(index), queue[index].uri == uri { return queue[index] }
         if let match = queue.first(where: { $0.uri == uri }) { return match }

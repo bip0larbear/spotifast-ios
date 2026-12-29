@@ -31,6 +31,8 @@ struct NowPlayingView: View {
     @State private var scrolledDown = false
     /// How much of the Lyrics card shows at the bottom before scrolling.
     static let lyricsPeek: CGFloat = 64
+    /// The names on their way to another song's; not watched here.
+    @State private var slide = TitleSlide()
     /// True while the cover is sliding to the next song.
     @State private var skipping = false
     @State private var closing = false
@@ -249,6 +251,7 @@ struct NowPlayingView: View {
         // over): put the cover and the screen back where they belong.
         .onChange(of: coverTouch || pullTouch) { _, touching in
             guard !touching else { return }
+            slide.letGo()
             if !skipping, drag != 0 { withAnimation(.spring(duration: 0.3)) { drag = 0 } }
             if pull != 0, !closing { withAnimation(.spring(duration: 0.3)) { pull = 0 } }
         }
@@ -578,6 +581,16 @@ struct NowPlayingView: View {
             .frame(maxWidth: theme.titleWraps || theme.titleSide != .left ? .infinity : nil, alignment: theme.titleSide.frame)
             .modifier(ReadableOverStickers(theme: theme, ink: titleInk, from: theme.noTitle ? 0.47 : 0.37, to: 0.56))
             .modifier(TitleSlant(theme: theme))
+            .frame(maxWidth: .infinity, alignment: theme.titleSide.frame)
+            .modifier(SlidingNames(slide: slide, side: theme.titleSide.frame) { track in
+                if !theme.noTitle || video != nil {
+                    besideNames(track, title: theme.title(.title2, .title2), artist: theme.titleTags ? theme.artist(.subheadline, .subheadline) : theme.artist(.body, .body),
+                                spacing: theme.titleTags ? 4 : 2, ink: titleInk, soft: calm && theme.titleSpot != .onCover ? softInk : titleInk.opacity(theme.titleTags ? 0.85 : 0.72),
+                                lines: theme.titleWraps ? 2 : 1)
+                }
+            })
+            .contentShape(Rectangle())
+            .simultaneousGesture(namesSwipe)
             Spacer(minLength: 8)
             if video == nil || theme.layout == .disc { canvasSwitch }
             if theme.chrome != .uploadPage { likeButton(theme.titleSpot == .onCover ? titleInk : ink) }
@@ -630,6 +643,12 @@ struct NowPlayingView: View {
                     .buttonStyle(CleanTapStyle(pressedOpacity: 1))
                 } }
                 .frame(maxWidth: .infinity)
+                .modifier(SlidingNames(slide: slide, side: .center) { track in
+                    besideNames(track, title: theme.title(.headline, .headline, .semibold, grows: false), artist: theme.artist(.subheadline, .subheadline),
+                                spacing: 1, ink: DisplayFace.ink, soft: DisplayFace.ink.opacity(0.75))
+                })
+                .contentShape(Rectangle())
+                .simultaneousGesture(namesSwipe)
                 likeButton(DisplayFace.ink)
             }
             .editorPart(.title, "canvas-title")
@@ -773,9 +792,15 @@ struct NowPlayingView: View {
         .updating($coverTouch) { _, touching, _ in touching = true }
         .onChanged { value in
             guard axis(for: value) == .horizontal, !skipping else { return }
+            // The calm player's cover stands still, as Apple's: the names go.
+            if calm { slide.move(value.translation.width, model: model); return }
             drag = value.translation.width
         }
         .onEnded { value in
+            if calm, axis(for: value) == .horizontal {
+                slide.end(value.translation.width, thrown: value.predictedEndTranslation.width, model: model)
+                return
+            }
             guard axis(for: value) == .horizontal, !skipping else {
                 withAnimation(.spring(duration: 0.3)) { drag = 0 }
                 return
@@ -792,11 +817,40 @@ struct NowPlayingView: View {
             skipping = true
             withAnimation(.easeIn(duration: 0.14)) { drag = out }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
-                if forward { model.next() } else { model.previous() }
+                model.swiped(next: forward)
                 drag = -out
                 withAnimation(.spring(duration: 0.35, bounce: 0.15)) { drag = 0 }
                 skipping = false
             }
+        }
+    }
+
+    /// Sideways on the names skips too, in every theme.
+    private var namesSwipe: some Gesture {
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .updating($coverTouch) { _, touching, _ in touching = true }
+            .onChanged { value in
+                guard axis(for: value) == .horizontal, !skipping else { return }
+                slide.move(value.translation.width, model: model)
+            }
+            .onEnded { value in
+                guard axis(for: value) == .horizontal else { slide.letGo(); return }
+                slide.end(value.translation.width, thrown: value.predictedEndTranslation.width, model: model)
+            }
+    }
+
+    /// The names of the song a swipe brings, set as the ones they follow.
+    private func besideNames(_ track: Track, title: Font, artist: Font, spacing: CGFloat, ink: Color, soft: Color, lines: Int = 1) -> some View {
+        let name = Text(theme.titleCaps ? track.name.uppercased() : track.name).font(title)
+        let by = Text(track.artists).font(artist).artistNamed(theme).foregroundStyle(soft)
+        return VStack(alignment: theme.titleSide.stack, spacing: spacing) {
+            Group {
+                if lines > 1 {
+                    name.textCase(theme.titleCase).lineLimit(lines).minimumScaleFactor(0.45).multilineTextAlignment(theme.titleSide.text)
+                } else { name.lineLimit(1).fixedSize() }
+            }
+            .fontDesign(theme.titleDesign).fontWidth(theme.titleWidth).foregroundStyle(ink).tagged(theme.titleTags)
+            by.lineLimit(1).fixedSize().tagged(theme.titleTags)
         }
     }
 
@@ -1382,6 +1436,12 @@ struct NowPlayingView: View {
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
             } }
             .frame(maxWidth: .infinity, alignment: theme.titleSide.frame)
+            .modifier(SlidingNames(slide: slide, side: theme.titleSide.frame) { track in
+                besideNames(track, title: theme.title(.title3, .title3, grows: false), artist: theme.artist(.body, .body),
+                            spacing: theme.titleTags ? 3 : 1, ink: ink, soft: calm ? softInk : ink.opacity(0.72))
+            })
+            .contentShape(Rectangle())
+            .simultaneousGesture(namesSwipe)
             canvasSwitch.padding(.leading, 8)
             likeButton
             moreMenu.offset(x: 8)
@@ -1769,7 +1829,7 @@ struct NeighborCover: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay {
             GeometryReader { geo in
-                if drag != 0, let track = drag < 0 ? model.upNext : model.upPrevious {
+                if drag != 0, let track = model.beside(next: drag < 0) {
                     Group {
                         if disc {
                             // As big as the one it follows, inside the ring's room.

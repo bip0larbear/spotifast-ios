@@ -25,6 +25,12 @@ const DESKTOP_CLIENT_ID: &str = "65b708073fc0480ea92a077233ca87bd";
 /// How long signing in may take before the app says so.
 const SIGN_IN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 /// What happened, for the app's screen and the lock screen.
+#[derive(uniffi::Record, Clone, Debug)]
+pub struct SongArtist {
+    pub id: String,
+    pub name: String,
+}
+
 #[derive(uniffi::Enum, Clone, Debug)]
 pub enum EngineEvent {
     SignedIn { username: String },
@@ -42,6 +48,10 @@ pub enum EngineEvent {
         album: String,
         duration_ms: u32,
         cover_url: Option<String>,
+        /// The pages it links to; none for an episode.
+        album_id: Option<String>,
+        artists: Vec<SongArtist>,
+        explicit: bool,
     },
     Ended { uri: String },
     Unavailable { uri: String },
@@ -923,6 +933,17 @@ fn describe(item: &librespot_metadata::audio::AudioItem) -> EngineEvent {
             (artists.clone().unwrap_or_default(), album.clone().unwrap_or_default())
         }
     };
+    let (album_id, artists) = match &item.unique_fields {
+        UniqueFields::Track { artists, album_id, .. } => (
+            Some(album_id.to_id()).filter(|id| !id.is_empty()),
+            artists
+                .iter()
+                .map(|a| SongArtist { id: a.id.to_id(), name: a.name.clone() })
+                .filter(|a| !a.id.is_empty())
+                .collect(),
+        ),
+        _ => (None, Vec::new()),
+    };
     EngineEvent::Track {
         uri: item.uri.clone(),
         title: item.name.clone(),
@@ -930,6 +951,9 @@ fn describe(item: &librespot_metadata::audio::AudioItem) -> EngineEvent {
         album,
         duration_ms: item.duration_ms,
         cover_url: item.covers.iter().max_by_key(|c| c.width).map(|c| c.url.clone()),
+        album_id,
+        artists,
+        explicit: item.is_explicit,
     }
 }
 

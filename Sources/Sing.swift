@@ -16,6 +16,8 @@ import SwiftUI
     func turn(_ on: Bool) {
         guard on != self.on, Self.possible else { return }
         self.on = on
+        // Slid all the way up last time, turning it on would do nothing.
+        if on, level > 0.9 { level = 0 }
         Haptics.tick()
         apply()
     }

@@ -1419,6 +1419,13 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
   so that scrolling the queue back up doesn't close the player.
 - **Lyrics in the player** start right under the song (`LyricsBody` `anchor`).
 - **Page ends**: a page whose big title folds as it is held at its end is held once more (Search).
+- **Swiping between songs** (`TitleSlide.swift`): the names follow the finger, the next song's beside them, the song
+  changes when they land; in every theme on the names and the small player. In the calm player a swipe on the cover
+  moves the names too and the cover stands still (Apple's, from the owner's recording). A swipe back always goes to
+  the song it showed (`previous(always:)`); the button still starts the song over first.
+- **A song's pages** (album, artists, E): the core's `.track` event carries them, so a song another device handed over
+  has Go to album too (`described`, `fillQueue`).
+- **The speed bubble** has Reverb, Karaoke and More on top, the six speeds, and your presets with a plus below.
 - **Karaoke** (called Sing until 29 Dec, and still in the code: `Sing.swift`, `VoiceCut.swift`, `AudioOut.cutVoice`): iOS's AUSoundIsolation with a mix below 0 takes the
   voice away. It is in the sound's way only while on, before the speed. Alone it buzzes and pumps (what is left of the
   voice goes 10 dB up and down): `core/src/sing.rs` lays a quiet, dull, steady copy of the voice under it (song less iOS's

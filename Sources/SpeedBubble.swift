@@ -117,11 +117,13 @@ private struct SpeedGround: ViewModifier {
     }
 }
 
-/// Reverb and the rest, six speeds, and on a swipe a dial with all of them.
+/// Reverb, Karaoke and the rest, six speeds, on a swipe a dial with all of
+/// them, and your presets.
 struct SpeedBubble: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var still
+    @ObservedObject private var sing = Sing.shared
     let more: () -> Void
     @State private var dial = false
     /// The dial between two lines, under the finger.
@@ -139,19 +141,22 @@ struct SpeedBubble: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                Button { Haptics.tick(); model.setReverb(!model.reverb) } label: {
-                    Label("Reverb", systemImage: model.reverb ? "checkmark" : "wand.and.stars").contentTransition(.symbolEffect(.replace))
-                        .frame(maxWidth: .infinity).frame(height: 48).contentShape(Rectangle())
+                Button { Haptics.tick(); model.setReverb(!model.reverb) } label: { top("Reverb", model.reverb ? "checkmark" : "wand.and.stars") }
+                    .fontWeight(model.reverb ? .semibold : .regular)
+                    .accessibilityAddTraits(model.reverb ? .isSelected : []).accessibilityIdentifier("speedReverb")
+                line
+                if Sing.possible {
+                    // It ticks by itself.
+                    Button { sing.turn(!sing.on) } label: { top("Karaoke", sing.on ? "checkmark" : "music.mic") }
+                        .fontWeight(sing.on ? .semibold : .regular)
+                        .accessibilityHint("Turns the singer down")
+                        .accessibilityAddTraits(sing.on ? .isSelected : []).accessibilityIdentifier("speedKaraoke")
+                    line
                 }
-                .fontWeight(model.reverb ? .semibold : .regular)
-                .accessibilityAddTraits(model.reverb ? .isSelected : []).accessibilityIdentifier("speedReverb")
-                Rectangle().fill(ink.opacity(0.18)).frame(width: 0.5, height: 22)
-                Button { more() } label: {
-                    Label("More", systemImage: "slider.horizontal.3").frame(maxWidth: .infinity).frame(height: 48).contentShape(Rectangle())
-                }
+                Button { more() } label: { top("More", "slider.horizontal.3") }
                 .accessibilityHint("Your speeds, the equalizer, repeating a part").accessibilityIdentifier("speedMore")
             }
-            .font(.subheadline)
+            .font(Sing.possible ? .footnote : .subheadline)
             Rectangle().fill(ink.opacity(0.18)).frame(height: 0.5).padding(.horizontal, 24)
             ZStack {
                 chips.opacity(dial ? 0 : 1).allowsHitTesting(!dial).accessibilityHidden(dial)
@@ -160,15 +165,20 @@ struct SpeedBubble: View {
             .frame(height: 62)
             .contentShape(Rectangle())
             .highPriorityGesture(turn)
-            Text(placing != nil ? "Tap the one to replace" : dial ? "Adjust playback speed" : "Swipe for more speeds")
-                .font(.footnote).foregroundStyle(ink.opacity(0.75)).contentTransition(.opacity)
-                .frame(maxWidth: .infinity).frame(height: 44)
-                .overlay(alignment: .trailing) { if isNew, placing == nil { plus.transition(.scale.combined(with: .opacity)) } }
+            HStack(spacing: 0) {
+                if placing == nil, !model.presets.isEmpty { presets } else {
+                    Text(placing != nil ? "Tap the one to replace" : dial ? "Adjust playback speed" : "Swipe for more speeds")
+                        .font(.footnote).foregroundStyle(ink.opacity(0.75)).contentTransition(.opacity)
+                        // In the middle of the bubble, beside the plus.
+                        .frame(maxWidth: .infinity).padding(.leading, placing == nil ? 56 : 0)
+                }
+                if placing == nil { plus }
+            }
+            .frame(height: 44)
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
         .foregroundStyle(ink)
         .frame(width: 284)
-        .animation(.spring(duration: 0.3, bounce: 0.25), value: isNew)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .sensoryFeedback(.selection, trigger: model.speed)
         .onAppear { spots = SpeedChoice.spots(talk: talk) }
@@ -177,11 +187,58 @@ struct SpeedBubble: View {
         .accessibilityIdentifier("speedBubble")
     }
 
-    /// Keeps the speed as one of the six.
+    private func top(_ name: String, _ symbol: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).contentTransition(.symbolEffect(.replace)).frame(width: 17)
+            Text(name).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity).frame(height: 48).contentShape(Rectangle())
+    }
+    private var line: some View { Rectangle().fill(ink.opacity(0.18)).frame(width: 0.5, height: 22) }
+
+    /// Yours, each one tap: its speed and its reverb.
+    private var presets: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(model.presets) { preset in
+                    let on = SpeedChoice.same(preset.speed, model.speed) && preset.reverb == model.reverb
+                    Button {
+                        Haptics.tick()
+                        withAnimation(.spring(duration: 0.3, bounce: 0.3)) { model.apply(preset) }
+                    } label: {
+                        Text(preset.name).font(.caption.weight(.medium)).lineLimit(1).frame(maxWidth: 130)
+                            .foregroundStyle(on ? look.onPicked : ink)
+                            .padding(.horizontal, 11).frame(height: 28)
+                            .background(on ? look.picked : ink.opacity(0.14), in: theme.playButton == .square || theme.oneShape || theme.coverRadius <= 4 ? AnyShape(theme.block(28)) : AnyShape(Capsule()))
+                            .frame(height: 44).contentShape(Rectangle())
+                    }
+                    .fixedSize()
+                    .accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("bubblePreset-\(preset.name)")
+                }
+            }
+            .padding(.leading, 16).padding(.trailing, 10)
+        }
+        // Those further on go out softly under the plus.
+        .mask { HStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 14) } }
+    }
+
+    /// Named by what it is, without typing: "1.25× + reverb".
+    static func presetName(speed: Double, reverb: Bool) -> String { SpeedChoice.text(speed) + "×" + (reverb ? " + reverb" : "") }
+
+    /// Keeps the sound as a preset, or its speed as one of the six.
     private var plus: some View {
-        Button {
-            Haptics.tick()
-            withAnimation(.easeInOut(duration: 0.25)) { placing = model.speed; dial = false }
+        Menu {
+            Button {
+                withAnimation(.spring(duration: 0.3)) { model.saveCurrentAsPreset(named: Self.presetName(speed: model.speed, reverb: model.reverb)) }
+            } label: { Label("Save as a preset", systemImage: "bookmark") }
+                .accessibilityIdentifier("bubbleSave")
+            if isNew {
+                Button {
+                    Haptics.tick()
+                    withAnimation(.easeInOut(duration: 0.25)) { placing = model.speed; dial = false }
+                } label: { Label("Put \(SpeedChoice.text(model.speed))× in the row", systemImage: "arrow.left.arrow.right") }
+                    .accessibilityIdentifier("bubblePlace")
+            }
         } label: {
             Image(systemName: "plus").font(.footnote.weight(.bold))
                 .frame(width: 30, height: 30)
