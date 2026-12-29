@@ -37,11 +37,13 @@ extension XCUIApplication {
             if passed() { overshot = true; break }
             scrollOn()
         }
+        // A long page forgets rows well above the screen: not there can be gone past, too.
+        if !element.exists { overshot = true }
         // A flick can fly past it again on the way back: from here in short,
         // slow drags, back first and then on over the same stretch and more.
         if overshot {
-            for step in 0..<18 where !(element.exists && element.isHittable) {
-                let back = element.exists && !element.frame.isEmpty ? passed() : step < 6
+            for step in 0..<30 where !(element.exists && element.isHittable) {
+                let back = element.exists && !element.frame.isEmpty ? passed() : step < 13
                 let from = coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: back ? 0.4 : 0.7))
                 let to = coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: back ? 0.7 : 0.4))
                 from.press(forDuration: 0.05, thenDragTo: to, withVelocity: 400, thenHoldForDuration: 0.2)

@@ -763,6 +763,8 @@ final class TouchTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1'")).firstMatch.tap()
         let row = app.text("Playlist 1 song 2 with a fairly long title").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8))
+        app.scrollOn()
+        app.scrollOn(to: row, pages: 2)
         row.press(forDuration: 1)
         let credits = app.buttons["Credits"].firstMatch
         XCTAssertTrue(credits.waitForExistence(timeout: 5))
