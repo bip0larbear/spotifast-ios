@@ -33,8 +33,7 @@ struct SongPart: Equatable {
     static func fits(_ total: Double) -> Bool { total >= shortest + tail + 1000 }
 }
 
-/// "Repeat a part": where it starts and ends, by a second at a time or at the
-/// spot playing now.
+/// "Repeat a part": where it starts and ends, on the waveform or by the words.
 struct PartPage: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -42,26 +41,30 @@ struct PartPage: View {
     @ObservedObject var clock: PlaybackClock
 
     var body: some View {
-        List {
+        Group {
             if let part = model.part {
-                Section {
-                    end("Starts at", part.from, id: "partFrom") { ms in change { $0.set(from: ms, total: model.durationMs) } }
-                    end("Ends at", part.to, id: "partTo") { ms in change { $0.set(to: ms, total: model.durationMs) } }
-                } footer: {
-                    Text("Now at \(Int(clock.ms).clock). The part repeats until you turn it off or another song plays.").monospacedDigit()
+                SpanPicker(clock: clock, from: part.from, to: part.to, id: "part", close: true,
+                           ends: { (model.part?.from ?? part.from, model.part?.to ?? part.to) }) { end, ms in
+                    change { if end == .from { $0.set(from: ms, total: model.durationMs) } else { $0.set(to: ms, total: model.durationMs) } }
+                } foot: {
+                    Text("The part repeats until you turn it off or another song plays.").font(.footnote).foregroundStyle(theme.dim)
                 }
-                Section {
-                    Button("Stop repeating", role: .destructive) { model.part = nil; dismiss() }
-                        .accessibilityIdentifier("partStop")
+                // Always in reach, however long the lyrics are.
+                .safeAreaInset(edge: .bottom) {
+                    Button(role: .destructive) { model.part = nil; dismiss() } label: {
+                        Text("Stop repeating").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 48)
+                            .background(.red.opacity(0.16), in: Capsule())
+                    }
+                    .buttonStyle(CleanTapStyle(pressedOpacity: 1)).foregroundStyle(.red)
+                    .accessibilityIdentifier("partStop")
+                    .padding(.horizontal, 20).padding(.vertical, 8).background(Color.sheetDark)
                 }
             } else {
-                Text("Nothing is playing.").foregroundStyle(theme.dim)
+                Text("Nothing is playing.").foregroundStyle(theme.dim).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.sheetDark)
             }
         }
         .navigationTitle("Repeat a part")
         .navigationBarTitleDisplayMode(.inline)
-        .scrollContentBackground(.hidden)
-        .background(Color.sheetDark)
         .onAppear {
             if model.part == nil, !model.uri.isEmpty, SongPart.fits(model.durationMs) {
                 model.part = .start(uri: model.uri, at: clock.ms, total: model.durationMs)
@@ -74,49 +77,6 @@ struct PartPage: View {
         edit(&part)
         Haptics.tick()
         model.part = part
-    }
-
-    private func end(_ title: String, _ ms: Double, id: String, set: @escaping (Double) -> Void) -> some View {
-        SpotRow(title: title, ms: ms, id: id, now: clock.ms, set: set)
-    }
-}
-
-/// A time in the song, moved by a second or to where the song is now.
-struct SpotRow: View {
-    @Environment(\.theme) private var theme
-    let title: String
-    let ms: Double
-    let id: String
-    let now: Double
-    let set: (Double) -> Void
-
-    var body: some View {
-        VStack(spacing: 10) {
-            HStack {
-                Text(title).foregroundStyle(theme.text)
-                Spacer()
-                Text(Int(ms).clock).font(.title3.weight(.bold)).monospacedDigit().foregroundStyle(theme.text)
-                    .accessibilityIdentifier(id)
-            }
-            HStack(spacing: 10) {
-                small("−1 s", "\(title), one second earlier") { set(ms - 1000) }
-                small("+1 s", "\(title), one second later") { set(ms + 1000) }
-                Spacer()
-                small("Use now", "\(title), where the song is now") { set(now) }
-            }
-        }
-        .padding(.vertical, 4)
-    }
-
-    private func small(_ title: String, _ label: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(.subheadline.weight(.semibold)).monospacedDigit().fixedSize()
-                .foregroundStyle(theme.text)
-                .padding(.horizontal, 14).frame(minHeight: 44)
-                .background(theme.dim.opacity(0.22), in: Capsule())
-        }
-        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        .accessibilityLabel(label)
     }
 }
 
@@ -131,7 +91,7 @@ struct PartSheet: View {
             PartPage(clock: clock)
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .tint(theme.text)
         .preferredColorScheme(.dark)
@@ -191,24 +151,25 @@ struct TrimPage: View {
 
     var body: some View {
         let trim = model.trim ?? SongTrim()
-        List {
-            Section {
-                SpotRow(title: "Starts at", ms: trim.from, id: "trimFrom", now: clock.ms) { ms in change { $0.set(from: ms, total: model.durationMs) } }
-                SpotRow(title: "Ends at", ms: trim.to ?? model.durationMs, id: "trimTo", now: clock.ms) { ms in change { $0.set(to: ms, total: model.durationMs) } }
-            } footer: {
-                Text("Now at \(Int(clock.ms).clock). \(model.title) starts and ends here every time it plays on this \(ThisDevice.word).").monospacedDigit()
-            }
+        SpanPicker(clock: clock, from: trim.from, to: trim.to ?? model.durationMs, id: "trim",
+                   ends: { (model.trim?.from ?? 0, model.trim?.to ?? model.durationMs) }) { end, ms in
+            change { if end == .from { $0.set(from: ms, total: model.durationMs) } else { $0.set(to: ms, total: model.durationMs) } }
+        } foot: {
+            Text("\(model.title) starts and ends here every time it plays on this \(ThisDevice.word).").font(.footnote).foregroundStyle(theme.dim)
+        }
+        .safeAreaInset(edge: .bottom) {
             if !trim.isWhole {
-                Section {
-                    Button("Play the whole song") { model.setTrim(nil) }
-                        .foregroundStyle(theme.link).accessibilityIdentifier("trimOff")
+                Button { model.setTrim(nil) } label: {
+                    Text("Play the whole song").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 48)
+                        .background(theme.text.opacity(0.14), in: Capsule())
                 }
+                .buttonStyle(CleanTapStyle(pressedOpacity: 1)).foregroundStyle(theme.text)
+                .accessibilityIdentifier("trimOff")
+                .padding(.horizontal, 20).padding(.vertical, 8).background(Color.sheetDark)
             }
         }
         .navigationTitle("Start and end")
         .navigationBarTitleDisplayMode(.inline)
-        .scrollContentBackground(.hidden)
-        .background(Color.sheetDark)
     }
 
     private func change(_ edit: (inout SongTrim) -> Void) {

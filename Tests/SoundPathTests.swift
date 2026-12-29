@@ -19,6 +19,26 @@ import XCTest
         return (given, heard)
     }
 
+    /// A line of the words is a start and an end; an empty line ends the one before it.
+    func testAPartCanBePickedByItsWords() {
+        let lines = [LyricLine(id: 0, ms: 5000, text: "one"), LyricLine(id: 1, ms: 9000, text: "two"), LyricLine(id: 2, ms: 14_000, text: ""), LyricLine(id: 3, ms: 30_000, text: "three")]
+        XCTAssertEqual(LyricPick.end(of: 0, in: lines, total: 60_000), 9000)
+        XCTAssertEqual(LyricPick.end(of: 1, in: lines, total: 60_000), 14_000)
+        XCTAssertEqual(LyricPick.end(of: 3, in: lines, total: 60_000), 60_000)
+        XCTAssertEqual(LyricPick.line(at: 10_000, in: lines), 1)
+        XCTAssertEqual(LyricPick.line(at: 0, in: lines), 0)
+    }
+
+    /// A short part is seen close up, never past the song's ends.
+    func testTheCloseUpStaysInTheSong() {
+        XCTAssertEqual(SpanWave.window(from: 100_000, to: 115_000, total: 200_000, close: true), 77_500...137_500)
+        XCTAssertEqual(SpanWave.window(from: 0, to: 15_000, total: 200_000, close: true), 0...60_000)
+        XCTAssertEqual(SpanWave.window(from: 190_000, to: 198_000, total: 200_000, close: true), 140_000...200_000)
+        XCTAssertEqual(SpanWave.window(from: 0, to: 15_000, total: 200_000, close: false), 0...200_000)
+        XCTAssertEqual(SpanWave.window(from: 0, to: 15_000, total: 40_000, close: true), 0...40_000)
+        XCTAssertEqual(SpanWave.height(at: 0.5, bars: [0, 255]), 0.5, accuracy: 0.01)
+    }
+
     /// Four minutes left at twice the speed is two.
     func testTheTimeLeftFollowsTheSpeed() {
         XCTAssertEqual(SpeedFinish.left(from: 60_000, to: 300_000, speed: 2), 120_000)

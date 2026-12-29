@@ -97,8 +97,11 @@ struct SleepTimerPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Sleep timer").font(.title3.weight(.bold)).foregroundStyle(theme.text).padding(.bottom, 8)
+                if let at = model.sleepAt {
+                    Text("The music stops at \(at.formatted(date: .omitted, time: .shortened)).").font(.subheadline).foregroundStyle(theme.dim).padding(.bottom, 8)
+                }
                 ForEach([5, 15, 30, 45, 60], id: \.self) { minutes in
-                    option("\(minutes) minutes", on: false) { model.setSleep(minutes: minutes) }
+                    option("\(minutes) minutes", note: Self.stops(in: minutes), on: false) { model.setSleep(minutes: minutes) }
                 }
                 option("End of song", on: model.sleepAtEnd) { model.setSleep(minutes: nil, atEndOfSong: true) }
                 if model.sleepAt != nil || model.sleepAtEnd {
@@ -110,7 +113,12 @@ struct SleepTimerPage: View {
         .background(theme.background.ignoresSafeArea())
     }
 
-    private func option(_ title: String, on: Bool, destructive: Bool = false, _ action: @escaping () -> Void) -> some View {
+    /// The time it will be then.
+    static func stops(in minutes: Int) -> String {
+        Date().addingTimeInterval(Double(minutes) * 60).formatted(date: .omitted, time: .shortened)
+    }
+
+    private func option(_ title: String, note: String? = nil, on: Bool, destructive: Bool = false, _ action: @escaping () -> Void) -> some View {
         Button {
             action()
             dismiss()
@@ -118,6 +126,7 @@ struct SleepTimerPage: View {
             HStack {
                 Text(title).font(.body).foregroundStyle(destructive ? Color.red : theme.text)
                 Spacer()
+                if let note { Text(note).font(.subheadline).monospacedDigit().foregroundStyle(theme.dim).accessibilityLabel("stops at \(note)") }
                 if on { Image(systemName: "checkmark").accessibilityHidden(true).foregroundStyle(theme.switchOn) }
             }
             .frame(minHeight: 52)

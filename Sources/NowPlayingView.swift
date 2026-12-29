@@ -600,7 +600,7 @@ struct NowPlayingView: View {
             }
             Menu {
                 ForEach([5, 15, 30, 45, 60], id: \.self) { minutes in
-                    Button("\(minutes) minutes") { model.setSleep(minutes: minutes) }
+                    Button { model.setSleep(minutes: minutes) } label: { Text("\(minutes) minutes"); Text("Stops at \(SleepTimerPage.stops(in: minutes))") }
                 }
                 Button("End of song") { model.setSleep(minutes: nil, atEndOfSong: true) }
                 if model.sleepAt != nil || model.sleepAtEnd {

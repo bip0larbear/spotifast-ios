@@ -843,6 +843,42 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(pill.waitForNonExistence(timeout: 5), "still repeating")
     }
 
+    /// The part is picked on the waveform, or by the words that are sung.
+    func testAPartIsPickedByHandAndByItsWords() {
+        app.terminate()
+        app.launchArguments += ["-demoLyrics"]
+        app.launch()
+        app.text(miniTitle).firstMatch.tapMini(in: app)
+        XCTAssertTrue(app.buttons["speedButton"].waitForExistence(timeout: 8))
+        app.buttons["speedButton"].tap()
+        let action = app.buttons["repeatPart"]
+        app.scrollOn(to: action, pages: 4)
+        action.tap()
+        let from = app.staticTexts["partFrom"], to = app.staticTexts["partTo"]
+        XCTAssertTrue(from.waitForExistence(timeout: 5), "nothing to set")
+        sleep(1)
+        keep("part-page")
+        let end = app.descendants(matching: .any)["partHandleTo"].firstMatch
+        XCTAssertTrue(end.exists, "no handle")
+        let was = to.label, start = from.label
+        let grip = end.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: 50, dy: 0)))
+        XCTAssertNotEqual(to.label, was, "the handle didn't move")
+        XCTAssertEqual(from.label, start, "the other end moved too")
+        XCTAssertTrue(from.isHittable, "the drag closed or scrolled the page")
+        let lines = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'spanLine-'"))
+        XCTAssertTrue(lines.firstMatch.waitForExistence(timeout: 5), "no words to pick by")
+        app.buttons["Starts at"].firstMatch.tap()
+        let seen = lines.allElementsBoundByIndex.filter { $0.isHittable }
+        XCTAssertGreaterThan(seen.count, 1, "too few lines in sight")
+        seen[0].tap()
+        XCTAssertTrue(app.staticTexts["Tap the line it ends with."].waitForExistence(timeout: 3) || !app.staticTexts["spanNote"].exists)
+        seen[1].tap()
+        XCTAssertTrue(seen[0].isSelected && seen[1].isSelected, "the lines picked aren't marked")
+        keep("part-by-words")
+        app.buttons["partStop"].tap()
+    }
+
     /// A song can start and end where you pick; the Speed sheet says so and one tap undoes it.
     func testASongStartsAndEndsWhereYouPick() {
         app.text(miniTitle).firstMatch.tapMini(in: app)
