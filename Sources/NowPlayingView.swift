@@ -259,6 +259,13 @@ struct NowPlayingView: View {
             if !skipping, drag != 0 { withAnimation(.spring(duration: 0.3)) { drag = 0 } }
             if pull != 0, !closing { withAnimation(.spring(duration: 0.3)) { pull = 0 } }
         }
+        .overlay {
+            if showQueue, QueueInside.fits(theme) {
+                Boxed { QueueInside(shown: $showQueue, showLyrics: $showLyrics, showDevices: $showDevices) }
+                    .cleanTaps().environment(\.theme, darkTheme).transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: showQueue)
         .overlay(alignment: .top) {
             if let text = model.toast ?? model.loadNote, !previewing {
                 ToastLabel(text: text, icon: model.toast == nil ? "hourglass" : model.toastIcon).font(.footnote.weight(.semibold))
@@ -274,7 +281,7 @@ struct NowPlayingView: View {
         .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, darkTheme) }
         // This phone's outputs and your Spotify devices, in one list.
         .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().presentationDetents([.medium, .large]) }
-        .sheet(isPresented: $showQueue) { QueueView().cleanTaps().roomySheet().environment(\.theme, darkTheme) }
+        .sheet(isPresented: Binding(get: { showQueue && !QueueInside.fits(theme) }, set: { showQueue = $0 })) { QueueView().cleanTaps().roomySheet().environment(\.theme, darkTheme) }
         .fullScreenCover(isPresented: $showArt) {
             ArtViewer(url: model.coverUrl, goToAlbum: currentTrack?.albumId == nil ? nil : { goToAlbum() })
         }

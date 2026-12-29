@@ -271,7 +271,7 @@ final class ThemeFileTests: XCTestCase {
         all(\.seekBar, "seek bar"); all(\.playButton, "play button"); all(\.layout, "layout"); all(\.titleSpot, "title's place"); all(\.discStyle, "disc")
         all(\.home, "Home"); all(\.library, "Library"); all(\.rows, "rows"); all(\.tabs, "tabs"); all(\.header, "header"); all(\.bar, "tab bar"); all(\.headings, "headings")
         let parts: [(String, KeyPath<Theme, Bool>)] = [
-            ("titleLaps", \.titleLaps), ("barFolds", \.barFolds), ("playerGrows", \.playerGrows), ("miniVisualizer", \.miniVisualizer), ("quiet", \.quiet), ("noSeek", \.noSeek),
+            ("titleLaps", \.titleLaps), ("barFolds", \.barFolds), ("playerGrows", \.playerGrows), ("queueInside", \.queueInside), ("miniVisualizer", \.miniVisualizer), ("quiet", \.quiet), ("noSeek", \.noSeek),
             ("grain", \.grain), ("noCover", \.noCover), ("oneShape", \.oneShape), ("reflection", \.reflection), ("stripes", \.stripes), ("volumeBar", \.volumeBar), ("glass", \.glass)]
         for (name, part) in parts { XCTAssertTrue(themes.contains { $0[keyPath: part] }, "no theme shows \(name)") }
         XCTAssertTrue(themes.contains { !$0.layers.isEmpty }, "no theme has stickers")

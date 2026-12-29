@@ -638,6 +638,38 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["itemPlayButton"].waitForExistence(timeout: 5))
     }
 
+    /// The queue has the song's position and buttons, as a page and inside the player.
+    func testTheQueuePlaysAndClosesBothWays() {
+        let usual = app.launchArguments
+        for (theme, inside) in [("midnight", false), ("ember-night", false), ("moving-glass", true)] {
+            app.terminate()
+            app.launchArguments = usual + ["-theme", theme]
+            app.launch()
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+            let open = app.buttons["queueButton"]
+            XCTAssertTrue(open.waitForExistence(timeout: 8), theme)
+            open.tap()
+            let play = app.buttons["queuePlay"]
+            XCTAssertTrue(play.waitForExistence(timeout: 5), "\(theme): no play button in the queue")
+            sleep(1)
+            keep("queue-\(theme)")
+            let was = play.label
+            play.tap()
+            XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", was), object: play)], timeout: 5), .completed, "\(theme): Play did nothing")
+            app.buttons["queueNext"].tap()
+            XCTAssertTrue(app.buttons["queueShuffle"].isHittable && app.buttons["queueRepeat"].isHittable, theme)
+            if inside {
+                XCTAssertTrue(app.buttons["queueCrossfade"].isHittable)
+                app.swipeUp()
+                keep("queue-\(theme)-scrolled")
+                XCTAssertTrue(play.isHittable, "scrolling the list closed the queue")
+                app.buttons["queueDone"].tap()
+            } else { app.buttons["Close"].firstMatch.tap() }
+            XCTAssertTrue(play.waitForNonExistence(timeout: 5), "\(theme): the queue stayed")
+            XCTAssertTrue(open.waitForExistence(timeout: 5) && open.isHittable, "\(theme): Now Playing went too")
+        }
+    }
+
     /// The themes that show what the editor can swap, each on Home and playing,
     /// and Glass beside its moving version.
     func testTheShowingThemesOpen() {

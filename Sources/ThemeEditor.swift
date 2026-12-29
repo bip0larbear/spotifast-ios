@@ -96,6 +96,7 @@ extension ThemeSpec {
         titleLaps = look.titleLaps
         barFolds = look.barFolds
         playerGrows = look.playerGrows
+        queueInside = look.queueInside
         menus = look.menus.rawValue
         chrome = look.chrome.rawValue
         liveLyric = look.liveLyric
@@ -875,6 +876,7 @@ struct ThemeEditor: View {
                 switches("How it moves") {
                     toggle("Bar shrinks", "Down a page, player and tabs become one small bar", "arrow.down.right.and.arrow.up.left", id: "bar-folds", \.barFolds, on: .library)
                     if #available(iOS 18.0, *) { toggle("Player grows open", "Out of the small player, and back into it", "arrow.up.left.and.arrow.down.right", id: "player-grows", \.playerGrows, on: .library) }
+                    toggle("Queue in the player", "The list opens on the cover's colours, buttons stay", "list.bullet.rectangle", id: "queue-inside", \.queueInside, on: .library)
                 }
                 rare("Lines, stripes and marks on rows, section titles, tabs, icons",
                      on: [spec.rowLines, spec.stripes, spec.songLengths, spec.coverBars, spec.pillMini, spec.outlineIcons].map { $0 == true }) {

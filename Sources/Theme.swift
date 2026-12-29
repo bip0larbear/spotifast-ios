@@ -55,6 +55,8 @@ struct Theme: Identifiable, Equatable {
     var barFolds: Bool = false
     /// Now Playing grows out of the mini player instead of sliding up.
     var playerGrows: Bool = false
+    /// The queue opens as part of Now Playing, on the cover's colours, not as a page over it.
+    var queueInside: Bool = false
     /// Now Playing's background is the cover itself, blurred and dimmed.
     var artBlur: Bool = false
     /// Your own picture behind the pages (OwnPicture), and how much of the
@@ -443,6 +445,7 @@ struct ThemeSpec: Codable, Equatable {
     var barFolds: Bool? = nil
     /// Now Playing grows out of the mini player and shrinks back into it.
     var playerGrows: Bool? = nil
+    var queueInside: Bool? = nil
     /// "native" or "sheet".
     var menus: String? = nil
     /// "standard", "uploadPage" or "handset".
@@ -582,6 +585,7 @@ struct ThemeSpec: Codable, Equatable {
                 t.titleLaps = titleLaps ?? false
                 t.barFolds = barFolds ?? false
                 t.playerGrows = playerGrows ?? false
+                t.queueInside = queueInside ?? false
                 t.menus = MenuStyle(rawValue: menus ?? "") ?? .native
                 t.chrome = PlayerChrome(rawValue: chrome ?? "") ?? .standard
                 t.liveLyric = liveLyric ?? false
