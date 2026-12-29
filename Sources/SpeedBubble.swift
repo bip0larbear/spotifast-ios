@@ -11,15 +11,22 @@ struct SpeedOpener<Face: View>: View {
     /// Opens the whole page (`SpeedSheet`).
     let more: () -> Void
     @ViewBuilder let face: () -> Face
+    /// How far down the screen the number stands: the bubble opens over it, and
+    /// under it only where there is no room above. iOS squeezes it otherwise.
+    @State private var high = false
+    static let room: CGFloat = 215
 
     var body: some View {
         Button { Haptics.tick(); open = true } label: {
             // Lit while its bubble is open: it says the speed being picked.
             face().shadow(color: .white.opacity(open ? 0.55 : 0), radius: 8).animation(.easeInOut(duration: 0.2), value: open)
+                .background(GeometryReader { geo in
+                    Color.clear.onChange(of: geo.frame(in: .global).minY < Self.room, initial: true) { _, now in high = now }
+                })
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         .accessibilityLabel("Speed \(SpeedChoice.text(model.speed))×").accessibilityIdentifier(id)
-        .popover(isPresented: $open, arrowEdge: .top) {
+        .popover(isPresented: $open, arrowEdge: high ? .top : .bottom) {
             SpeedBubble {
                 open = false
                 // iOS opens nothing new while this is still closing.
@@ -103,7 +110,10 @@ struct SpeedLook {
 private struct SpeedGround: ViewModifier {
     let colour: Color?
     @ViewBuilder func body(content: Content) -> some View {
-        if let colour { content.presentationBackground(colour) } else { content }
+        if let colour { content.presentationBackground(colour) } else if #available(iOS 26.0, *) { content } else {
+            // Before Liquid Glass iOS's own is nearly solid.
+            content.presentationBackground(.ultraThinMaterial)
+        }
     }
 }
 

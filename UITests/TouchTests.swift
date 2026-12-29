@@ -669,6 +669,7 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(faster.waitForExistence(timeout: 5), "\(theme): no speeds")
             sleep(1)
             keep("bubble-1-\(theme)")
+            theBubbleIsWhole(theme)
             faster.tap()
             sleep(1)
             XCTAssertTrue(faster.isSelected, "\(theme): 1.25 isn't picked")
@@ -684,8 +685,11 @@ final class TouchTests: XCTestCase {
             app.buttons["Slower"].tap()
             sleep(1)
             XCTAssertLessThan(Double((dial.value as? String ?? "").replacingOccurrences(of: "×", with: "")) ?? 9, value, "\(theme): the tortoise does nothing")
-            app.buttons["speedReverb"].tap()
-            XCTAssertTrue(app.buttons["speedReverb"].turnsSelected(within: 3), "\(theme): no reverb")
+            // Kept from the last start: on or off, it changes.
+            let echo = app.buttons["speedReverb"], was = echo.isSelected
+            echo.tap()
+            sleep(1)
+            XCTAssertNotEqual(echo.isSelected, was, "\(theme): Reverb does nothing")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
             XCTAssertTrue(dial.waitForNonExistence(timeout: 5), "\(theme): a tap beside it doesn't close it")
             XCTAssertTrue(app.buttons["closeNowPlaying"].exists, "\(theme): the player closed with it")
@@ -723,9 +727,16 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["speed-1"].waitForExistence(timeout: 5), "no bubble on the small player")
         sleep(1)
         keep("bubble-4-small")
+        theBubbleIsWhole("small player")
         app.buttons["speed-1"].tap()
         app.buttons["speedMore"].tap()
         XCTAssertTrue(app.navigationBars["Playback speed"].waitForExistence(timeout: 5), "More opens nothing")
+    }
+
+    /// Its first and last row are there: iOS squeezes a bubble without room.
+    private func theBubbleIsWhole(_ theme: String) {
+        let words = app.staticTexts["Swipe for more speeds"].firstMatch
+        XCTAssertTrue(app.buttons["speedReverb"].isHittable && app.buttons["speedMore"].isHittable && words.exists && words.isHittable, "\(theme): the bubble is cut off")
     }
 
     /// The bubble in the manner of each theme, the row and the dial.
@@ -744,7 +755,7 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(one.waitForExistence(timeout: 5), "\(theme): no speeds")
             sleep(1)
             keep("bubble-row-\(theme)")
-            XCTAssertTrue(app.windows.firstMatch.frame.contains(app.buttons["speedMore"].frame), "\(theme): the bubble is cut off")
+            theBubbleIsWhole(theme)
             let at = one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: -60, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.2)
             XCTAssertTrue(app.descendants(matching: .any)["speedDial"].firstMatch.waitForExistence(timeout: 3), "\(theme): no dial")
