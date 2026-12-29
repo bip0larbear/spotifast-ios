@@ -77,7 +77,7 @@ final class SidewaysTests: XCTestCase {
             keep("\(theme)-queue")
             looksRight("\(theme) queue", open: true)
             XCTAssertTrue(app.buttons["queueShuffle"].isHittable && app.buttons["queueRepeat"].isHittable && app.buttons["queueCrossfade"].isHittable, "\(theme): no pills")
-            XCTAssertTrue(app.staticTexts["Continue playing"].exists || app.text("Continue playing").firstMatch.exists, "\(theme): no songs to come")
+            XCTAssertTrue(app.text("Queue song 2 with a fairly long title").firstMatch.exists, "\(theme): no songs to come")
             app.buttons["lyricsButton"].tap()
             sleep(1)
             keep("\(theme)-words")
@@ -103,6 +103,15 @@ final class SidewaysTests: XCTestCase {
             app.buttons["lyricsButton"].tap()
             sleep(1)
             looksRight("\(theme) after the words")
+            // The same with the queue.
+            app.buttons["queueButton"].tap()
+            sleep(1)
+            turn(.portrait)
+            XCTAssertTrue(app.text("Queue song 2 with a fairly long title").firstMatch.waitForExistence(timeout: 5), "\(theme): the queue closed on turning up")
+            keep("\(theme)-queue-up")
+            turn(.landscapeLeft)
+            XCTAssertTrue(app.buttons["queueCrossfade"].waitForExistence(timeout: 5), "\(theme): the queue closed on turning")
+            looksRight("\(theme) queue again", open: true)
         }
     }
 

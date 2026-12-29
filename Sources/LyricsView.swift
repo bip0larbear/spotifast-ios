@@ -438,6 +438,7 @@ struct LyricsBody: View {
     var anchor: CGFloat = 0.33
     var soft = false
     var rest: CGFloat? = nil
+    var size: CGFloat = 30
     /// Beside the words, left and right.
     var edges: (CGFloat, CGFloat) = (24, 24)
     var browsing: ((Bool) -> Void)? = nil
@@ -450,14 +451,14 @@ struct LyricsBody: View {
             Text("No lyrics found for this song.").padding(40)
             Spacer()
         } else if lyrics.synced {
-            GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 30, spacing: 24, anchor: anchor, soft: soft, browsing: browsing, rest: rest, edges: edges) { line in
+            GlideLyrics(lyrics: lyrics, clock: clock, fontSize: size, spacing: size * 0.8, anchor: anchor, soft: soft, browsing: browsing, rest: rest, edges: edges) { line in
                 if let ms = line.ms { model.seek(toMs: ms) }
             }
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     ForEach(lyrics.lines) { line in
-                        Text(line.text).font(.system(size: 26, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(line.text).font(.system(size: min(26, size), weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .padding(.leading, edges.0).padding(.trailing, edges.1).padding(.vertical, 20)

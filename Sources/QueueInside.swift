@@ -389,13 +389,13 @@ struct InsideLyrics: View {
     var body: some View {
         VStack(spacing: 0) {
             if !parts.alone { InsideNow(parts: parts).frame(height: QueueSizes().now).padding(.horizontal, 24) }
-            LyricsBody(lyrics: lyrics, clock: model.clock, soft: true, rest: parts.alone ? 70 : 42, edges: parts.alone ? (0, 50) : (24, 24)) { scroll.reading = $0 }
+            LyricsBody(lyrics: lyrics, clock: model.clock, soft: true, rest: parts.alone ? 56 : 42, size: parts.alone ? 26 : 30, edges: parts.alone ? (0, 50) : (24, 24)) { scroll.reading = $0 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
                 .mask {
                     VStack(spacing: 0) {
                         Color.black
-                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 56)
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: parts.alone ? 24 : 56)
                     }
                 }
                 .contentShape(Rectangle())

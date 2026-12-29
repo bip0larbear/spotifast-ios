@@ -131,7 +131,7 @@ struct NowPlayingView: View {
         .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().sheetOnItsSide().environment(\.theme, darkTheme) }
         // This phone's outputs and your Spotify devices, in one list.
         .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().sheetOnItsSide().presentationDetents([.medium, .large]) }
-        .sheet(isPresented: Binding(get: { showQueue && !opensInside }, set: { showQueue = $0 })) { QueueView().cleanTaps().roomySheet().tellsTurn(turned).environment(\.theme, darkTheme) }
+        .sheet(isPresented: Binding(get: { showQueue && !opensInside }, set: { if $0 || !sideNow { showQueue = $0 } })) { QueueView().cleanTaps().roomySheet().tellsTurn(turned).environment(\.theme, darkTheme) }
         .fullScreenCover(isPresented: $showArt) {
             ArtViewer(url: model.coverUrl, goToAlbum: currentTrack?.albumId == nil ? nil : { goToAlbum() })
         }
@@ -149,14 +149,15 @@ struct NowPlayingView: View {
                     .presentationDragIndicator(.visible)
             }
         }
-        .fullScreenCover(isPresented: Binding(get: { showLyrics && !opensInside }, set: { showLyrics = $0 })) { LyricsView().cleanTaps().tellsTurn(turned) }
+        .fullScreenCover(isPresented: Binding(get: { showLyrics && !opensInside }, set: { if $0 || !sideNow { showLyrics = $0 } })) { LyricsView().cleanTaps().tellsTurn(turned) }
         .sheet(isPresented: $sharingLyrics) {
             LyricsShareView(lines: LyricsStore.shared.lines, current: LyricsStore.shared.current(at: model.clock.ms), base: (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase)
                 .cleanTaps().sheetOnItsSide().environment(\.theme, darkTheme)
         }
     }
 
-    /// Turned with the words or the queue over it: they go on in the page.
+    /// Turned with the words or the queue over it: they go on in the page. (iOS
+    /// says they closed; that isn't you closing them.)
     private func turned() { sideNow = true; wideNow = true }
 
     /// Every way out: the app stands up again with it.
@@ -1294,7 +1295,8 @@ struct NowPlayingView: View {
                 .frame(width: at.cover + 48, height: at.full)
                 // The next cover slides in here, not over the words.
                 .clipped()
-                .contentShape(Rectangle())
+                // For the finger only: VoiceOver has the cover's own edges.
+                .contentShape(.interaction, Rectangle())
                 .gesture(swipe)
                 .offset(x: at.coverX - 24, y: -at.insets.top)
             VStack(spacing: 0) {
@@ -1374,11 +1376,21 @@ struct NowPlayingView: View {
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
             } }
             .frame(maxWidth: .infinity, alignment: theme.titleSide.frame)
-            canvasSwitch
+            canvasSwitch.padding(.leading, 8)
             likeButton
             moreMenu.offset(x: 8)
         }
         .frame(height: 48)
+    }
+
+    /// The big ones came up against the speed over them.
+    private var sideScale: CGFloat {
+        switch theme.playButton {
+        case .bare: 1
+        case .bigRound, .record: 0.72
+        case .square, .outline, .metal: 0.8
+        default: 0.85
+        }
     }
 
     private var sideControls: some View { Boxed { sideControlsParts } }
@@ -1395,7 +1407,7 @@ struct NowPlayingView: View {
                 .overlay(alignment: .bottom) { if speed { speedBadge.offset(y: 2) } }
             HStack(spacing: 0) {
                 previousButton.accessibilityIdentifier("previousButton").frame(maxWidth: .infinity)
-                mainButton.modifier(ButtonSize(scale: theme.playButton == .bare ? 1 : 0.85)).frame(maxWidth: .infinity)
+                mainButton.modifier(ButtonSize(scale: sideScale)).frame(maxWidth: .infinity)
                 nextButton.accessibilityIdentifier("nextButton").frame(maxWidth: .infinity)
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
