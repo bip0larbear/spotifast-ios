@@ -13,6 +13,8 @@ struct HeardSongs: Equatable, Codable {
     var since: Date?
     /// What Spotify had of before is in: once, or cleared songs came back.
     var seeded: Bool?
+    /// When each was last put on here, by its uri.
+    var times: [String: Date]?
 
     static func saved() -> HeardSongs {
         guard !Demo.on else { return HeardSongs(songs: Demo.tracks("Earlier", count: 8)) }
@@ -31,6 +33,9 @@ struct HeardSongs: Equatable, Codable {
         guard songs.last?.uri != track.uri else { return }
         songs.append(track)
         if songs.count > Self.most { songs.removeFirst(songs.count - Self.most) }
+        let kept = Set(songs.map(\.uri))
+        times = (times ?? [:]).filter { kept.contains($0.key) }
+        times?[track.uri] = now
     }
 
     mutating func seed(_ older: [Track]) {
@@ -38,6 +43,21 @@ struct HeardSongs: Equatable, Codable {
         seeded = true
         let known = Set(songs.map(\.uri))
         songs = Array((older.reversed().filter { !known.contains($0.uri) } + songs).suffix(Self.most))
+    }
+
+    /// For Home: Spotify's list doesn't know what played in this app, so both
+    /// together, the newest first, each song once. Spotify's keep their order
+    /// where their time isn't known (a list saved by an older build).
+    func mixed(with theirs: [Track], at played: [String: Date], most: Int = 30) -> [Track] {
+        var last = Date.distantFuture
+        var all = theirs.map { track -> (track: Track, at: Date) in
+            last = min(last, played[track.uri] ?? last)
+            return (track, last == .distantFuture ? .distantPast : last)
+        }
+        var known = Set<String>()
+        all += songs.reversed().compactMap { track in times?[track.uri].map { (track, $0) } }
+        return all.enumerated().sorted { ($0.element.at, -$0.offset) > ($1.element.at, -$1.offset) }
+            .map(\.element.track).filter { known.insert($0.uri).inserted }.prefix(most).map { $0 }
     }
 
     /// What played before this song.

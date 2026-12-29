@@ -1419,3 +1419,11 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
   so that scrolling the queue back up doesn't close the player.
 - **Lyrics in the player** start right under the song (`LyricsBody` `anchor`).
 - **Page ends**: a page whose big title folds as it is held at its end is held once more (Search).
+- **Sing** (`Sing.swift`, `VoiceCut.swift`, `AudioOut.cutVoice`): iOS's AUSoundIsolation with a mix below 0 takes the
+  voice away. It is in the sound's way only while on, before the speed. It hands the sound on 76 ms later (the finer
+  model, iOS 26: 133 ms), which `heardNow` and the visualizers take off. Measured by `tools/probe/sing.swift` on the
+  branch `sing-probe`. Not told apart well: steady synths, which lose a little. A Core ML model would be the next step.
+- **Lyrics in the player**: other lines out of focus; looking around in them, the controls step back.
+- **Artist page with the name in the middle** (`artistMiddle`; unset, it follows `queueInside`).
+- **Plays aren't reported to Spotify** (librespot never has): Recently played there and Wrapped don't know of them.
+  Home mixes in what played here (`HeardSongs.mixed`).

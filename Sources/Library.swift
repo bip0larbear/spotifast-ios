@@ -8,7 +8,9 @@ final class Library: ObservableObject {
     @Published var artists: [MusicItem] = []
     @Published var sectionError: String?
     var sectionsLoaded = false
+    /// What Spotify says you played, and when.
     @Published var recent: [Track] = []
+    private(set) var recentAt: [String: Date] = [:]
     @Published var loading = false
     @Published var error: String?
     @Published var userName = ""
@@ -26,7 +28,7 @@ final class Library: ObservableObject {
         Self.current = self
         // Last time's playlists show at once, also with no signal.
         guard !Demo.on, let data = try? Data(contentsOf: Self.file), let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
-        playlists = saved.playlists; recent = saved.recent
+        playlists = saved.playlists; recentAt = saved.recentAt ?? [:]; recent = saved.recent
         userName = saved.userName; userId = saved.userId
         loadedFor = saved.at
         versions = saved.versions ?? [:]
@@ -40,7 +42,7 @@ final class Library: ObservableObject {
         return .init(id: id, at: at)
     }
 
-    private struct Saved: Codable { var playlists: [MusicItem]; var recent: [Track]; var userName, userId: String; var at: Date; var versions: [String: String]? }
+    private struct Saved: Codable { var playlists: [MusicItem]; var recent: [Track]; var userName, userId: String; var at: Date; var versions: [String: String]?; var recentAt: [String: Date]? }
     /// Beside the song lists, so Disconnect removes it too.
     private static var file: URL { TrackStore.shared.folder.appendingPathComponent("library.json") }
 
@@ -68,11 +70,13 @@ final class Library: ObservableObject {
             let found = try await lists
             playlists = found.lists
             versions = found.versions
-            recent = (try? await played) ?? []
+            let heard = try? await played
+            recentAt = heard?.at ?? [:]
+            recent = heard?.songs ?? []
             if userId.isEmpty, let me = try? await api.meWithId() { userName = me.name; userId = me.id }
             error = nil
             loadedFor = asked
-            let saved = Saved(playlists: playlists, recent: recent, userName: userName, userId: userId, at: asked, versions: versions)
+            let saved = Saved(playlists: playlists, recent: recent, userName: userName, userId: userId, at: asked, versions: versions, recentAt: recentAt)
             if let data = try? JSONEncoder().encode(saved) { try? data.write(to: Self.file, options: .atomic) }
         } catch {
             self.error = error.localizedDescription

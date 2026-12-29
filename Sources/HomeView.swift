@@ -8,13 +8,15 @@ struct HomeView: View {
     @EnvironmentObject private var library: Library
     @Binding var showSettings: Bool
 
+    /// Played here and anywhere else: Spotify itself isn't told what plays in this app.
+    private var recent: [Track] { model.heard.mixed(with: library.recent, at: library.recentAt) }
     private var tiles: [MusicItem] { [MusicItem.liked] + library.playlists.prefix(7) }
     private var shelf: [MusicItem] { Array(library.playlists.dropFirst(7)) }
 
     /// Albums of the songs you played lately, newest first, once each.
     private var recentAlbums: [MusicItem] {
         var seen = Set<String>()
-        return library.recent.compactMap { track in
+        return recent.compactMap { track in
             guard let id = track.albumId, !track.album.isEmpty, seen.insert(id).inserted else { return nil }
             return MusicItem(id: id, kind: .album, name: track.album, subtitle: "Album · \(track.artists)", cover: track.cover)
         }
@@ -70,14 +72,14 @@ struct HomeView: View {
     }
 
     private func playRecent(_ track: Track) {
-        model.play(tracks: library.recent, start: library.recent.firstIndex(of: track) ?? 0, from: "Recently played")
+        model.play(tracks: recent, start: recent.firstIndex(of: track) ?? 0, from: "Recently played")
     }
 
     @ViewBuilder private var songShelf: some View {
-        if !library.recent.isEmpty {
+        if !recent.isEmpty {
             ShelfTitle("Recently played")
             sideways {
-                ForEach(library.recent) { track in
+                ForEach(recent) { track in
                     Button { playRecent(track) } label: { ShelfCard(cover: track.cover, title: track.name, subtitle: track.artists) }
                         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
                 }
@@ -87,8 +89,8 @@ struct HomeView: View {
 
     /// The same songs, three to a page.
     @ViewBuilder private var songPages: some View {
-        if !library.recent.isEmpty {
-            let songs = library.recent
+        if !recent.isEmpty {
+            let songs = recent
             ShelfTitle("Recently played")
             sideways {
                 ForEach(Array(stride(from: 0, to: songs.count, by: 3)), id: \.self) { first in
@@ -128,9 +130,9 @@ struct HomeView: View {
     @ViewBuilder private var lists: some View {
         ShelfTitle("Your playlists")
         if waiting { ProgressView().frame(maxWidth: .infinity).padding(20) } else { itemRows(Array(everyList.prefix(9))) }
-        if !library.recent.isEmpty {
+        if !recent.isEmpty {
             ShelfTitle("Recently played")
-            ForEach(Array(library.recent.prefix(10).enumerated()), id: \.element.id) { row, track in
+            ForEach(Array(recent.prefix(10).enumerated()), id: \.element.id) { row, track in
                 Button { playRecent(track) } label: {
                     TrackRow(track: track).padding(.horizontal, 16).padding(.vertical, theme.rows.gap).modifier(Striped(row: row))
                 }

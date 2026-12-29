@@ -19,6 +19,7 @@ final class QueueInsideTests: XCTestCase {
         XCTAssertEqual(heard.before("other").count, 2)
         for n in 10..<200 { heard.started(song(n), at: start + Double(n) * 100) }
         XCTAssertEqual(heard.songs.count, HeardSongs.most)
+        XCTAssertEqual(heard.times?.count, HeardSongs.most, "times are kept for songs that are gone")
         XCTAssertEqual(heard.songs.last?.name, "Song 199")
     }
 
@@ -31,6 +32,20 @@ final class QueueInsideTests: XCTestCase {
         heard.songs = []
         heard.seed([song(3)])
         XCTAssertTrue(heard.songs.isEmpty, "cleared songs came back")
+    }
+
+    /// Home: what played here among what Spotify knows of, each once.
+    func testHomeHasSongsPlayedHereToo() {
+        var heard = HeardSongs()
+        heard.started(song(1), at: start)
+        heard.started(song(2), at: start + 100)
+        heard.started(song(3), at: start + 300)
+        let theirs = [song(4), song(1), song(5)]
+        let at = [song(4).uri: start + 200, song(1).uri: start - 50, song(5).uri: start - 100]
+        XCTAssertEqual(heard.mixed(with: theirs, at: at).map(\.name), ["Song 3", "Song 4", "Song 2", "Song 1", "Song 5"])
+        XCTAssertEqual(heard.mixed(with: theirs, at: [:]).map(\.name), ["Song 3", "Song 2", "Song 1", "Song 4", "Song 5"])
+        XCTAssertEqual(HeardSongs().mixed(with: theirs, at: at).map(\.name), ["Song 4", "Song 1", "Song 5"])
+        XCTAssertEqual(heard.mixed(with: theirs, at: at, most: 2).count, 2)
     }
 
     func testTheHeadingStaysWhileSongsGoUnderIt() {

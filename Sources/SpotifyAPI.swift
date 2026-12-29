@@ -209,10 +209,18 @@ final class SpotifyAPI: ObservableObject {
         return Json.dicts(try await get("/me/top/artists?limit=50&time_range=\(span.rawValue)")["items"]).compactMap(Json.artist)
     }
 
-    func recentlyPlayed() async throws -> [Track] {
+    /// The newest first, each song once, and when it was played.
+    func recentlyPlayed() async throws -> (songs: [Track], at: [String: Date]) {
         let entries = try await pages("/me/player/recently-played?limit=30", pages: 1)
-        var seen = Set<String>()
-        return entries.compactMap { Json.track($0["track"] as? Json.Dict ?? [:]) }.filter { seen.insert($0.uri).inserted }
+        var songs: [Track] = [], at: [String: Date] = [:], seen = Set<String>()
+        let whole = ISO8601DateFormatter(), parts = ISO8601DateFormatter()
+        parts.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        for entry in entries {
+            guard let track = Json.track(entry["track"] as? Json.Dict ?? [:]), seen.insert(track.uri).inserted else { continue }
+            songs.append(track)
+            if let text = entry["played_at"] as? String { at[track.uri] = parts.date(from: text) ?? whole.date(from: text) }
+        }
+        return (songs, at)
     }
 
     func search(_ text: String) async throws -> SearchResults {
