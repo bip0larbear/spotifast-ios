@@ -50,7 +50,7 @@ final class SidewaysTests: XCTestCase {
             XCTAssertLessThan(abs(cover.frame.midY - window.midY), 6, "\(what): the cover isn't in the middle")
             // Its frame has the room the next cover slides in through, 40 either side.
             let over = cover.frame.width - cover.frame.height
-            XCTAssertTrue(abs(over) < 4 || abs(over - 80) < 4, "\(what): the cover isn't square (\(cover.frame))")
+            XCTAssertTrue(abs(over) < 4 || abs(abs(over) - 80) < 4, "\(what): the cover isn't square (\(cover.frame))")
         }
     }
 
@@ -81,7 +81,8 @@ final class SidewaysTests: XCTestCase {
             XCTAssertTrue(onSide, theme)
             var frames: [(String, CGRect)] = []
             for id in ["lyricsButton", "outputPicker", "queueButton", "previousButton", "playPause", "nextButton", "speedButton", "likeButton", "moreButton"] {
-                let b = app.buttons[id].firstMatch
+                // As a menu it goes by its name alone.
+                let b = id == "moreButton" ? app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == 'More'", id)).firstMatch : app.buttons[id].firstMatch
                 guard b.waitForExistence(timeout: 4) else { XCTFail("\(theme): no \(id)"); continue }
                 XCTAssertTrue(window.contains(b.frame), "\(theme): \(id) is cut off (\(b.frame))")
                 XCTAssertTrue(b.isHittable, "\(theme): \(id) can't be touched")

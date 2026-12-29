@@ -1544,10 +1544,10 @@ struct NowPlayingView: View {
                 $0.waveScroll = false; $0.waveBubbles = false
                 if $0.seekBar == .mirror { $0.seekBar = .wave } else if $0.seekBar == .arc, look != .disc { $0.seekBar = .line }
             })
-            .overlay(alignment: .bottom) { if speed, spots.speed == nil { speedBadge.offset(y: 2) } }
+            .overlay(alignment: .bottom) { if speed, spots.speed == nil { speedBadge.offset(y: look.drawsTrack ? 7 : 2) } }
             .stands(in: place, .top)
         if speed, let spot = spots.speed { speedBadge.position(x: grid.x(spot.x), y: grid.y(spot.y)) }
-        if let volume = spots.volume { SystemVolume().stands(in: grid.rect(volume)) }
+        if let volume = spots.volume { SystemVolume().environment(\.playerInk, deckInk(look)).stands(in: grid.rect(volume)) }
     }
 
     @ViewBuilder private func lookButtons(_ look: SideLook, _ spots: SideSpots, _ grid: SideGrid) -> some View {
@@ -1570,6 +1570,9 @@ struct NowPlayingView: View {
                 .accessibilityLabel("Next").accessibilityIdentifier("nextButton").position(x: grid.x(spots.next), y: y)
         }
     }
+
+    /// The deck's own face is light in the light theme; only its display is dark.
+    private func deckInk(_ look: SideLook) -> Color { look == .deck && theme.scheme == .light ? MetalFace.ink : ink }
 
     @ViewBuilder private func lookSkip(_ look: SideLook, back: Bool) -> some View {
         if look == .blocks {
@@ -1618,7 +1621,7 @@ struct NowPlayingView: View {
         RoutePicker(showDevices: $showDevices).frame(width: 44, height: 44)
             .overlay(alignment: deck ? .leading : .bottom) {
                 if let name = model.outputDevice?.name, look != .shelf, look != .board {
-                    Text(name).font(.caption2.weight(.semibold)).lineLimit(1).frame(maxWidth: 150).fixedSize().foregroundStyle(softInk).offset(x: deck ? 42 : 0, y: deck ? 0 : 9)
+                    Text(name).font(.caption2.weight(.semibold)).lineLimit(1).frame(maxWidth: 150).fixedSize().foregroundStyle(deck ? deckInk(look) : softInk).offset(x: deck ? 42 : 0, y: deck ? 0 : 9)
                         .accessibilityHidden(true)
                 }
             }

@@ -45,7 +45,7 @@ enum SideLook: String, CaseIterable, Identifiable {
                       row: 351, words: 84, route: 692, list: 790, speed: CGPoint(x: 196, y: 351))
         case .disc:
             SideSpots(names: CGRect(x: 482, y: 52, width: 240, height: 104), size: 31, lines: 2, like: CGPoint(x: 748, y: 80), more: CGPoint(x: 794, y: 80),
-                      seek: CGRect(x: 482, y: 176, width: 330, height: 40), buttons: 256, back: 540, play: 647, next: 754,
+                      seek: CGRect(x: 482, y: 168, width: 330, height: 40), buttons: 262, back: 540, play: 647, next: 754,
                       volume: CGRect(x: 482, y: 302, width: 330, height: 30), row: 352, words: 496, route: 647, list: 798)
         case .deck:
             SideSpots(cover: CGRect(x: 68, y: 50, width: 164, height: 164), names: CGRect(x: 254, y: 46, width: 450, height: 66), size: 25,
@@ -53,7 +53,7 @@ enum SideLook: String, CaseIterable, Identifiable {
                       buttons: 290, back: 231, play: 437, next: 643, volume: CGRect(x: 62, y: 345, width: 290, height: 30), row: 290, words: 107, route: 437, list: 767, routeY: 358)
         case .blocks:
             SideSpots(cover: CGRect(x: 500, y: 0, width: 374, height: 402), names: CGRect(x: 62, y: 30, width: 318, height: 100), size: 32, lines: 2,
-                      like: CGPoint(x: 404, y: 54), more: CGPoint(x: 450, y: 54), seek: CGRect(x: 62, y: 146, width: 404, height: 112), high: 82,
+                      like: CGPoint(x: 404, y: 54), more: CGPoint(x: 450, y: 54), seek: CGRect(x: 62, y: 140, width: 404, height: 112), high: 80,
                       buttons: 290, back: 100, play: 264, next: 428, row: 350, words: 76, route: 264, list: 452)
         case .marquee:
             SideSpots(cover: CGRect(x: 82, y: 84, width: 220, height: 220), names: CGRect(x: 346, y: 60, width: 370, height: 72), size: 31,
@@ -65,8 +65,8 @@ enum SideLook: String, CaseIterable, Identifiable {
                       buttons: 352, back: 335, play: 437, next: 539, row: 352, words: 84, route: 712, list: 790, speed: CGPoint(x: 630, y: 352))
         case .ticket:
             SideSpots(cover: CGRect(x: 78, y: 58, width: 148, height: 148), names: CGRect(x: 248, y: 54, width: 352, height: 82), size: 33,
-                      like: CGPoint(x: 686, y: 82), more: CGPoint(x: 768, y: 82), seek: CGRect(x: 78, y: 218, width: 522, height: 86), high: 58,
-                      buttons: 292, back: 686, play: 727, next: 768, playY: 188, volume: CGRect(x: 248, y: 162, width: 352, height: 30), row: 332, words: 96, route: 339, list: 582)
+                      like: CGPoint(x: 686, y: 82), more: CGPoint(x: 768, y: 82), seek: CGRect(x: 78, y: 214, width: 522, height: 86), high: 54,
+                      buttons: 292, back: 686, play: 727, next: 768, playY: 188, volume: CGRect(x: 248, y: 162, width: 352, height: 30), row: 324, words: 100, route: 339, list: 580)
         case .notebook:
             SideSpots(cover: CGRect(x: 84, y: 66, width: 196, height: 196), names: CGRect(x: 352, y: 38, width: 366, height: 80), size: 32,
                       like: CGPoint(x: 744, y: 66), more: CGPoint(x: 790, y: 66), seek: CGRect(x: 352, y: 134, width: 452, height: 62), high: 40,
@@ -111,10 +111,12 @@ struct SideSpots: Equatable {
 /// The page's places on this phone.
 struct SideGrid: Equatable {
     let at: SidePlaces
-    var across: CGFloat { at.size.width / 750 }
+    /// Air at the ends: a phone with square corners has none of its own.
+    var pad: CGFloat { at.insets.leading > 20 ? 2 : 16 }
+    var across: CGFloat { (at.size.width - pad * 2) / 750 }
     var down: CGFloat { at.full / 402 }
     var scale: CGFloat { min(across, down) }
-    func x(_ v: CGFloat) -> CGFloat { (v - 62) * across }
+    func x(_ v: CGFloat) -> CGFloat { pad + (v - 62) * across }
     func y(_ v: CGFloat) -> CGFloat { v * down - at.insets.top }
     func rect(_ r: CGRect) -> CGRect { CGRect(x: x(r.minX), y: y(r.minY), width: r.width * across, height: r.height * down) }
     /// As wide as high, whatever the phone's shape.
@@ -161,7 +163,7 @@ struct SideGround: View {
             case .deck: deck(all)
             case .marquee: marquee(all)
             case .ticket: ticket(all)
-            case .notebook, .print, .blueprint: SidePaper(look: look, theme: theme, margin: grid.x(326) - all.minX).stands(in: all)
+            case .notebook, .print, .blueprint: SidePaper(look: look, theme: theme, margin: grid.x(look == .print ? 206 : 326) - all.minX, reach: 186 * grid.across).stands(in: all)
             }
             if look == .blueprint, !open, let place = look.spots.cover { Measures(of: grid.square(place)).stroke(theme.text.opacity(0.75), lineWidth: 1.2) }
         }
@@ -211,6 +213,8 @@ struct SidePaper: View {
     let theme: Theme
     /// The red line down a notebook's page.
     var margin: CGFloat = 34
+    /// How far the round of ink goes from there, on a phone on its side.
+    var reach: CGFloat = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -224,9 +228,9 @@ struct SidePaper: View {
                 Lines(step: 80, from: 0, upright: false).stroke(theme.text.opacity(0.15), lineWidth: 1)
                 Lines(step: 80, from: 0, upright: true).stroke(theme.text.opacity(0.15), lineWidth: 1)
             case .print:
-                let wide = geo.size.width > geo.size.height, across = wide ? geo.size.height : geo.size.width * 1.25
+                let wide = geo.size.width > geo.size.height, across = wide ? reach * 2 : geo.size.width * 1.25
                 Circle().fill(theme.switchOn).frame(width: across, height: across)
-                    .position(x: wide ? geo.size.width * 0.235 : geo.size.width * 0.3, y: wide ? geo.size.height * 0.5 : geo.size.height * 0.26)
+                    .position(x: wide ? margin : geo.size.width * 0.3, y: wide ? geo.size.height * 0.5 : geo.size.height * 0.26)
             default: EmptyView()
             }
         }
