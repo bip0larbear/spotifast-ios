@@ -1677,6 +1677,7 @@ struct LyricsPreview: View {
                     // The line being sung at the top, as everywhere else (it
                     // used to show the next line when the lane was on).
                     GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 21, spacing: 8, anchor: 0, interactive: false, fadeTop: false)
+                        .id(lyrics.turn)
                         .frame(height: 78)
                         .allowsHitTesting(false)
                 } else {

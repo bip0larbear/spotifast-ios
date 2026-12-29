@@ -9,7 +9,7 @@ struct LyricLine: Identifiable, Codable {
 /// Finds the song's lyrics at LRCLIB: synced when it has them, plain if not.
 @MainActor
 final class LyricsStore: ObservableObject {
-    @Published var lines: [LyricLine] = []
+    @Published var lines: [LyricLine] = [] { willSet { turn += 1 } }
     @Published var synced = false
     @Published var loading = false
     private var loadedFor = ""
@@ -23,6 +23,8 @@ final class LyricsStore: ObservableObject {
     /// LRCLIB's, a line or two apart.)
     static let shared = LyricsStore()
 
+    /// Other words, another list: the old one's lines never turn into the new one's.
+    private(set) var turn = 0
     /// Whether the lines here are this song's, not the one's before it.
     func isFor(_ uri: String) -> Bool { !uri.isEmpty && loadedFor == uri && !loading }
 
@@ -319,8 +321,10 @@ struct GlideLyrics: View {
     var body: some View {
         let now = lyrics.current(at: clock.ms)
         GeometryReader { geo in
+            let drawn = near(geo.size.height)
             VStack(alignment: .leading, spacing: spacing) {
                 ForEach(lyrics.lines) { line in
+                    if !drawn.contains(line.id) { Color.clear.frame(height: high(line.id)) } else {
                     Text(line.text.isEmpty ? "♪" : line.text)
                         .font(.system(size: fontSize, weight: .bold))
                         .fixedSize(horizontal: false, vertical: true)
@@ -338,11 +342,12 @@ struct GlideLyrics: View {
                             onTap(line)
                             returnToCurrent()
                         }
+                    }
                 }
             }
             .padding(.leading, interactive ? edges.0 : 0).padding(.trailing, interactive ? edges.1 : 0)
             .frame(width: geo.size.width, alignment: .topLeading)
-            .onPreferenceChange(LineHeightKey.self) { heights = $0 }
+            .onPreferenceChange(LineHeightKey.self) { heights.merge($0) { _, new in new } }
             .offset(y: (rest ?? geo.size.height * anchor) - top(of: shownTop) + held(manual, give: ScrollEnds.give))
             .animation(lift, value: shownTop)
             .animation(lift, value: manual)
@@ -373,11 +378,31 @@ struct GlideLyrics: View {
 
     private var shownTop: Int { min(focus + lead, max(0, lyrics.lines.count - 1)) }
 
+    /// Measured once it has been near; about right until then, and the same
+    /// for the room kept as for the sums, so the sung line stands still.
+    private func high(_ line: Int) -> CGFloat { heights[line] ?? fontSize * 1.3 }
+
     /// Where a line starts, counted from the top of the list.
     private func top(of line: Int) -> CGFloat {
         var y: CGFloat = 0
-        for index in 0..<max(0, line) { y += (heights[index] ?? fontSize * 1.3) + spacing }
+        for index in 0..<max(0, line) { y += high(index) + spacing }
         return y
+    }
+
+    /// The lines drawn: a screenful each way round the sung one and round the
+    /// place looked at. Every line of a song at once, blurred, took so much
+    /// memory at the next song that iOS closed the app.
+    private func near(_ room: CGFloat) -> ClosedRange<Int> {
+        if UIAccessibility.isVoiceOverRunning { return 0...max(0, lyrics.lines.count) }
+        return Self.near(sung: shownTop, pulled: manual, step: fontSize * 1.3 + spacing, room: room, count: lyrics.lines.count) { heights[$0].map { $0 + spacing } }
+    }
+
+    nonisolated static func near(sung: Int, pulled: CGFloat, step: CGFloat, room: CGFloat, count: Int, high: (Int) -> CGFloat?) -> ClosedRange<Int> {
+        var seen = sung, left = abs(pulled)
+        let way = pulled > 0 ? -1 : 1
+        while left > 0, (0..<count).contains(seen + way) { left -= max(1, high(seen) ?? step); seen += way }
+        let more = Int((min(max(room, 0), 3000) / max(step, 1)).rounded(.up)) + 2
+        return max(0, min(sung, seen) - more)...max(0, min(count, max(sung, seen) + more))
     }
 
     /// Moves the scroll forward at once. A step back has to hold for a moment
@@ -472,6 +497,7 @@ struct LyricsBody: View {
             GlideLyrics(lyrics: lyrics, clock: clock, fontSize: size, spacing: size * 0.8, anchor: anchor, soft: soft, browsing: browsing, rest: rest, edges: edges) { line in
                 if let ms = line.ms { model.seek(toMs: ms) }
             }
+            .id(lyrics.turn)
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
