@@ -289,7 +289,8 @@ struct MiniPlayer: View {
     @EnvironmentObject private var api: SpotifyAPI
     @EnvironmentObject private var auth: SpotifyAuth
     let open: () -> Void
-    /// Drawn together with the tabs: the cover, the title and play.
+    /// Drawn together with the tabs: the cover, the song and play. The rest
+    /// comes back with the whole bar, so the title has room to be read.
     var small = false
     /// White on the theme's own colors; light glass takes the theme's text color.
     private var ink: Color { theme.glass && theme.scheme == .light ? theme.text : .white }
@@ -325,7 +326,7 @@ struct MiniPlayer: View {
                         .labelStyle(.titleAndIcon)
                         .accessibilityLabel("Playing on \(e.device)")
                         .accessibilityIdentifier("miniElsewhere")
-                } else if let device = model.outputDevice {
+                } else if !small, let device = model.outputDevice {
                     // Like Spotify: the device in green instead of the artist.
                     Label(device.name, systemImage: device.icon)
                         .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn).lineLimit(1)
@@ -361,7 +362,7 @@ struct MiniPlayer: View {
                 .accessibilityIdentifier("miniSave")
             }
             // On the pill and beside Next only when it isn't the usual speed: there is less room.
-            if !small, !model.mirroring, !(pill || skips) || offSpeed { Button { showSpeed = true } label: {
+            if !small, (!model.mirroring && !(pill || skips)) || offSpeed { Button { showSpeed = true } label: {
                 Text(String(format: "%.2f", model.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×")
                     .font(.caption.weight(.bold)).monospacedDigit()
                     .lineLimit(1).fixedSize()
@@ -380,7 +381,7 @@ struct MiniPlayer: View {
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
             .accessibilityLabel(model.audible ? "Pause" : "Play").accessibilityIdentifier("miniPlay") }
-            if skips, !pill {
+            if skips, !pill, !small {
                 Button { model.next() } label: { Image(systemName: "forward.fill").font(.title3).frame(width: 40, height: 44).contentShape(Rectangle()) }
                     .buttonStyle(CleanTapStyle(pressedOpacity: 1))
                     .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)

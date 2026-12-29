@@ -86,7 +86,8 @@ struct QueueView: View {
                     if !inside, model.queue.indices.contains(model.index) {
                         Section {
                             row(model.queue[model.index], at: model.index, movable: false)
-                            modes
+                            // While songs are moved, the room is theirs.
+                            if !editing { modes }
                         } header: { header("Now playing") }
                     }
                     let yours = model.index + 1
@@ -142,7 +143,7 @@ struct QueueView: View {
                 ToolbarItem(placement: .topBarTrailing) { if !editing { BarButton("Close") { dismiss() } } }
             }
             }
-            if !model.queue.isEmpty { QueuePlayer() }
+            if !model.queue.isEmpty, !editing { QueuePlayer().transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
         .background(theme.background.ignoresSafeArea())
         .presentationDetents([.large])

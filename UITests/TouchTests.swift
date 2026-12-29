@@ -681,7 +681,7 @@ final class TouchTests: XCTestCase {
                 keep("queue-\(theme)-scrolled")
                 XCTAssertTrue(play.isHittable, "scrolling the list closed the queue")
                 app.buttons["queueDone"].tap()
-            } else { app.buttons["Close"].firstMatch.tap() }
+            } else { app.navigationBars["Queue"].buttons["Close"].tap() }
             XCTAssertTrue(play.waitForNonExistence(timeout: 5), "\(theme): the queue stayed")
             XCTAssertTrue(open.waitForExistence(timeout: 5) && open.isHittable, "\(theme): Now Playing went too")
         }
@@ -702,6 +702,10 @@ final class TouchTests: XCTestCase {
             app.swipeUp()
             sleep(1)
             keep("showing-\(theme)-scrolled")
+            if theme == "moving-glass" {
+                XCTAssertTrue(app.buttons["foldedTab"].exists, "the bar stayed whole")
+                XCTAssertFalse(app.buttons["miniNext"].exists, "no room left for the title")
+            }
             app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
             XCTAssertTrue(app.buttons["queueButton"].waitForExistence(timeout: 8), "\(theme): Now Playing didn't open")
             sleep(2)
@@ -779,8 +783,10 @@ final class TouchTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1'")).firstMatch.tap()
         let row = app.text("Playlist 1 song 2 with a fairly long title").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8))
-        // Clear of the mini player, which lies over the foot of the list.
-        app.scrollOn(to: row, pages: 3)
+        // Clear of the mini player, which lies over the foot of the list and
+        // doesn't count as covering it.
+        app.scrollOn()
+        app.scrollOn(to: row, pages: 2)
         row.press(forDuration: 1)
         let aside = app.buttons["Set aside for 30 days"].firstMatch
         XCTAssertTrue(aside.waitForExistence(timeout: 5), "no such choice in the menu")

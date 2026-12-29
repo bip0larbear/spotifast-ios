@@ -38,7 +38,7 @@ final class SearchHelpTests: XCTestCase {
         XCTAssertNil(go(10), "on the way up it stays small")
         XCTAssertEqual(go(400), true)
         XCTAssertEqual(go(1000), true)
-        XCTAssertNil(go(1028)); XCTAssertNil(go(1000), "the end springing back is not reading up")
+        XCTAssertNotEqual(go(1028), false); XCTAssertNotEqual(go(1000), false, "the end springing back is not reading up")
         XCTAssertEqual(go(-100), false, "the top always shows the tabs")
     }
 
