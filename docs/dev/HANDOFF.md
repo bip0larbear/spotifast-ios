@@ -1378,3 +1378,23 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
   took a minute. `settle` in `ci-test.sh` waits for that first (3 minutes at most); after it, Themes opened in 1.2 to
   1.5 s twelve times of twelve. `ThemesOpenTests` keeps watch. The owner's phone logs show no freeze on a page.
 - A run that says "cancelled" without a machine never ran. Run it again; it says nothing about the app.
+
+## Build 248: what a side by side with Apple Music taught (29 Dec)
+
+- **Compared from a screen recording, frame by frame.** The bar draws together on the way down and opens only at the
+  top or by a tap on the tab. While small it keeps only play: Next and the device line left no room for the title.
+  Title and artist go round together. All theme options, on in the gallery's **Moving glass**.
+- **Built-in themes did not change.** Glass stays as it was until judges prefer the moving one (all three above 8.5).
+  Five gallery themes show what the editor can swap: Moving glass, Tape deck, Pinned up, Still water, One hand.
+- **The queue** has the position and back, play, next in every theme (`QueuePlayer`), or is part of Now Playing where a
+  theme asks (`queueInside`). While songs are moved the buttons go away: on a small phone they left one song in view.
+- **Repeat a part, Start and end** share one picker (`SpanPicker`): the song's shape, two handles, and the lyrics' lines.
+- **Speeds in one tap**, with when it will end (`SpeedPicks`). Podcasts: `PODCASTS.md`.
+- **Credits** come from Spotify's own service (`core/src/engine.rs`, `SongCredits`).
+- **Search** loads saved albums and followed artists itself; it used to find them only after Library had been opened.
+- **The equalizer makes room** before it raises a band, so loud songs don't clip. Lossless is not possible: Spotify
+  keeps it to its own apps.
+- **`NowPlayingView` is built in steps** (`arranged`, `page`, `ground`, `pulledPage`, `body`). As one expression the
+  compiler gave up. Add a sheet to `body`, a background to `ground`, and keep them apart.
+- The volume slider's middle can only be judged on a real phone: a simulator doesn't draw it.
+- In UI tests `isHittable` is true for a row that lies under the mini player. Scroll once first.
