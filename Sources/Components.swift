@@ -119,12 +119,13 @@ struct Cover: View {
 
 /// The blue-to-white Liked Songs square.
 struct LikedCover: View {
+    @Environment(\.theme) private var theme
     var radius: CGFloat = 6
     var body: some View {
         ZStack {
             LinearGradient(colors: [Color(red: 0.29, green: 0.18, blue: 0.82), Color(red: 0.66, green: 0.72, blue: 0.94)],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
-            Image(systemName: "heart.fill").accessibilityHidden(true).foregroundStyle(.white).font(.title3)
+            Image(systemName: theme.mark.badge).accessibilityHidden(true).foregroundStyle(.white).font(.title3)
         }
         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
@@ -611,7 +612,7 @@ struct TrackRow: View {
         return ZStack(alignment: right ? .leading : .trailing) {
             Rectangle().fill(right ? queueColor : likeColor).opacity(slide == 0 ? 0 : 0.35 + 0.65 * progress)
             VStack(spacing: 3) {
-                Image(systemName: right ? "text.badge.plus" : "heart.fill")
+                Image(systemName: right ? "text.badge.plus" : theme.mark.symbol(true))
                     .font(.title3.weight(.bold))
                     .scaleEffect(armed ? 1.25 : 0.8 + 0.2 * progress)
                 Text(armed ? "Release" : (right ? "Queue" : "Like")).font(.caption2.weight(.bold))
@@ -692,7 +693,7 @@ struct TrackRow: View {
                     let uri = track.uri
                     model.say("Removed from Liked Songs", icon: "minus.circle") { [api, model] in
                         Task { @MainActor in
-                            do { try await api.relike(uri, addedAt: date); model.say("Back in Liked Songs", icon: "heart.fill") }
+                            do { try await api.relike(uri, addedAt: date); model.say("Back in Liked Songs", icon: theme.mark.symbol(true)) }
                             catch { model.say(error.localizedDescription) }
                         }
                     }
@@ -721,7 +722,7 @@ struct TrackRow: View {
             do {
                 try await api.setLiked(track.uri, true)
                 Haptics.tick()
-                model.say("Added to Liked Songs", icon: "heart.fill")
+                model.say("Added to Liked Songs", icon: theme.mark.symbol(true))
             } catch {
                 Haptics.warning()
                 model.say(error.localizedDescription, icon: "exclamationmark.circle")

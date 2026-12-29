@@ -94,7 +94,8 @@ struct QueueInside: View {
 
     /// The cover's colours, blurred, or the theme's plain one.
     @ViewBuilder private var ground: some View {
-        if theme.tintsFromCover || theme.artBlur { BlurredArtBackground(url: model.coverUrl, floor: theme.background) }
+        if theme.calmPlayer { CalmBackground() }
+        else if theme.tintsFromCover || theme.artBlur { BlurredArtBackground(url: model.coverUrl, floor: theme.background) }
         else { theme.background }
     }
 

@@ -219,7 +219,7 @@ struct SavedMark: View {
     var body: some View {
         if saved {
             Button { Haptics.tick(); model.addTarget = track } label: {
-                Image(systemName: theme.ticks ? "checkmark.circle.fill" : "heart.fill")
+                Image(systemName: theme.mark.symbol(true))
                     .font(.body)
                     .foregroundStyle(theme.switchOn)
                     .frame(width: 32, height: 44)
@@ -235,6 +235,7 @@ struct SavedMark: View {
 /// Like, or Remove from Liked Songs when it's already there, in a song's
 /// touch-and-hold menu. Its own view, so it knows the answer when it opens.
 struct LikeMenuButton: View {
+    @Environment(\.theme) private var theme
     @ObservedObject private var cache = LikedCache.shared
     let uri: String
     let inLiked: Bool
@@ -243,9 +244,9 @@ struct LikeMenuButton: View {
 
     var body: some View {
         if inLiked || cache.isLiked(uri) == true {
-            Button(role: .destructive, action: remove) { Label("Remove from Liked Songs", systemImage: "heart.slash") }
+            Button(role: .destructive, action: remove) { Label("Remove from Liked Songs", systemImage: theme.mark.off) }
         } else {
-            Button(action: like) { Label("Like", systemImage: "heart") }
+            Button(action: like) { Label("Like", systemImage: theme.mark.symbol(false)) }
         }
     }
 }

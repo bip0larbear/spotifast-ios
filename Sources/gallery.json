@@ -55,7 +55,7 @@
       "background": "#121212", "tile": "#2A2A2A", "text": "#FFFFFF", "dim": "#A7A7A7", "accent": "#FF456B",
       "dark": true, "coverTint": true, "radius": 12, "layout": "classic", "chrome": "handset", "glass": true, "artBlur": true,
       "playButton": "bare", "seekBar": "line", "volumeBar": true, "coverBars": true, "rowLines": true,
-      "titleLaps": true, "barFolds": true, "playerGrows": true, "queueInside": true,
+      "titleLaps": true, "barFolds": true, "playerGrows": true, "queueInside": true, "calmPlayer": true, "likeMark": "star",
       "home": "covers", "library": "menu", "tabs": "buttons", "header": "centered", "bar": "floating"
     },
     {

@@ -57,6 +57,10 @@ struct Theme: Identifiable, Equatable {
     var playerGrows: Bool = false
     /// The queue opens as part of Now Playing, on the cover's colours, not as a page over it.
     var queueInside: Bool = false
+    /// Behind the song: the cover's average colour, quiet and dark, and small marks in a pale shade of it.
+    var calmPlayer: Bool = false
+    /// The like button's picture; nil is the usual one (`mark`).
+    var likeMark: LikeMark? = nil
     /// Now Playing's background is the cover itself, blurred and dimmed.
     var artBlur: Bool = false
     /// Your own picture behind the pages (OwnPicture), and how much of the
@@ -97,7 +101,7 @@ struct Theme: Identifiable, Equatable {
     var titleWraps: Bool = false
     /// Now Playing as light as the pages, on a light theme; dark otherwise.
     var lightPlayer: Bool = false
-    var lightPlaying: Bool { lightPlayer && scheme == .light && layout != .fullArt && !artBlur && chrome != .uploadPage }
+    var lightPlaying: Bool { lightPlayer && scheme == .light && layout != .fullArt && !artBlur && !calmPlayer && chrome != .uploadPage }
     /// How "…" and the sleep timer open: iOS's own menus, or the app's own
     /// sheets with big rows, as Spotify does.
     var menus: MenuStyle = .native
@@ -446,6 +450,8 @@ struct ThemeSpec: Codable, Equatable {
     /// Now Playing grows out of the mini player and shrinks back into it.
     var playerGrows: Bool? = nil
     var queueInside: Bool? = nil
+    var calmPlayer: Bool? = nil
+    var likeMark: String? = nil
     /// "native" or "sheet".
     var menus: String? = nil
     /// "standard", "uploadPage" or "handset".
@@ -586,6 +592,8 @@ struct ThemeSpec: Codable, Equatable {
                 t.barFolds = barFolds ?? false
                 t.playerGrows = playerGrows ?? false
                 t.queueInside = queueInside ?? false
+                t.calmPlayer = calmPlayer ?? false
+                t.likeMark = LikeMark(rawValue: likeMark ?? "")
                 t.menus = MenuStyle(rawValue: menus ?? "") ?? .native
                 t.chrome = PlayerChrome(rawValue: chrome ?? "") ?? .standard
                 t.liveLyric = liveLyric ?? false

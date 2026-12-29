@@ -115,8 +115,8 @@ import XCTest
         XCTAssertEqual(cache.isLiked("spotify:track:playing", fromLiked: true), true)
         cache.saved(whole: true, recent: true)
         XCTAssertEqual(cache.isLiked("spotify:track:new"), false)
-        for tick in [true, false] {
-            XCTAssertFalse(["plus.circle", "heart"].contains(LikeIcon.symbol(nil, tick: tick)), "not known looks like not saved")
+        for mark in LikeMark.allCases {
+            XCTAssertFalse(LikeIcon.symbol(nil, mark: mark) == mark.symbol(false), "not known looks like not saved")
         }
     }
 

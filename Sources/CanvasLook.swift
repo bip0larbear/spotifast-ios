@@ -267,13 +267,12 @@ private struct IdleTimes: View {
 /// or an empty heart would say "not saved".
 struct LikeIcon: View {
     let liked: Bool?
-    /// Spotify's plus and tick instead of a heart.
-    let tick: Bool
+    let mark: LikeMark
 
-    static func symbol(_ liked: Bool?, tick: Bool) -> String {
+    static func symbol(_ liked: Bool?, mark: LikeMark) -> String {
         switch liked {
-        case true?: tick ? "checkmark.circle.fill" : "heart.fill"
-        case false?: tick ? "plus.circle" : "heart"
+        case true?: mark.symbol(true)
+        case false?: mark.symbol(false)
         case nil: "circle.dotted"
         }
     }
@@ -286,5 +285,5 @@ struct LikeIcon: View {
         }
     }
 
-    var body: some View { Image(systemName: Self.symbol(liked, tick: tick)).opacity(liked == nil ? 0.6 : 1) }
+    var body: some View { Image(systemName: Self.symbol(liked, mark: mark)).opacity(liked == nil ? 0.6 : 1) }
 }

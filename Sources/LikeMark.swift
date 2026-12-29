@@ -1,0 +1,93 @@
+import SwiftUI
+
+/// What "in Liked Songs" looks like. A theme without a choice of its own has
+/// the heart, or Spotify's plus and tick with the big menus.
+enum LikeMark: String, CaseIterable, Identifiable {
+    case heart, star, plus, thumb, bookmark, flame
+
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .heart: "Heart"
+        case .star: "Star"
+        case .plus: "Plus and tick"
+        case .thumb: "Thumbs up"
+        case .bookmark: "Bookmark"
+        case .flame: "Flame"
+        }
+    }
+
+    func symbol(_ on: Bool) -> String {
+        switch self {
+        case .heart: on ? "heart.fill" : "heart"
+        case .star: on ? "star.fill" : "star"
+        case .plus: on ? "checkmark.circle.fill" : "plus.circle"
+        case .thumb: on ? "hand.thumbsup.fill" : "hand.thumbsup"
+        case .bookmark: on ? "bookmark.fill" : "bookmark"
+        case .flame: on ? "flame.fill" : "flame"
+        }
+    }
+    /// White on the Liked Songs square: always a picture, never a tick.
+    var badge: String { self == .plus ? "heart.fill" : symbol(true) }
+    var off: String {
+        switch self {
+        case .heart: "heart.slash"
+        case .plus, .flame: "minus.circle"
+        case .star: "star.slash"
+        case .thumb: "hand.thumbsdown"
+        case .bookmark: "bookmark.slash"
+        }
+    }
+}
+
+extension Theme {
+    var mark: LikeMark { likeMark ?? (ticks ? .plus : .heart) }
+}
+
+/// The calm player's colours: the cover's average, quieter and darker, from
+/// top to bottom, and words in a pale shade of it.
+enum CalmColours {
+    /// Hue, how strong, how bright.
+    static func parts(_ colour: UIColor) -> (hue: CGFloat, strong: CGFloat, bright: CGFloat) {
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        colour.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        return (h, s, b)
+    }
+    /// Never so bright that white words on it are hard to read.
+    static func ground(_ colour: UIColor) -> (top: UIColor, foot: UIColor) {
+        let c = parts(colour)
+        return (dark(c.hue, min(0.5, c.strong * 1.1), 0.3 + 0.24 * c.bright),
+                dark(c.hue, min(0.55, c.strong * 1.25), 0.18 + 0.16 * c.bright))
+    }
+    /// Yellow and green look brighter than blue at the same setting: those go darker.
+    private static func dark(_ hue: CGFloat, _ strong: CGFloat, _ bright: CGFloat) -> UIColor {
+        var bright = bright
+        var colour = UIColor(hue: hue, saturation: strong, brightness: bright, alpha: 1)
+        while lightness(colour) > 0.16, bright > 0.1 {
+            bright -= 0.02
+            colour = UIColor(hue: hue, saturation: strong, brightness: bright, alpha: 1)
+        }
+        return colour
+    }
+    /// 0 for black to 1 for white, as the eye takes it.
+    static func lightness(_ colour: UIColor) -> CGFloat {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        colour.getRed(&r, green: &g, blue: &b, alpha: &a)
+        func line(_ v: CGFloat) -> CGFloat { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * line(r) + 0.7152 * line(g) + 0.0722 * line(b)
+    }
+    static func words(_ colour: UIColor) -> UIColor {
+        let c = parts(colour)
+        return UIColor(hue: c.hue, saturation: min(0.16, c.strong * 0.5), brightness: 0.95, alpha: 1)
+    }
+}
+
+struct CalmBackground: View {
+    @Environment(\.theme) private var theme
+    @ObservedObject private var cover = CoverTint.shared
+    var body: some View {
+        let c = CalmColours.ground(cover.color ?? UIColor(theme.playerBase))
+        LinearGradient(colors: [Color(uiColor: c.top), Color(uiColor: c.foot)], startPoint: .init(x: 0.5, y: 0.25), endPoint: .bottom)
+            .animation(.easeInOut(duration: 0.4), value: cover.color)
+    }
+}

@@ -351,7 +351,7 @@ struct MiniPlayer: View {
                 // As Spotify's mini player: saves to Liked Songs and opens
                 // "Save in", where the song's playlists are ticked.
                 Button { Task { await save() } } label: {
-                    LikeIcon(liked: liked, tick: theme.ticks)
+                    LikeIcon(liked: liked, mark: theme.mark)
                         .font(.title3)
                         .foregroundStyle(liked == true ? theme.switchOn : ink)
                         .hitTarget()

@@ -512,7 +512,7 @@ struct ThemePreview: View {
             } else if look.titleSpot != .top {
                 HStack {
                     title
-                    Image(systemName: "heart").font(.system(size: 9)).foregroundStyle(ink)
+                    Image(systemName: look.mark.symbol(false)).font(.system(size: 9)).foregroundStyle(ink)
                 }
             }
             if !look.display, look.seekBar != .arc || look.layout != .disc {
@@ -520,7 +520,7 @@ struct ThemePreview: View {
             }
             HStack {
                 if look.tapsArt {
-                    Image(systemName: "heart"); Spacer(); Image(systemName: "quote.bubble"); Spacer()
+                    Image(systemName: look.mark.symbol(false)); Spacer(); Image(systemName: "quote.bubble"); Spacer()
                     Image(systemName: "square.and.arrow.up"); Spacer(); Image(systemName: "list.bullet"); Spacer(); Image(systemName: "ellipsis")
                 } else {
                 if look.chrome != .handset { Image(systemName: "shuffle") }
@@ -545,7 +545,9 @@ struct ThemePreview: View {
         .overlay { LayerArt(look: look, place: .overPlayer) }
         .background { LayerArt(look: look, place: .behindPlayer) }
         .background {
-            if look.artBlur && look.layout != .fullArt {
+            if look.calmPlayer && look.layout != .fullArt {
+                art.blur(radius: 30, opaque: true).saturation(0.6).overlay(LinearGradient(colors: [.black.opacity(0.3), .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
+            } else if look.artBlur && look.layout != .fullArt {
                 art.blur(radius: 14, opaque: true).overlay(Color.black.opacity(0.28))
             } else if look.layout == .fullArt {
                 art.overlay(LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.7)], startPoint: .center, endPoint: .bottom))

@@ -97,6 +97,8 @@ extension ThemeSpec {
         barFolds = look.barFolds
         playerGrows = look.playerGrows
         queueInside = look.queueInside
+        calmPlayer = look.calmPlayer
+        likeMark = look.likeMark?.rawValue
         menus = look.menus.rawValue
         chrome = look.chrome.rawValue
         liveLyric = look.liveLyric
@@ -924,6 +926,7 @@ struct ThemeEditor: View {
                         toggle("Light player", "Now Playing as light as your pages", "sun.max", id: "bg-light", \.lightPlayer, on: .nowPlaying)
                     }
                     toggle("Blurred cover", "The album cover, big and out of focus", "drop.halffull", id: "bg-blur", \.artBlur, on: .nowPlaying)
+                    toggle("Calm player", "Quiet cover colours, plain sliders, your headphones' name", "circle.lefthalf.filled", id: "bg-calm", \.calmPlayer, on: .nowPlaying)
                 }
             }
             .padding(.vertical, 12)
@@ -1126,6 +1129,13 @@ struct ThemeEditor: View {
                         PictureChip(on: (spec.playButton ?? "white") == style.rawValue, label: style.name, id: "play-\(style.rawValue)") {
                             PlayPicture(style: style, accent: look.switchOn, radius: look.coverRadius)
                         } action: { screen = .nowPlaying; change { $0.playButton = style.rawValue } }
+                    }
+                }
+                extras("Like button") {
+                    ForEach(LikeMark.allCases) { mark in
+                        PictureChip(on: look.mark == mark, label: mark.name, id: "like-\(mark.rawValue)") {
+                            Image(systemName: mark.symbol(true)).font(.title2).foregroundStyle(look.switchOn)
+                        } action: { screen = .nowPlaying; change { $0.likeMark = mark.rawValue } }
                     }
                 }
                 extras("Where Play sits (or drag it in the picture)") {

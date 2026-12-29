@@ -260,6 +260,28 @@ final class ThemeFileTests: XCTestCase {
         }
     }
 
+    /// A theme's own like button goes with it, and the usual ones stay.
+    func testTheLikeButtonsPictureIsTheThemes() {
+        XCTAssertEqual(Theme.glassTheme.mark, .heart)
+        XCTAssertEqual(Theme.midnight.mark, .plus)
+        XCTAssertEqual(Gallery.packed().first { $0.id == "moving-glass" }?.theme()?.mark, .star)
+        for mark in LikeMark.allCases {
+            for name in [mark.symbol(true), mark.symbol(false), mark.badge, mark.off] { XCTAssertNotNil(UIImage(systemName: name), name) }
+        }
+    }
+
+    /// White words can be read on the calm player, whatever the cover.
+    func testTheCalmPlayerIsDarkEnough() {
+        for hue in stride(from: CGFloat(0), to: 1, by: 0.1) {
+            for (s, b) in [(CGFloat(0), CGFloat(1)), (0.3, 1), (1, 1), (0.6, 0.1)] {
+                let ground = CalmColours.ground(UIColor(hue: hue, saturation: s, brightness: b, alpha: 1))
+                for colour in [ground.top, ground.foot] {
+                    XCTAssertGreaterThan(1.05 / (CalmColours.lightness(colour) + 0.05), 4.5, "hue \(hue), \(s), \(b)")
+                }
+            }
+        }
+    }
+
     /// Someone looking through the themes meets nearly every part the editor
     /// can swap: in a built-in theme or in one of More themes.
     func testTheThemesShowWhatTheEditorCanDo() {
@@ -271,7 +293,7 @@ final class ThemeFileTests: XCTestCase {
         all(\.seekBar, "seek bar"); all(\.playButton, "play button"); all(\.layout, "layout"); all(\.titleSpot, "title's place"); all(\.discStyle, "disc")
         all(\.home, "Home"); all(\.library, "Library"); all(\.rows, "rows"); all(\.tabs, "tabs"); all(\.header, "header"); all(\.bar, "tab bar"); all(\.headings, "headings")
         let parts: [(String, KeyPath<Theme, Bool>)] = [
-            ("titleLaps", \.titleLaps), ("barFolds", \.barFolds), ("playerGrows", \.playerGrows), ("queueInside", \.queueInside), ("miniVisualizer", \.miniVisualizer), ("quiet", \.quiet), ("noSeek", \.noSeek),
+            ("titleLaps", \.titleLaps), ("barFolds", \.barFolds), ("playerGrows", \.playerGrows), ("queueInside", \.queueInside), ("calmPlayer", \.calmPlayer), ("miniVisualizer", \.miniVisualizer), ("quiet", \.quiet), ("noSeek", \.noSeek),
             ("grain", \.grain), ("noCover", \.noCover), ("oneShape", \.oneShape), ("reflection", \.reflection), ("stripes", \.stripes), ("volumeBar", \.volumeBar), ("glass", \.glass)]
         for (name, part) in parts { XCTAssertTrue(themes.contains { $0[keyPath: part] }, "no theme shows \(name)") }
         XCTAssertTrue(themes.contains { !$0.layers.isEmpty }, "no theme has stickers")

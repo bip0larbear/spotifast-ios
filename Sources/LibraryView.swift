@@ -64,7 +64,7 @@ private struct LibraryMenu: View {
     var body: some View {
         let lists = Pins.shared.first(LibraryRecents.sorted(library.playlists))
         LazyVStack(alignment: .leading, spacing: 0) {
-            NavigationLink(value: MusicItem.liked) { row("Liked Songs", "heart") }.buttonStyle(CleanTapStyle())
+            NavigationLink(value: MusicItem.liked) { row("Liked Songs", theme.mark == .plus ? "heart" : theme.mark.symbol(false)) }.buttonStyle(CleanTapStyle())
             ForEach(LibraryPart.all, id: \.self) { name in
                 let part = LibraryPart(name: name)
                 NavigationLink(value: part) { row(name, part.symbol) }.buttonStyle(CleanTapStyle())

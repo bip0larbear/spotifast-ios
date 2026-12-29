@@ -76,6 +76,11 @@ struct NowPlayingView: View {
     /// light as its pages (never over a Canvas).
     private var light: Bool { theme.lightPlaying && video == nil }
     private var ink: Color { light ? theme.text : .white }
+    /// The calm player: the cover's average colour, not over a Canvas.
+    private var calm: Bool { theme.calmPlayer && video == nil && theme.layout != .fullArt }
+    @ObservedObject private var coverTint = CoverTint.shared
+    /// The quieter words and lines.
+    private var softInk: Color { calm ? Color(uiColor: CalmColours.words(coverTint.color ?? .white)) : ink }
     /// The title's: white over the cover and on the black strips.
     private var titleInk: Color { theme.titleTags || theme.titleSpot == .onCover && !theme.noCover ? .white : ink }
 
@@ -159,7 +164,7 @@ struct NowPlayingView: View {
                 .onChange(of: geo.size.height < 680, initial: true) { _, small in short = small }
         }
         .foregroundStyle(ink)
-        .environment(\.playerInk, ink)
+        .environment(\.playerInk, softInk)
         // Not over a Canvas: the video is the picture then.
         .overlay { if video == nil { LayerArt(look: theme, place: .overPlayer).ignoresSafeArea().environment(\.songNames, SongNames(title: model.title, artist: model.artist)) } }
         .overlay { if theme.grain { Grain(wear: theme.wear) } }
@@ -197,7 +202,9 @@ struct NowPlayingView: View {
         }
         .background { LayerArt(look: theme, place: .behindPlayer).ignoresSafeArea().environment(\.songNames, SongNames(title: model.title, artist: model.artist)) }
         .background {
-            if theme.artBlur && theme.layout != .fullArt {
+            if calm {
+                CalmBackground().ignoresSafeArea()
+            } else if theme.artBlur && theme.layout != .fullArt {
                 BlurredArtBackground(url: model.coverUrl, floor: floor).ignoresSafeArea()
             } else if theme.layout == .fullArt && theme.chrome == .uploadPage {
                 // The art in a rounded card, a little in from the edges.
@@ -449,7 +456,7 @@ struct NowPlayingView: View {
                     HStack(spacing: 6) {
                         if currentTrack?.explicit == true { ExplicitMark(ink: titleInk.opacity(0.72), ground: titleInk == .white ? .black : theme.background) }
                         Text(model.artist).font(theme.titleTags ? theme.artist(.subheadline, .subheadline) : theme.artist(.body, .body)).artistNamed(theme)
-                            .foregroundStyle(titleInk.opacity(theme.titleTags ? 0.85 : 0.72)).lineLimit(1)
+                            .foregroundStyle(calm && theme.titleSpot != .onCover ? softInk : titleInk.opacity(theme.titleTags ? 0.85 : 0.72)).lineLimit(1)
                     }
                     .tagged(theme.titleTags)
                     .fixedSize(horizontal: theme.titleTags, vertical: false)
@@ -474,7 +481,7 @@ struct NowPlayingView: View {
             Spacer(minLength: 8)
             if video == nil || theme.layout == .disc { canvasSwitch }
             if theme.chrome != .uploadPage { likeButton(theme.titleSpot == .onCover ? titleInk : ink) }
-            if handset { moreMenu.background { Circle().fill(ink.opacity(0.14)).frame(width: 32, height: 32) } }
+            if handset { moreMenu.background { if !calm { Circle().fill(ink.opacity(0.14)).frame(width: 32, height: 32) } } }
         }
         .foregroundStyle(titleInk)
         .editorPart(.title, "canvas-title")
@@ -529,7 +536,7 @@ struct NowPlayingView: View {
     private func likeButton(_ ink: Color) -> some View {
             Button { Task { await toggleLike() } } label: {
                 // Spotify-like themes: a plus that turns into a green tick.
-                LikeIcon(liked: liked, tick: theme.ticks)
+                LikeIcon(liked: liked, mark: theme.mark)
                     .font(.title2)
                     .foregroundStyle(liked == true ? theme.switchOn : ink)
                     .hitTarget()
@@ -576,7 +583,7 @@ struct NowPlayingView: View {
                 // own player menus.
                 ControlGroup {
                     Button { Task { await toggleLike() } } label: {
-                        Label(liked == true ? "Liked" : "Like", systemImage: liked == true ? "heart.fill" : "heart")
+                        Label(liked == true ? "Liked" : "Like", systemImage: theme.mark.symbol(liked == true))
                     }
                     ShareLink(item: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? ""))!) {
                         Label("Share", systemImage: "square.and.arrow.up")
@@ -948,6 +955,12 @@ struct NowPlayingView: View {
                 Button { showLyrics = true } label: { Image(systemName: "quote.bubble").font(.title3).hitTarget() }
                     .accessibilityLabel("Lyrics").accessibilityIdentifier("lyricsButton")
                 RoutePicker(showDevices: $showDevices).frame(width: 44, height: 44)
+                    .overlay(alignment: .bottom) {
+                        if calm, let name = model.outputDevice?.name {
+                            Text(name).font(.caption2.weight(.semibold)).lineLimit(1).frame(maxWidth: 96).fixedSize().foregroundStyle(softInk).offset(y: 12)
+                                .accessibilityHidden(true)
+                        }
+                    }
                 Button { showQueue = true } label: { Image(systemName: "list.bullet").font(.title3).hitTarget() }
                     .accessibilityLabel("Queue").accessibilityIdentifier("queueButton")
             }

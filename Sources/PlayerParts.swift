@@ -33,10 +33,11 @@ extension Color {
 /// apps can't set the volume any other way. The Simulator shows none.
 struct SystemVolume: View {
     @Environment(\.playerInk) private var ink
+    @Environment(\.theme) private var theme
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "speaker.fill").font(.caption)
-            Slider(ink: UIColor(ink)).frame(height: 30)
+            Slider(ink: UIColor(ink), knob: !theme.calmPlayer).id(theme.calmPlayer).frame(height: 30)
             Image(systemName: "speaker.wave.3.fill").font(.caption)
         }
         .foregroundStyle(ink.opacity(0.7))
@@ -46,14 +47,25 @@ struct SystemVolume: View {
 
     private struct Slider: UIViewRepresentable {
         let ink: UIColor
+        let knob: Bool
+
+        /// Apple's view puts its slider at the top of its room, above the
+        /// middle of the speakers beside it.
+        private final class Centred: MPVolumeView {
+            override func volumeSliderRect(forBounds bounds: CGRect) -> CGRect {
+                let usual = super.volumeSliderRect(forBounds: bounds)
+                return CGRect(x: bounds.minX, y: bounds.midY - usual.height / 2, width: bounds.width, height: usual.height)
+            }
+        }
+
         func makeUIView(context: Context) -> MPVolumeView {
-            let view = MPVolumeView()
+            let view = Centred()
             return view
         }
         func updateUIView(_ view: MPVolumeView, context: Context) {
             guard view.tintColor != ink || view.volumeThumbImage(for: .normal) == nil else { return }
             view.tintColor = ink
-            view.setVolumeThumbImage(Self.thumb(ink), for: .normal)
+            view.setVolumeThumbImage(Self.thumb(knob ? ink : .clear), for: .normal)
         }
         func sizeThatFits(_ proposal: ProposedViewSize, uiView: MPVolumeView, context: Context) -> CGSize? {
             CGSize(width: proposal.width ?? 200, height: 30)

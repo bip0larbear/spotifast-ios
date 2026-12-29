@@ -71,6 +71,7 @@ enum ThemeFile {
         if let v = spec.menus { fields["menus"] = v }
         if let v = spec.chrome { fields["chrome"] = v }
         if let v = spec.discStyle { fields["discStyle"] = v }
+        if let v = spec.likeMark { fields["likeMark"] = v }
         if let v = spec.titleFace { fields["titleFace"] = v }
         if let v = spec.artistFace { fields["artistFace"] = v }
         if let v = spec.coverInk { fields["coverInk"] = v }
@@ -180,7 +181,7 @@ enum ThemeFile {
 
     /// The on/off options, by the name they're shared under.
     private static let flags: [(String, WritableKeyPath<ThemeSpec, Bool?>)] = [
-        ("artBlur", \.artBlur), ("titleTags", \.titleTags), ("titleTicker", \.titleTicker), ("titleLaps", \.titleLaps), ("barFolds", \.barFolds), ("playerGrows", \.playerGrows), ("queueInside", \.queueInside), ("liveLyric", \.liveLyric),
+        ("artBlur", \.artBlur), ("titleTags", \.titleTags), ("titleTicker", \.titleTicker), ("titleLaps", \.titleLaps), ("barFolds", \.barFolds), ("playerGrows", \.playerGrows), ("queueInside", \.queueInside), ("calmPlayer", \.calmPlayer), ("liveLyric", \.liveLyric),
         ("waveScroll", \.waveScroll), ("artDrift", \.artDrift), ("waveBubbles", \.waveBubbles),
         ("miniVisualizer", \.miniVisualizer),
         ("tapToPlay", \.tapToPlay), ("pillMini", \.pillMini), ("songLengths", \.songLengths), ("outlineIcons", \.outlineIcons), ("oneShape", \.oneShape),
@@ -193,7 +194,7 @@ enum ThemeFile {
     private static let places: [(String, WritableKeyPath<ThemeSpec, Double?>)] = [("coverScale", \.coverScale), ("coverX", \.coverX), ("coverY", \.coverY), ("wear", \.wear),
                                                                             ("coverTurn", \.coverTurn), ("titleTurn", \.titleTurn), ("buttonSize", \.buttonSize), ("seekPlace", \.seekPlace), ("buttonsPlace", \.buttonsPlace)]
 
-    private static let known: Set<String> = Set(["visualizer", "titleSpot", "menus", "chrome", "discStyle", "titleFace", "artistFace", "coverInk", "titleSize", "titleSide", "buttonsSide", "fadeTo", "textSize", otherLook, layersKey] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
+    private static let known: Set<String> = Set(["visualizer", "titleSpot", "menus", "chrome", "discStyle", "likeMark", "titleFace", "artistFace", "coverInk", "titleSize", "titleSide", "buttonsSide", "fadeTo", "textSize", otherLook, layersKey] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
                                                  "seekBar", "layout", "playButton", "glass"] + colourKeys)
 
     private static func read(fields: [String: Any], id: String, needsMarker: Bool) -> Swift.Result<Result, Problem> {
@@ -250,6 +251,7 @@ enum ThemeFile {
         spec.menus = pick("menus", from: MenuStyle.allCases.map(\.rawValue))
         spec.chrome = pick("chrome", from: PlayerChrome.allCases.map(\.rawValue))
         spec.discStyle = pick("discStyle", from: DiscStyle.allCases.map(\.rawValue))
+        spec.likeMark = pick("likeMark", from: LikeMark.allCases.map(\.rawValue))
         spec.titleFace = pick("titleFace", from: TitleFace.allCases.map(\.rawValue))
         spec.coverInk = pick("coverInk", from: CoverInk.allCases.map(\.rawValue))
         spec.artistFace = pick("artistFace", from: TitleFace.allCases.map(\.rawValue))

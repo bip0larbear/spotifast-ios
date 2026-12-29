@@ -164,7 +164,7 @@ struct SaveInSheet: View {
                     if item.kind == .liked {
                         LinearGradient(colors: [Color(red: 0.27, green: 0.18, blue: 0.95), Color(red: 0.55, green: 0.85, blue: 0.95)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing)
-                            .overlay(Image(systemName: "heart.fill").foregroundStyle(.white))
+                            .overlay(Image(systemName: theme.mark.badge).foregroundStyle(.white))
                             .clipShape(RoundedRectangle(cornerRadius: 6))
                     } else {
                         Cover(url: item.cover, radius: 6)
