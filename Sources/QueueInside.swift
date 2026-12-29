@@ -251,8 +251,6 @@ struct QueueInside: View {
                 .onAppear { parts.scroll.top = geo.frame(in: .global).minY + top }
             if flies, parts.coverComes, let place = places[.cover] { flying(from: big(in: geo[place]), room: room) }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("queueInside")
     }
 
     /// Square, in the middle of its place.
