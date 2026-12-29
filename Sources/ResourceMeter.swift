@@ -42,7 +42,7 @@ enum ResourceUse {
         guard result == KERN_SUCCESS else { return "no split" }
         let parts: [(String, Double)] = [
             ("graphics", Double(info.ledger_tag_graphics_footprint)), ("video", Double(info.ledger_tag_media_footprint)),
-            ("voice model", Double(info.ledger_tag_neural_footprint)), ("network", Double(info.ledger_tag_network_footprint)),
+            ("voice model", Double(info.ledger_tag_neural_footprint)), ("network", Double(info.ledger_tag_network_nonvolatile)),
             ("own", Double(info.internal)), ("packed", Double(info.compressed)),
         ]
         return parts.map { String(format: "%@ %.0f", $0.0, $0.1 / 1_048_576) }.joined(separator: ", ")
