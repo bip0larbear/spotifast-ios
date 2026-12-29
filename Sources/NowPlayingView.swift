@@ -94,9 +94,173 @@ struct NowPlayingView: View {
         return picked
     }
 
+    // In steps: as one expression it was more than the compiler takes in.
     var body: some View {
+        pulledPage
+        .overlay {
+            if showQueue, QueueInside.fits(theme) {
+                Boxed { QueueInside(shown: $showQueue, showLyrics: $showLyrics, showDevices: $showDevices) }
+                    .cleanTaps().environment(\.theme, darkTheme).transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: showQueue)
+        .overlay(alignment: .top) {
+            if let text = model.toast ?? model.loadNote, !previewing {
+                ToastLabel(text: text, icon: model.toast == nil ? "hourglass" : model.toastIcon).font(.footnote.weight(.semibold))
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.top, 60).transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: model.toast ?? model.loadNote)
+        // Sheets over the dark Now Playing use dark colours (white text) even
+        // on a light theme; reading the light theme's dark text there made
+        // rows look disabled.
+        .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, darkTheme) }
+        // This phone's outputs and your Spotify devices, in one list.
+        .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().presentationDetents([.medium, .large]) }
+        .sheet(isPresented: Binding(get: { showQueue && !QueueInside.fits(theme) }, set: { showQueue = $0 })) { QueueView().cleanTaps().roomySheet().environment(\.theme, darkTheme) }
+        .fullScreenCover(isPresented: $showArt) {
+            ArtViewer(url: model.coverUrl, goToAlbum: currentTrack?.albumId == nil ? nil : { goToAlbum() })
+        }
+        .sheet(item: $savingTrack) { track in
+            SaveInSheet(track: track).cleanTaps().roomySheet().environment(\.theme, darkTheme)
+        }
+        .sheet(item: $creditsOf) { track in
+            CreditsView(track: track) { artist in showGo { model.openItem = artist } }.cleanTaps().roomySheet().environment(\.theme, darkTheme)
+        }
+        .sheet(isPresented: $showActions) {
+            if let track = currentTrack {
+                SongActionsSheet(track: track, coverUrl: model.coverUrl, actions: songActions(track))
+                    .cleanTaps().environment(\.theme, darkTheme)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+        }
+        .fullScreenCover(isPresented: $showLyrics) { LyricsView().cleanTaps() }
+    }
+
+    /// The page over its background, following a pull down.
+    private var pulledPage: some View {
+        page
+        .background { ground }
+        .background(floor.ignoresSafeArea())
+        // Now Playing is dark like Spotify's (white text, light status bar),
+        // whatever the phone's setting; light only on a theme that asks for it.
+        .preferredColorScheme(previewing ? nil : light ? .light : .dark)
+        // The rounded corners while pulling down; the mask reaches the top edge so
+        // the background stays behind the status bar and Dynamic Island.
+        .mask { RoundedRectangle(cornerRadius: pull > 0 ? 28 : 0, style: .continuous).ignoresSafeArea() }
+        // While pulled down, the app shows behind, not a white page.
+        .modifier(ClearBehind(on: !previewing && !Growing.on(theme)))
+        .offset(y: pull)
+        .simultaneousGesture(
+            // The screen follows your finger down, and closes if you pull far enough.
+            DragGesture(minimumDistance: 20, coordinateSpace: .global)
+                .updating($pullTouch) { _, touching, _ in touching = true }
+                .onChanged { value in
+                    // Growing themes: iOS shrinks the page after the finger itself.
+                    guard !Growing.on(theme), axis(for: value) == .vertical, !scrolledDown else { return }
+                    pull = max(0, value.translation.height)
+                }
+                .onEnded { value in
+                    guard axis(for: value) == .vertical else {
+                        withAnimation(.spring(duration: 0.3)) { pull = 0 }
+                        return
+                    }
+                    if pull > 140 || (pull > 40 && value.predictedEndTranslation.height > 400) {
+                        closing = true
+                        dismiss()
+                    } else {
+                        withAnimation(.spring(duration: 0.3)) { pull = 0 }
+                    }
+                }
+        )
+        // A touch that ended or was cancelled without its own end (iOS took it
+        // over): put the cover and the screen back where they belong.
+        .onChange(of: coverTouch || pullTouch) { _, touching in
+            guard !touching else { return }
+            if !skipping, drag != 0 { withAnimation(.spring(duration: 0.3)) { drag = 0 } }
+            if pull != 0, !closing { withAnimation(.spring(duration: 0.3)) { pull = 0 } }
+        }
+    }
+
+    /// Everything on the page, and the Canvas right behind it.
+    private var page: some View {
+        arranged
+        .foregroundStyle(ink)
+        .environment(\.playerInk, softInk)
+        // Not over a Canvas: the video is the picture then.
+        .overlay { if video == nil { LayerArt(look: theme, place: .overPlayer).ignoresSafeArea().environment(\.songNames, SongNames(title: model.title, artist: model.artist)) } }
+        .overlay { if theme.grain { Grain(wear: theme.wear) } }
+        .background {
+            ZStack {
+                Color.clear
+                videoBackdrop
+            }
+            .animation(.easeInOut(duration: 0.4), value: canvasFile)
+            .task(id: "\(model.uri) \(canvasOn) \(model.signedInAs != nil)") {
+                if canvasOn { await canvas.load(model: model) }
+            }
+            // The Lyrics card gets the words; a theme without the card still
+            // shows the line being sung.
+            .task(id: "\(model.uri) \(handset || quiet || theme.tapsArt) \(theme.liveLyric) \(video != nil)") {
+                if handset || quiet || theme.tapsArt, theme.liveLyric || video != nil { await LyricsStore.shared.load(model: model) }
+            }
+            // Left alone, only the top bar and one row at the bottom stay, as in
+            // Spotify; the next song keeps it that way when it has a video too.
+            .onChange(of: video) { _, now in if now == nil { bare = false } }
+            .modifier(TestIdle(bare: $bare, hasVideo: video != nil, never: wideNow || theme.layout == .disc))
+            .task(id: "\(video?.path ?? "") \(restAfter)") {
+                guard video != nil, !previewing, theme.layout != .disc else { return }
+                let since = Date()
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(0.5))
+                    guard !Task.isCancelled else { return }
+                    let quiet = CanvasRest.isDue(alone: Date().timeIntervalSince(max(since, TouchWatch.shared.lastTouch)), after: restAfter)
+                    if quiet, !bare, !wideNow, model.playing, !scrolledDown, !showSpeed, !showQueue, !showDevices, !showActions, !showLyrics, !showArt,
+                       savingTrack == nil, creditsOf == nil, !UIAccessibility.isVoiceOverRunning {
+                        withAnimation(.easeInOut(duration: 0.5)) { bare = true }
+                    }
+                }
+            }
+        }
+        .background { LayerArt(look: theme, place: .behindPlayer).ignoresSafeArea().environment(\.songNames, SongNames(title: model.title, artist: model.artist)) }
+    }
+
+    /// The theme's own background.
+    private var ground: some View { Boxed { groundParts } }
+    @ViewBuilder private var groundParts: some View {
         let faded = theme.fadeTo != nil && !theme.tintsFromCover && (light || theme.scheme == .dark)
         let base = faded ? theme.background : light ? theme.background.under(theme.tile, 0.6) : (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase
+        if calm {
+            CalmBackground().ignoresSafeArea()
+        } else if theme.artBlur && theme.layout != .fullArt {
+            BlurredArtBackground(url: model.coverUrl, floor: floor).ignoresSafeArea()
+        } else if theme.layout == .fullArt && theme.chrome == .uploadPage {
+            // The art in a rounded card, a little in from the edges.
+            DriftingArt(clock: model.clock, url: model.coverUrl, floor: floor, on: theme.artDrift, durationMs: model.durationMs, fills: tapsArt)
+                .overlay { Color.black.opacity(showsTransport ? 0.4 : 0).animation(.easeInOut(duration: 0.2), value: showsTransport) }
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .neighborCover(drag: drag, gap: 12, radius: 18, fill: true)
+                .padding(6).padding(.bottom, tapsArt ? Self.uploadRowHeight : 0)
+                .offset(x: drag)
+                .background(floor.ignoresSafeArea())
+        } else if theme.layout == .fullArt {
+            DriftingArt(clock: model.clock, url: model.coverUrl, floor: floor, on: theme.artDrift, durationMs: model.durationMs)
+                .neighborCover(drag: drag, gap: 0, radius: 0, fill: true)
+                .offset(x: drag)
+                .ignoresSafeArea()
+        } else if let image = theme.ownPicture {
+            PhotoBehind(look: theme, image: image, base: floor).ignoresSafeArea()
+        } else {
+            LinearGradient(colors: [base, floor], startPoint: .top, endPoint: .init(x: 0.5, y: faded ? 1 : 0.8))
+                .ignoresSafeArea()
+        }
+    }
+
+    /// The cover, the title and the controls: under each other, or side by side.
+    private var arranged: some View {
         GeometryReader { geo in
             // Sideways or on a wide screen (iPad, an unfolded phone), the cover
             // sits beside the controls instead of above them. AnyLayout keeps
@@ -163,150 +327,6 @@ struct NowPlayingView: View {
                 .onChange(of: wide, initial: true) { wideNow = wide; if wide { bare = false } }
                 .onChange(of: geo.size.height < 680, initial: true) { _, small in short = small }
         }
-        .foregroundStyle(ink)
-        .environment(\.playerInk, softInk)
-        // Not over a Canvas: the video is the picture then.
-        .overlay { if video == nil { LayerArt(look: theme, place: .overPlayer).ignoresSafeArea().environment(\.songNames, SongNames(title: model.title, artist: model.artist)) } }
-        .overlay { if theme.grain { Grain(wear: theme.wear) } }
-        .background {
-            ZStack {
-                Color.clear
-                videoBackdrop
-            }
-            .animation(.easeInOut(duration: 0.4), value: canvasFile)
-            .task(id: "\(model.uri) \(canvasOn) \(model.signedInAs != nil)") {
-                if canvasOn { await canvas.load(model: model) }
-            }
-            // The Lyrics card gets the words; a theme without the card still
-            // shows the line being sung.
-            .task(id: "\(model.uri) \(handset || quiet || theme.tapsArt) \(theme.liveLyric) \(video != nil)") {
-                if handset || quiet || theme.tapsArt, theme.liveLyric || video != nil { await LyricsStore.shared.load(model: model) }
-            }
-            // Left alone, only the top bar and one row at the bottom stay, as in
-            // Spotify; the next song keeps it that way when it has a video too.
-            .onChange(of: video) { _, now in if now == nil { bare = false } }
-            .modifier(TestIdle(bare: $bare, hasVideo: video != nil, never: wideNow || theme.layout == .disc))
-            .task(id: "\(video?.path ?? "") \(restAfter)") {
-                guard video != nil, !previewing, theme.layout != .disc else { return }
-                let since = Date()
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(0.5))
-                    guard !Task.isCancelled else { return }
-                    let quiet = CanvasRest.isDue(alone: Date().timeIntervalSince(max(since, TouchWatch.shared.lastTouch)), after: restAfter)
-                    if quiet, !bare, !wideNow, model.playing, !scrolledDown, !showSpeed, !showQueue, !showDevices, !showActions, !showLyrics, !showArt,
-                       savingTrack == nil, creditsOf == nil, !UIAccessibility.isVoiceOverRunning {
-                        withAnimation(.easeInOut(duration: 0.5)) { bare = true }
-                    }
-                }
-            }
-        }
-        .background { LayerArt(look: theme, place: .behindPlayer).ignoresSafeArea().environment(\.songNames, SongNames(title: model.title, artist: model.artist)) }
-        .background {
-            if calm {
-                CalmBackground().ignoresSafeArea()
-            } else if theme.artBlur && theme.layout != .fullArt {
-                BlurredArtBackground(url: model.coverUrl, floor: floor).ignoresSafeArea()
-            } else if theme.layout == .fullArt && theme.chrome == .uploadPage {
-                // The art in a rounded card, a little in from the edges.
-                DriftingArt(clock: model.clock, url: model.coverUrl, floor: floor, on: theme.artDrift, durationMs: model.durationMs, fills: tapsArt)
-                    .overlay { Color.black.opacity(showsTransport ? 0.4 : 0).animation(.easeInOut(duration: 0.2), value: showsTransport) }
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .neighborCover(drag: drag, gap: 12, radius: 18, fill: true)
-                    .padding(6).padding(.bottom, tapsArt ? Self.uploadRowHeight : 0)
-                    .offset(x: drag)
-                    .background(floor.ignoresSafeArea())
-            } else if theme.layout == .fullArt {
-                DriftingArt(clock: model.clock, url: model.coverUrl, floor: floor, on: theme.artDrift, durationMs: model.durationMs)
-                    .neighborCover(drag: drag, gap: 0, radius: 0, fill: true)
-                    .offset(x: drag)
-                    .ignoresSafeArea()
-            } else if let image = theme.ownPicture {
-                PhotoBehind(look: theme, image: image, base: floor).ignoresSafeArea()
-            } else {
-                LinearGradient(colors: [base, floor], startPoint: .top, endPoint: .init(x: 0.5, y: faded ? 1 : 0.8))
-                    .ignoresSafeArea()
-            }
-        }
-        .background(floor.ignoresSafeArea())
-        // Now Playing is dark like Spotify's (white text, light status bar),
-        // whatever the phone's setting; light only on a theme that asks for it.
-        .preferredColorScheme(previewing ? nil : light ? .light : .dark)
-        // The rounded corners while pulling down; the mask reaches the top edge so
-        // the background stays behind the status bar and Dynamic Island.
-        .mask { RoundedRectangle(cornerRadius: pull > 0 ? 28 : 0, style: .continuous).ignoresSafeArea() }
-        // While pulled down, the app shows behind, not a white page.
-        .modifier(ClearBehind(on: !previewing && !Growing.on(theme)))
-        .offset(y: pull)
-        .simultaneousGesture(
-            // The screen follows your finger down, and closes if you pull far enough.
-            DragGesture(minimumDistance: 20, coordinateSpace: .global)
-                .updating($pullTouch) { _, touching, _ in touching = true }
-                .onChanged { value in
-                    // Growing themes: iOS shrinks the page after the finger itself.
-                    guard !Growing.on(theme), axis(for: value) == .vertical, !scrolledDown else { return }
-                    pull = max(0, value.translation.height)
-                }
-                .onEnded { value in
-                    guard axis(for: value) == .vertical else {
-                        withAnimation(.spring(duration: 0.3)) { pull = 0 }
-                        return
-                    }
-                    if pull > 140 || (pull > 40 && value.predictedEndTranslation.height > 400) {
-                        closing = true
-                        dismiss()
-                    } else {
-                        withAnimation(.spring(duration: 0.3)) { pull = 0 }
-                    }
-                }
-        )
-        // A touch that ended or was cancelled without its own end (iOS took it
-        // over): put the cover and the screen back where they belong.
-        .onChange(of: coverTouch || pullTouch) { _, touching in
-            guard !touching else { return }
-            if !skipping, drag != 0 { withAnimation(.spring(duration: 0.3)) { drag = 0 } }
-            if pull != 0, !closing { withAnimation(.spring(duration: 0.3)) { pull = 0 } }
-        }
-        .overlay {
-            if showQueue, QueueInside.fits(theme) {
-                Boxed { QueueInside(shown: $showQueue, showLyrics: $showLyrics, showDevices: $showDevices) }
-                    .cleanTaps().environment(\.theme, darkTheme).transition(.opacity)
-            }
-        }
-        .animation(.easeInOut(duration: 0.25), value: showQueue)
-        .overlay(alignment: .top) {
-            if let text = model.toast ?? model.loadNote, !previewing {
-                ToastLabel(text: text, icon: model.toast == nil ? "hourglass" : model.toastIcon).font(.footnote.weight(.semibold))
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(.regularMaterial, in: Capsule())
-                    .padding(.top, 60).transition(.opacity)
-            }
-        }
-        .animation(.easeInOut(duration: 0.2), value: model.toast ?? model.loadNote)
-        // Sheets over the dark Now Playing use dark colours (white text) even
-        // on a light theme; reading the light theme's dark text there made
-        // rows look disabled.
-        .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, darkTheme) }
-        // This phone's outputs and your Spotify devices, in one list.
-        .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().presentationDetents([.medium, .large]) }
-        .sheet(isPresented: Binding(get: { showQueue && !QueueInside.fits(theme) }, set: { showQueue = $0 })) { QueueView().cleanTaps().roomySheet().environment(\.theme, darkTheme) }
-        .fullScreenCover(isPresented: $showArt) {
-            ArtViewer(url: model.coverUrl, goToAlbum: currentTrack?.albumId == nil ? nil : { goToAlbum() })
-        }
-        .sheet(item: $savingTrack) { track in
-            SaveInSheet(track: track).cleanTaps().roomySheet().environment(\.theme, darkTheme)
-        }
-        .sheet(item: $creditsOf) { track in
-            CreditsView(track: track) { artist in showGo { model.openItem = artist } }.cleanTaps().roomySheet().environment(\.theme, darkTheme)
-        }
-        .sheet(isPresented: $showActions) {
-            if let track = currentTrack {
-                SongActionsSheet(track: track, coverUrl: model.coverUrl, actions: songActions(track))
-                    .cleanTaps().environment(\.theme, darkTheme)
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-            }
-        }
-        .fullScreenCover(isPresented: $showLyrics) { LyricsView().cleanTaps() }
     }
 
     /// The Canvas over the theme's own background, in the same frame as its art.

@@ -109,6 +109,8 @@ struct SearchView: View {
             // Your own music is read once, when you start to type.
             .task(id: text.isEmpty) {
                 guard !text.isEmpty else { yours = LibrarySearch(); return }
+                // Saved albums and followed artists too, before Library was ever opened.
+                Task { await library.loadSections(api: api) }
                 let shown = [library.recent] + Array(TrackLoads.shared.lists.values)
                 let all = await Task.detached(priority: .userInitiated) { LibrarySearch(TrackStore.shared.readAll() + shown) }.value
                 guard !Task.isCancelled else { return }

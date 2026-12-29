@@ -779,6 +779,8 @@ final class TouchTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1'")).firstMatch.tap()
         let row = app.text("Playlist 1 song 2 with a fairly long title").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8))
+        // Clear of the mini player, which lies over the foot of the list.
+        app.scrollOn(to: row, pages: 3)
         row.press(forDuration: 1)
         let aside = app.buttons["Set aside for 30 days"].firstMatch
         XCTAssertTrue(aside.waitForExistence(timeout: 5), "no such choice in the menu")
