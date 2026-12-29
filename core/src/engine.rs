@@ -328,6 +328,33 @@ impl Engine {
         }
     }
 
+    /// Who wrote, played and made a song, as the JSON Spotify's apps read, or
+    /// `None` when it has none.
+    pub fn credits(&self, link: String) -> Result<Option<String>, EngineError> {
+        let session = {
+            let live = self.live.lock().map_err(failed)?;
+            live.as_ref().ok_or_else(|| EngineError::Failed("Not signed in yet".into()))?.session.clone()
+        };
+        let id = to_uri(&link).rsplit(':').next().unwrap_or_default().to_string();
+        if id.is_empty() {
+            return Ok(None);
+        }
+        let endpoint = format!("/track-credits-view/v0/experimental/{id}/credits");
+        let answer = self.runtime.block_on(async {
+            tokio::time::timeout(
+                std::time::Duration::from_secs(10),
+                session.spclient().request_as_json(&reqwest::Method::GET, &endpoint, None, None),
+            )
+            .await
+        });
+        match answer {
+            Err(_) => Err(EngineError::Failed("Spotify credits timed out".into())),
+            Ok(Ok(bytes)) => Ok(String::from_utf8(bytes.to_vec()).ok()),
+            Ok(Err(error)) if error.kind == librespot_core::error::ErrorKind::NotFound => Ok(None),
+            Ok(Err(error)) => Err(EngineError::Failed(format!("Spotify credits: {error}"))),
+        }
+    }
+
     /// The song's Canvas (the short looping video Spotify's apps show behind
     /// Now Playing): its video link, or `None` when it has none. Asked the
     /// same way Spotify's own apps ask, so it may stop working if Spotify

@@ -737,8 +737,9 @@ struct TrackRow: View {
             Button(role: .destructive) { afterMenu { removeIt(from: context) } } label: { Label("Remove from this playlist", systemImage: "minus.circle") }
         }
         Button { model.addTarget = track } label: { Label("Save in playlist…", systemImage: "music.note.list") }
-        if track.albumId != nil { Button { model.goToAlbum(track) } label: { Label("Go to album", systemImage: "square.stack") } }
-        if track.artistId != nil { Button { model.goToArtist(track) } label: { Label("Go to artist", systemImage: "music.mic") } }
+        if track.albumId != nil { Button { model.goToAlbum(track) } label: { Text("Go to album"); Text(track.album); Image(systemName: "square.stack") } }
+        if track.artistId != nil { Button { model.goToArtist(track) } label: { Text("Go to artist"); Text(track.artists); Image(systemName: "music.mic") } }
+        Button { model.creditsOf = track } label: { Label("Credits", systemImage: "info.circle") }
         AsideButton(track: track)
         ShareLink(item: URL(string: "https://open.spotify.com/track/" + (track.uri.split(separator: ":").last.map(String.init) ?? ""))!) {
             Label("Share", systemImage: "square.and.arrow.up")

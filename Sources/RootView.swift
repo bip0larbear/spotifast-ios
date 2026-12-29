@@ -30,6 +30,7 @@ struct RootView: View {
     @State private var resets: [RootTab: Int] = [:]
     /// Height of the mini player plus tab bar, for the lists' bottom room.
     @State private var barHeight: CGFloat = 0
+    @Namespace private var growing
 
     var body: some View {
         ZStack {
@@ -56,6 +57,7 @@ struct RootView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             RootBars(tab: $tab, height: $barHeight, open: { showNow = true }) { resets[$0, default: 0] += 1 }
                 .environment(\.playerOpen, showNow)
+                .environment(\.growing, Growing.on(theme) ? growing : nil)
         }
         .overlay { if theme.grain { Grain(wear: theme.wear) } }
         .overlay(alignment: .bottom) {
@@ -76,7 +78,10 @@ struct RootView: View {
         .onChange(of: showNow) { Keyboard.hide() }
         .onChange(of: showSettings) { Keyboard.hide() }
         .onChange(of: model.addTarget) { Keyboard.hide() }
-        .fullScreenCover(isPresented: $showNow) { NowPlayingView().testHeader(canSave: canSave, show: testing).cleanTaps(ownMessages: true) }
+        .fullScreenCover(isPresented: $showNow) { NowPlayingView().testHeader(canSave: canSave, show: testing).cleanTaps(ownMessages: true).growsFrom(growing, on: Growing.on(theme)) }
+        .sheet(item: Binding(get: { inFront ? model.creditsOf : nil }, set: { model.creditsOf = $0 })) { track in
+            CreditsView(track: track) { artist in DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.openItem = artist } }.cleanTaps().roomySheet()
+        }
         .sheet(isPresented: $showSettings) {
             SettingsView().cleanTaps().roomySheet()
                 // Themes change while it's open: without this iOS's own words
@@ -141,6 +146,7 @@ struct RootBars: View {
     var open: () -> Void = {}
     var again: (RootTab) -> Void = { _ in }
     @Environment(\.previewing) private var previewing
+    @Environment(\.growing) private var growing
     @ObservedObject private var fold = BarFold.shared
     /// One small bar: the tab you're on and a short mini player.
     private var folds: Bool { theme.barFolds || Demo.folds }
@@ -154,9 +160,11 @@ struct RootBars: View {
             // the device's name in place of the artist, like Spotify.
             if model.hasTrack {
                 MiniPlayer(open: { open() }, small: small)
+                    .growsInto(growing)
                     .editorPart(.background, PreviewPart.miniId)
                     .padding(.horizontal, small ? 0 : 8).padding(.bottom, 6)
             }
+            if small, tab != .search { FoldedTab(tab: .search) { tab = .search }.padding(.bottom, 6).transition(.scale(scale: 0.6).combined(with: .opacity)) }
             if model.offline {
                 Label("No internet connection", systemImage: "wifi.slash")
                     .font(.caption.weight(.semibold))
@@ -467,11 +475,20 @@ private struct BarHeightEnvironment: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
 
+private struct GrowingEnvironment: EnvironmentKey {
+    static let defaultValue: Namespace.ID? = nil
+}
+
 private struct TabShownEnvironment: EnvironmentKey {
     static let defaultValue = true
 }
 
 extension EnvironmentValues {
+    /// Where Now Playing grows from; nil when it slides up.
+    var growing: Namespace.ID? {
+        get { self[GrowingEnvironment.self] }
+        set { self[GrowingEnvironment.self] = newValue }
+    }
     /// False on a tab kept alive behind the one you're on.
     var tabShown: Bool {
         get { self[TabShownEnvironment.self] }

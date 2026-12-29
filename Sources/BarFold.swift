@@ -45,22 +45,24 @@ struct FoldRule {
     }
 }
 
-/// The tab you're on, left of the small bar. A tap brings the tabs back.
+/// Beside the small bar: the tab you're on, whose tap brings the tabs back,
+/// and Search, which goes there.
 struct FoldedTab: View {
     @Environment(\.theme) private var theme
     let tab: RootTab
+    var go: (() -> Void)?
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: theme.oneShape ? theme.coverRadius : theme.bar == .words ? 0 : 26, style: .continuous)
-        Button { Haptics.tick(); BarFold.shared.open() } label: {
+        Button { Haptics.tick(); if let go { go() } else { BarFold.shared.open() } } label: {
             Image(systemName: tab.symbol).font(.system(size: 20))
-                .foregroundStyle(theme.bar == .labels || theme.bar == .words ? theme.text : theme.switchOn)
+                .foregroundStyle(go != nil || theme.bar == .labels || theme.bar == .words ? theme.text : theme.switchOn)
                 .frame(width: 52, height: 52)
                 .surface(theme.glass, theme.tile, in: shape)
                 .overlay { shape.strokeBorder(theme.text.opacity(0.1), lineWidth: 0.5) }
                 .contentShape(Rectangle())
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        .accessibilityLabel("\(tab.rawValue). Show the tabs").accessibilityIdentifier("foldedTab")
+        .accessibilityLabel(go == nil ? "\(tab.rawValue). Show the tabs" : tab.rawValue).accessibilityIdentifier(go == nil ? "foldedTab" : "foldedSearch")
     }
 }

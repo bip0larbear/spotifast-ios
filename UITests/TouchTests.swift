@@ -653,6 +653,7 @@ final class TouchTests: XCTestCase {
         keep("bar-small")
         XCTAssertFalse(app.buttons["tab-Home"].exists)
         XCTAssertTrue(app.buttons["miniPlay"].isHittable)
+        XCTAssertTrue(app.buttons["foldedSearch"].isHittable)
         small.tap()
         XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 4), "the tabs didn't come back")
         app.swipeUp()
@@ -660,6 +661,42 @@ final class TouchTests: XCTestCase {
         app.swipeDown()
         XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 4), "going up didn't bring the tabs back")
         keep("bar-whole")
+    }
+
+    /// Grows out of the mini player, and a pull down shrinks it back.
+    func testThePlayerGrowsOutOfTheMiniPlayer() {
+        app.terminate()
+        app.launchArguments += ["-demoGrow"]
+        app.launch()
+        for _ in 0..<2 {
+            let mini = app.otherElements["miniPlayer"].firstMatch
+            XCTAssertTrue(mini.waitForExistence(timeout: 6))
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+            XCTAssertTrue(app.buttons["queueButton"].waitForExistence(timeout: 6), "Now Playing didn't open")
+            sleep(1)
+            keep("grown")
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+            XCTAssertTrue(app.buttons["queueButton"].waitForNonExistence(timeout: 6), "a pull down didn't close it")
+            XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 4))
+        }
+        keep("shrunk-back")
+    }
+
+    func testCreditsFromASongsMenu() {
+        app.buttons["tab-Library"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 1'")).firstMatch.tap()
+        let row = app.text("Playlist 1 song 2 with a fairly long title").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        row.press(forDuration: 1)
+        let credits = app.buttons["Credits"].firstMatch
+        XCTAssertTrue(credits.waitForExistence(timeout: 5))
+        keep("song-menu")
+        credits.tap()
+        XCTAssertTrue(app.staticTexts["Some Writer"].waitForExistence(timeout: 6))
+        keep("credits")
+        app.buttons["creditArtist"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["artistFollow"].waitForExistence(timeout: 8), "the artist's page didn't open")
     }
 
     /// Set aside from a row's menu: greyed, listed in Settings, and brought back there.

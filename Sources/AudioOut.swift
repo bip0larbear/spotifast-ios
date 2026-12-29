@@ -10,11 +10,17 @@ final class AudioOut {
     private let varispeed = AVAudioUnitVarispeed()
     private let reverb = AVAudioUnitReverb()
     private let eq = AVAudioUnitEQ(numberOfBands: 10)
+    /// Catches what an equalizer boost or the echo pushes past full, so it
+    /// can't crackle. Out of the way otherwise.
+    private let limiter = AVAudioUnitEffect(audioComponentDescription: AudioComponentDescription(
+        componentType: kAudioUnitType_Effect, componentSubType: kAudioUnitSubType_PeakLimiter,
+        componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0))
     static let eqFrequencies: [Float] = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
     private static let chunk: UInt32 = 4096
     private let scratch = UnsafeMutablePointer<Float>.allocate(capacity: Int(AudioOut.chunk) * 2)
 
-    init() {
+    /// `feed`: the tests' own sound in place of the engine's.
+    init(feed: ((UnsafeMutablePointer<Float>, UInt32) -> Void)? = nil) {
         let format = AVAudioFormat(standardFormatWithSampleRate: AudioOut.rate, channels: 2)!
         let scratch = self.scratch
         source = AVAudioSourceNode(format: format) { _, _, frameCount, audioBufferList -> OSStatus in
@@ -25,7 +31,7 @@ final class AudioOut {
             var done: UInt32 = 0
             while done < frameCount {
                 let n = min(frameCount - done, AudioOut.chunk)
-                _ = spotifast_render(scratch, n)
+                if let feed { feed(scratch, n) } else { _ = spotifast_render(scratch, n) }
                 for i in 0..<Int(n) {
                     left[Int(done) + i] = scratch[2 * i]
                     right[Int(done) + i] = scratch[2 * i + 1]
@@ -49,10 +55,13 @@ final class AudioOut {
         engine.attach(eq)
         engine.attach(varispeed)
         engine.attach(reverb)
+        limiter.bypass = true
+        engine.attach(limiter)
         engine.connect(source, to: varispeed, format: format)
         engine.connect(varispeed, to: eq, format: format)
         engine.connect(eq, to: reverb, format: format)
-        engine.connect(reverb, to: engine.mainMixerNode, format: format)
+        engine.connect(reverb, to: limiter, format: format)
+        engine.connect(limiter, to: engine.mainMixerNode, format: format)
         watchEngine()
     }
 
@@ -82,6 +91,9 @@ final class AudioOut {
         wantRunning = true
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playback, mode: .default)
+        // Spotify's own rate, where the output can: a wire or a car then gets
+        // the sound as it is, not worked over to another rate.
+        try? session.setPreferredSampleRate(AudioOut.rate)
         try session.setActive(true)
         if !engine.isRunning { try engine.start() }
     }
@@ -163,6 +175,7 @@ final class AudioOut {
 
     func setReverb(_ on: Bool) {
         reverb.bypass = !on
+        limiter.bypass = reverb.bypass && boost <= 0
         // The reverb takes some of the loudness; this puts a little back, eased in.
         ramp(to: on ? 1.12 : 1.0)
     }
@@ -187,5 +200,30 @@ final class AudioOut {
         for (band, gain) in gains.prefix(10).enumerated() where old == nil || band >= old!.count || old![band] != gain {
             eq.bands[band].gain = Float(min(12, max(-12, gain)))
         }
+        boost = gains.prefix(10).max() ?? 0
+        eq.globalGain = Self.room(for: boost)
+        limiter.bypass = reverb.bypass && boost <= 0
+    }
+
+    private var boost = 0.0
+    /// Songs come in close to full, so a boost needs room above them: half of
+    /// it from turning down the whole, the rest from the limiter. All of it
+    /// from turning down made boosts sound weak.
+    static func room(for boost: Double) -> Float { Float(-min(6, max(0, boost) / 2)) }
+
+    /// For the tests: the whole way of the sound, worked out without a speaker.
+    func rendered(frames: Int) throws -> [Float] {
+        let format = AVAudioFormat(standardFormatWithSampleRate: Self.rate, channels: 2)!
+        engine.stop()
+        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 1024)
+        try engine.start()
+        defer { engine.stop() }
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: 1024) else { return [] }
+        var out: [Float] = []
+        while out.count < frames {
+            guard try engine.renderOffline(1024, to: buffer) == .success, let left = buffer.floatChannelData?[0] else { break }
+            out += UnsafeBufferPointer(start: left, count: Int(buffer.frameLength))
+        }
+        return out
     }
 }

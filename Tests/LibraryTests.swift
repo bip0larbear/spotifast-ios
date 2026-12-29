@@ -51,14 +51,24 @@ final class SearchHelpTests: XCTestCase {
         XCTAssertNil(ArtistShelves.latest([shelves[2]]))
     }
 
+    func testCreditsAreReadInTheirGroups() throws {
+        let read = try XCTUnwrap(SongCredits(json: Demo.credits))
+        XCTAssertEqual(read.groups.map(\.title), ["Performers", "Writers", "Producers"])
+        XCTAssertEqual(read.groups[0].people[0].artist, "demoartist1")
+        XCTAssertEqual(read.groups[0].people[1].roles, "Bass, Drums")
+        XCTAssertNil(read.groups[0].people[1].artist)
+        XCTAssertEqual(read.groups[1].people[0].initials, "SW")
+        XCTAssertNil(SongCredits(json: "{}")); XCTAssertNil(SongCredits(json: "no"))
+    }
+
     func testANewWayForLongTitlesAndTheBarTravelWithATheme() {
         var spec = ThemeSpec(from: .midnight, id: "x", name: "x")
         XCTAssertEqual(spec.theme()?.barFolds, false); XCTAssertEqual(spec.theme()?.titleLaps, false)
-        spec.barFolds = true; spec.titleLaps = true
+        spec.barFolds = true; spec.titleLaps = true; spec.playerGrows = true
         guard let look = spec.theme() else { return XCTFail("no theme") }
-        XCTAssertTrue(look.barFolds && look.titleLaps)
+        XCTAssertTrue(look.barFolds && look.titleLaps && look.playerGrows)
         let back = ThemeSpec(from: look, id: "y", name: "y")
-        XCTAssertEqual(back.barFolds, true); XCTAssertEqual(back.titleLaps, true)
+        XCTAssertEqual(back.barFolds, true); XCTAssertEqual(back.titleLaps, true); XCTAssertEqual(back.playerGrows, true)
     }
 }
 

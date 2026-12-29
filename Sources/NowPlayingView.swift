@@ -11,6 +11,7 @@ struct NowPlayingView: View {
     @State private var showActions = false
     /// The song whose "Save in" sheet is open over Now Playing.
     @State private var savingTrack: Track?
+    @State private var creditsOf: Track?
     @State private var showArt = false
     @State private var showLyrics = false
     @State private var drag: CGFloat = 0
@@ -188,7 +189,7 @@ struct NowPlayingView: View {
                     guard !Task.isCancelled else { return }
                     let quiet = CanvasRest.isDue(alone: Date().timeIntervalSince(max(since, TouchWatch.shared.lastTouch)), after: restAfter)
                     if quiet, !bare, !wideNow, model.playing, !scrolledDown, !showSpeed, !showQueue, !showDevices, !showActions, !showLyrics, !showArt,
-                       savingTrack == nil, !UIAccessibility.isVoiceOverRunning {
+                       savingTrack == nil, creditsOf == nil, !UIAccessibility.isVoiceOverRunning {
                         withAnimation(.easeInOut(duration: 0.5)) { bare = true }
                     }
                 }
@@ -227,14 +228,15 @@ struct NowPlayingView: View {
         // the background stays behind the status bar and Dynamic Island.
         .mask { RoundedRectangle(cornerRadius: pull > 0 ? 28 : 0, style: .continuous).ignoresSafeArea() }
         // While pulled down, the app shows behind, not a white page.
-        .modifier(ClearBehind(on: !previewing))
+        .modifier(ClearBehind(on: !previewing && !Growing.on(theme)))
         .offset(y: pull)
         .simultaneousGesture(
             // The screen follows your finger down, and closes if you pull far enough.
             DragGesture(minimumDistance: 20, coordinateSpace: .global)
                 .updating($pullTouch) { _, touching, _ in touching = true }
                 .onChanged { value in
-                    guard axis(for: value) == .vertical, !scrolledDown else { return }
+                    // Growing themes: iOS shrinks the page after the finger itself.
+                    guard !Growing.on(theme), axis(for: value) == .vertical, !scrolledDown else { return }
                     pull = max(0, value.translation.height)
                 }
                 .onEnded { value in
@@ -278,6 +280,9 @@ struct NowPlayingView: View {
         }
         .sheet(item: $savingTrack) { track in
             SaveInSheet(track: track).cleanTaps().roomySheet().environment(\.theme, darkTheme)
+        }
+        .sheet(item: $creditsOf) { track in
+            CreditsView(track: track) { artist in showGo { model.openItem = artist } }.cleanTaps().roomySheet().environment(\.theme, darkTheme)
         }
         .sheet(isPresented: $showActions) {
             if let track = currentTrack {
@@ -553,7 +558,8 @@ struct NowPlayingView: View {
             goToQueue: { showActions = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showQueue = true } },
             goToAlbum: track.albumId == nil ? nil : { showActions = false; showGo { model.goToAlbum(track) } },
             goToArtist: track.artistId == nil ? nil : { showActions = false; showGo { model.goToArtist(track) } },
-            setAside: { showActions = false; if model.aside.has(track.uri) { model.bringBack(track.uri) } else { model.setAside(track) } })
+            setAside: { showActions = false; if model.aside.has(track.uri) { model.bringBack(track.uri) } else { model.setAside(track) } },
+            credits: { showActions = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { creditsOf = track } })
     }
 
     private var nativeMenu: some View {
@@ -570,8 +576,12 @@ struct NowPlayingView: View {
                     }
                 }
                 Button { savingTrack = track } label: { Label("Save in playlist…", systemImage: "text.badge.plus") }
-                if track.albumId != nil { Button { showGo { model.goToAlbum(track) } } label: { Label("Go to album", systemImage: "square.stack") } }
-                if track.artistId != nil { Button { showGo { model.goToArtist(track) } } label: { Label("Go to artist", systemImage: "music.mic") } }
+                if track.albumId != nil { Button { showGo { model.goToAlbum(track) } } label: { Text("Go to album"); Text(track.album); Image(systemName: "square.stack") } }
+                if track.artistId != nil { Button { showGo { model.goToArtist(track) } } label: { Text("Go to artist"); Text(track.artists); Image(systemName: "music.mic") } }
+                if let list = model.playingSource, list.kind == .playlist {
+                    Button { showGo { model.openItem = list } } label: { Text("Go to playlist"); Text(list.name); Image(systemName: "music.note.list") }
+                }
+                Button { creditsOf = track } label: { Label("Credits", systemImage: "info.circle") }
                 AsideButton(track: track)
             }
             Menu {

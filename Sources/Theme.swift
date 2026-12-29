@@ -53,6 +53,8 @@ struct Theme: Identifiable, Equatable {
     var titleLaps: Bool = false
     /// The mini player and tabs draw together while you scroll down.
     var barFolds: Bool = false
+    /// Now Playing grows out of the mini player instead of sliding up.
+    var playerGrows: Bool = false
     /// Now Playing's background is the cover itself, blurred and dimmed.
     var artBlur: Bool = false
     /// Your own picture behind the pages (OwnPicture), and how much of the
@@ -438,6 +440,8 @@ struct ThemeSpec: Codable, Equatable {
     var titleLaps: Bool? = nil
     /// The mini player and tabs become one small bar on the way down a page.
     var barFolds: Bool? = nil
+    /// Now Playing grows out of the mini player and shrinks back into it.
+    var playerGrows: Bool? = nil
     /// "native" or "sheet".
     var menus: String? = nil
     /// "standard", "uploadPage" or "handset".
@@ -576,6 +580,7 @@ struct ThemeSpec: Codable, Equatable {
                 t.titleTicker = titleTicker ?? false
                 t.titleLaps = titleLaps ?? false
                 t.barFolds = barFolds ?? false
+                t.playerGrows = playerGrows ?? false
                 t.menus = MenuStyle(rawValue: menus ?? "") ?? .native
                 t.chrome = PlayerChrome(rawValue: chrome ?? "") ?? .standard
                 t.liveLyric = liveLyric ?? false

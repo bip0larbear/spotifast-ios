@@ -255,6 +255,7 @@ struct ClassicThemeEditor: View {
                 extras("Foot of the app") {
                     pageToggle("Round mini player", "capsule", id: "bar-pill", \.pillMini, on: .library)
                     pageToggle("Shrinks as you scroll", "arrow.down.right.and.arrow.up.left", id: "bar-folds", \.barFolds, on: .library)
+                    if #available(iOS 18.0, *) { pageToggle("Player grows open", "arrow.up.left.and.arrow.down.right", id: "player-grows", \.playerGrows, on: .library) }
                     pageToggle("Thin icons", "house", id: "bar-outline", \.outlineIcons, on: .library)
                 }
             }

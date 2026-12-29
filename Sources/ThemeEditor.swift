@@ -95,6 +95,7 @@ extension ThemeSpec {
         titleTicker = look.titleTicker
         titleLaps = look.titleLaps
         barFolds = look.barFolds
+        playerGrows = look.playerGrows
         menus = look.menus.rawValue
         chrome = look.chrome.rawValue
         liveLyric = look.liveLyric
@@ -871,8 +872,9 @@ struct ThemeEditor: View {
                 choices("Playlist and album pages", HeaderStyle.self, \.header, "header", on: .album)
                 choices("Rows", RowStyle.self, \.rows, "rows", on: .library)
                 choices("Bottom bar", BarStyle.self, \.bar, "bar", on: .library)
-                switches("While you scroll") {
+                switches("How it moves") {
                     toggle("Bar shrinks", "Down a page, player and tabs become one small bar", "arrow.down.right.and.arrow.up.left", id: "bar-folds", \.barFolds, on: .library)
+                    if #available(iOS 18.0, *) { toggle("Player grows open", "Out of the small player, and back into it", "arrow.up.left.and.arrow.down.right", id: "player-grows", \.playerGrows, on: .library) }
                 }
                 rare("Lines, stripes and marks on rows, section titles, tabs, icons",
                      on: [spec.rowLines, spec.stripes, spec.songLengths, spec.coverBars, spec.pillMini, spec.outlineIcons].map { $0 == true }) {

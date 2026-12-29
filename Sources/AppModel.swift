@@ -137,6 +137,8 @@ final class AppModel: ObservableObject {
     @Published var sleepAtEnd = false
     /// A song waiting for "Add to playlist".
     @Published var addTarget: Track?
+    /// The song whose credits are shown.
+    @Published var creditsOf: Track?
     @Published var playingFrom = ""
     /// Where the sound goes when it isn't the phone's own speaker, like
     /// Spotify's green device line: AirPods, a Bluetooth speaker, the car, AirPlay.

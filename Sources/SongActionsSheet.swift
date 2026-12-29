@@ -9,6 +9,7 @@ struct SongActions {
     var goToAlbum: (() -> Void)?
     var goToArtist: (() -> Void)?
     var setAside: () -> Void
+    var credits: () -> Void
 }
 
 /// The app's own "…" sheet, for themes whose menus are sheets (Spotify-like):
@@ -37,6 +38,7 @@ struct SongActionsSheet: View {
                     button("list.bullet", "Go to queue", id: "action-goToQueue", actions.goToQueue)
                     if let go = actions.goToAlbum { button("square.stack", "Go to album", id: "action-goToAlbum", go) }
                     if let go = actions.goToArtist { button("music.mic", "Go to artist", id: "action-goToArtist", go) }
+                    button("info.circle", "Credits", id: "action-credits", actions.credits)
                     button(model.aside.has(track.uri) ? "arrow.uturn.backward" : "archivebox", model.aside.has(track.uri) ? "Play it again in lists" : "Set aside for \(SongsAside.days) days", id: "action-setAside", actions.setAside)
                     button("moon.zzz", sleepTitle, id: "action-sleep") { sleepPage = true }
                 }
