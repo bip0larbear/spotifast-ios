@@ -1,0 +1,184 @@
+import XCTest
+
+/// Now Playing on a phone on its side: the cover on the left, one column on the
+/// right, in every theme; every other page stays upright.
+final class SidewaysTests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() { executionTimeAllowance = 600; continueAfterFailure = true; app = XCUIApplication() }
+    override func tearDown() { XCUIDevice.shared.orientation = .portrait }
+
+    private func open(_ theme: String, _ more: [String] = []) throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "an iPad has its own wide page")
+        XCUIDevice.shared.orientation = .portrait
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoLyrics", "-demoAt", "52000", "-theme", theme, "-singLevel", "0"] + more
+        app.launch()
+        app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+        XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8))
+        sleep(1)
+    }
+
+    private func turn(_ way: UIDeviceOrientation) { XCUIDevice.shared.orientation = way; sleep(2) }
+    private var onSide: Bool { let f = app.windows.firstMatch.frame; return f.width > f.height }
+
+    private func keep(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "side-" + name; shot.lifetime = .keepAlways; add(shot)
+    }
+
+    /// All of it on the screen, in the right half, and nothing over anything else.
+    private func looksRight(_ what: String, open: Bool = false) {
+        XCTAssertTrue(onSide, "\(what): the page didn't turn")
+        let window = app.windows.firstMatch.frame
+        let ids = ["lyricsButton", "outputPicker", "queueButton"] + (open ? [] : ["previousButton", "playPause", "nextButton", "speedButton", "likeButton"])
+        var frames: [(String, CGRect)] = []
+        for id in ids {
+            let b = app.buttons[id].firstMatch
+            guard b.waitForExistence(timeout: 4) else { XCTFail("\(what): no \(id)"); continue }
+            let f = b.frame
+            XCTAssertTrue(window.contains(f), "\(what): \(id) is cut off (\(f) in \(window))")
+            XCTAssertGreaterThan(f.midX, window.width * 0.4, "\(what): \(id) isn't in the column")
+            frames.append((id, f))
+        }
+        for (i, a) in frames.enumerated() {
+            for b in frames[(i + 1)...] where a.1.insetBy(dx: 8, dy: 8).intersects(b.1.insetBy(dx: 8, dy: 8)) { XCTFail("\(what): \(a.0) lies over \(b.0)") }
+        }
+        let cover = app.descendants(matching: .any)["nowPlayingCover"].firstMatch
+        if cover.exists {
+            XCTAssertLessThan(cover.frame.maxX, window.width * 0.5, "\(what): the cover isn't on the left")
+            XCTAssertLessThan(abs(cover.frame.midY - window.midY), 6, "\(what): the cover isn't in the middle")
+            XCTAssertLessThan(abs(cover.frame.width - cover.frame.height), 4, "\(what): the cover isn't square")
+        }
+    }
+
+    private func themes(_ list: [String]) throws {
+        for theme in list {
+            try open(theme)
+            turn(.landscapeLeft)
+            keep(theme)
+            looksRight(theme)
+            let play = app.buttons["playPause"].firstMatch, was = play.label
+            play.tap()
+            XCTAssertTrue(NSPredicate(format: "label != %@", was).evaluate(with: play) || play.label != was, "\(theme): play does nothing")
+        }
+    }
+
+    func testEveryKindOfThemeA() throws { try themes(["moving-glass", "midnight", "ember-night", "ember-day", "studio-day", "studio-night"]) }
+    func testEveryKindOfThemeB() throws { try themes(["spotifast", "photocopy", "redblack", "glass", "disc", "tape-deck", "pinned-up"]) }
+
+    /// The queue, the words and Sing in the column, then upright again.
+    func testQueueWordsAndSing() throws {
+        for theme in ["moving-glass", "midnight"] {
+            try open(theme)
+            turn(.landscapeLeft)
+            app.buttons["queueButton"].tap()
+            sleep(1)
+            keep("\(theme)-queue")
+            looksRight("\(theme) queue", open: true)
+            XCTAssertTrue(app.buttons["queueShuffle"].isHittable && app.buttons["queueRepeat"].isHittable && app.buttons["queueCrossfade"].isHittable, "\(theme): no pills")
+            XCTAssertTrue(app.staticTexts["Continue playing"].exists || app.text("Continue playing").firstMatch.exists, "\(theme): no songs to come")
+            app.buttons["lyricsButton"].tap()
+            sleep(1)
+            keep("\(theme)-words")
+            looksRight("\(theme) words", open: true)
+            let sing = app.buttons["singButton"]
+            XCTAssertTrue(sing.waitForExistence(timeout: 5) && sing.isHittable, "\(theme): no Sing")
+            sing.tap()
+            sleep(1)
+            XCTAssertEqual(sing.value as? String, "On, voice at 0%")
+            let at = sing.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            at.press(forDuration: 0.1, thenDragTo: at.withOffset(CGVector(dx: 0, dy: -40)), withVelocity: .slow, thenHoldForDuration: 0.5)
+            keep("\(theme)-sing")
+            XCTAssertNotEqual(sing.value as? String, "On, voice at 0%", "\(theme): the drag moved nothing")
+            // Upright with the words open: they are still there.
+            turn(.portrait)
+            keep("\(theme)-words-up")
+            XCTAssertFalse(onSide)
+            XCTAssertTrue(app.buttons["singButton"].waitForExistence(timeout: 5), "\(theme): the words closed on turning up")
+            // And on its side again, from the words over the whole page.
+            turn(.landscapeRight)
+            XCTAssertTrue(app.buttons["singButton"].waitForExistence(timeout: 5), "\(theme): the words closed on turning")
+            looksRight("\(theme) words again", open: true)
+            app.buttons["lyricsButton"].tap()
+            sleep(1)
+            looksRight("\(theme) after the words")
+        }
+    }
+
+    func testCanvasHasTheCoversPlace() throws {
+        for theme in ["midnight", "moving-glass", "photocopy"] {
+            try open(theme, ["-demoCanvas", "-canvasShown", "YES"])
+            turn(.landscapeLeft)
+            sleep(1)
+            keep("\(theme)-canvas")
+            looksRight("\(theme) canvas")
+            let video = app.descendants(matching: .any)["canvasArea"].firstMatch, window = app.windows.firstMatch.frame
+            XCTAssertTrue(video.exists, "\(theme): no video")
+            if video.exists { XCTAssertTrue(window.contains(video.frame) && video.frame.maxX < window.width * 0.5, "\(theme): the video isn't on the left (\(video.frame))") }
+            app.buttons["lyricsButton"].tap()
+            sleep(1)
+            keep("\(theme)-canvas-words")
+        }
+    }
+
+    /// Speed, a part to repeat and where it plays: sheets that fit, scroll and close.
+    func testSheets() throws {
+        try open("midnight")
+        turn(.landscapeLeft)
+        app.buttons["speedButton"].tap()
+        let bar = app.navigationBars["Playback speed"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        sleep(1)
+        keep("speed")
+        XCTAssertTrue(app.sliders["speedSlider"].isHittable, "the speed can't be reached")
+        let part = app.text("Repeat a part").firstMatch
+        app.scrollOn(to: part, pages: 6)
+        XCTAssertTrue(part.isHittable, "no Repeat a part")
+        part.tap()
+        XCTAssertTrue(app.staticTexts["partFrom"].waitForExistence(timeout: 5))
+        sleep(1)
+        keep("part")
+        for name in ["spanPlay", "spanNow", "partStop"] { XCTAssertTrue(app.buttons[name].isHittable, "\(name) can't be reached") }
+        app.navigationBars["Repeat a part"].buttons.firstMatch.tap()
+        XCTAssertTrue(bar.buttons["Close"].waitForExistence(timeout: 5))
+        bar.buttons["Close"].tap()
+        sleep(1)
+        keep("part-pill")
+        XCTAssertTrue(app.buttons["partPill"].isHittable, "nothing says a part repeats")
+        app.buttons["outputPicker"].tap()
+        sleep(1)
+        keep("devices")
+        let top = app.windows.firstMatch.frame.height
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        sleep(1)
+        XCTAssertTrue(app.buttons["queueButton"].isHittable, "the devices can't be closed (\(top))")
+    }
+
+    /// Only Now Playing turns: closing it stands the app up, and other pages stay up.
+    func testOnlyNowPlayingTurns() throws {
+        for theme in ["midnight", "moving-glass"] {
+            try open(theme)
+            turn(.landscapeLeft)
+            XCTAssertTrue(onSide, "\(theme): it doesn't turn")
+            app.buttons["closeNowPlaying"].tap()
+            sleep(2)
+            keep("\(theme)-closed")
+            XCTAssertFalse(onSide, "\(theme): the app stayed on its side")
+            XCTAssertTrue(app.buttons["tab-Home"].isHittable)
+            app.buttons["tab-Library"].tap()
+            sleep(1)
+            XCTAssertFalse(onSide, "\(theme): Library turned")
+            // Opened with the phone still held that way.
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+            sleep(2)
+            XCTAssertTrue(onSide, "\(theme): opened on its side, it stayed upright")
+            // Pulled down, from the cover.
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.2))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.95)))
+            sleep(2)
+            XCTAssertFalse(onSide, "\(theme): still on its side after the pull")
+            XCTAssertTrue(app.buttons["tab-Home"].isHittable, "\(theme): the pull didn't close it")
+        }
+    }
+}

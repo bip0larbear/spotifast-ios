@@ -199,7 +199,7 @@ struct PartPill: View {
             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
             .accessibilityLabel("Repeats from \(Int(part.from).clock) to \(Int(part.to).clock)")
             .accessibilityIdentifier("partPill")
-            .sheet(isPresented: $open) { PartSheet(clock: model.clock).cleanTaps().environment(\.theme, theme.onDark) }
+            .sheet(isPresented: $open) { PartSheet(clock: model.clock).cleanTaps().sheetOnItsSide().environment(\.theme, theme.onDark) }
         }
     }
 }

@@ -8,6 +8,9 @@ enum SpanEnd { case from, to }
 struct SpanPicker<Foot: View>: View {
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var type
+    /// A phone on its side: the parts stand beside each other, and scroll away.
+    @Environment(\.verticalSizeClass) private var tall
+    private var low: Bool { tall == .compact }
     @EnvironmentObject private var model: AppModel
     @ObservedObject var clock: PlaybackClock
     @ObservedObject private var lyrics = LyricsStore.shared
@@ -36,13 +39,13 @@ struct SpanPicker<Foot: View>: View {
         ScrollViewReader { reader in
             ScrollView {
                 // Large words need the whole screen: nothing stays put then.
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: type.isAccessibilitySize ? [] : [.sectionHeaders]) {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: type.isAccessibilitySize || low ? [] : [.sectionHeaders]) {
                     Section { words; foot().padding(20) } header: { controls }
                 }
             }
             .task(id: model.uri) {
                 await lyrics.load(model: model)
-                guard let line = LyricPick.line(at: from, in: lyrics.lines) else { return }
+                guard !low, let line = LyricPick.line(at: from, in: lyrics.lines) else { return }
                 reader.scrollTo("line-\(line)", anchor: UnitPoint(x: 0.5, y: 0.8))
             }
         }
@@ -51,29 +54,32 @@ struct SpanPicker<Foot: View>: View {
     }
 
     private var controls: some View {
-        VStack(spacing: 14) {
+        let layout = low ? AnyLayout(HStackLayout(alignment: .center, spacing: 20)) : AnyLayout(VStackLayout(spacing: 14))
+        return layout {
             SpanWave(clock: clock, bars: model.waveform, total: total, from: start, to: stop, close: close, settled: held == nil, id: id) { end, ms, done in
                 active = end
                 if done { held = nil; move(end, ms) } else { held = (end, ms) }
             } seek: { model.seek(toMs: $0) }
-            HStack(spacing: 10) {
-                card("Starts at", .from, start, id: id + "From")
-                card("Ends at", .to, stop, id: id + "To")
-            }
-            HStack(spacing: 10) {
-                Button { model.togglePause() } label: {
-                    Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title3).frame(width: 52, height: 44)
-                        .background(theme.text.opacity(0.14), in: Capsule())
+            VStack(spacing: 14) {
+                HStack(spacing: 10) {
+                    card("Starts at", .from, start, id: id + "From")
+                    card("Ends at", .to, stop, id: id + "To")
                 }
-                .accessibilityLabel(model.audible ? "Pause" : "Play").accessibilityIdentifier("spanPlay")
-                Button { move(active, clock.ms, listening: false) } label: {
-                    Text("\(active == .from ? "Start" : "End") here, at \(Int(clock.ms).clock)").font(.subheadline.weight(.semibold)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity, minHeight: 44).background(theme.text.opacity(0.14), in: Capsule())
+                HStack(spacing: 10) {
+                    Button { model.togglePause() } label: {
+                        Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title3).frame(width: 52, height: 44)
+                            .background(theme.text.opacity(0.14), in: Capsule())
+                    }
+                    .accessibilityLabel(model.audible ? "Pause" : "Play").accessibilityIdentifier("spanPlay")
+                    Button { move(active, clock.ms, listening: false) } label: {
+                        Text("\(active == .from ? "Start" : "End") here, at \(Int(clock.ms).clock)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity, minHeight: 44).background(theme.text.opacity(0.14), in: Capsule())
+                    }
+                    .accessibilityIdentifier("spanNow")
                 }
-                .accessibilityIdentifier("spanNow")
+                .buttonStyle(CleanTapStyle(pressedOpacity: 1))
             }
-            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         }
         .foregroundStyle(theme.text)
         .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 14)

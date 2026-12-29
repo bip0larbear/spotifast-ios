@@ -239,7 +239,7 @@ struct RemoteQueue: View {
                 .background(theme.background.ignoresSafeArea())
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
-            } else { songs.padding(.horizontal, 8).mask { VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 56) } } }
+            } else { songs.padding(.horizontal, parts?.alone == true ? -16 : 8).mask { VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 56) } } }
         }
         .task(id: "\(model.uri) \(tries)") {
             if upcoming.isEmpty { loading = true }
@@ -255,7 +255,7 @@ struct RemoteQueue: View {
 
     private var songs: some View {
             List {
-                if let now = model.nowTrack {
+                if parts?.alone != true, let now = model.nowTrack {
                     Section { TrackRow(track: now, swipes: false, plain: plain).listRowBackground(ground) } header: { Text("Now playing") }
                 }
                 Section {

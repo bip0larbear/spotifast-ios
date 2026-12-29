@@ -287,6 +287,7 @@ struct GlideLyrics: View {
     var browsing: ((Bool) -> Void)? = nil
     /// Where the sung line rests, in points, in place of `anchor`.
     var rest: CGFloat? = nil
+    var edges: (CGFloat, CGFloat) = (24, 24)
     @State private var looking = false
     /// Fade the top edge (off where the sung line sits at the very top).
     var fadeTop = true
@@ -329,7 +330,7 @@ struct GlideLyrics: View {
                         }
                 }
             }
-            .padding(.horizontal, interactive ? 24 : 0)
+            .padding(.leading, interactive ? edges.0 : 0).padding(.trailing, interactive ? edges.1 : 0)
             .frame(width: geo.size.width, alignment: .topLeading)
             .onPreferenceChange(LineHeightKey.self) { heights = $0 }
             .offset(y: (rest ?? geo.size.height * anchor) - top(of: shownTop) + held(manual, give: ScrollEnds.give))
@@ -437,6 +438,8 @@ struct LyricsBody: View {
     var anchor: CGFloat = 0.33
     var soft = false
     var rest: CGFloat? = nil
+    /// Beside the words, left and right.
+    var edges: (CGFloat, CGFloat) = (24, 24)
     var browsing: ((Bool) -> Void)? = nil
 
     var body: some View {
@@ -447,7 +450,7 @@ struct LyricsBody: View {
             Text("No lyrics found for this song.").padding(40)
             Spacer()
         } else if lyrics.synced {
-            GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 30, spacing: 24, anchor: anchor, soft: soft, browsing: browsing, rest: rest) { line in
+            GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 30, spacing: 24, anchor: anchor, soft: soft, browsing: browsing, rest: rest, edges: edges) { line in
                 if let ms = line.ms { model.seek(toMs: ms) }
             }
         } else {
@@ -457,7 +460,7 @@ struct LyricsBody: View {
                         Text(line.text).font(.system(size: 26, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .padding(.horizontal, 24).padding(.vertical, 20)
+                .padding(.leading, edges.0).padding(.trailing, edges.1).padding(.vertical, 20)
             }
         }
     }

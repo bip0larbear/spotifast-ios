@@ -75,7 +75,7 @@ struct RootView: View {
         // another tab, Now Playing, a sheet, or by scrolling.
         .scrollDismissesKeyboard(.immediately)
         .onChange(of: tab) { Keyboard.hide() }
-        .onChange(of: showNow) { Keyboard.hide() }
+        .onChange(of: showNow, initial: true) { Keyboard.hide(); Turning.allow(showNow) }
         .onChange(of: showSettings) { Keyboard.hide() }
         .onChange(of: model.addTarget) { Keyboard.hide() }
         .fullScreenCover(isPresented: $showNow) { NowPlayingView().testHeader(canSave: canSave, show: testing).cleanTaps(ownMessages: true).growsFrom(growing, on: Growing.on(theme)) }

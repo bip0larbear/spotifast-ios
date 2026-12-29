@@ -121,6 +121,8 @@ struct QueuePin: Equatable {
     private(set) var home = true
     /// Where the list starts on the screen: a pull from above it closes the player.
     var top: CGFloat = 0
+    /// The same on a phone on its side, where the cover stands beside it.
+    var left: CGFloat = 0
     private var watching: [NSKeyValueObservation] = []
     enum Ask { case save, clear }
     /// From the song's "…", which is the player's.
@@ -224,6 +226,8 @@ struct QueueParts {
     let coverComes: Bool
     let like: AnyView, more: AnyView
     let close: () -> Void
+    /// In a column of its own beside the cover: no small one in it, and no edges.
+    var alone = false
 }
 
 /// Where the parts of the player's page are, for the room between them.
@@ -303,8 +307,10 @@ enum InsidePage { case queue, lyrics }
 struct HoldsStill: ViewModifier {
     @ObservedObject var scroll: QueueScroll
     let page: InsidePage?
+    /// On its side the player closes with its own pull, standing the app up with it.
+    var side = false
     func body(content: Content) -> some View {
-        content.interactiveDismissDisabled(page == .lyrics || page == .queue && !scroll.atTop)
+        content.interactiveDismissDisabled(side || page == .lyrics || page == .queue && !scroll.atTop)
     }
 }
 
@@ -382,8 +388,8 @@ struct InsideLyrics: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            InsideNow(parts: parts).frame(height: QueueSizes().now).padding(.horizontal, 24)
-            LyricsBody(lyrics: lyrics, clock: model.clock, soft: true, rest: 42) { scroll.reading = $0 }
+            if !parts.alone { InsideNow(parts: parts).frame(height: QueueSizes().now).padding(.horizontal, 24) }
+            LyricsBody(lyrics: lyrics, clock: model.clock, soft: true, rest: parts.alone ? 70 : 42, edges: parts.alone ? (0, 50) : (24, 24)) { scroll.reading = $0 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
                 .mask {
@@ -394,7 +400,7 @@ struct InsideLyrics: View {
                 }
                 .contentShape(Rectangle())
                 .overlay(alignment: .bottomTrailing) {
-                    SingButton().padding(.trailing, 18).padding(.bottom, 4).modifier(GivesWay(away: scroll.reading))
+                    SingButton().padding(.trailing, parts.alone ? -6 : 18).padding(.bottom, 4).modifier(GivesWay(away: scroll.reading))
                 }
             // Whose words these are.
             if !lyrics.source.isEmpty, !lyrics.lines.isEmpty {
@@ -422,12 +428,13 @@ struct InsideList: View {
     @AppStorage("crossfadeLast") private var lastFade = 4
     @ScaledMetric(relativeTo: .body) private var row: CGFloat = 57
     @ScaledMetric(relativeTo: .headline) private var heading: CGFloat = 52
-    private static let edge: CGFloat = 24, here = "now"
+    private static let here = "now"
+    private var edge: CGFloat { parts.alone ? 0 : 24 }
 
     init(parts: QueueParts) { self.parts = parts; scroll = parts.scroll }
 
     private var past: [Track] { model.heard.before(model.uri) }
-    private var sizes: QueueSizes { QueueSizes(row: row, heading: heading, heard: past.count, queued: model.userQueued) }
+    private var sizes: QueueSizes { QueueSizes(row: row, now: parts.alone ? 1 : 88, heading: heading, heard: past.count, queued: model.userQueued) }
 
     var body: some View {
         GeometryReader { room in
@@ -467,11 +474,11 @@ struct InsideList: View {
                         Button { model.playAgain(pair.element) } label: { song(pair.element) }
                             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
                             .accessibilityHint("Plays it again")
-                            .frame(height: s.row).padding(.horizontal, Self.edge)
+                            .frame(height: s.row).padding(.horizontal, edge)
                             .id("heard\(pair.offset)")
                     }
                 }
-                InsideNow(parts: parts).frame(height: s.now).padding(.horizontal, Self.edge).background { QueueSpy(scroll: scroll) }.id(Self.here)
+                Group { if parts.alone { Color.clear } else { InsideNow(parts: parts) } }.frame(height: s.now).padding(.horizontal, edge).background { QueueSpy(scroll: scroll) }.id(Self.here)
                 QueueUnpinned(scroll: scroll, away: \.songs) { modes }
                 if model.userQueued > 0 {
                     QueueUnpinned(scroll: scroll, away: \.songs) { headingRow(second: false) }
@@ -509,7 +516,7 @@ struct InsideList: View {
             Button { model.jump(to: place) } label: { song(track) }.buttonStyle(CleanTapStyle(pressedOpacity: 1))
             DragHandle(color: parts.soft.opacity(0.6))
         }
-        .frame(height: high).padding(.horizontal, Self.edge)
+        .frame(height: high).padding(.horizontal, edge)
     }
 
     private var modes: some View {
@@ -522,7 +529,7 @@ struct InsideList: View {
                 model.say(crossfade == 0 ? "Crossfade off" : "Crossfade on · \(Crossfade.name(crossfade))")
             }
         }
-        .padding(.horizontal, Self.edge)
+        .padding(.horizontal, edge)
         .frame(height: sizes.modes)
     }
 
@@ -549,7 +556,7 @@ struct InsideList: View {
         }
         .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Self.edge)
+        .padding(.horizontal, edge)
         .frame(height: sizes.heading)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
     }
@@ -561,7 +568,7 @@ struct InsideList: View {
             Button { model.clearHeard() } label: { Text("Clear").font(.subheadline).foregroundStyle(parts.soft).hitTarget() }
                 .buttonStyle(CleanTapStyle()).accessibilityLabel("Clear history").accessibilityIdentifier("clearHistory")
         }
-        .padding(.horizontal, Self.edge)
+        .padding(.horizontal, edge)
         .frame(height: sizes.historyHead)
     }
 

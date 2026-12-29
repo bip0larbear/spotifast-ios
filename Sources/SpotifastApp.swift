@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct SpotifastApp: App {
+    @UIApplicationDelegateAdaptor private var turning: Turning
     @StateObject private var model = AppModel()
     @StateObject private var auth: SpotifyAuth
     @StateObject private var api: SpotifyAPI

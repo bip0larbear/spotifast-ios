@@ -3,7 +3,7 @@ import XCTest
 /// The screen changing size mid-song: turning an iPad, and (as a stand-in until
 /// there's a simulator for it) folding or unfolding a foldable iPhone. Nothing
 /// may reload, stop playing, cut off or leave the page. On iPhone, which stays
-/// upright, it checks turning the phone changes nothing.
+/// upright but for Now Playing (`SidewaysTests`), turning it changes nothing else.
 final class RotationTests: XCTestCase {
     private var app: XCUIApplication!
     private let miniTitle = "Queue song 1 with a fairly long title"
