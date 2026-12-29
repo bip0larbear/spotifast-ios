@@ -285,6 +285,22 @@ extension Theme {
         default: ThemeSpec.color(layer.colour) ?? switchOn
         }
     }
+
+    /// How strong a layer is on Home and the lists, where the theme's words
+    /// run right over it: as picked, or less if they couldn't be read on it.
+    func pageStrength(of layer: ThemeLayer) -> Double {
+        // A photo has every colour in it.
+        if layer.kind == .cutout, layer.mono != true { return min(layer.strength, 0.4) }
+        let paint = colour(of: layer, onPages: true)
+        let small = min(3, dim.contrast(with: background) * 0.8), large = min(4.5, text.contrast(with: background) * 0.8)
+        var share = layer.strength
+        while share > 0.12 {
+            let ground = background.under(paint, CGFloat(share))
+            if text.contrast(with: ground) >= large, dim.contrast(with: ground) >= small { return share }
+            share -= 0.05
+        }
+        return min(layer.strength, 0.12)
+    }
 }
 
 /// A theme's layers, standing still: nothing is worked out again while the
@@ -357,7 +373,7 @@ struct LayerView: View {
         .frame(width: box.width, height: box.height)
         .modifier(StickerEdge(width: layer.edge == true ? max(1, box.width * 0.02) : 0))
         .rotationEffect(.degrees(layer.kind == .frame ? 0 : layer.turn))
-        .opacity(layer.strength)
+        .opacity(onPages ? look.pageStrength(of: layer) : layer.strength)
         .position(x: box.midX, y: box.midY)
         // Ink darkens paper and covers; on a dark page it would be gone, so there it's light instead.
         .blendMode(blend)

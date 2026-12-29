@@ -270,6 +270,24 @@ final class ThemeFileTests: XCTestCase {
         }
     }
 
+    /// Words run over the stickers on Home and the lists: they stay readable,
+    /// and a sticker that was no trouble is left as it was picked.
+    func testStickersOnThePagesLeaveTheWordsReadable() {
+        for theme in Theme.builtIn {
+            for colour in ["#FFD23F", "#FFFFFF", "#000000", "#D62828", "text", "accent", "tile"] {
+                let layer = ThemeLayer(shape: "circle", x: 0.5, y: 0.3, size: 0.5, colour: colour)
+                let share = theme.pageStrength(of: layer)
+                XCTAssertLessThanOrEqual(share, layer.strength)
+                guard share > 0.12 else { continue }
+                let ground = theme.background.under(theme.colour(of: layer, onPages: true), CGFloat(share))
+                XCTAssertGreaterThanOrEqual(theme.text.contrast(with: ground), min(4.5, theme.text.contrast(with: theme.background) * 0.8) - 0.01, "\(theme.id), \(colour)")
+            }
+        }
+        let night = Theme.midnight
+        XCTAssertEqual(night.pageStrength(of: ThemeLayer(shape: "circle", x: 0.5, y: 0.3, size: 0.5, colour: "background")), 1)
+        XCTAssertLessThan(night.pageStrength(of: ThemeLayer(shape: "circle", x: 0.5, y: 0.3, size: 0.5, colour: "#FFD23F")), 0.6)
+    }
+
     /// White words can be read on the calm player, whatever the cover.
     func testTheCalmPlayerIsDarkEnough() {
         for hue in stride(from: CGFloat(0), to: 1, by: 0.1) {

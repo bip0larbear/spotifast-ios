@@ -1832,7 +1832,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .start: "Start"
         case .pages: "Pages"
         case .colours: "Colours"
-        case .background: "Behind"
+        case .background: "Backdrop"
         case .cover: "Cover"
         case .title: "Text"
         case .seek: "Timeline"
