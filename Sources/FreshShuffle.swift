@@ -42,10 +42,16 @@ enum FreshShuffle {
         /// Whole days, so what you heard on one day is still mixed.
         func daysAgo(_ track: Track) -> Double {
             guard let at = heard[track.uri] else { return days }
-            return min(days, max(0, (now.timeIntervalSince1970 - at) / 86_400).rounded(.down))
+            let ago: Double = (now.timeIntervalSince1970 - at) / 86_400
+            return min(days, max(0, ago).rounded(.down))
         }
-        return any.enumerated().map { (n: $0.offset, ago: daysAgo($0.element), track: $0.element) }
-            .sorted { $0.ago == $1.ago ? $0.n < $1.n : $0.ago > $1.ago }.map(\.track)
+        // In steps: as one expression it was more than the compiler takes in.
+        let ago: [Double] = any.map(daysAgo)
+        let order: [Int] = any.indices.sorted { a, b in
+            if ago[a] != ago[b] { return ago[a] > ago[b] }
+            return a < b
+        }
+        return order.map { any[$0] }
     }
 
     /// Where Shuffle on a whole list starts.

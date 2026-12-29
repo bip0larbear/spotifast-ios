@@ -198,25 +198,32 @@ struct SpeedBubble: View {
     private var chips: some View {
         HStack(spacing: 0) {
             ForEach(Array(spots.enumerated()), id: \.element) { at, speed in
-                let on = placing == nil && SpeedChoice.same(model.speed, speed), name = SpeedChoice.text(speed), side: CGFloat = on ? 40 : 32
-                // 1× keeps its place.
-                let stays = placing != nil && SpeedChoice.same(speed, 1)
-                Button { tap(speed) } label: {
-                    Text(on ? name + "×" : name).font(.system(size: name.count > 3 ? 12 : 13, weight: .medium, design: theme.fontDesign)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        .foregroundStyle(on ? look.onPicked : look.metal ? MetalFace.ink : ink)
-                        .frame(width: side, height: side)
-                        .background { if look.metal, !on { MetalFace() } else { look.shape(side).fill(on ? look.picked : ink.opacity(0.14)) } }
-                        .overlay { if placing != nil, !stays { look.shape(side).stroke(look.picked, lineWidth: 1.5) } }
-                        .modifier(Wobble(on: placing != nil && !stays && !still, odd: at % 2 == 1))
-                        .frame(maxWidth: .infinity).frame(height: 48).contentShape(Rectangle())
-                }
-                .disabled(stays).opacity(stays ? 0.35 : 1)
-                .accessibilityLabel(placing == nil ? name + "×" : "Replace \(name)×")
-                .accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("speed-\(name)")
+                chip(speed, odd: at % 2 == 1)
             }
         }
         .padding(.horizontal, 12)
+    }
+
+    private func chip(_ speed: Double, odd: Bool) -> some View {
+        let on: Bool = placing == nil && SpeedChoice.same(model.speed, speed)
+        let name: String = SpeedChoice.text(speed)
+        let side: CGFloat = on ? 40 : 32
+        // 1× keeps its place.
+        let stays: Bool = placing != nil && SpeedChoice.same(speed, 1)
+        let colour: Color = on ? look.onPicked : look.metal ? MetalFace.ink : ink
+        return Button { tap(speed) } label: {
+            Text(on ? name + "×" : name).font(.system(size: name.count > 3 ? 12 : 13, weight: .medium, design: theme.fontDesign)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .foregroundStyle(colour)
+                .frame(width: side, height: side)
+                .background { if look.metal, !on { MetalFace() } else { look.shape(side).fill(on ? look.picked : ink.opacity(0.14)) } }
+                .overlay { if placing != nil, !stays { look.shape(side).stroke(look.picked, lineWidth: 1.5) } }
+                .modifier(Wobble(on: placing != nil && !stays && !still, odd: odd))
+                .frame(maxWidth: .infinity).frame(height: 48).contentShape(Rectangle())
+        }
+        .disabled(stays).opacity(stays ? 0.35 : 1)
+        .accessibilityLabel(placing == nil ? name + "×" : "Replace \(name)×")
+        .accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("speed-\(name)")
     }
 
     private var wheel: some View {
@@ -282,7 +289,11 @@ private struct DialLines: View, Animatable {
     var animatableData: Double { get { speed } set { speed = newValue } }
 
     /// As high as a song's waveform might be there, the same each time.
-    static func wave(_ line: Int) -> CGFloat { 0.35 + 0.65 * abs(CGFloat(sin(Double(line) * 1.7) * 0.6 + sin(Double(line) * 0.63) * 0.4)) }
+    static func wave(_ line: Int) -> CGFloat {
+        let at = Double(line)
+        let quick: Double = sin(at * 1.7) * 0.6, slow: Double = sin(at * 0.63) * 0.4
+        return CGFloat(0.35 + 0.65 * abs(quick + slow))
+    }
 
     var body: some View {
         Canvas { context, size in
@@ -305,8 +316,9 @@ private struct DialLines: View, Animatable {
                     if line < centre { colour = picked.opacity(0.75) }
                 case .arc:
                     high = size.height * (on ? 0.8 : 0.55)
-                    let off = (x - middle) / max(1, middle)
-                    y = off * off * size.height * 0.4 - size.height * 0.1
+                    let off: CGFloat = (x - middle) / max(1, middle)
+                    let deep: CGFloat = size.height * 0.4
+                    y = off * off * deep - deep / 4
                 }
                 context.fill(Path(roundedRect: CGRect(x: x - wide / 2, y: (size.height - high) / 2 + y, width: wide, height: high), cornerRadius: round), with: .color(colour))
             }
