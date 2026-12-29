@@ -703,18 +703,22 @@ final class TouchTests: XCTestCase {
         shuffle.tap()
         XCTAssertNotEqual(shuffle.value as? String, was, "Shuffle did nothing")
         shuffle.tap()
-        let list = app.descendants(matching: .any)["insideSongs"].firstMatch
+        // As a finger does, by place: the list loses its name while it changes.
+        func drag(_ from: CGFloat, _ to: CGFloat) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: from))
+                .press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: to)), withVelocity: .default, thenHoldForDuration: 0.1)
+        }
         // On: the pills and the heading stay, the song playing goes.
-        list.swipeUp()
+        for _ in 0..<3 { drag(0.55, 0.2) }
         sleep(1)
         keep("inside-2-down")
         XCTAssertTrue(app.buttons.matching(identifier: "queueShuffle").allElementsBoundByIndex.contains { $0.isHittable }, "the pills went with the songs")
         XCTAssertTrue(play.isHittable && queue.isSelected, "scrolling closed the queue")
         // Back past the song playing: what played before it.
         let clear = app.buttons.matching(identifier: "clearHistory")
-        for _ in 0..<6 where !clear.allElementsBoundByIndex.contains(where: { $0.isHittable }) {
-            list.swipeDown(velocity: .slow)
-            guard list.exists else { XCTFail("scrolling back up closed the player"); return }
+        for _ in 0..<9 where !clear.allElementsBoundByIndex.contains(where: { $0.isHittable }) {
+            drag(0.25, 0.55)
+            guard queue.exists, queue.isSelected else { XCTFail("scrolling back up closed the player"); return }
         }
         sleep(1)
         keep("inside-3-history")
@@ -727,7 +731,7 @@ final class TouchTests: XCTestCase {
         keep("inside-4-lyrics")
         XCTAssertEqual([play.frame, queue.frame, words.frame], before, "the buttons moved for the lyrics")
         XCTAssertFalse(queue.isSelected)
-        app.descendants(matching: .any)["insideLyrics"].firstMatch.swipeDown()
+        drag(0.25, 0.6)
         sleep(1)
         XCTAssertTrue(words.exists && words.isSelected, "looking back through the lyrics closed the player")
         words.tap()
