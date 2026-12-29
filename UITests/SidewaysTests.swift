@@ -127,7 +127,7 @@ final class SidewaysTests: XCTestCase {
     func testOwnPagesA() throws { try pages(["ember-night", "studio-day", "photocopy", "redblack"]) }
     func testOwnPagesB() throws { try pages(["disc", "spotifast", "ticket-stub", "notebook"]) }
     func testOwnPagesC() throws { try pages(["two-inks", "departures", "blueprint", "record-club"]) }
-    func testOwnPagesD() throws { try pages(["studio-night", "arcade", "tape-deck"]) }
+    func testOwnPagesD() throws { try pages(["studio-night", "arcade", "tape-deck", "ember-day"]) }
 
     /// History on the left, the queue on the right: a tap plays one.
     func testTheShelfPlaysWhatYouTap() throws {
@@ -138,16 +138,19 @@ final class SidewaysTests: XCTestCase {
         XCTAssertTrue(app.buttons["shelf-heard7"].exists, "nothing heard before")
         let middle = app.windows.firstMatch.frame.midX
         XCTAssertEqual(app.buttons["nowPlayingCover"].firstMatch.frame.midX, middle, accuracy: 6, "the song playing isn't in the middle")
+        // Looked at, not played: its name shows, and it goes back by itself.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.3)))
+        sleep(1)
+        keep("own-shelf-looking")
+        XCTAssertGreaterThan(abs(app.buttons["nowPlayingCover"].firstMatch.frame.midX - middle), 40, "the flick moved nothing")
+        sleep(9)
+        XCTAssertEqual(app.buttons["nowPlayingCover"].firstMatch.frame.midX, middle, accuracy: 6, "it didn't go back to the song playing")
         let said = next.label
         next.tap(); sleep(2)
         keep("own-shelf-tapped")
         let title = said.components(separatedBy: ", ").first ?? said
         XCTAssertTrue(app.text(title).firstMatch.waitForExistence(timeout: 5), "\(title) didn't play")
         XCTAssertEqual(app.buttons["nowPlayingCover"].firstMatch.frame.midX, middle, accuracy: 6, "the song tapped didn't come to the middle")
-        // Looked at, not played: its name shows, and it goes back by itself.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.3)))
-        sleep(1)
-        keep("own-shelf-looking")
     }
 
     /// The queue, the words and Sing in the column, then upright again.

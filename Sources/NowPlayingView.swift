@@ -1389,7 +1389,7 @@ struct NowPlayingView: View {
                 sideTitle
                 ZStack {
                     sideControls.modifier(GivesWay(away: insideUp))
-                    if let inside { sideInside(inside).opacity(insideUp ? 1 : 0) }
+                    if let inside { sideInside(inside).grayscale(copied ? 1 : 0).opacity(insideUp ? 1 : 0) }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 sideButtons
@@ -1400,9 +1400,10 @@ struct NowPlayingView: View {
         }
     }
 
-    private var sideHandle: some View {
+    private var sideHandle: some View { handle(ink) }
+    private func handle(_ colour: Color) -> some View {
         Button { leave() } label: {
-            Capsule().fill(ink.opacity(0.45)).frame(width: 60, height: 5).frame(width: 200, height: 40).contentShape(Rectangle())
+            Capsule().fill(colour.opacity(0.45)).frame(width: 60, height: 5).frame(width: 200, height: 40).contentShape(Rectangle())
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         .accessibilityLabel("Close").accessibilityIdentifier("closeNowPlaying")
@@ -1421,7 +1422,8 @@ struct NowPlayingView: View {
             Boxed { ZStack { lookSeek(look, spots, grid) } }
             Boxed { ZStack { lookButtons(look, spots, grid) } }
             Boxed { ZStack { lookRow(look, spots, grid) } }
-            sideHandle.scaleEffect(0.8).position(x: grid.at.size.width / 2, y: max(8, grid.y(look == .marquee ? 38 : 15)))
+            handle(look == .shelf || look == .poster ? ink : deckInk(look)).scaleEffect(0.8)
+                .position(x: look == .blocks ? grid.x(264) : grid.at.size.width / 2, y: max(8, grid.y(look == .marquee ? 40 : 15)))
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
     }
@@ -1461,8 +1463,6 @@ struct NowPlayingView: View {
     }
 
     private func lookPicture(_ look: SideLook, _ place: CGRect) -> some View {
-        // Only the photocopier has no colours.
-        let copied = look == .blocks && theme.id == "photocopy"
         let radius: CGFloat = look == .deck ? 4 : look == .marquee ? 0 : theme.coverRadius
         return Group {
             if let video {
@@ -1545,13 +1545,19 @@ struct NowPlayingView: View {
     @ViewBuilder private func lookSeek(_ look: SideLook, _ spots: SideSpots, _ grid: SideGrid) -> some View {
         let speed = !model.mirroring && model.part?.uri != model.uri
         let place = look == .poster ? CGRect(x: grid.all.minX, y: grid.y(spots.seek.minY), width: grid.all.width, height: spots.seek.height * grid.down) : grid.rect(spots.seek)
+        // The song's position is round the disc, with its times.
+        let round = look == .disc && theme.seekBar == .arc && theme.layout == .disc
+        if round {
+            Group { if speed { speedBadge } else { PartPill() } }.position(x: place.midX, y: place.midY)
+        } else {
         ScrubBar(clock: model.clock, sings: !speed && spots.speed == nil, face: look, high: look.drawsTrack ? spots.high * grid.down : 44)
             .environment(\.theme, theme.with {
                 $0.waveScroll = false; $0.waveBubbles = false
                 if $0.seekBar == .mirror { $0.seekBar = .wave } else if $0.seekBar == .arc, look != .disc { $0.seekBar = .line }
             })
-            .overlay(alignment: .bottom) { if speed, spots.speed == nil { speedBadge.offset(y: look == .blocks || look == .ticket ? 15 : look.drawsTrack ? 7 : 2) } }
+            .overlay(alignment: .bottom) { if speed, spots.speed == nil { speedBadge.offset(y: look == .blocks || look == .ticket ? 17 : look.drawsTrack ? 12 : look == .disc ? 10 : 2) } }
             .stands(in: place, .top)
+        }
         if speed, let spot = spots.speed { speedBadge.position(x: grid.x(spot.x), y: grid.y(spot.y)) }
         if let volume = spots.volume { SystemVolume().environment(\.playerInk, deckInk(look)).stands(in: grid.rect(volume)) }
     }
@@ -1569,7 +1575,7 @@ struct NowPlayingView: View {
         } else {
             Button { model.previous() } label: { lookSkip(look, back: true) }
                 .accessibilityLabel("Previous").accessibilityIdentifier("previousButton").position(x: grid.x(spots.back), y: y)
-            Button { model.togglePause() } label: { lookPlay(look).scaleEffect(big) }
+            Button { model.togglePause() } label: { lookPlay(look).scaleEffect(look == .disc ? max(0.95, big) : big) }
                 .accessibilityLabel(model.audible ? "Pause" : "Play").accessibilityIdentifier("playPause").position(x: grid.x(spots.play), y: spots.playY.map(grid.y) ?? y)
             Button { model.next() } label: { lookSkip(look, back: false) }
                 .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)
@@ -1638,8 +1644,11 @@ struct NowPlayingView: View {
         .accessibilityLabel("Queue").accessibilityIdentifier("queueButton").position(x: grid.x(spots.list), y: y)
     }
 
+    /// Only the photocopier has no colours.
+    private var copied: Bool { sideLook == .blocks && theme.id == "photocopy" }
+
     @ViewBuilder private func sideCover(_ at: SidePlaces) -> some View {
-        let radius = theme.layout == .fullArt || theme.noCover ? max(10, theme.coverRadius) : theme.coverRadius
+        let radius = sideLook == .marquee ? 0 : theme.layout == .fullArt || theme.noCover ? max(10, theme.coverRadius) : theme.coverRadius
         if theme.layout == .disc {
             DiscCover(url: model.coverUrl, spinning: model.audible, arc: theme.seekBar == .arc, clock: model.clock)
                 .frame(width: at.cover, height: at.cover)
@@ -1655,8 +1664,10 @@ struct NowPlayingView: View {
                 .accessibilityElement().accessibilityLabel("Canvas video").accessibilityIdentifier("canvasArea")
         } else {
             Cover(url: model.coverUrl, radius: radius)
+                .grayscale(copied ? 1 : 0).contrast(copied ? 1.25 : 1)
                 .frame(width: at.cover, height: at.cover)
                 .modifier(CoverDress(theme: theme))
+                .overlay { if sideLook == .marquee { Rectangle().strokeBorder(CoverMount.gold, lineWidth: 5) } }
                 .neighborCover(drag: drag, gap: 72, radius: radius)
                 .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
                 .scaleEffect(model.audible || model.loading ? 1 : 0.9)

@@ -236,8 +236,8 @@ struct DiscCover: View {
     /// The ring leaves a gap at the bottom: it runs from 150° round to 390°.
     /// Half off the screen, on a phone on its side, only the right of it shows.
     var side = false
-    private var start: Double { side ? 308 : 150 }
-    private var sweep: Double { side ? 104 : 240 }
+    private var start: Double { side ? 316 : 150 }
+    private var sweep: Double { side ? 84 : 240 }
 
     var body: some View {
         GeometryReader { geo in
@@ -271,6 +271,15 @@ struct DiscCover: View {
                     let a = (start + sweep * fraction) * .pi / 180
                     Circle().fill(ink).frame(width: dragFraction == nil ? 14 : 20)
                         .position(x: side / 2 + r * cos(a), y: side / 2 + r * sin(a))
+                    if self.side {
+                        // The times stand at the ends of the ring, as on a bar.
+                        ForEach([0.0, 1.0], id: \.self) { end in
+                            let turn = (start + sweep * end) * .pi / 180, ms = end == 0 ? fraction * total : total
+                            let x: CGFloat = side / 2 + r * CGFloat(cos(turn)) + 34, y: CGFloat = side / 2 + r * CGFloat(sin(turn)) + (end == 0 ? -4 : 6)
+                            Text(Int(ms).clock).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(ink.opacity(0.8)).fixedSize()
+                                .position(x: x, y: y)
+                        }
+                    }
                     if model.loading {
                         LoadingSweep(active: true)
                             .mask(ArcShape(start: start, sweep: sweep).stroke(style: .init(lineWidth: 5, lineCap: .round)).padding(ring / 2))

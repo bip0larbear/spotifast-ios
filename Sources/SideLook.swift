@@ -50,19 +50,19 @@ enum SideLook: String, CaseIterable, Identifiable {
         case .deck:
             SideSpots(cover: CGRect(x: 68, y: 50, width: 164, height: 164), names: CGRect(x: 254, y: 46, width: 450, height: 66), size: 25,
                       like: CGPoint(x: 740, y: 74), more: CGPoint(x: 788, y: 74), seek: CGRect(x: 254, y: 122, width: 552, height: 90), high: 56,
-                      buttons: 290, back: 231, play: 437, next: 643, volume: CGRect(x: 62, y: 345, width: 290, height: 30), row: 290, words: 107, route: 437, list: 767, routeY: 358)
+                      buttons: 290, back: 231, play: 437, next: 643, volume: CGRect(x: 62, y: 345, width: 500, height: 30), row: 290, words: 107, route: 650, list: 767, routeY: 358)
         case .blocks:
-            SideSpots(cover: CGRect(x: 500, y: 0, width: 374, height: 402), names: CGRect(x: 62, y: 30, width: 318, height: 100), size: 32, lines: 2,
+            SideSpots(cover: CGRect(x: 500, y: 0, width: 374, height: 402), names: CGRect(x: 62, y: 30, width: 304, height: 100), size: 31, lines: 2,
                       like: CGPoint(x: 404, y: 54), more: CGPoint(x: 450, y: 54), seek: CGRect(x: 62, y: 140, width: 404, height: 112), high: 80,
-                      buttons: 290, back: 100, play: 264, next: 428, row: 350, words: 76, route: 264, list: 452)
+                      buttons: 290, back: 90, play: 264, next: 438, row: 350, words: 76, route: 264, list: 452)
         case .marquee:
-            SideSpots(cover: CGRect(x: 82, y: 84, width: 220, height: 220), names: CGRect(x: 346, y: 56, width: 370, height: 72), size: 31,
-                      like: CGPoint(x: 736, y: 88), more: CGPoint(x: 780, y: 88), seek: CGRect(x: 346, y: 126, width: 440, height: 60),
+            SideSpots(cover: CGRect(x: 82, y: 84, width: 220, height: 220), names: CGRect(x: 346, y: 52, width: 364, height: 78), size: 24, lines: 2,
+                      like: CGPoint(x: 736, y: 84), more: CGPoint(x: 780, y: 84), seek: CGRect(x: 346, y: 128, width: 440, height: 60),
                       buttons: 228, back: 446, play: 566, next: 686, volume: CGRect(x: 346, y: 272, width: 440, height: 30), row: 325, words: 366, route: 566, list: 766)
         case .shelf:
-            SideSpots(cover: CGRect(x: 0, y: 24, width: 874, height: 212), names: CGRect(x: 187, y: 236, width: 500, height: 48), size: 19, middle: true,
-                      like: CGPoint(x: 164, y: 356), more: CGPoint(x: 244, y: 356), seek: CGRect(x: 62, y: 278, width: 750, height: 40),
-                      buttons: 356, back: 335, play: 437, next: 539, row: 356, words: 84, route: 712, list: 790, speed: CGPoint(x: 630, y: 356))
+            SideSpots(cover: CGRect(x: 0, y: 20, width: 874, height: 204), names: CGRect(x: 187, y: 231, width: 500, height: 52), size: 23, middle: true,
+                      like: CGPoint(x: 130, y: 256), more: CGPoint(x: 744, y: 256), seek: CGRect(x: 62, y: 281, width: 750, height: 40),
+                      buttons: 356, back: 335, play: 437, next: 539, row: 356, words: 84, route: 665, list: 790, speed: CGPoint(x: 209, y: 356))
         case .ticket:
             SideSpots(cover: CGRect(x: 78, y: 58, width: 148, height: 148), names: CGRect(x: 248, y: 54, width: 352, height: 82), size: 33,
                       like: CGPoint(x: 686, y: 82), more: CGPoint(x: 768, y: 82), seek: CGRect(x: 78, y: 214, width: 522, height: 86), high: 54,
@@ -156,10 +156,14 @@ struct SideGround: View {
                 if !open {
                     // The floor the covers stand on.
                     LinearGradient(colors: [.white.opacity(0.09), .clear], startPoint: .top, endPoint: .bottom)
-                        .frame(width: all.width, height: 70 * grid.down).position(x: all.midX, y: grid.y(271))
+                        .frame(width: all.width, height: 70 * grid.down).position(x: all.midX, y: grid.y(259))
                 }
             case .poster:
-                if !open { FullArtBackground(url: cover, floor: .black, fills: true).stands(in: all) }
+                FullArtBackground(url: cover, floor: .black, fills: true).stands(in: all)
+                // The white bars show on any cover; a list needs it darker still.
+                if open { Color.black.opacity(0.66).stands(in: all) } else {
+                    LinearGradient(stops: [.init(color: .clear, location: 0.2), .init(color: .black.opacity(0.5), location: 0.46), .init(color: .black.opacity(0.55), location: 1)], startPoint: .top, endPoint: .bottom).stands(in: all)
+                }
             case .deck: deck(all)
             case .marquee: marquee(all)
             case .ticket: ticket(all)
@@ -172,7 +176,8 @@ struct SideGround: View {
 
     private func deck(_ all: CGRect) -> some View {
         let panel = grid.rect(CGRect(x: 52, y: 34, width: 770, height: 196))
-        let light = theme.scheme == .light
+        // The list and the words are white: they stand on the dark face.
+        let light = theme.scheme == .light && !open
         return ZStack {
             Ribs().fill(light ? Color(white: 0.8) : Color(white: 0.13)).stands(in: all)
             if !open {
@@ -188,7 +193,9 @@ struct SideGround: View {
     private func marquee(_ all: CGRect) -> some View {
         ZStack {
             RadialGradient(colors: [theme.switchOn.under(.black, 0.6), .black], center: .init(x: 0.5, y: 0.4), startRadius: 0, endRadius: all.width * 0.6).stands(in: all)
-            Bulbs(lit: playing).stands(in: CGRect(x: -8, y: grid.y(16), width: grid.at.size.width + 16, height: 368 * grid.down))
+            // All of them on the glass, on a phone without room of its own at the ends too.
+            let out: CGFloat = grid.at.insets.leading > 20 ? 8 : -3
+            Bulbs(lit: playing, sides: !open).stands(in: CGRect(x: -out, y: grid.y(8), width: grid.at.size.width + out * 2, height: 376 * grid.down))
         }
     }
 
@@ -295,13 +302,15 @@ struct TicketShape: Shape {
 /// The bulbs round a theatre's sign: every other one swaps while the music plays.
 private struct Bulbs: View {
     let lit: Bool
+    /// Beside a list they would crowd it.
+    var sides = true
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.6)) { time in
             let beat = lit && !still ? Int(time.date.timeIntervalSinceReferenceDate / 0.6) % 2 : 0
             Canvas { context, size in
-                let places = Self.places(size)
+                let places = Self.places(size, sides: sides)
                 for (i, spot) in places.enumerated() {
                     let on = lit && (still || i % 2 == beat)
                     let ball = Path(ellipseIn: CGRect(x: spot.x - 4.5, y: spot.y - 4.5, width: 9, height: 9))
@@ -312,15 +321,15 @@ private struct Bulbs: View {
         }
     }
 
-    static func places(_ size: CGSize) -> [CGPoint] {
+    static func places(_ size: CGSize, sides: Bool) -> [CGPoint] {
         let r = CGRect(origin: .zero, size: size).insetBy(dx: 10, dy: 10)
         guard r.width > 60, r.height > 60 else { return [] }
-        let across = max(2, Int(r.width / 29)), down = max(2, Int(r.height / 29))
+        let across = max(2, Int(r.width / 38)), down = max(2, Int(r.height / 38))
         var out: [CGPoint] = []
         for i in 0..<across { out.append(CGPoint(x: r.minX + r.width * CGFloat(i) / CGFloat(across), y: r.minY)) }
-        for i in 0..<down { out.append(CGPoint(x: r.maxX, y: r.minY + r.height * CGFloat(i) / CGFloat(down))) }
+        if sides { for i in 0..<down { out.append(CGPoint(x: r.maxX, y: r.minY + r.height * CGFloat(i) / CGFloat(down))) } }
         for i in 0..<across { out.append(CGPoint(x: r.maxX - r.width * CGFloat(i) / CGFloat(across), y: r.maxY)) }
-        for i in 0..<down { out.append(CGPoint(x: r.minX, y: r.maxY - r.height * CGFloat(i) / CGFloat(down))) }
+        if sides { for i in 0..<down { out.append(CGPoint(x: r.minX, y: r.maxY - r.height * CGFloat(i) / CGFloat(down))) } }
         return out
     }
 }
@@ -363,9 +372,9 @@ struct SideTrack: View {
                     WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .bottom, count: 146, rest: .white.opacity(0.9))
                     WaveBars(bars: bars, fraction: fraction, accent: accent, loading: loading, anchor: .top, count: 146, rest: .white.opacity(0.9)).frame(height: size.height * 0.28).opacity(0.5)
                 }
-                Text(label).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.white)
+                Text(label).font(.callout.weight(.semibold)).monospacedDigit().foregroundStyle(.white)
                     .padding(.horizontal, 7).padding(.vertical, 2).background(.black.opacity(0.9)).fixedSize()
-                    .position(x: min(max(x, 120), size.width - 120), y: size.height * 0.72)
+                    .position(x: min(max(x, 130), size.width - 130), y: size.height * 0.86)
             }
         case .notebook:
             ZStack(alignment: .leading) {
@@ -401,7 +410,7 @@ struct SideTrack: View {
             // A tuner's scale with its red needle.
             for i in 0...60 {
                 let at = size.width * CGFloat(i) / 60, high = size.height * (i % 10 == 0 ? 0.62 : 0.34)
-                box(CGRect(x: min(at, size.width - 2), y: (size.height - high) / 2, width: 2, height: high), accent.opacity(at <= x ? 1 : 0.32))
+                box(CGRect(x: min(at, size.width - 2), y: (size.height - high) / 2, width: 2, height: high), accent.opacity(at <= x ? 1 : 0.5))
             }
             box(CGRect(x: min(max(x - 2, 0), size.width - 4), y: 0, width: 4, height: size.height), Color(red: 1, green: 0.35, blue: 0.3))
         case .blocks:
@@ -634,8 +643,18 @@ private struct ShelfRow: View, Animatable {
                 let off = Double(place) - at, turned = min(1, max(-1, off)), far = abs(turned)
                 Button { tap(song) } label: { Cover(url: song.cover, radius: radius).frame(width: side, height: side) }
                     .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: radius, style: .continuous).fill(.black.opacity(0.3 * far + 0.12 * min(3, max(0, abs(off) - 1)))).allowsHitTesting(false)
+                    }
+                    .overlay(alignment: .bottom) {
+                        // Looked at, not playing.
+                        if song.kind != .now, abs(off) < 0.4 {
+                            Label("Tap to play", systemImage: "play.fill").font(.footnote.weight(.semibold)).foregroundStyle(.white)
+                                .padding(.horizontal, 12).padding(.vertical, 7).background(.black.opacity(0.72), in: Capsule()).padding(.bottom, 12)
+                                .transition(.opacity).allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                    }
                     .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
-                    .brightness(-0.16 * far - 0.06 * min(3, max(0, abs(off) - 1)))
                     .scaleEffect(1 - 0.2 * far)
                     .rotation3DEffect(.degrees(-46 * turned), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
                     // The ones at the sides stand a little off the middle one.
@@ -705,12 +724,13 @@ struct MetalKey: View {
 
 /// What holds the cover: a gilded frame, or a photo's white card with tape.
 struct CoverMount: ViewModifier {
+    static let gold = LinearGradient(colors: [Color(red: 1, green: 0.85, blue: 0.55), Color(red: 0.72, green: 0.5, blue: 0.22)], startPoint: .topLeading, endPoint: .bottomTrailing)
     let look: SideLook
     let accent: Color
     func body(content: Content) -> some View {
         switch look {
         case .marquee:
-            content.padding(5).background(LinearGradient(colors: [Color(red: 1, green: 0.85, blue: 0.55), Color(red: 0.72, green: 0.5, blue: 0.22)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            content.padding(5).background(Self.gold)
         case .notebook:
             content.padding(.horizontal, 11).padding(.top, 11).padding(.bottom, 44).background(.white).shadow(color: .black.opacity(0.25), radius: 8, y: 5)
                 .overlay(alignment: .top) { Color(red: 1, green: 0.9, blue: 0.6).opacity(0.85).frame(width: 82, height: 25).rotationEffect(.degrees(-5)).offset(y: -13) }
