@@ -780,7 +780,7 @@ final class TouchTests: XCTestCase {
             sleep(1)
             // A long title goes round: its second copy waits off the screen, and the small player is behind the page.
             let names = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Queue song 1 '")).allElementsBoundByIndex
-            guard let name = names.last(where: { $0.frame.minX >= 0 && $0.frame.minX < 60 && $0.frame.height > 8 && $0.frame.height < 120 && $0.frame.midY < app.windows.firstMatch.frame.height * 0.75 }) else { XCTFail("\(theme): no title (\(names.map(\.frame)))"); continue }
+            guard let name = names.last(where: { $0.frame.minX < 130 && $0.frame.maxX > 130 && $0.frame.height > 8 && $0.frame.height < 120 && $0.frame.midY < app.windows.firstMatch.frame.height * 0.75 }) else { XCTFail("\(theme): no title (\(names.map(\.frame)))"); continue }
             let at = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 130, dy: name.frame.midY))
             at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: -45, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.6)
             sleep(1)
