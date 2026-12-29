@@ -307,6 +307,7 @@ final class AppModel: ObservableObject {
     init() {
         Self.current = self
         events.model = self
+        Sing.shared.audio = audio
         loadSpeedMemory()
         if Demo.on {
             // Screenshots: a playing song and a queue, no engine, no sign-in.
@@ -1671,7 +1672,8 @@ final class AppModel: ObservableObject {
     /// The position being heard: where iOS started plus frames it has played.
     private func heardNow() -> Double {
         let played = Double(engine?.playedFrames() ?? 0) / AudioOut.rate * 1000
-        let now = heardBaseMs + played
+        // Sing hands the sound on a little later than it took it.
+        let now = heardBaseMs + max(0, played - audio.voiceDelay * 1000)
         return durationMs > 0 ? min(now, durationMs) : now
     }
 

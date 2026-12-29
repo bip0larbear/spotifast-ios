@@ -94,6 +94,8 @@ struct QueuePin: Equatable {
     @Published var sizes = QueueSizes() { didSet { if sizes != oldValue { again() } } }
     /// Nothing above: only from here a pull closes the player.
     @Published private(set) var atTop = false
+    /// Looking around in the lyrics: they take the whole page, the controls step back.
+    @Published var reading = false
     private weak var page: UIScrollView?
     /// At the song playing, where the list opens.
     private(set) var home = true
@@ -242,7 +244,7 @@ struct QueueInside: View {
             ZStack {
                 switch page {
                 case .queue: QueueView(parts: parts).transition(.opacity)
-                case .lyrics: InsideLyrics(parts: parts).transition(.opacity)
+                case .lyrics: InsideLyrics(parts: parts, scroll: parts.scroll, below: max(0, geo.size.height - room.maxY)).transition(.opacity)
                 }
             }
                 .frame(width: room.width, height: room.height)
@@ -305,6 +307,13 @@ struct HandlePull: View {
     }
 }
 
+/// The controls, while the lyrics are being looked through.
+struct StepsBack: ViewModifier {
+    @ObservedObject var scroll: QueueScroll
+    let page: InsidePage?
+    func body(content: Content) -> some View { content.modifier(GivesWay(away: scroll.reading && page == .lyrics)) }
+}
+
 /// Leaves for the queue or the lyrics, but keeps its room: nothing under it moves.
 struct GivesWay: ViewModifier {
     let away: Bool
@@ -347,11 +356,14 @@ struct InsideLyrics: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var lyrics = LyricsStore.shared
     let parts: QueueParts
+    @ObservedObject var scroll: QueueScroll
+    /// The controls' room under it.
+    let below: CGFloat
 
     var body: some View {
         VStack(spacing: 0) {
             InsideNow(parts: parts).frame(height: QueueSizes().now).padding(.horizontal, 24)
-            LyricsBody(lyrics: lyrics, clock: model.clock, anchor: 0.12)
+            LyricsBody(lyrics: lyrics, clock: model.clock, soft: true, rest: 42) { scroll.reading = $0 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
                 .mask {
@@ -361,16 +373,20 @@ struct InsideLyrics: View {
                     }
                 }
                 .contentShape(Rectangle())
+                .overlay(alignment: .bottomTrailing) {
+                    SingButton().padding(.trailing, 18).padding(.bottom, 4).modifier(GivesWay(away: scroll.reading))
+                }
             // Whose words these are.
             if !lyrics.source.isEmpty, !lyrics.lines.isEmpty {
                 Text("Lyrics from \(lyrics.source)").font(.caption2).foregroundStyle(parts.soft.opacity(0.7)).accessibilityIdentifier("lyricsSource")
             }
         }
         .foregroundStyle(parts.ink)
+        .padding(.bottom, scroll.reading ? -below : 0)
         .accessibilityElement(children: .contain).accessibilityIdentifier("insideLyrics")
         .task(id: model.uri) { await lyrics.load(model: model) }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; scroll.reading = false }
     }
 }
 

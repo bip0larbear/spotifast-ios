@@ -106,6 +106,59 @@ final class AudioOut {
         gate(1)
     }
 
+    // MARK: The voice in the song (Sing)
+
+    /// Between the song and its speed, only while Sing is on: off, the sound
+    /// goes the way it always did.
+    private var voice: AVAudioUnitEffect?
+    private var voiceWanted = false
+    /// How much of the voice is left, 0 to 1.
+    var voiceLevel = 1.0 { didSet { if let voice { VoiceCut.set(voiceLevel, on: voice) } } }
+    /// How much later the sound is heard for it, in seconds of the song.
+    private(set) var voiceDelay = 0.0
+
+    /// Puts it in the sound's way, or takes it out. False when iOS wouldn't.
+    @MainActor @discardableResult
+    func cutVoice(_ on: Bool) async -> Bool {
+        voiceWanted = on
+        var made: AVAudioUnitEffect?
+        if on, voice == nil {
+            made = await VoiceCut.make()
+            guard made != nil else { return false }
+        }
+        // Tapped again meanwhile.
+        guard voiceWanted == on, (voice != nil) != on else { return voiceWanted == on }
+        // Changed in a moment of silence, or it's heard as a click.
+        if engine.isRunning {
+            engine.mainMixerNode.outputVolume = 0
+            try? await Task.sleep(for: .milliseconds(40))
+            guard voiceWanted == on, (voice != nil) != on else {
+                engine.mainMixerNode.outputVolume = loudness * gateLevel * sleepLevel
+                return voiceWanted == on
+            }
+        }
+        let format = AVAudioFormat(standardFormatWithSampleRate: AudioOut.rate, channels: 2)!
+        engine.pause()
+        engine.disconnectNodeOutput(source)
+        if let made {
+            VoiceCut.set(voiceLevel, on: made)
+            engine.attach(made)
+            engine.connect(source, to: made, format: format)
+            engine.connect(made, to: varispeed, format: format)
+            voice = made
+            voiceDelay = made.auAudioUnit.latency
+        } else if let old = voice {
+            engine.disconnectNodeOutput(old)
+            engine.detach(old)
+            engine.connect(source, to: varispeed, format: format)
+            voice = nil
+            voiceDelay = 0
+        }
+        if wantRunning { try? engine.start() }
+        engine.mainMixerNode.outputVolume = loudness * gateLevel * sleepLevel
+        return true
+    }
+
     // MARK: The echo after the sound
 
     /// 1 lets the sound through, 0 is silence.

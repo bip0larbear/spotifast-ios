@@ -53,7 +53,7 @@ struct MusicItem: Identifiable, Hashable, Codable {
     /// Playlists only: who owns it and whether others may add to it.
     var ownerId: String? = nil
     var collaborative: Bool? = nil
-    /// Playlists only: how many songs, when Spotify says.
+    /// Playlists and albums: how many songs, when Spotify says.
     var count: Int? = nil
     /// Albums: who made it, so the names in the header open their pages.
     var artists: [ArtistRef]? = nil
@@ -133,7 +133,7 @@ enum Json {
         guard let id = a["id"] as? String, let name = a["name"] as? String else { return nil }
         let artists = dicts(a["artists"]).compactMap { $0["name"] as? String }.joined(separator: ", ")
         return MusicItem(id: id, kind: .album, name: name, subtitle: artists.isEmpty ? "Album" : "Album · \(artists)", cover: cover(a),
-                         artists: ArtistRef.list(a["artists"]), year: (a["release_date"] as? String).map { String($0.prefix(4)) },
+                         count: a["total_tracks"] as? Int, artists: ArtistRef.list(a["artists"]), year: (a["release_date"] as? String).map { String($0.prefix(4)) },
                          released: a["release_date"] as? String)
     }
 

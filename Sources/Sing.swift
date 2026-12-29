@@ -1,0 +1,152 @@
+import SwiftUI
+
+/// Sing: the voice in the song turned down, as far as you like, so you can
+/// sing it yourself. iOS's own sound unit does it as the song plays, on the
+/// phone (`AudioOut.cutVoice`); nothing about the song is kept.
+@MainActor final class Sing: ObservableObject {
+    static let shared = Sing()
+    /// Not on a phone whose iOS can't turn a voice down. The demo shows it anyway.
+    static let possible = Demo.on || VoiceCut.ready
+
+    @Published private(set) var on = false
+    /// How much of the voice is left: 1 is the song as it is, 0 as little as can be.
+    @Published private(set) var level = min(1, max(0, UserDefaults.standard.double(forKey: "singLevel")))
+    weak var audio: AudioOut?
+
+    func turn(_ on: Bool) {
+        guard on != self.on, Self.possible else { return }
+        self.on = on
+        Haptics.tick()
+        apply()
+    }
+
+    func set(_ level: Double) {
+        let next = min(1, max(0, level))
+        guard next != self.level else { return }
+        if next == 0 || next == 1 { Haptics.tick() }
+        self.level = next
+        audio?.voiceLevel = next
+    }
+
+    func keep() { UserDefaults.standard.set(level, forKey: "singLevel") }
+
+    private func apply() {
+        guard let audio else { return }
+        audio.voiceLevel = level
+        let since = Date(), on = on
+        Task {
+            let done = await audio.cutVoice(on)
+            guard on == self.on else { return }
+            HeardSound.singing = audio.voiceDelay
+            if !done, on, !Demo.on {
+                self.on = false
+                AppModel.current?.say("Sing couldn’t start", icon: "exclamationmark.circle")
+            }
+            DayLog.note("Sing", on ? (done ? String(format: "on after %.0f ms, sound %.0f ms later", Date().timeIntervalSince(since) * 1000, audio.voiceDelay * 1000) : "didn't start") : "off")
+        }
+    }
+}
+
+/// The word between the song's times while a voice is turned down, so it's
+/// never a mystery where the singer went.
+struct SingWord: View {
+    @ObservedObject private var sing = Sing.shared
+    var after = ""
+    var body: some View {
+        if sing.on { Text("Sing" + after).fixedSize().accessibilityIdentifier("singWord") }
+    }
+}
+
+/// The microphone in the corner of the lyrics. A tap turns Sing on and off;
+/// on, it's a small upright slider for the voice that grows under the finger.
+struct SingButton: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject private var sing = Sing.shared
+    @State private var held = false
+    @State private var from: Double?
+    @State private var moved = false
+
+    var body: some View {
+        // Another device plays the song: its sound isn't here to change.
+        if Sing.possible, !model.mirroring { button }
+    }
+
+    private var button: some View {
+        let big = held && sing.on
+        let width: CGFloat = big ? 72 : 38, height: CGFloat = sing.on ? (big ? 152 : 78) : 38
+        return ZStack(alignment: .bottom) {
+            Rectangle().fill(.white.opacity(big ? 0.34 : 0.2))
+            // Never lower than the microphone, which stands on it.
+            Rectangle().fill(.white.opacity(big ? 1 : 0.78)).frame(height: sing.on ? width + (height - width) * sing.level : 0)
+            SingMic(twinkles: sing.on && model.audible)
+                .foregroundStyle(sing.on ? Color.black.opacity(0.75) : Color.white.opacity(0.9))
+                .frame(width: width, height: width)
+        }
+        .frame(width: width, height: height)
+        .clipShape(Capsule())
+        .shadow(color: .black.opacity(big ? 0.25 : 0), radius: 12, y: 4)
+        .padding(6)
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .onChanged { touch in
+                if from == nil { from = sing.level; moved = false; ControlDrag.active = true; withAnimation(.spring(duration: 0.3, bounce: 0.25)) { held = true } }
+                guard sing.on, let from else { return }
+                if abs(touch.translation.height) > 6 { moved = true }
+                if moved { sing.set(from - touch.translation.height / 90) }
+            }
+            .onEnded { _ in
+                if !moved { withAnimation(.spring(duration: 0.3, bounce: 0.2)) { sing.turn(!sing.on) } }
+                from = nil
+                ControlDrag.active = false
+                sing.keep()
+                withAnimation(.spring(duration: 0.35, bounce: 0.15)) { held = false }
+            })
+        .accessibilityElement()
+        .accessibilityLabel("Sing")
+        .accessibilityValue(sing.on ? "On, voice at \(Int((sing.level * 100).rounded()))%" : "Off")
+        .accessibilityHint("Turns the singer down")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { sing.turn(!sing.on) }
+        .accessibilityAdjustableAction { way in
+            guard sing.on else { return }
+            sing.set(sing.level + (way == .increment ? 0.1 : -0.1)); sing.keep()
+        }
+        .accessibilityIdentifier("singButton")
+    }
+}
+
+/// A microphone with three small stars that come and go.
+private struct SingMic: View {
+    let twinkles: Bool
+    private static let stars: [(x: CGFloat, y: CGFloat, size: CGFloat)] = [(0.27, 0.36, 0.17), (0.72, 0.6, 0.15), (0.55, 0.77, 0.11)]
+
+    var body: some View {
+        GeometryReader { geo in
+            let side = geo.size.width
+            Image(systemName: "music.mic").resizable().scaledToFit().frame(width: side * 0.44, height: side * 0.44)
+                .position(x: side * 0.52, y: side * 0.48)
+            TimelineView(.animation(minimumInterval: 1 / 15, paused: !twinkles)) { time in
+                let t = time.date.timeIntervalSinceReferenceDate
+                ForEach(0..<Self.stars.count, id: \.self) { i in
+                    let star = Self.stars[i], glow = twinkles ? 0.55 + 0.45 * sin(t * 2.6 + Double(i) * 2.1) : 1
+                    FourPoints().frame(width: side * star.size, height: side * star.size)
+                        .scaleEffect(0.6 + 0.4 * glow).opacity(0.25 + 0.75 * glow)
+                        .position(x: side * star.x, y: side * star.y)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct FourPoints: Shape {
+    func path(in rect: CGRect) -> Path {
+        let middle = CGPoint(x: rect.midX, y: rect.midY)
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        for point in [CGPoint(x: rect.maxX, y: rect.midY), CGPoint(x: rect.midX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.midY), CGPoint(x: rect.midX, y: rect.minY)] {
+            path.addQuadCurve(to: point, control: middle)
+        }
+        return path
+    }
+}

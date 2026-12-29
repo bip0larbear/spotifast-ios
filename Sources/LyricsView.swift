@@ -226,6 +226,7 @@ struct LyricsView: View {
             LyricsBody(lyrics: lyrics, clock: model.clock)
                 .clipped()
                 .contentShape(Rectangle())
+                .overlay(alignment: .bottomTrailing) { SingButton().padding(.trailing, 18).padding(.bottom, 4) }
             // Whose words these are, as Spotify says under its own.
             if !lyrics.source.isEmpty, !lyrics.lines.isEmpty {
                 Text("Lyrics from \(lyrics.source)").font(.caption2).foregroundStyle(.white.opacity(0.6))
@@ -279,6 +280,14 @@ struct GlideLyrics: View {
     /// How far down the view the sung line's top rests (0 to 1).
     var anchor: CGFloat
     var interactive = true
+    /// The other lines out of focus until you look around in them, and no
+    /// button to come back: it does that by itself.
+    var soft = false
+    /// Told while you look around.
+    var browsing: ((Bool) -> Void)? = nil
+    /// Where the sung line rests, in points, in place of `anchor`.
+    var rest: CGFloat? = nil
+    @State private var looking = false
     /// Fade the top edge (off where the sung line sits at the very top).
     var fadeTop = true
     /// Lines to look ahead: 1 shows the next line first, when the sung one
@@ -306,6 +315,8 @@ struct GlideLyrics: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .opacity(line.id == shownTop ? 1 : 0.4)
+                        // Only those on the screen: a blur costs.
+                        .blur(radius: !soft || looking || line.id == shownTop || abs(line.id - shownTop) > 7 ? 0 : min(4, 1.5 + CGFloat(abs(line.id - shownTop)) * 0.7))
                         .background(
                             GeometryReader { proxy in
                                 Color.clear.preference(key: LineHeightKey.self, value: [line.id: proxy.size.height])
@@ -321,7 +332,7 @@ struct GlideLyrics: View {
             .padding(.horizontal, interactive ? 24 : 0)
             .frame(width: geo.size.width, alignment: .topLeading)
             .onPreferenceChange(LineHeightKey.self) { heights = $0 }
-            .offset(y: geo.size.height * anchor - top(of: shownTop) + held(manual, give: ScrollEnds.give))
+            .offset(y: (rest ?? geo.size.height * anchor) - top(of: shownTop) + held(manual, give: ScrollEnds.give))
             .animation(lift, value: shownTop)
             .animation(lift, value: manual)
             .gesture(drag, including: interactive ? .all : .none)
@@ -336,7 +347,7 @@ struct GlideLyrics: View {
             ], startPoint: .top, endPoint: .bottom)
         )
         .overlay(alignment: .bottom) {
-            if interactive, abs(manual) > 40 {
+            if interactive, !soft, abs(manual) > 40 {
                 Button { returnToCurrent(after: 0) } label: {
                     Text("Follow").font(.subheadline.weight(.bold)).lineLimit(1).fixedSize().foregroundStyle(.black)
                         .padding(.horizontal, 18).padding(.vertical, 8).background(.white, in: Capsule())
@@ -389,6 +400,7 @@ struct GlideLyrics: View {
         DragGesture(minimumDistance: 6)
             .onChanged { value in
                 settle?.cancel()
+                look(true)
                 var transaction = Transaction(animation: nil)
                 transaction.disablesAnimations = true
                 withTransaction(transaction) { manual = held(manualBase + value.translation.height, give: ScrollEnds.give) }
@@ -407,7 +419,13 @@ struct GlideLyrics: View {
             guard !Task.isCancelled else { return }
             manual = 0
             manualBase = 0
+            look(false)
         }
+    }
+
+    private func look(_ around: Bool) {
+        guard looking != around else { return }
+        withAnimation(.easeInOut(duration: 0.3)) { looking = around; browsing?(around) }
     }
 }
 
@@ -417,6 +435,9 @@ struct LyricsBody: View {
     @ObservedObject var clock: PlaybackClock
     /// How far down the line being sung rests (0 to 1).
     var anchor: CGFloat = 0.33
+    var soft = false
+    var rest: CGFloat? = nil
+    var browsing: ((Bool) -> Void)? = nil
 
     var body: some View {
         if lyrics.loading {
@@ -426,7 +447,7 @@ struct LyricsBody: View {
             Text("No lyrics found for this song.").padding(40)
             Spacer()
         } else if lyrics.synced {
-            GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 30, spacing: 24, anchor: anchor) { line in
+            GlideLyrics(lyrics: lyrics, clock: clock, fontSize: 30, spacing: 24, anchor: anchor, soft: soft, browsing: browsing, rest: rest) { line in
                 if let ms = line.ms { model.seek(toMs: ms) }
             }
         } else {

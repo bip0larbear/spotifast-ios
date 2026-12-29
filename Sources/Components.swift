@@ -574,6 +574,8 @@ struct TrackRow: View {
     /// In the player's own queue: only the cover and the names, in the
     /// player's colours. The same menu on press and hold.
     var plain: (ink: Color, soft: Color)? = nil
+    /// Said under the name in place of the artists, whose page this is.
+    var under: String? = nil
     @State private var slide: CGFloat = 0
     @State private var armed = false
 
@@ -668,10 +670,11 @@ struct TrackRow: View {
                         .font(theme.rows.title.weight(.semibold))
                         .foregroundStyle(model.uri == track.uri ? theme.switchOn : theme.text)
                         .lineLimit(1)
+                    if under != nil, track.explicit == true { ExplicitMark() }
                 }
                 HStack(spacing: 5) {
-                    if track.explicit == true { ExplicitMark() }
-                    Text(track.artists).font(theme.rows.detail).foregroundStyle(theme.dim).lineLimit(1)
+                    if under == nil, track.explicit == true { ExplicitMark() }
+                    Text(under ?? track.artists).font(theme.rows.detail).foregroundStyle(theme.dim).lineLimit(1)
                 }
                 if theme.songLengths, theme.rows != .compact { Text(track.durationMs.clock).font(.caption).monospacedDigit().foregroundStyle(theme.dim) }
             }
@@ -679,7 +682,7 @@ struct TrackRow: View {
             if model.loading, model.currentUri == track.uri { ProgressView().tint(theme.switchOn) }
             // Compact rows have it in a column of its own, as a desktop list.
             if theme.songLengths, theme.rows == .compact { Text(track.durationMs.clock).font(.caption).monospacedDigit().foregroundStyle(theme.dim) }
-            if auth.connected { SavedMark(track: track, inLiked: context?.kind == .liked) }
+            if auth.connected, under == nil { SavedMark(track: track, inLiked: context?.kind == .liked) }
             // The same menu as press-and-hold, where you can see it.
             Menu { menu } label: {
                 Image(systemName: "ellipsis")

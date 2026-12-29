@@ -59,6 +59,8 @@ struct Theme: Identifiable, Equatable {
     var queueInside: Bool = false
     /// Behind the song: the cover's average colour, quiet and dark, and small marks in a pale shade of it.
     var calmPlayer: Bool = false
+    /// Artist pages: a tall picture, the name and a big play button in the middle.
+    var artistMiddle: Bool = false
     /// The like button's picture; nil is the usual one (`mark`).
     var likeMark: LikeMark? = nil
     /// Now Playing's background is the cover itself, blurred and dimmed.
@@ -455,6 +457,12 @@ struct ThemeSpec: Codable, Equatable {
     var playerGrows: Bool? = nil
     var queueInside: Bool? = nil
     var calmPlayer: Bool? = nil
+    var artistMiddle: Bool? = nil
+    /// Goes with the queue in the player until it's picked by itself.
+    var artistPage: Bool? {
+        get { artistMiddle ?? queueInside }
+        set { artistMiddle = newValue }
+    }
     var likeMark: String? = nil
     /// "native" or "sheet".
     var menus: String? = nil
@@ -597,6 +605,7 @@ struct ThemeSpec: Codable, Equatable {
                 t.playerGrows = playerGrows ?? false
                 t.queueInside = queueInside ?? false
                 t.calmPlayer = calmPlayer == true && !photoLeads
+                t.artistMiddle = artistPage ?? false
                 t.likeMark = LikeMark(rawValue: likeMark ?? "")
                 t.menus = MenuStyle(rawValue: menus ?? "") ?? .native
                 t.chrome = PlayerChrome(rawValue: chrome ?? "") ?? .standard

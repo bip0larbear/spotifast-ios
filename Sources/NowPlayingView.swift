@@ -357,7 +357,7 @@ struct NowPlayingView: View {
                                 .overlay(alignment: .bottom) { if theme.titleSpot == .onCover { titleOnCover.modifier(GivesWay(away: insideUp)) } }
                                 // Sized first, from what the title and controls leave.
                                 .layoutPriority(1)
-                            lowerStack(wide: false).background { visualizer.opacity(insideUp ? 0 : 1) }.modifier(CanvasGround(look: canvasLook)).modifier(Faded(on: $bare))
+                            lowerStack(wide: false).background { visualizer.opacity(insideUp ? 0 : 1) }.modifier(CanvasGround(look: canvasLook)).modifier(Faded(on: $bare)).modifier(StepsBack(scroll: insideScroll, page: inside))
                             if theme.tapsArt { uploadRow.modifier(Faded(on: $bare)) } else if spread { Color.clear.frame(height: 4) } else { Spacer(minLength: 4) }
                         }
                         .frame(height: max(420, geo.size.height - (theme.tapsArt || handset || quiet ? 0 : Self.lyricsPeek)))
@@ -1057,10 +1057,10 @@ struct NowPlayingView: View {
     private var speedBadge: some View {
         let text = String(format: "%.2f", model.speed).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
         return Button { showSpeed = true } label: {
-            Text(text + "×").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(softInk)
+            HStack(spacing: 4) { SingWord(after: " ·"); Text(text + "×") }.font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(softInk)
                 .padding(.horizontal, 9).padding(.vertical, 2)
                 .background(softInk.opacity(0.16), in: Capsule())
-                .frame(width: 72, height: 36).contentShape(Rectangle())
+                .frame(minWidth: 72, minHeight: 36, maxHeight: 36).contentShape(Rectangle())
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         .accessibilityLabel("Speed \(text)×").accessibilityIdentifier("speedButton")
@@ -1212,7 +1212,7 @@ struct NowPlayingView: View {
     private func seekRow(wide: Bool) -> some View { Boxed { seekRowParts(wide: wide) } }
     @ViewBuilder private func seekRowParts(wide: Bool) -> some View {
         if !theme.noSeek {
-            ScrubBar(clock: model.clock)
+            ScrubBar(clock: model.clock, sings: !smallSpeed || wide)
                 // Level with the times; most of what takes the finger hangs under them.
                 .overlay(alignment: .bottom) { if smallSpeed, !wide { speedBadge.offset(y: 2) } }
                 .editorPart(.seek, "canvas-seek")
@@ -1313,6 +1313,8 @@ struct ScrubBar: View {
     @Environment(\.theme) private var theme
     @Environment(\.playerInk) private var ink
     @ObservedObject var clock: PlaybackClock
+    /// Says when Sing is on, unless that is said elsewhere.
+    var sings = true
     @State private var dragging = false
     @State private var value: Double = 0
     @State private var startMs: Double = 0
@@ -1379,6 +1381,7 @@ struct ScrubBar: View {
                     Text(Int(shown).clock)
                     Spacer()
                     if !dragging { PartPill().frame(height: 14) }
+                    if sings { SingWord().fontWeight(.semibold) }
                     Spacer()
                     // The song's length, as in Spotify, or what is left of it.
                     Text(theme.chrome == .handset ? "-" + Int(max(0, model.durationMs - shown)).clock : Int(model.durationMs).clock)
@@ -1388,6 +1391,7 @@ struct ScrubBar: View {
             } else {
                 // The times are drawn on this waveform.
                 PartPill().frame(height: model.part?.uri == model.uri ? 30 : 0)
+                if sings { SingWord().font(.caption.weight(.semibold)).foregroundStyle(ink.opacity(0.72)) }
             }
         }
     }

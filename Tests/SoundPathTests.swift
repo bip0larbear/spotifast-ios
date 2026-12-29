@@ -19,6 +19,31 @@ import XCTest
         return (given, heard)
     }
 
+    /// Sing: with the voice let through whole the song goes on as it was, a
+    /// little later; off again, nothing is left in its way.
+    func testSingLeavesTheMusicAlone() async throws {
+        XCTAssertEqual(VoiceCut.mix(1), 0)
+        XCTAssertEqual(VoiceCut.mix(0), -100)
+        XCTAssertEqual(VoiceCut.mix(0.25), -75)
+        XCTAssertEqual(VoiceCut.mix(7), 0)
+        let audio = AudioOut { buffer, frames in for i in 0..<Int(frames) * 2 { buffer[i] = 0.2 } }
+        guard VoiceCut.ready else {
+            let done = await audio.cutVoice(true)
+            XCTAssertFalse(done, "it says it works where iOS can't")
+            XCTAssertEqual(audio.voiceDelay, 0)
+            throw XCTSkip("this iOS can't turn a voice down")
+        }
+        let on = await audio.cutVoice(true)
+        XCTAssertTrue(on)
+        print("SING heard \(audio.voiceDelay * 1000) ms later")
+        XCTAssertLessThan(audio.voiceDelay, 0.5)
+        let off = await audio.cutVoice(false)
+        XCTAssertTrue(off)
+        XCTAssertEqual(audio.voiceDelay, 0)
+        let heard = try audio.rendered(frames: 8_192)
+        XCTAssertEqual(heard.last ?? 0, 0.2, accuracy: 0.01, "the way of the sound isn't whole after Sing")
+    }
+
     /// A line of the words is a start and an end; an empty line ends the one before it.
     func testAPartCanBePickedByItsWords() {
         let lines = [LyricLine(id: 0, ms: 5000, text: "one"), LyricLine(id: 1, ms: 9000, text: "two"), LyricLine(id: 2, ms: 14_000, text: ""), LyricLine(id: 3, ms: 30_000, text: "three")]

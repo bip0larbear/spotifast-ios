@@ -98,6 +98,7 @@ extension ThemeSpec {
         playerGrows = look.playerGrows
         queueInside = look.queueInside
         calmPlayer = look.calmPlayer
+        artistMiddle = look.artistMiddle
         likeMark = look.likeMark?.rawValue
         menus = look.menus.rawValue
         chrome = look.chrome.rawValue
@@ -884,6 +885,9 @@ struct ThemeEditor: View {
                 choices("Home", HomeStyle.self, \.home, "home", on: .home)
                 choices("Library", LibraryStyle.self, \.library, "library", on: .library)
                 choices("Playlist and album pages", HeaderStyle.self, \.header, "header", on: .album)
+                switches("Artist pages") {
+                    toggle("Name in the middle", "A tall picture and one big play button", "person.crop.square", id: "artist-middle", \.artistPage, on: .album)
+                }
                 choices("Rows", RowStyle.self, \.rows, "rows", on: .library)
                 choices("Bottom bar", BarStyle.self, \.bar, "bar", on: .library)
                 switches("How it moves") {

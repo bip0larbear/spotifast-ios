@@ -184,7 +184,7 @@ enum ThemeFile {
 
     /// The on/off options, by the name they're shared under.
     private static let flags: [(String, WritableKeyPath<ThemeSpec, Bool?>)] = [
-        ("artBlur", \.artBlur), ("titleTags", \.titleTags), ("titleTicker", \.titleTicker), ("titleLaps", \.titleLaps), ("barFolds", \.barFolds), ("playerGrows", \.playerGrows), ("queueInside", \.queueInside), ("calmPlayer", \.calmPlayer), ("liveLyric", \.liveLyric),
+        ("artBlur", \.artBlur), ("titleTags", \.titleTags), ("titleTicker", \.titleTicker), ("titleLaps", \.titleLaps), ("barFolds", \.barFolds), ("playerGrows", \.playerGrows), ("queueInside", \.queueInside), ("calmPlayer", \.calmPlayer), ("artistMiddle", \.artistMiddle), ("liveLyric", \.liveLyric),
         ("waveScroll", \.waveScroll), ("artDrift", \.artDrift), ("waveBubbles", \.waveBubbles),
         ("miniVisualizer", \.miniVisualizer),
         ("tapToPlay", \.tapToPlay), ("pillMini", \.pillMini), ("songLengths", \.songLengths), ("outlineIcons", \.outlineIcons), ("oneShape", \.oneShape),

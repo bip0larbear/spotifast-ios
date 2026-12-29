@@ -126,8 +126,11 @@ enum HeardSound {
         return late.seconds
     }
 
+    /// What Sing adds to that, in seconds of the song.
+    static var singing = 0.0
+
     static func read(speed: Double, now: Date, _ levels: inout [Float], _ wave: inout [Float]) {
-        let lag = UInt32(max(0, lateness(now) * AudioOut.rate * speed))
+        let lag = UInt32(max(0, (lateness(now) * speed + singing) * AudioOut.rate))
         spotifast_spectrum(&levels, UInt32(levels.count), lag, Float(speed))
         spotifast_wave(&wave, UInt32(wave.count), lag, Float(speed))
     }

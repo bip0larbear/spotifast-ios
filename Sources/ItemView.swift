@@ -35,6 +35,9 @@ struct ItemView: View {
     @State private var saved: Bool?
     /// An artist's Popular list shows 5 songs, or 10 after "See more".
     @State private var showAllPopular = false
+    /// The newest record, over the songs on pages with the name in the middle; nil while it's looked for.
+    @State private var newest: NewestRecord = .looking
+    private var middle: Bool { item.kind == .artist && theme.artistMiddle }
     @EnvironmentObject private var library: Library
     @Environment(\.previewing) private var previewing
 
@@ -65,6 +68,7 @@ struct ItemView: View {
         ScrollView {
             VStack(spacing: 0) {
                 header
+                if middle { NewestCard(record: newest) }
                 if loading {
                     LoadingNotice { Task { await load(again: true) } }
                 } else if let error, tracks.isEmpty {
@@ -88,7 +92,7 @@ struct ItemView: View {
                         .padding(.bottom, 8)
                     }
                     if item.kind == .artist {
-                        Heading("Popular")
+                        Heading(middle ? "Top Songs" : "Popular")
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
                     }
@@ -106,11 +110,11 @@ struct ItemView: View {
                             }
                             Button { model.play(tracks: shown, start: offset, shuffled: model.shuffle, from: item.name, source: item, more: loadingMore && filter.isEmpty) } label: {
                                 HStack(spacing: 10) {
-                                    if item.kind == .artist {
+                                    if item.kind == .artist, !middle {
                                         Text("\(offset + 1)").font(.subheadline.weight(.semibold)).monospacedDigit()
                                             .foregroundStyle(theme.dim).frame(width: 22)
                                     }
-                                    TrackRow(track: track, showCover: item.kind != .album, context: shared ? item : nil)
+                                    TrackRow(track: track, showCover: item.kind != .album, context: shared ? item : nil, under: middle ? track.album : nil)
                                 }
                                 .padding(.horizontal, 16).padding(.vertical, theme.rows.gap)
                                 .modifier(Striped(row: offset, inset: item.kind == .album ? 16 : nil))
@@ -127,7 +131,7 @@ struct ItemView: View {
                         .accessibilityIdentifier("popularMore")
                     }
                 }
-                if item.kind == .artist { ArtistShelves(artistId: item.id) }
+                if item.kind == .artist { ArtistShelves(artistId: item.id, newest: middle ? $newest : nil) }
                 if item.kind == .album, !tracks.isEmpty { albumFoot }
             }
             // Room for the mini player and tab bar, so the last row can scroll clear of them.
@@ -155,6 +159,14 @@ struct ItemView: View {
                 Text(newName ?? item.name).font(.headline).lineLimit(1).opacity(titleInBar ? 1 : 0)
                     .accessibilityHidden(!titleInBar)
                     .animation(.easeInOut(duration: 0.2), value: titleInBar)
+            }
+            if middle {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if let url = ItemPlayer.shareURL(item) {
+                        ShareLink(item: url) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Share").accessibilityIdentifier("artistShare")
+                    }
+                    Menu { pageMenu } label: { Image(systemName: "ellipsis") }.accessibilityLabel("More").accessibilityIdentifier("itemMore")
+                }
             }
         }
         .task { await load() }
@@ -257,7 +269,7 @@ struct ItemView: View {
 
     private var header: some View { Boxed { headerParts } }
     @ViewBuilder private var headerParts: some View {
-        if item.kind == .artist { artistHeader } else {
+        if middle { middleHeader } else if item.kind == .artist { artistHeader } else {
             switch theme.header {
             case .wash: listHeader
             case .centered: centredHeader
@@ -473,6 +485,56 @@ struct ItemView: View {
         .onPreferenceChange(TitleBottom.self) { titleInBar = $0 < 100 }
     }
 
+    /// The picture from the very top, running out into the page; the name in
+    /// the middle of it, then shuffle, a big play button and follow.
+    private var middleHeader: some View { Boxed { middleHeaderParts } }
+    @ViewBuilder private var middleHeaderParts: some View {
+        let following = saved == true, playing = isThisPlaying && model.playing
+        VStack(spacing: 18) {
+            ZStack(alignment: .bottom) {
+                Cover(url: info.picture ?? headerItem.cover, radius: 0)
+                    .frame(height: 400).clipped().accessibilityHidden(true)
+                LinearGradient(stops: [.init(color: theme.background.opacity(0.35), location: 0), .init(color: .clear, location: 0.3),
+                                       .init(color: .clear, location: 0.5), .init(color: theme.background.under(theme.foot, 0.3), location: 0.97)], startPoint: .top, endPoint: .bottom)
+                Text(item.name).font(theme.title(.largeTitle, .largeTitle)).titled(theme)
+                    .foregroundStyle(theme.text).multilineTextAlignment(.center)
+                    .lineLimit(2).minimumScaleFactor(0.6)
+                    .padding(.horizontal, 24)
+                    .background(GeometryReader { geo in
+                        Color.clear.preference(key: TitleBottom.self, value: geo.frame(in: .named("page")).maxY)
+                    })
+                    .accessibilityAddTraits(.isHeader)
+            }
+            HStack(spacing: 26) {
+                Button(action: shufflePlay) { side("shuffle", lit: isThisPlaying && model.shuffle) }
+                    .accessibilityIdentifier("itemShuffleButton").accessibilityLabel("Shuffle")
+                    .accessibilityValue(isThisPlaying && model.shuffle ? "On" : "Off")
+                    .disabled(tracks.isEmpty)
+                Button(action: playOrPause) {
+                    Image(systemName: playing ? "pause.fill" : "play.fill").font(.system(size: 30, weight: .bold))
+                        .foregroundStyle(theme.background)
+                        .frame(width: 72, height: 72).background(theme.text, in: Circle())
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .accessibilityLabel(playing ? "Pause" : "Play").accessibilityIdentifier("itemPlayButton")
+                .disabled(tracks.isEmpty)
+                Button { Task { await toggleSaved() } } label: { side(theme.mark.symbol(following), lit: following) }
+                    .accessibilityLabel(following ? "Following" : "Follow").accessibilityIdentifier("artistFollow")
+                    .disabled(saved == nil)
+            }
+            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+        }
+        .padding(.bottom, 20)
+        .onPreferenceChange(TitleBottom.self) { titleInBar = $0 < 100 }
+    }
+
+    private func side(_ symbol: String, lit: Bool) -> some View {
+        Image(systemName: symbol).font(.body.weight(.semibold))
+            .foregroundStyle(lit ? theme.switchOn : theme.text)
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: 48, height: 48).background(theme.tile.opacity(0.7), in: Circle())
+    }
+
     private var tint: Color { (theme.tintsFromCover ? headerTint : nil) ?? theme.tile }
 
     /// "Album · 2024", then the song count and length.
@@ -615,7 +677,8 @@ struct ItemView: View {
             Button { model.openArtist(artistLinks) } label: { Label("Go to artist", systemImage: "music.mic") }
         }
         PinButton(item: item)
-        if let url = ItemPlayer.shareURL(item) {
+        // Beside this menu there.
+        if !middle, let url = ItemPlayer.shareURL(item) {
             ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
         }
         if isMine {
@@ -705,6 +768,8 @@ struct ArtistShelves: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var api: SpotifyAPI
     let artistId: String
+    /// Where the newest record is shown instead of here.
+    var newest: Binding<NewestRecord>? = nil
     struct Shelf: Identifiable { let name: String; let items: [MusicItem]; var id: String { name } }
     @State private var shelves: [Shelf] = []
     @State private var loading = true
@@ -721,7 +786,7 @@ struct ArtistShelves: View {
             } else if let problem {
                 Notice(text: problem) { run += 1 }
             }
-            if let latest = Self.latest(shelves) { LatestRelease(album: latest) }
+            if newest == nil, let latest = Self.latest(shelves) { LatestRelease(album: latest) }
             ForEach(shelves) { shelf in
                 Heading(shelf.name)
                     .padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 10)
@@ -773,6 +838,85 @@ struct ArtistShelves: View {
         if Task.isCancelled { return }
         shelves = found
         loading = false
+        newest?.wrappedValue = Self.latest(found).map { .found($0) } ?? .none
+    }
+}
+
+enum NewestRecord { case looking, found(MusicItem), none }
+
+/// The newest record in a card of its own. Its room is there from the start,
+/// so the songs under it don't jump when it comes.
+private struct NewestCard: View {
+    @Environment(\.theme) private var theme
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var api: SpotifyAPI
+    @EnvironmentObject private var library: Library
+    let record: NewestRecord
+    /// Kept by the button here, before the library is read again.
+    @State private var kept = false
+
+    var body: some View {
+        switch record {
+        case .none: EmptyView()
+        case .looking: card(nil)
+        case .found(let album): card(album)
+        }
+    }
+
+    private func card(_ album: MusicItem?) -> some View {
+        HStack(spacing: 0) {
+            if let album {
+                NavigationLink(value: album) { words(album) }
+                    .buttonStyle(CleanTapStyle()).itemMenu(album).accessibilityIdentifier("latestRelease")
+                keep(album)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 120)
+        .background(theme.tile.opacity(0.55), in: RoundedRectangle(cornerRadius: max(theme.tileRadius, 12), style: .continuous))
+        .padding(.horizontal, 16).padding(.bottom, 14)
+    }
+
+    private func words(_ album: MusicItem) -> some View {
+        HStack(spacing: 12) {
+            ItemCover(item: album, radius: 10).frame(width: 96, height: 96)
+            VStack(alignment: .leading, spacing: 3) {
+                if let day = PageInfo.date(album.released ?? "", precision: album.released?.count == 10 ? "day" : album.released?.count == 7 ? "month" : "year") {
+                    Text(day).font(.footnote).foregroundStyle(theme.dim)
+                }
+                Text(album.name).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).lineLimit(2).multilineTextAlignment(.leading)
+                if let songs = album.count { Text("\(songs) song\(songs == 1 ? "" : "s")").font(.footnote).foregroundStyle(theme.dim) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12).contentShape(Rectangle())
+    }
+
+    private func keep(_ album: MusicItem) -> some View {
+        let has = kept || library.albums.contains { $0.id == album.id }
+        return Button {
+            kept = true
+            Haptics.success()
+            Task {
+                do {
+                    try await api.setSaved(album, true)
+                    model.say("Added to Your Library", icon: "checkmark.circle.fill")
+                    await library.load(api: api, force: true)
+                } catch {
+                    kept = false
+                    Haptics.warning()
+                    model.say(AppModel.plain(error), icon: "exclamationmark.circle")
+                }
+            }
+        } label: {
+            Image(systemName: has ? "checkmark" : "plus").font(.body.weight(.semibold)).foregroundStyle(theme.text)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 34, height: 34).background(theme.text.opacity(0.12), in: Circle()).hitTarget()
+        }
+        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+        .disabled(has)
+        .padding(.trailing, 12)
+        .accessibilityLabel(has ? "In Your Library" : "Add to Your Library")
+        .accessibilityIdentifier("keepLatest")
     }
 }
 

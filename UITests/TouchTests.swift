@@ -2233,6 +2233,78 @@ final class TouchTests: XCTestCase {
     }
 
     /// The artist page: their picture with the name over it, followers,
+    /// Sing: a tap turns it on, a drag on it moves only the voice, the player
+    /// says it's on, and another tap ends it. On both lyrics pages.
+    func testSing() {
+        executionTimeAllowance = 600
+        for theme in ["moving-glass", "midnight"] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoLyrics", "-theme", theme, "-singLevel", "0"]
+            app.launch()
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+            let words = theme == "midnight" ? app.text("Lyrics").firstMatch : app.buttons["lyricsButton"]
+            XCTAssertTrue(words.waitForExistence(timeout: 8))
+            sleep(1)
+            words.tapHere(in: app)
+            let sing = app.buttons["singButton"]
+            XCTAssertTrue(sing.waitForExistence(timeout: 8), "\(theme): no Sing")
+            sleep(1)
+            keep("sing-0-\(theme)")
+            XCTAssertEqual(sing.value as? String, "Off")
+            sing.tap()
+            sleep(1)
+            XCTAssertEqual(sing.value as? String, "On, voice at 0%")
+            XCTAssertTrue(app.staticTexts["singWord"].firstMatch.exists || app.buttons["speedButton"].exists, "\(theme): nothing says Sing is on")
+            keep("sing-1-\(theme)")
+            let at = sing.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            at.press(forDuration: 0.1, thenDragTo: at.withOffset(CGVector(dx: 0, dy: -50)), withVelocity: .slow, thenHoldForDuration: 0.5)
+            sleep(1)
+            let value = sing.value as? String ?? ""
+            XCTAssertTrue(value.hasPrefix("On") && value != "On, voice at 0%", "\(theme): the drag moved nothing (\(value))")
+            keep("sing-2-\(theme)")
+            sing.tap()
+            sleep(1)
+            XCTAssertEqual(sing.value as? String, "Off", "\(theme): a tap doesn't end it")
+            guard theme == "moving-glass" else { continue }
+            // Looking around in the words: the controls step back, then return.
+            let play = app.buttons["playPause"]
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+            from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -180)), withVelocity: .default, thenHoldForDuration: 0.1)
+            keep("sing-3-around")
+            XCTAssertFalse(play.exists && play.isHittable, "the controls lie over the words")
+            XCTAssertTrue(play.waitForExistence(timeout: 8) && play.isHittable, "the controls didn't come back")
+        }
+    }
+
+    /// The artist's page with the name in the middle: the newest record on top,
+    /// no numbers, follow and share where they show.
+    func testArtistPageInTheMiddle() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-theme", "moving-glass"]
+        app.launch()
+        app.buttons["tab-Library"].tap()
+        let artists = app.buttons["Artists"].firstMatch
+        XCTAssertTrue(artists.waitForExistence(timeout: 8))
+        artists.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Artist 1'")).firstMatch.tap()
+        let follow = app.buttons["artistFollow"], play = app.buttons["itemPlayButton"], latest = app.buttons["latestRelease"]
+        XCTAssertTrue(follow.waitForExistence(timeout: 8) && latest.waitForExistence(timeout: 8))
+        sleep(1)
+        keep("artist-middle-0")
+        XCTAssertEqual(play.frame.midX, app.frame.midX, accuracy: 2, "play isn't in the middle")
+        XCTAssertTrue(app.staticTexts["Top Songs"].exists)
+        XCTAssertLessThan(latest.frame.maxY, app.staticTexts["Top Songs"].frame.minY, "the newest record isn't over the songs")
+        XCTAssertTrue(app.buttons["artistShare"].isHittable && app.buttons["itemMore"].isHittable)
+        follow.tap()
+        XCTAssertTrue(app.buttons["Following"].waitForExistence(timeout: 3))
+        app.scrollOn()
+        sleep(1)
+        keep("artist-middle-1")
+        app.scrollOn(); app.scrollOn()
+        XCTAssertEqual(app.buttons.matching(identifier: "latestRelease").count <= 1, true, "the newest record is there twice")
+        keep("artist-middle-2")
+    }
+
     /// Follow, Popular songs (5, then more), and rows of releases.
     func testArtistPageHasFollowPopularAndReleaseRows() {
         openNowPlaying()

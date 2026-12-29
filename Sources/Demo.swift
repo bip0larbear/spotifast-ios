@@ -147,7 +147,7 @@ enum Demo {
     }
 
     static var albums: [MusicItem] {
-        (1...12).map { MusicItem(id: "demoalbum\($0)", kind: .album, name: "Album \($0)", subtitle: "Album · Artist \($0)", cover: nil, year: "2024", released: String(format: "2024-%02d-08", $0)) }
+        (1...12).map { MusicItem(id: "demoalbum\($0)", kind: .album, name: "Album \($0)", subtitle: "Album · Artist \($0)", cover: nil, count: 8, year: "2024", released: String(format: "2024-%02d-08", $0)) }
     }
 
     static var artists: [MusicItem] {
