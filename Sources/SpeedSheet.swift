@@ -54,6 +54,9 @@ struct SpeedSheet: View {
                     .listRowBackground(Color.clear)
                 }
                 Section {
+                    // Above them: a long list would push it off a small screen.
+                    Button("Save as preset…") { newName = ""; naming = true }
+                        .foregroundStyle(theme.link)
                     ForEach(model.presets) { preset in
                         Button { model.apply(preset) } label: {
                             HStack {
@@ -72,8 +75,6 @@ struct SpeedSheet: View {
                     }
                     .onMove { model.movePreset(from: $0, to: $1) }
                     .onDelete { offsets in offsets.map { model.presets[$0] }.forEach(model.deleteCustomPreset) }
-                    Button("Save as preset…") { newName = ""; naming = true }
-                        .foregroundStyle(theme.link)
                 } footer: {
                     Text("These are the numbers in the speed bubble. Pitch changes with speed.")
                 }

@@ -3621,6 +3621,8 @@ final class TouchTests: XCTestCase {
         field.typeText("Mine")
         app.alerts.buttons["Save"].tap()
         let mine = app.text("Mine")
+        // The newest is the last one.
+        if !mine.waitForExistence(timeout: 2) || !mine.isHittable { app.swipeUp(velocity: .slow); sleep(1) }
         XCTAssertTrue(mine.waitForExistence(timeout: 3), "saved preset not listed")
 
         app.buttons["Edit"].tap()
