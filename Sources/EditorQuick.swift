@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What you do most to the part of the player you touched, a step at a time,
 /// always in the same place: right under the picture. The trays below hold
-/// the rest.
+/// the rest, and none of these a second time.
 struct QuickTool: Identifiable {
     let id, name, symbol: String
     /// Steps that belong together stand behind one word; nil is a button with its own.
@@ -13,15 +13,15 @@ struct QuickTool: Identifiable {
     static func all(for tool: EditorTool, look: Theme, layer: Int?) -> [QuickTool] {
         switch tool {
         case .cover:
-            let hide = QuickTool(id: "hide", name: look.noCover ? "Show" : "Hide", symbol: look.noCover ? "eye" : "eye.slash", on: look.noCover) { $0.noCover = !look.noCover }
-            guard look.layout == .classic, !look.noCover else { return [hide] }
+            // "No cover" is one of the covers in its tray.
+            guard look.layout == .classic, !look.noCover else { return [] }
             let place = look.coverPlace ?? CoverPlace(scale: 1, x: 0.5, y: 0.5)
             return steps("Size", "minus", "Smaller", "plus", "Bigger") { way, spec in
                 let to = min(max(place.scale + way * 0.1, CoverPlace.scales.lowerBound), CoverPlace.scales.upperBound)
                 // Full width is the big cover again, as with the slider.
                 if abs(to - 1) < 0.03 { spec.coverScale = nil } else { spec.coverScale = to; spec.coverX = place.x; spec.coverY = place.y }
                 spec.smallCover = false
-            } + tilts { spec, way in spec.coverTurn = tilted(spec.coverTurn, way) } + [hide]
+            } + tilts { spec, way in spec.coverTurn = tilted(spec.coverTurn, way) }
         case .title:
             guard !look.display, !look.noTitle else { return [] }
             return steps("Size", "minus", "Smaller", "plus", "Bigger") { way, spec in

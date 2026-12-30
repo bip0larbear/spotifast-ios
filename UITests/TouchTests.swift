@@ -1702,8 +1702,8 @@ final class TouchTests: XCTestCase {
         app.buttons["newTheme"].firstMatch.tap()
         XCTAssertTrue(app.buttons["tool-seek"].waitForExistence(timeout: 8))
         app.buttons["tool-seek"].tap()
-        app.buttons["seek-none"].tapHere(in: app)
-        XCTAssertTrue(app.buttons["seek-none"].turnsSelected())
+        app.buttons["quick-hide"].tapHere(in: app)
+        XCTAssertTrue(app.buttons["quick-hide"].turnsSelected())
         XCTAssertFalse(app.descendants(matching: .any)["canvas-seek"].exists, "the timeline is still there")
         app.buttons["tool-buttons"].tap()
         let row = app.descendants(matching: .any)["canvas-buttons"].firstMatch, before = row.frame
@@ -1848,29 +1848,21 @@ final class TouchTests: XCTestCase {
         app.bring(app.sliders["coverSize"], below: app.buttons["tool-cover"], by: 60)
         app.sliders["coverSize"].slide(to: 1); sleep(1)
         XCTAssertGreaterThan(cover.frame.width, before, "the cover didn't grow past its space")
-        func turn(_ id: String) {
-            let slider = app.sliders[id]
-            for _ in 0..<12 where !slider.isHittable || slider.frame.maxY > app.frame.maxY - 40 {
-                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.88))
-                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -90)), withVelocity: 300, thenHoldForDuration: 0.2)
-            }
-            // Gone past: half hidden behind the tools above the tray.
-            let tools = app.buttons["tool-start"].frame.maxY
-            for _ in 0..<4 where slider.frame.minY < tools + 12 {
-                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.75))
-                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 60)), withVelocity: 300, thenHoldForDuration: 0.2)
-            }
-            slider.slide(to: 0.2); sleep(1)
-            XCTAssertLessThan(slider.normalizedSliderPosition, 0.4, "\(id) sprang back")
+        // Under the picture, and nowhere else.
+        func turn(_ part: String) {
+            let left = app.buttons["quick-Tilt-less"]
+            XCTAssertTrue(left.waitForExistence(timeout: 5), "\(part) can't be tilted")
+            for _ in 0..<2 { left.tapHere(in: app); usleep(500_000) }
+            XCTAssertFalse(app.sliders["coverTurn"].exists || app.sliders["titleTurn"].exists, "\(part): Tilt is there twice")
         }
-        turn("coverTurn")
+        turn("cover")
         app.buttons["ink-main"].tapHere(in: app); sleep(1)
         XCTAssertTrue(app.buttons["ink-main"].isSelected)
         keep("editor-cover-tilted")
         app.buttons["tool-title"].tap()
         app.buttons["face-poster"].tapHere(in: app)
         app.buttons["size-huge"].tapHere(in: app); sleep(1)
-        turn("titleTurn")
+        turn("title")
         keep("editor-title-tilted")
         app.buttons["editorFullSize"].tap()
         keep("made-tilted")

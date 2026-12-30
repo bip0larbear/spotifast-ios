@@ -46,7 +46,7 @@ def main():
     tray = text[text.index("private var tray:"):text.index("    /// An option kept as a name")]
     lines = ["Every option in the theme editor, by tray (the row of icons under the picture).", "",
              "Touch a part of the picture and its tray opens, with the steps for that part first, always in the same row right under the icons:",
-             "  - Cover: Size - +, Tilt left/right, Hide",
+             "  - Cover: Size - +, Tilt left/right",
              "  - Title: Size - +, Tilt left/right, then ways to jump to Place, All text",
              "  - Timeline: Move up/down, Hide",
              "  - Buttons: Size - +, Move up/down",
@@ -78,15 +78,14 @@ def main():
                      "Each: its tools in tabs of their own: Letters, Bend 3D, Size and turn, Colour, More; drag it in the picture; Size, Turn, Strength and (bars, blocks, circles) Height sliders; a colour of the theme or any other; what the words say and in which letters; a white edge like a sticker",
                      "Each: On top (over the cover and the buttons, which still work), On every page; Forward, Back, Copy, Remove",
                      "Ready sets: " + ", ".join(re.findall(r'LayerSet\(id: "\w+", name: "([^"]+)"', SOURCE))]
-        if tool == "buttons": found += ["Drag the buttons up or down in the picture, even over the cover, or use the slider", "Drag them sideways, or pick Left, Middle, Right: Play sits at that side of its row, back and next beside it, shuffle and repeat at the other"]
-        if tool == "seek": found.append("Drag the timeline up or down in the picture, even over the cover, or use the slider")
+        if tool == "buttons": found += ["Drag the buttons up or down in the picture, even over the cover", "Drag them sideways, or pick Left, Middle, Right: Play sits at that side of its row, back and next beside it, shuffle and repeat at the other"]
+        if tool == "seek": found.append("Drag the timeline up or down in the picture, even over the cover")
         if tool in ("colours", "cover", "title", "seek", "buttons"): found.insert(0, "At the top: four ideas for this part alone, shown on your own theme (other colours, covers, letters, timelines or buttons), and More for the next four")
         if tool == "title": found.insert(4, "Bend the title, right here: Straight, Arch, Bulge, Wave, Uphill; then 3D block (its side in any colour, to the right or left), Outline, Between letters, Between lines")
         if tool == "title": found.insert(3, "Whole page (beside those sizes): the title as big as the page, opens it in Stickers")
         if tool == "title": found = [f for f in found if f != "Whole page (on or off)"]
         found = ["Play button, one of: White circle, Big circle, Symbol only, Square, Ring, Words (BACK, PLAY and NEXT in the letters of the titles), Record (a small record with a coloured label)" if f == "(Play button:)" else f.replace(", Chrome", "") for f in found]
-        if tool == "cover": found += ["Size goes from small to past the edges of the screen", "Tilt: to the left or the right", "Printed in, one of: " + ", ".join(n for n in names("CoverInk") if "ords" not in n)]
-        if tool == "title": found.append("Tilt of the title: to the left or the right")
+        if tool == "cover": found += ["Size goes from small to past the edges of the screen", "Printed in, one of: " + ", ".join(n for n in names("CoverInk") if "ords" not in n)]
         if tool in ("title", "cover"): found.append("Drag the title, or a cover made smaller, in the picture to move it")
         lines += [titles[tool].upper()] + [f"  - {o}" for o in found] + [""]
     maker = pathlib.Path("Sources/ThemeMaker.swift").read_text(encoding="utf-8")

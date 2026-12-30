@@ -992,7 +992,6 @@ struct ThemeEditor: View {
                     }
                 }
                 if look.layout == .classic, !look.noCover {
-                    tilt("Tilt", id: "coverTurn", get: spec.coverTurn) { $1.coverTurn = $0 }
                     extras("Printed in") {
                         // White words would print it in black and white once more.
                         ForEach(CoverInk.allCases.filter { $0 != .words || look.coverInk == .words || look.text.colourful }) { ink in
@@ -1052,9 +1051,6 @@ struct ThemeEditor: View {
                 switches("How they're written") {
                     toggle("Capitals", "ALL IN BIG LETTERS", "textformat", id: "title-caps", \.titleCaps)
                     toggle("On more lines", "A long title goes on below, up to three lines", "text.append", id: "title-wraps", \.titleWraps, on: .nowPlaying)
-                }
-                if !look.display {
-                    tilt("Tilt of the title", id: "titleTurn", get: spec.titleTurn) { $1.titleTurn = $0 }
                 }
                 extras("Where the song's title goes") {
                     ForEach(TitleSpot.allCases) { spot in
@@ -1116,12 +1112,6 @@ struct ThemeEditor: View {
                         } action: { screen = .nowPlaying; change { $0.seekBar = style.rawValue } }
                     }
                 }
-                switches("Or none") {
-                    toggle("Hide the timeline", "Only the cover, the title and the buttons", "eye.slash", id: "seek-none", \.noSeek, on: .nowPlaying)
-                }
-                if !look.tapsArt, !look.display, spec.noSeek != true {
-                    slider("Where it is (or drag it in the picture)", "Up", "Down", id: "seekPlace", 0...1, get: spec.seekPlace ?? Theme.usualPlace) { v, s in s.seekPlace = abs(v - Theme.usualPlace) < 0.03 ? nil : v }
-                }
                 if [.wave, .mirror].contains(look.seekBar), spec.noSeek != true { switches("Waveform") {
                     toggle("Slides past", "The waveform moves, not the mark", "waveform.path", id: "seek-scroll", \.waveScroll, on: .nowPlaying)
                     toggle("Lyrics over it", "Words float over the waveform", "text.bubble", id: "seek-lane", \.waveBubbles, on: .nowPlaying)
@@ -1179,9 +1169,6 @@ struct ThemeEditor: View {
                     }
                 }
                 slider("Size of the buttons", "Small", "Big", id: "buttonSize", 0...1, get: spec.buttonSize ?? Theme.usualButtons) { v, s in s.buttonSize = v }
-                if !look.tapsArt {
-                    slider("Where they are (or drag them in the picture)", "Up", "Down", id: "buttonsPlace", 0...1, get: spec.buttonsPlace ?? Theme.usualPlace) { v, s in s.buttonsPlace = abs(v - Theme.usualPlace) < 0.03 ? nil : v }
-                }
                 switches("Under them") {
                     toggle("Only small icons", "Speed, words, device and queue in one row, nothing below", "ellipsis.rectangle", id: "buttons-quiet", \.quiet, on: .nowPlaying)
                 }
@@ -1219,12 +1206,6 @@ struct ThemeEditor: View {
             }
         }
         .padding(.horizontal, 16)
-    }
-
-    /// Turned left or right. Kept as the finger has it: putting it straight
-    /// here, near the middle, held the slider there.
-    private func tilt(_ title: String, id: String, get: Double?, _ set: @escaping (Double?, inout ThemeSpec) -> Void) -> some View {
-        slider(title, "Left", "Right", id: id, 0...1, get: get ?? 0.5) { new, spec in set(new, &spec) }
     }
 
     /// Your photo as a finished theme.
