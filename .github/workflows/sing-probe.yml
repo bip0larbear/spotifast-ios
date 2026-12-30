@@ -4,30 +4,22 @@ on:
     branches: [sing-probe]
 jobs:
   probe:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: |
-          say -v '?' | grep -iE "news|cello|organ|samantha" || true
-          mkdir -p sound
+          P=UVR-MDX-NET-Voc_FT.mlpackage; U=https://huggingface.co/gyoom/UVR-MDX-CoreML/resolve/aa27ab16896fdb298cdb73cceb76c950e7580c00/$P
+          mkdir -p $P/Data/com.apple.CoreML/weights sound
+          for f in Manifest.json Data/com.apple.CoreML/model.mlmodel Data/com.apple.CoreML/weights/weight.bin; do curl -sfL --retry 3 "$U/$f" -o "$P/$f"; done
+          echo "ee8aeba2251618d8248bfc3bbad49bb5d3b3ee0b6caa47182e08f2e5e3131c22  $P/Data/com.apple.CoreML/weights/weight.bin" | shasum -a 256 -c
+          echo "bdd6a5c0b2d3d9eae431f82a58e194c43f08cc3f9da664fdb4daa9d7c4b9bc43  $P/Data/com.apple.CoreML/model.mlmodel" | shasum -a 256 -c
           T="La la la, I will sing a little song for you tonight, and you can sing along with me until the morning light"
           say -v "Good News" -o sound/sung.aiff "$T" || true
           say -v "Samantha" -o sound/spoken.aiff "$T" || say -o sound/spoken.aiff "$T"
           for f in sound/*.aiff; do afconvert -f WAVE -d LEI16@44100 "$f" "${f%.aiff}.wav"; done
-          swiftc -O tools/probe/sing.swift -o sing
-          ./sing sound/sung.wav sound/spoken.wav
-      - if: always()
-        run: |
-          xcrun --sdk iphonesimulator swiftc -O -target arm64-apple-ios17.0-simulator tools/probe/sing.swift -o sing-ios
-          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys;print([d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if 'iPhone' in d['name']][0])")
-          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" >/dev/null
-          mkdir -p sim; cp sound/sung.wav sim/
-          xcrun simctl spawn "$id" "$PWD/sing-ios" "$PWD/sim/sung.wav"
+          swiftc -O tools/probe/main.swift tools/probe/mdx.swift -o sing
+          ./sing $P sound/sung.wav sound/spoken.wav
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "sound-${{ matrix.os }}", path: "sound/*.wav" }
+        with: { name: sound, path: "sound/*.wav" }

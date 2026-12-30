@@ -110,32 +110,57 @@ for id in ids.prefix(Int(idSize) / 4) {
     out("parameter \(id) \(info.cfNameString?.takeUnretainedValue() as String? ?? "?"): \(info.minValue) to \(info.maxValue), default \(info.defaultValue)")
 }
 
-for path in CommandLine.arguments.dropFirst() {
+/// How the remover did, all in one line: `music` is the right answer.
+func judge(_ name: String, _ ol: [Float], _ or: [Float], _ ml: [Float], _ mr: [Float], _ v: [Float]) {
+    let n = min(ol.count, ml.count), left = (0..<n).map { ol[$0] - ml[$0] }, right = (0..<n).map { or[$0] - mr[$0] }
+    var dot = 0.0, all = 0.0
+    for i in 0..<n { dot += Double(left[i]) * Double(v[i]); all += Double(v[i]) * Double(v[i]) }
+    // What's wrong in each twentieth of a second, next to how loud the voice was there.
+    let piece = 2_205, whole = power(v)
+    var each: [Double] = [], quiet: [Double] = []
+    for p in 0..<(n / piece) {
+        let at = p * piece..<(p + 1) * piece, sung = power(Array(v[at])), wrong = power(Array(left[at]))
+        if sung > whole * 0.05 { each.append(10 * log10(max(wrong, 1e-12) / sung)) } else { quiet.append(10 * log10(max(wrong, 1e-12) / whole)) }
+    }
+    each.sort(); quiet.sort()
+    func part(_ x: [Double], _ s: Double) -> Double { x.isEmpty ? 0 : x[min(x.count - 1, Int(Double(x.count) * s))] }
+    out(String(format: "RESULT %@: music right by %.1f / %.1f dB, voice left %@, while sung: middle %.1f, worst tenth %.1f dB, swing %.1f dB, between words %.1f dB",
+               name, -10 * log10(power(left) / power(ml)), -10 * log10(power(right) / power(mr)), db(pow(dot / all, 2)),
+               part(each, 0.5), part(each, 0.9), part(each, 0.9) - part(each, 0.1), part(quiet, 0.5)))
+}
+
+let model = try MLModel.compileModel(at: URL(fileURLWithPath: CommandLine.arguments[1]))
+for path in CommandLine.arguments.dropFirst(2) {
     var v = try voice(path)
-    v = Array(v.prefix(Int(rate) * 25))
-    let (ml, mr) = music(v.count)
-    // As loud as the music, as in a song.
+    let (ml, mr) = music(min(v.count, Int(rate) * 14))
+    v = Array(v.prefix(ml.count))
     let gain = Float((power(ml) / max(power(v), 1e-9)).squareRoot())
     v = v.map { $0 * gain }
     let l = zip(ml, v).map { $0 + $1 }, r = zip(mr, v).map { $0 + $1 }
     let base = path.replacingOccurrences(of: ".wav", with: "")
-    out("== \((path as NSString).lastPathComponent), \(v.count / Int(rate)) s")
-    try save(base + "-before.wav", l, r)
-    for (model, called) in [(Float(1), "standard"), (Float(0), "high")] {
-        for mix in [Float(-100), -60, 100] {
-            guard let (ol, or) = try run("\(called) \(mix)", l, r, mix: mix, model: model, block: 1024) else { continue }
-            let target = mix > 0 ? v : ml, left = minus(ol, target)
-            // Against the right answer: how far the rest is under it.
-            out("   off from the wanted sound by \(db(power(left) / power(target))) (before: \(db(power(mix > 0 ? ml : v) / power(target)))), loudness \(db(power(ol) / power(target)))")
-            if mix == -100 {
-                try save(base + "-\(called)-off.wav", ol, or)
-                // The voice left in it: how much of the output still moves with the voice.
-                var dot = 0.0; for i in 0..<min(v.count, left.count) { dot += Double(left[i]) * Double(v[i]) }
-                out("   voice still in it: \(db(pow(dot / (power(v) * Double(v.count)), 2)))")
-            }
-        }
-        if let (ol, _) = try run("\(called), music alone", ml, mr, mix: -100, model: model, block: 1024) {
-            out("   harm to music without a voice: \(db(power(minus(ol, ml)) / power(ml)))")
-        }
+    out("== \((path as NSString).lastPathComponent), \(Double(v.count) / rate) s")
+    judge("untouched", l, r, ml, mr, v)
+    for (kind, called) in [(Float(1), "iOS standard"), (Float(0), "iOS high")] {
+        if let (a, b) = try run(called, l, r, mix: -100, model: kind, block: 1024) { judge(called, a, b, ml, mr, v); try save(base + "-\(called).wav", a, b) }
+        if let (a, _) = try run(called + ", music alone", ml, mr, mix: -100, model: kind, block: 1024) { out("RESULT \(called): harm to music alone \(db(power(minus(a, ml)) / power(ml)))") }
     }
+    func mine(_ name: String, _ it: Mdx, _ step: Double, _ future: Double) throws {
+        let x = try it.song(l, r, step: step, future: future)
+        judge(name, minus(l, x[0]), minus(r, x[1]), ml, mr, v)
+        if future == 1 { try save(base + "-song remover.wav", minus(l, x[0]), minus(r, x[1])) }
+    }
+    for n in [7_680, 6_144] {
+        let it = try Mdx(model, n: n, units: .all)
+        try mine("song remover \(n), knows 2 s ahead", it, 1.9, 2)
+        let alone = try it.song(ml, mr, step: 1.9, future: 2)
+        out("RESULT song remover \(n): harm to music alone \(db(power(alone[0]) / power(ml)))")
+    }
+    let it = try Mdx(model, n: 7_680, units: .all)
+    for future in [1, 0.5, 0.25, 0.1] { try mine("song remover, knows \(future) s ahead", it, 1, future) }
+}
+let silent = [Float](repeating: 0.01, count: Mdx.window)
+for (units, called) in [(MLComputeUnits.all, "all"), (.cpuAndNeuralEngine, "neural engine"), (.cpuAndGPU, "graphics"), (.cpuOnly, "processor")] {
+    let it = try Mdx(model, n: 7_680, units: units), since = Date()
+    for _ in 0..<4 { _ = try it.voice([silent, silent]) }
+    out(String(format: "SPEED %@: first %.0f, then %.0f ms for a window of 5.9 s; all of it %.0f ms", called, it.took[0], it.took[1...].min()!, Date().timeIntervalSince(since) * 250))
 }
