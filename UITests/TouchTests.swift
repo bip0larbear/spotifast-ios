@@ -2523,7 +2523,7 @@ final class TouchTests: XCTestCase {
             // Time enough to be refused.
             sleep(4)
             XCTAssertEqual(sing.value as? String, "On, voice at 0%", "\(theme): Karaoke didn't start")
-            XCTAssertTrue(app.staticTexts["singWord"].firstMatch.exists, "\(theme): nothing says Karaoke is on")
+            XCTAssertTrue(app.buttons["singWord"].firstMatch.exists, "\(theme): nothing says Karaoke is on")
             XCTAssertEqual(sing.label, "Karaoke")
             keep("sing-1-\(theme)")
             let at = sing.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
@@ -2536,7 +2536,7 @@ final class TouchTests: XCTestCase {
             at.press(forDuration: 0.1, thenDragTo: at.withOffset(CGVector(dx: 0, dy: -170)), withVelocity: .slow, thenHoldForDuration: 0.3)
             sleep(1)
             XCTAssertEqual(sing.value as? String, "Off", "\(theme): all the way up it still says on")
-            XCTAssertFalse(app.staticTexts["singWord"].firstMatch.exists, "\(theme): it still says Karaoke")
+            XCTAssertFalse(app.buttons["singWord"].firstMatch.exists, "\(theme): it still says Karaoke")
             keep("sing-2-full-\(theme)")
             sing.tap()
             sleep(1)

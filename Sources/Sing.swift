@@ -67,17 +67,26 @@ import SwiftUI
 }
 
 /// The word between the song's times while a voice is turned down, so it's
-/// never a mystery where the singer went.
+/// never a mystery where the singer went. A tap opens the bubble it is turned
+/// off in: as a bare word it let the tap through to the timeline under it.
 struct SingWord: View {
     @ObservedObject private var sing = Sing.shared
     /// A small tag of this color, beside the speed's; else only the word.
     var tag: Color?
+    @State private var open = false
+    @State private var page = false
     var body: some View {
-        if sing.on {
-            Text("Karaoke").fixedSize()
-                .padding(.horizontal, tag == nil ? 0 : 9).padding(.vertical, tag == nil ? 0 : 2)
-                .background((tag ?? .clear).opacity(0.16), in: Capsule())
-                .accessibilityIdentifier("singWord")
+        // Turned off in its bubble, it stays until that closes.
+        if sing.on || open {
+            SpeedOpener(open: $open, id: "singWord", label: "Karaoke", more: { page = true }) {
+                Text("Karaoke").fixedSize()
+                    .padding(.horizontal, tag == nil ? 0 : 9).padding(.vertical, tag == nil ? 0 : 2)
+                    .background((tag ?? .clear).opacity(0.16), in: Capsule())
+                    // A finger's worth, in the room the word has.
+                    .padding(.horizontal, 8).padding(.vertical, 10).contentShape(Rectangle())
+            }
+            .padding(.horizontal, -8).padding(.vertical, -10)
+            .sheet(isPresented: $page) { SpeedSheet().cleanTaps().sheetOnItsSide() }
         }
     }
 }

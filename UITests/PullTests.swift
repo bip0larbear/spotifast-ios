@@ -142,6 +142,54 @@ final class PullTests: XCTestCase {
         }
     }
 
+    /// A thumb rarely meets the handle itself: over it and a little under it
+    /// count too, and the list under it stays where it is.
+    func testAroundTheHandle() {
+        launch("moving-glass")
+        for button in ["queueButton", "lyricsButton"] {
+            for off in [CGFloat(-14), 0, 24] {
+                open()
+                guard close.exists else { return XCTFail("\(button) \(off): it doesn't open any more") }
+                let middle = close.frame.midY + off
+                app.buttons[button].tapHere(in: app); sleep(1)
+                let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX + 20, dy: middle))
+                from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 4, dy: 220)), withVelocity: 1200, thenHoldForDuration: 0)
+                gone("\(button), \(Int(off)) from the handle")
+            }
+        }
+    }
+
+    /// The words between the times open their bubble; the song stays put.
+    func testTheWordsBetweenTheTimes() {
+        for theme in ["moving-glass", "midnight"] {
+            launch(theme)
+            open()
+            let words = theme == "midnight" ? app.text("Lyrics").firstMatch : app.buttons["lyricsButton"]
+            words.tapHere(in: app)
+            let sing = app.buttons["singButton"]
+            guard sing.waitForExistence(timeout: 8) else { XCTFail("\(theme): no Karaoke"); continue }
+            sleep(1); sing.tap(); sleep(3)
+            if theme == "midnight" { app.buttons["closeLyrics"].tapHere(in: app) } else { words.tapHere(in: app) }
+            sleep(1)
+            func second() -> Int {
+                let parts = (app.descendants(matching: .any)["Song position"].firstMatch.value as? String ?? "").split(separator: ":").compactMap { Int($0) }
+                return parts.reduce(0) { $0 * 60 + $1 }
+            }
+            for name in theme == "midnight" ? ["singWord"] : ["singWord", "speedButton"] {
+                let word = app.buttons[name].firstMatch
+                guard word.waitForExistence(timeout: 5) else { XCTFail("\(theme): no \(name)"); continue }
+                let before = second()
+                // Its upper part, toward the timeline.
+                word.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3)).tap()
+                XCTAssertTrue(app.buttons["speedKaraoke"].firstMatch.waitForExistence(timeout: 5), "\(theme): \(name) opened nothing")
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "words-\(theme)-\(name)"; shot.lifetime = .keepAlways; add(shot)
+                at(0.5, 0.12).tap(); sleep(1)
+                XCTAssertLessThan(abs(second() - before), 15, "\(theme): \(name) moved the song")
+            }
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "words-\(theme)"; shot.lifetime = .keepAlways; add(shot)
+        }
+    }
+
     // MARK: Sheets
 
     func testSheetsOverThePlayer() {

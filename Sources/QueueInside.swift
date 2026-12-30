@@ -227,6 +227,8 @@ struct QueueParts {
     let ink: Color, soft: Color
     /// The cover is still on its way from its big place.
     let coverComes: Bool
+    /// The handle over it, pulled down.
+    var pulled: (() -> Void)? = nil
     let like: AnyView, more: AnyView
     let close: () -> Void
     /// In a column of its own beside the cover: no small one in it, and no edges.
@@ -278,6 +280,12 @@ struct QueueInside: View {
                 .offset(y: room.minY)
                 .opacity(on ? 1 : 0)
                 .onAppear { parts.scroll.top = geo.frame(in: .global).minY + top }
+            // Over the list too: a thumb that meant the handle and came down a
+            // little under it scrolled the songs instead.
+            if let pulled = parts.pulled {
+                let above = geo.safeAreaInsets.top
+                HandlePull(close: pulled).frame(height: above + top + 14).offset(y: -above)
+            }
             if flies, parts.coverComes, let place = places[.cover] { flying(from: big(in: geo[place]), room: room) }
         }
     }

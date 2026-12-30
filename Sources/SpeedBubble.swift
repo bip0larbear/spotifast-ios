@@ -8,6 +8,8 @@ struct SpeedOpener<Face: View>: View {
     @Binding var open: Bool
     /// The small player's is on the page under Now Playing.
     var id = "speedButton"
+    /// Said by VoiceOver in place of the speed.
+    var label: String?
     /// Opens the whole page (`SpeedSheet`).
     let more: () -> Void
     @ViewBuilder let face: () -> Face
@@ -25,7 +27,7 @@ struct SpeedOpener<Face: View>: View {
                 })
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        .accessibilityLabel("Speed \(SpeedChoice.text(model.speed))×").accessibilityIdentifier(id)
+        .accessibilityLabel(label ?? "Speed \(SpeedChoice.text(model.speed))×").accessibilityIdentifier(id)
         .popover(isPresented: $open, arrowEdge: high ? .top : .bottom) {
             SpeedBubble {
                 open = false

@@ -222,6 +222,7 @@ struct NowPlayingView: View {
         Boxed {
             QueueInside(page: page, places: places,
                         parts: QueueParts(scroll: insideScroll, ink: ink, soft: softInk, coverComes: coverFlying && coverFlies,
+                                          pulled: handset ? leave : nil,
                                           like: AnyView(likeButton), more: AnyView(nativeMenu), close: closeInside),
                         on: insideUp, flies: coverFlies,
                         coverInsets: EdgeInsets(top: short ? 4 : 20, leading: 24, bottom: theme.reflection ? (short ? 18 : 30) : 0, trailing: 24))
@@ -391,7 +392,7 @@ struct NowPlayingView: View {
                     VStack(spacing: 0) {
                         VStack(spacing: 0) {
                             // Over what follows: its lower buttons hang down into it.
-                            topBar.playerPlace(.bar).overlay { if handset, inside != nil { HandlePull { leave() } } }.background { if canvasLook == .slab { CanvasSlab(ruleOnTop: false).padding(.top, -400) } }.zIndex(1)
+                            topBar.playerPlace(.bar).background { if canvasLook == .slab { CanvasSlab(ruleOnTop: false).padding(.top, -400) } }.zIndex(1)
                             // Upload-page themes put the title at the top, over
                             // the art; there it stays over a Canvas left alone.
                             if theme.titleSpot == .top {
@@ -425,6 +426,9 @@ struct NowPlayingView: View {
                 .clipShape(BelowClock(on: scrolledDown))
                 .overlay(alignment: .top) { if canvasLook == .slab, scrolledDown { Color.black.frame(height: 200).offset(y: -200).allowsHitTesting(false) } }
                 .scrollDisabled(control.on || bare || inside != nil)
+                // A page that fits has nothing to scroll: a pull moves the player,
+                // not what is in it.
+                .scrollBounceBehavior(.basedOnSize)
                 .overlay(alignment: .bottom) { if bare { idleRow.transition(.opacity) } }
                 .coordinateSpace(name: "playerScroll")
                 .onPreferenceChange(PlayerScrollKey.self) { scrolledDown = $0 < -2 }
@@ -1314,9 +1318,9 @@ struct NowPlayingView: View {
     private func seekRow(wide: Bool) -> some View { Boxed { seekRowParts(wide: wide) } }
     @ViewBuilder private func seekRowParts(wide: Bool) -> some View {
         if !theme.noSeek {
-            ScrubBar(clock: model.clock, sings: !smallSpeed || wide)
+            ScrubBar(clock: model.clock, sings: !smallSpeed || wide, low: tagsLow(wide))
                 // Level with the times; most of what takes the finger hangs under them.
-                .overlay(alignment: .bottom) { if smallSpeed, !wide { speedBadge.offset(y: 2) } }
+                .overlay(alignment: .bottom) { if smallSpeed, !wide { speedBadge.offset(y: 2 + tagsLow(wide)) } }
                 .editorPart(.seek, "canvas-seek")
                 // Tap-to-play: from edge to edge of the card, over the art.
                 .padding(.horizontal, theme.tapsArt && !wide ? 6 : 24).padding(.top, short ? 6 : 16)
@@ -1326,6 +1330,9 @@ struct NowPlayingView: View {
                 .offset(y: wide || theme.tapsArt || insideUp ? 0 : Theme.shift(theme.seekPlace) * PhoneShape.size.height)
         }
     }
+
+    /// Clear of the timeline, where there are buttons between the times.
+    private func tagsLow(_ wide: Bool) -> CGFloat { smallSpeed && !wide ? (short ? 3 : 7) : 0 }
 
     private func buttonsRow(wide: Bool) -> some View {
         controls.editorPart(.buttons, "canvas-buttons").playerPlace(.buttons)
@@ -1934,6 +1941,8 @@ struct ScrubBar: View {
     /// Drawn as part of a page of its own (SideLook), this high.
     var face: SideLook? = nil
     var high: CGFloat = 44
+    /// The times stand this much lower than usual.
+    var low: CGFloat = 0
     @State private var dragging = false
     @State private var value: Double = 0
     @State private var startMs: Double = 0
@@ -2026,7 +2035,7 @@ struct ScrubBar: View {
                     Text(theme.chrome == .handset ? "-" + Int(max(0, model.durationMs - shown)).clock : Int(model.durationMs).clock)
                 }
                 .font(.caption).foregroundStyle(ink.opacity(0.72)).monospacedDigit()
-                .offset(y: style == .arc ? 0 : own != nil ? 2 : -8)
+                .offset(y: style == .arc ? 0 : own != nil ? 2 : low - 8)
             } else {
                 // The times are drawn on this waveform.
                 PartPill().frame(height: model.part?.uri == model.uri ? 30 : 0)
