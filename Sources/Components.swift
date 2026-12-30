@@ -349,10 +349,10 @@ private struct CleanSwitch: View {
         if panned { return true }
         guard let finger else { return false }
         let now = finger.location(in: nil)
-        return Self.isMove(from: start, to: now)
+        return Self.isMove(from: downAt, to: now)
     }
     private var panned = false
-    private var start = CGPoint.zero
+    private var downAt = CGPoint.zero
     /// As far as a pan needs to begin.
     nonisolated static func isMove(from: CGPoint, to: CGPoint) -> Bool { hypot(to.x - from.x, to.y - from.y) > 10 }
     private var watching = false
@@ -393,7 +393,7 @@ private struct CleanSwitch: View {
 
     // A new touch starts clean.
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        if touch.phase == .began { panned = false; start = touch.location(in: nil); ControlDrag.active = false; lastTouch = Date(); finger = touch; ScrollEnds.touched(touch) }
+        if touch.phase == .began { panned = false; downAt = touch.location(in: nil); ControlDrag.active = false; lastTouch = Date(); finger = touch; ScrollEnds.touched(touch) }
         return true
     }
 
