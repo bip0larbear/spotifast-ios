@@ -61,3 +61,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
+
+## Photos
+
+The app's photo themes use these, from [Unsplash](https://unsplash.com), free to
+use under the [Unsplash License](https://unsplash.com/license):
+
+- Night drive: [Zi Nguyen](https://unsplash.com/photos/bokeh-photography-of-city-lights-U5lYNUcKVy4)
+- Rainy window: [Tīna Sāra](https://unsplash.com/photos/a-window-that-has-a-tree-outside-of-it-jy-uS8iJhX4)
+- Blue ridge: [Alessio Soggetti](https://unsplash.com/photos/mountains-cfKC0UOZHJo)
+- Dunes: [raouf bedrani](https://unsplash.com/photos/a-large-group-of-sand-dunes-in-the-desert-oVWm9rQpbq0)
+- Deep water: [Christina Spiliotopoulou](https://unsplash.com/photos/sunlight-rays-on-rocky-seabed-fkPDVWHikIs)

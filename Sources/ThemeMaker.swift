@@ -372,6 +372,8 @@ struct ThemeMaker<Phone: View>: View {
             }
             .accessibilityLabel(spec.picture == nil ? "Your photo" : "Another photo").accessibilityIdentifier("start-photo")
             ForEach(StarterLook.all) { item in whole(item.spec(id: spec.id, name: spec.name), item.name, id: "look-\(item.id)") }
+            // No photo of your own at hand: these come with the app.
+            ForEach(PackedPhoto.themes, id: \.id) { item in whole(item.called(spec.name, id: spec.id), item.name, id: "photo-\(item.id)") }
             ForEach(Theme.everything.filter { ThemeSpec.kept($0.id) != spec.id }) { item in whole(ThemeSpec(from: item, id: spec.id, name: spec.name), item.name, id: item.id) }
         case .colours:
             ForEach(photo.map { [$0.dark, $0.bright] } ?? []) { colours($0) }
@@ -708,6 +710,13 @@ extension EditorTool {
 }
 
 extension ThemeSpec {
+    /// The same theme as another of yours.
+    func called(_ name: String, id: String) -> ThemeSpec {
+        var new = self
+        new.id = id; new.name = name; new.detail = nil
+        return new
+    }
+
     /// Whether every sticker shows behind Home, Library and albums too. The song's own name stays on Now Playing.
     var stickersEverywhere: Bool {
         get { let all = (layers ?? []).filter { !ThemeLayer.sung.contains($0.kind) }; return !all.isEmpty && all.allSatisfy { $0.pages == true } }

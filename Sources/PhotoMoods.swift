@@ -376,7 +376,8 @@ struct PictureVeil: View {
     var body: some View {
         let f = look.pictureFade
         if look.pictureLit {
-            LinearGradient(stops: [.init(color: base.opacity(f * 0.4), location: 0), .init(color: base.opacity(f * 0.06), location: 0.13),
+            // Enough at the very top for the clock and buttons on a white sky.
+            LinearGradient(stops: [.init(color: base.opacity(f * 0.6), location: 0), .init(color: base.opacity(f * 0.45), location: 0.1), .init(color: base.opacity(f * 0.06), location: 0.17),
                                    .init(color: base.opacity(f * 0.1), location: 0.32), .init(color: base.opacity(f), location: 0.5),
                                    .init(color: base.opacity(min(1, f + 0.12)), location: 1)], startPoint: .top, endPoint: .bottom)
                 // Darker is for the room round whoever is in the photo, not for them.

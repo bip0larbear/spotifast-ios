@@ -385,6 +385,25 @@ final class ThemeFileTests: XCTestCase {
         }
     }
 
+    /// The photos inside the app are there, and a theme can name only those.
+    func testThePhotosInsideTheApp() throws {
+        XCTAssertEqual(Set(PackedPhoto.themes.compactMap { PackedPhoto.of($0.picture) }), Set(PackedPhoto.allCases), "a photo no theme uses, or the other way round")
+        for spec in PackedPhoto.themes {
+            let id = try XCTUnwrap(spec.picture)
+            XCTAssertNotNil(OwnPicture.image(id), id)
+            XCTAssertNotNil(OwnPicture.small(id, look: .mono, dark: .black, light: .white), id)
+            XCTAssertTrue(HomeTop.on(try XCTUnwrap(spec.theme())), id)
+            guard case .success(let back) = ThemeFile.read(ThemeFile.text(for: spec)) else { XCTFail("\(id) can't be shared"); continue }
+            XCTAssertEqual(back.spec.picture, id); XCTAssertEqual(back.spec.noCover, spec.noCover); XCTAssertEqual(back.spec.pictureForm, spec.pictureForm)
+        }
+        let text = ThemeFile.text(for: try XCTUnwrap(PackedPhoto.themes.first))
+        for bad in ["../photo-dunes", "https://x.test/a.jpg", "packed-dunes", ""] {
+            guard case .success(let read) = ThemeFile.read(text.replacingOccurrences(of: "\"night-drive\"", with: "\"\(bad)\"")) else { XCTFail(bad); continue }
+            XCTAssertNil(read.spec.picture, bad)
+        }
+        XCTAssertNil(PackedPhoto.of("own-photo")); XCTAssertNil(PackedPhoto.of("packed-../x"))
+    }
+
     /// Added from the gallery it gets an id of its own, and is known again
     /// even under another name.
     func testAGalleryThemeIsKnownOnceAdded() throws {

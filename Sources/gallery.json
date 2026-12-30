@@ -122,6 +122,36 @@
       "background": "#12407A", "tile": "#1D5296", "text": "#EAF4FF", "dim": "#BFD8F2", "accent": "#FFD25A",
       "sideLook": "blueprint", "dark": true, "coverTint": false, "font": "narrow", "radius": 0, "titleFace": "modern", "titleSize": "large", "titleWraps": true, "coverInk": "page", "coverScale": 0.86, "coverX": 0.5, "coverY": 0.5,
       "outlineIcons": true, "playButton": "outline", "seekBar": "line", "home": "tiles", "tabs": "line", "header": "split", "headings": "rule", "rowLines": true
+    },
+    {
+      "id": "night-drive", "name": "Night drive", "detail": "City lights through the rain. Photo by Zi Nguyen",
+      "background": "#0B0807", "tile": "#2A1A13", "text": "#FFF1E6", "dim": "#D0B6A4", "accent": "#FF8A55",
+      "photo": "night-drive", "photoFade": 0.6, "photoLit": true, "homeArt": true, "coverTint": false, "titleWraps": true, "dark": true, "noCover": true, "radius": 16,
+      "titleFace": "script", "titleSize": "huge", "titleSide": "middle", "playButton": "bigRound", "seekBar": "dots", "home": "covers", "header": "banner"
+    },
+    {
+      "id": "rainy-window", "name": "Rainy window", "detail": "A grey afternoon indoors. Photo by Tīna Sāra",
+      "background": "#101415", "tile": "#263031", "text": "#EAF1F0", "dim": "#AEBCBB", "accent": "#A6D3CD",
+      "photo": "rainy-window", "photoFade": 0.85, "photoLit": true, "homeArt": true, "coverTint": false, "titleWraps": true, "dark": true, "smallCover": true, "font": "serif", "radius": 4,
+      "titleFace": "typewriter", "titleSize": "large", "outlineIcons": true, "playButton": "outline", "seekBar": "line", "home": "list", "header": "split", "rowLines": true
+    },
+    {
+      "id": "blue-ridge", "name": "Blue ridge", "detail": "Mountains in the mist, on white. Photo by Alessio Soggetti",
+      "background": "#F3F7FC", "tile": "#DCE7F4", "text": "#10263F", "dim": "#43597A", "accent": "#1F5C9E",
+      "photo": "blue-ridge", "photoFade": 0.6, "photoLit": true, "homeArt": true, "coverTint": false, "titleWraps": true, "dark": false, "lightPlayer": true, "noCover": true, "radius": 14,
+      "titleFace": "modern", "titleSize": "large", "titleSide": "middle", "playButton": "bare", "seekBar": "line", "home": "covers", "header": "centered"
+    },
+    {
+      "id": "dunes", "name": "Dunes", "detail": "Warm sand in a round window. Photo by raouf bedrani",
+      "background": "#2A140B", "tile": "#4A2717", "text": "#FFEAD6", "dim": "#E0BA9E", "accent": "#FFB074",
+      "photo": "dunes", "photoForm": "circle", "photoFade": 0.5, "photoLit": true, "homeArt": true, "coverTint": false, "titleWraps": true, "dark": true, "noCover": true, "radius": 20,
+      "titleFace": "soul", "titleSize": "large", "titleSide": "middle", "playButton": "bigRound", "seekBar": "wave", "home": "tiles", "header": "centered"
+    },
+    {
+      "id": "deep-water", "name": "Deep water", "detail": "Sunlight under the sea. Photo by Christina Spiliotopoulou",
+      "background": "#03211F", "tile": "#0D3F3A", "text": "#E8FFFA", "dim": "#A5D6CD", "accent": "#66E6D2",
+      "photo": "deep-water", "photoFade": 0.8, "photoLit": true, "homeArt": true, "coverTint": false, "titleWraps": true, "dark": true, "noCover": true, "font": "rounded", "radius": 24,
+      "titleSize": "huge", "playButton": "bigRound", "seekBar": "wave", "pillMini": true, "home": "feed", "header": "banner"
     }
   ]
 }

@@ -10,7 +10,8 @@ import Foundation
 ///   play buttons only from the app's own lists,
 /// - clamps numbers to their range and trims names to a short length,
 ///   dropping control characters,
-/// - never fetches anything: no addresses, pictures or scripts are read.
+/// - never fetches anything: no addresses, pictures or scripts are read. A theme
+///   may name one of the few photos inside the app (PackedPhoto), never a file.
 /// A theme can only ever choose among things the app already draws.
 enum ThemeFile {
     /// Far more than a theme needs (about 500 bytes) and small enough to read safely.
@@ -26,6 +27,12 @@ enum ThemeFile {
     static let otherLook = "otherLook"
 
     static let layersKey = "layers"
+
+    /// One of the app's own photos, and how it lies there. Yours is never written.
+    static let photoKey = "photo"
+    private static let photoPlaces: [(String, WritableKeyPath<ThemeSpec, Double?>, ClosedRange<Double>)] = [
+        ("photoFade", \.pictureFade, OwnPicture.fades), ("photoX", \.pictureX, 0...1), ("photoY", \.pictureY, 0...1), ("photoZoom", \.pictureZoom, 1...3)]
+    private static let photoKeys = [photoKey, "photoLook", "photoForm", "photoLit"] + photoPlaces.map(\.0)
 
     static let colourKeys = ["background", "tile", "text", "dim", "accent"]
     static let fonts = TextLetters.all.map(\.id)
@@ -55,12 +62,20 @@ enum ThemeFile {
     static func text(for own: ThemeSpec) -> String {
         var spec = own
         // Your photo stays with you: whoever gets the theme sees the cover instead of nothing.
-        if own.picture != nil { spec.bringCoverBack() }
+        let packed = PackedPhoto.of(own.picture)
+        if own.picture != nil, packed == nil { spec.bringCoverBack() }
         var fields: [String: Any] = [
             marker: 1, "name": spec.name, "background": spec.background, "tile": spec.tile,
             "text": spec.text, "dim": spec.dim, "accent": spec.accent,
         ]
         if let v = spec.detail, !v.isEmpty { fields["detail"] = v }
+        if let packed {
+            fields[photoKey] = packed.rawValue
+            if let v = spec.pictureLook { fields["photoLook"] = v }
+            if let v = spec.pictureForm { fields["photoForm"] = v }
+            if let v = spec.pictureLit { fields["photoLit"] = v }
+            for (key, path, _) in photoPlaces { if let v = spec[keyPath: path] { fields[key] = v } }
+        }
         if let v = spec.dark { fields["dark"] = v }
         if let v = spec.coverTint { fields["coverTint"] = v }
         if let v = spec.radius { fields["radius"] = v }
@@ -199,7 +214,7 @@ enum ThemeFile {
                                                                             ("coverTurn", \.coverTurn), ("titleTurn", \.titleTurn), ("buttonSize", \.buttonSize), ("seekPlace", \.seekPlace), ("buttonsPlace", \.buttonsPlace)]
 
     private static let known: Set<String> = Set(["visualizer", "titleSpot", "menus", "chrome", "discStyle", "likeMark", "titleFace", "artistFace", "coverInk", "sideLook", "titleSize", "titleSide", "buttonsSide", "fadeTo", "textSize", otherLook, layersKey] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
-                                                 "seekBar", "layout", "playButton", "glass"] + colourKeys)
+                                                 "seekBar", "layout", "playButton", "glass"] + colourKeys + photoKeys)
 
     private static func read(fields: [String: Any], id: String, needsMarker: Bool) -> Swift.Result<Result, Problem> {
         if needsMarker {
@@ -250,6 +265,13 @@ enum ThemeFile {
             layout: pick("layout", from: PlayerLayout.allCases.map(\.rawValue)),
             playButton: pick("playButton", from: PlayButtonStyle.allCases.map(\.rawValue)),
             glass: flag("glass"))
+        if let photo = pick(photoKey, from: PackedPhoto.allCases.map(\.rawValue)).flatMap(PackedPhoto.init) {
+            spec.picture = photo.id
+            spec.pictureLook = pick("photoLook", from: PictureLook.allCases.map(\.rawValue))
+            spec.pictureForm = pick("photoForm", from: PhotoForm.allCases.map(\.rawValue))
+            spec.pictureLit = flag("photoLit")
+            for (key, path, range) in photoPlaces { spec[keyPath: path] = number(key).map { min(range.upperBound, max(range.lowerBound, $0)) } }
+        }
         spec.titleSpot = pick("titleSpot", from: TitleSpot.allCases.map(\.rawValue))
         spec.visualizer = pick("visualizer", from: VisualizerStyle.allCases.map(\.rawValue))
         spec.menus = pick("menus", from: MenuStyle.allCases.map(\.rawValue))

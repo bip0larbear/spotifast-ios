@@ -3242,6 +3242,27 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["settingsButton"].firstMatch.isHittable)
     }
 
+    /// The photo themes: the player, and Home with the photo on top.
+    func testThePhotoThemes() {
+        executionTimeAllowance = 600
+        for id in ["night-drive", "rainy-window", "blue-ridge", "dunes", "deep-water"] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-theme", id]
+            app.launch()
+            func snap(_ name: String) {
+                usleep(900_000)
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "photo-\(id)-\(name)"; shot.lifetime = .keepAlways
+                add(shot)
+            }
+            XCTAssertTrue(app.buttons["settingsButton"].firstMatch.waitForExistence(timeout: 10), id)
+            snap("home")
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+            XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8), "\(id): Now Playing didn't open")
+            snap("player")
+        }
+    }
+
     func testIdeasInATrayAndABentTitle() {
         app.terminate()
         app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO"]

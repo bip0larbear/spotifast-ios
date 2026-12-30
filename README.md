@@ -74,5 +74,8 @@ Working notes from building it so far are in [`docs/dev/`](docs/dev/).
 Karaoke takes the voice out with UVR-MDX-NET Voc FT, by Kimberley Jensen for
 Ultimate Vocal Remover, in [gyoom's version for iPhones](https://huggingface.co/gyoom/UVR-MDX-CoreML) (MIT).
 
+The photo themes use photos from [Unsplash](https://unsplash.com/license), credited in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 MIT, see [LICENSE](LICENSE). It builds on Spotifast and librespot, both MIT;
 their notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -21,7 +21,7 @@ enum OwnPicture {
         return cache
     }()
 
-    private static func file(_ id: String) -> URL { folder.appendingPathComponent(id + ".jpg") }
+    private static func file(_ id: String) -> URL { PackedPhoto.of(id)?.url ?? folder.appendingPathComponent(id + ".jpg") }
 
     static func image(_ id: String) -> UIImage? {
         if let kept = memory.object(forKey: id as NSString) { return kept }
