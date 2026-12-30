@@ -1891,6 +1891,8 @@ final class AppModel: ObservableObject {
 
     private func savePresets() {
         if let data = try? JSONEncoder().encode(presetList) { UserDefaults.standard.set(data, forKey: "presetOrder") }
+        // The car's speed button steps through them.
+        updateLockScreen()
     }
 
     func saveCurrentAsPreset(named name: String) {
@@ -2176,9 +2178,11 @@ final class AppModel: ObservableObject {
         case .speed(let asked):
             guard !controlsElsewhere else { return }
             let before = speed
-            setSpeed(rateButton.press(requested: asked, current: speed, rates: RemoteRules.rates(current: speed, presets: presetList.map(\.speed))))
-            DeviceNotes.note("Button outside the app", String(format: "speed: asked %g, was %g, now %g", asked, before, speed))
-            say(String(format: "Speed %g×", speed), icon: "speedometer")
+            let row = RemoteRules.row(presetList)
+            let pick = rateButton.press(requested: asked, speed: speed, reverb: reverb, row: row)
+            setSpeed(pick.speed, reverb: pick.reverb)
+            DeviceNotes.note("Button outside the app", String(format: "speed: asked %g, was %g, now %g%@, of %d presets", asked, before, speed, reverb ? " with reverb" : "", row.count))
+            say("Speed " + SpeedChoice.name(speed, reverb: reverb), icon: "speedometer")
         case .shuffle(let kind):
             if RemoteRules.shuffle(requested: kind, isOn: shuffle) != shuffle { toggleShuffle() }
             DeviceNotes.note("Button outside the app", "shuffle, now \(shuffle ? "on" : "off")")
@@ -2376,7 +2380,7 @@ final class AppModel: ObservableObject {
     }
 
     private var systemRates: [NSNumber] {
-        RemoteRules.rates(current: speed, presets: presetList.map(\.speed)).map { NSNumber(value: RemoteRules.told($0)) }
+        RemoteRules.rates(current: speed, row: RemoteRules.row(presetList)).map { NSNumber(value: RemoteRules.told($0)) }
     }
 
     /// "0.85×", when the song isn't at its normal speed.
@@ -2932,11 +2936,20 @@ enum RemoteRules {
         }
     }
 
-    /// The speeds the car's button steps through: the usual ones, your
-    /// presets, and always the speed playing now.
-    static func rates(current: Double, presets: [Double]) -> [Double] {
-        let all = [0.5, 0.75, 1, 1.25, 1.5, 2] + presets + [current]
-        let rounded = all.map { ($0 * 100).rounded() / 100 }.filter { $0 >= 0.25 && $0 <= 2 }
+    /// What the car's speed button steps through: the row of the speed bubble,
+    /// so your presets and nothing else. With only one speed in it there would be
+    /// nowhere to go: normal speed too, or the ones everybody starts with.
+    static func row(_ presets: [SpeedPreset]) -> [Spot] {
+        let mine = SpeedChoice.row(presets)
+        guard let first = mine.first, mine.allSatisfy({ SpeedChoice.same($0.speed, first.speed) }) else { return mine.isEmpty ? SpeedChoice.row(SpeedChoice.starters) : mine }
+        let more = SpeedChoice.same(first.speed, 1) ? SpeedChoice.starters : SpeedChoice.starters.filter { SpeedChoice.same($0.speed, 1) }
+        return SpeedChoice.row(mine.map(\.preset) + more)
+    }
+
+    /// Their speeds as the car is told them, and always the one playing now:
+    /// it can't step from a speed it doesn't know.
+    static func rates(current: Double, row: [Spot]) -> [Double] {
+        let rounded = (row.map(\.speed) + [current]).map { ($0 * 100).rounded() / 100 }.filter { $0 >= 0.25 && $0 <= 2 }
         return Array(Set(rounded)).sorted()
     }
 
@@ -2944,12 +2957,22 @@ enum RemoteRules {
     /// 0.8500000238 for 0.85, which then isn't in the car's list.
     static func told(_ rate: Double) -> Double { Double(Float(rate)) }
 
-    /// The speed to play after the car asks for `requested`. Asking for the
-    /// speed already playing means the next one up (round to the slowest).
-    static func speed(requested: Double, current: Double, rates: [Double]) -> Double {
+    /// The sound to play after the car asks for the speed `requested`. The next
+    /// speed up, or the one already playing (`again`: it missed the last change),
+    /// is a press of its button: the next preset, with its reverb. The car knows
+    /// only speeds, so 1× and 1× + reverb are one to it, and two to you.
+    static func pick(requested: Double, again: Bool = false, speed: Double, reverb: Bool, row: [Spot]) -> (speed: Double, reverb: Bool) {
         let wanted = (requested * 100).rounded() / 100
-        guard abs(wanted - current) < 0.005 else { return wanted }
-        return rates.first { $0 > current + 0.005 } ?? rates.first ?? 1
+        func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.005 }
+        let rates = Self.rates(current: speed, row: row), on = SpeedChoice.picked(row, speed: speed, reverb: reverb)
+        let up = rates.first { $0 > speed + 0.005 } ?? rates.first ?? 1
+        var spot = row.first { near($0.speed, wanted) }
+        if again || near(wanted, speed) || near(wanted, up) {
+            if let on, let at = row.firstIndex(of: on) { spot = row[(at + 1) % row.count] } else { spot = row.first { $0.speed > speed + 0.005 } ?? row.first }
+        }
+        // Reverb you turned on yourself stays; a preset's goes with it.
+        guard let spot else { return (wanted, reverb) }
+        return (spot.speed, spot.reverb || (reverb && on?.reverb != true))
     }
 }
 
@@ -2969,10 +2992,10 @@ enum OutsideButton {
 struct RateButton {
     private var asked = 0.0, gave = 0.0
 
-    mutating func press(requested: Double, current: Double, rates: [Double]) -> Double {
-        let again = abs(requested - asked) < 0.005 && abs(gave - current) < 0.005
-        let next = RemoteRules.speed(requested: again ? current : requested, current: current, rates: rates)
-        asked = requested; gave = next
+    mutating func press(requested: Double, speed: Double, reverb: Bool, row: [Spot]) -> (speed: Double, reverb: Bool) {
+        let again = abs(requested - asked) < 0.005 && abs(gave - speed) < 0.005
+        let next = RemoteRules.pick(requested: requested, again: again, speed: speed, reverb: reverb, row: row)
+        asked = requested; gave = next.speed
         return next
     }
 }

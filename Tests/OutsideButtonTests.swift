@@ -39,13 +39,18 @@ import XCTest
             XCTAssertNotEqual(model.speed, was, "the press did nothing")
             heard.append(model.speed)
         }
-        XCTAssertGreaterThan(Set(heard).count, 5, "stuck between two: \(heard)")
+        XCTAssertEqual(Set(heard), Set(model.presetList.map(\.speed)), "not your presets: \(heard)")
+        // One more, while the car is on: it's in the round at once.
+        let kept = UserDefaults.standard.object(forKey: "presetOrder")
+        defer { UserDefaults.standard.set(kept, forKey: "presetOrder") }
+        model.setSpeed(0.6, reverb: false); model.keepSound()
+        XCTAssertTrue(commands.changePlaybackRateCommand.supportedPlaybackRates.contains(NSNumber(value: Float(0.6))), "the car doesn't know the new preset")
     }
 
     func testSpeedWorksFromACarThatAsksForTheSameAgain() {
         var heard: [Double] = []
         for _ in 0..<7 { press(.speed(1.25)); heard.append(model.speed) }
-        XCTAssertEqual(heard, [1.25, 1.5, 2, 0.5, 0.75, 0.85, 1])
+        XCTAssertEqual(heard, [1.25, 0.85, 1, 1.25, 0.85, 1, 1.25])
     }
 
     /// Another speed told as "normal" makes iOS take the song for winding forward.

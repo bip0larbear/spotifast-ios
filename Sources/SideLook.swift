@@ -155,6 +155,8 @@ struct SideWords: View {
     let room: CGFloat
     let words: () -> Void, queue: () -> Void
     @ObservedObject private var lyrics = LyricsStore.shared
+    /// The words take their time: tell what comes next meanwhile.
+    @State private var late = false
 
     /// The line now; before the first one and in a break, the one coming, quieter.
     static func line(_ lines: [LyricLine], current: Int?) -> (text: String, now: Bool)? {
@@ -166,7 +168,9 @@ struct SideWords: View {
 
     var body: some View {
         let sung = lyrics.synced ? Self.line(lyrics.lines, current: lyrics.current(at: clock.ms)) : nil
-        Group {
+        // Never quite empty: with nothing in it, it wouldn't look the next song's words up.
+        ZStack(alignment: .topLeading) {
+            Color.clear.accessibilityHidden(true)
             if let sung {
                 Button(action: words) {
                     Text(sung.text).font(.title3.weight(.bold)).lineLimit(room > 48 ? 2 : 1).minimumScaleFactor(0.75)
@@ -174,8 +178,8 @@ struct SideWords: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(Rectangle())
                 }
                 .id(sung.text)
-                .accessibilityHint("Opens the lyrics")
-            } else if !lyrics.loading, let next = model.upNext {
+                .accessibilityHint("Opens the lyrics").accessibilityIdentifier("sideWords")
+            } else if late || !lyrics.loading, let next = model.upNext {
                 Button(action: queue) {
                     HStack(spacing: 6) {
                         Text("Next").fontWeight(.semibold).opacity(0.6)
@@ -185,14 +189,18 @@ struct SideWords: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(Rectangle())
                 }
                 .id(next.uri)
-                .accessibilityHint("Opens the queue")
+                .accessibilityHint("Opens the queue").accessibilityIdentifier("sideWords")
             }
         }
         .foregroundStyle(ink)
         .transition(.opacity)
         .animation(.easeOut(duration: 0.25), value: sung?.text)
-        .accessibilityIdentifier("sideWords")
         .task(id: model.uri) { await lyrics.load(model: model) }
+        .task(id: model.uri) {
+            late = false
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { late = true }
+        }
     }
 }
 

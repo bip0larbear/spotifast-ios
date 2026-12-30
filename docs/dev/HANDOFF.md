@@ -1465,3 +1465,5 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
   were accepted and not in Recently played. That test was a minute of skips, and Spotify lists only what was
   heard for over 30 s, so it proves nothing yet: the app now looks itself (`lookForPlay`), 3 and 15 minutes after. A play cut off by closing the app isn't told.
   Home mixes in what played here (`HeardSongs.mixed`).
+
+- The car's speed button goes round the presets in the speed bubble and nothing else (owner, 30 Dec): `RemoteRules.row` and `pick`. The car knows only speeds, so reverb and two presets of one speed are worked out here.

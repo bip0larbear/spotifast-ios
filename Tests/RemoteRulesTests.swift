@@ -45,25 +45,54 @@ final class RemoteRulesTests: XCTestCase {
         XCTAssertEqual((0..<3).map { RemoteRules.repeatMode(requested: nil, current: $0) }, [1, 2, 0])
     }
 
-    func testTheCarsSpeedListHoldsTheSpeedPlaying() {
-        let rates = RemoteRules.rates(current: 0.85, presets: [0.8, 1.1])
-        XCTAssertTrue(rates.contains(0.85), "the car can't step from a speed it doesn't know")
-        XCTAssertTrue(rates.contains(0.8) && rates.contains(1.1), "presets missing: \(rates)")
-        XCTAssertEqual(rates, rates.sorted())
-        XCTAssertEqual(rates.count, Set(rates).count)
-        XCTAssertTrue(rates.allSatisfy { $0 >= 0.25 && $0 <= 2 })
+    private func sound(_ speed: Double, _ reverb: Bool = false) -> SpeedPreset { SpeedPreset(name: "\(speed)\(reverb)", speed: speed, reverb: reverb) }
+
+    func testTheCarHasYourPresetsAndNoOthers() {
+        let row = RemoteRules.row([sound(1.1), sound(0.8), sound(1), sound(0.9)])
+        XCTAssertEqual(RemoteRules.rates(current: 1, row: row), [0.8, 0.9, 1, 1.1])
+        // Between two of them, the car still has to know where it is.
+        XCTAssertEqual(RemoteRules.rates(current: 0.85, row: row), [0.8, 0.85, 0.9, 1, 1.1])
     }
 
-    func testTheCarsSpeedButtonAlwaysChangesTheSpeed() {
-        let rates = RemoteRules.rates(current: 1, presets: [0.85])
-        // A real choice is used as it is.
-        XCTAssertEqual(RemoteRules.speed(requested: 1.25, current: 1, rates: rates), 1.25)
-        // The speed already playing means the next one up...
-        XCTAssertEqual(RemoteRules.speed(requested: 1, current: 1, rates: rates), 1.25)
-        XCTAssertEqual(RemoteRules.speed(requested: 0.85, current: 0.85, rates: rates), 1)
-        // ...and round to the slowest from the fastest.
-        XCTAssertEqual(RemoteRules.speed(requested: 2, current: 2, rates: rates), rates.first)
-        // Every press from every speed moves.
-        for r in rates { XCTAssertNotEqual(RemoteRules.speed(requested: r, current: r, rates: rates), r) }
+    /// One preset or none: the button still does something.
+    func testTheCarAlwaysHasSomewhereToGo() {
+        XCTAssertEqual(RemoteRules.row([]).map(\.speed), SpeedChoice.usual)
+        XCTAssertEqual(RemoteRules.row([sound(0.85, true)]).map(\.speed), [0.85, 1])
+        XCTAssertEqual(RemoteRules.row([sound(1)]).map(\.speed), SpeedChoice.usual)
+        XCTAssertEqual(RemoteRules.row([sound(1), sound(1, true)]).filter { $0.speed == 1 }.count, 2)
+    }
+
+    /// Pressed as the car does, from the list it was told: each of yours once
+    /// round, with its reverb, whatever the car knows of it.
+    func testTheCarsButtonGoesRoundYourPresets() {
+        let sets = [[sound(0.8), sound(0.9), sound(1), sound(1.1)], [sound(0.85, true), sound(1), sound(1.25)],
+                    [sound(1), sound(1, true), sound(1.25)], [sound(0.8), sound(0.8, true), sound(2, true)], [sound(1.3), sound(0.7, true)]]
+        for presets in sets {
+            let row = RemoteRules.row(presets)
+            for stuck in [false, true] {
+                var button = RateButton(), speed = row[0].speed, reverb = row[0].reverb, heard: [String] = [], asks = row[0].speed
+                for _ in 0..<row.count {
+                    let rates = RemoteRules.rates(current: speed, row: row), at = rates.firstIndex { abs($0 - speed) < 0.001 }!
+                    // One that missed the change goes on asking for the same.
+                    if !stuck || heard.isEmpty { asks = rates[(at + 1) % rates.count] }
+                    (speed, reverb) = button.press(requested: RemoteRules.told(asks), speed: speed, reverb: reverb, row: row)
+                    heard.append(SpeedChoice.name(speed, reverb: reverb))
+                }
+                let wanted = (row.dropFirst() + row.prefix(1)).map { SpeedChoice.name($0.speed, reverb: $0.reverb) }
+                XCTAssertEqual(heard, wanted, "stuck: \(stuck)")
+            }
+        }
+    }
+
+    func testAskedForASpeedOfItsOwnTheCarGetsIt() {
+        let row = RemoteRules.row([sound(0.8), sound(1), sound(1.25), sound(1.5, true)])
+        XCTAssertEqual(RemoteRules.pick(requested: 0.8, speed: 1, reverb: false, row: row).speed, 0.8)
+        XCTAssertTrue(RemoteRules.pick(requested: 1.5, speed: 1, reverb: false, row: row).reverb)
+        XCTAssertEqual(RemoteRules.pick(requested: 0.7, speed: 1, reverb: false, row: row).speed, 0.7)
+        // Reverb turned on by hand stays; off a preset with reverb it goes.
+        XCTAssertTrue(RemoteRules.pick(requested: 1.25, speed: 1, reverb: true, row: row).reverb)
+        XCTAssertFalse(RemoteRules.pick(requested: 0.8, speed: 1.5, reverb: true, row: row).reverb)
+        // From a speed that isn't a preset, the next one up.
+        XCTAssertEqual(RemoteRules.pick(requested: 1, speed: 0.95, reverb: false, row: row).speed, 1)
     }
 }
