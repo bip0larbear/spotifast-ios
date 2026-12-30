@@ -81,6 +81,62 @@ final class ThemeMakerTests: XCTestCase {
         }
     }
 
+    /// 3D letters are one of the shapes: marked alone, and gone with Straight.
+    func testRaisedLettersComeAndGo() throws {
+        for start in starts where start.layers?.contains(where: { $0.kind == .title }) != true {
+            let raised = start.bending(.straight, raised: true, from: start)
+            XCTAssertTrue(raised.titleRaised, start.layout ?? "")
+            XCTAssertEqual(raised.noCover == true, start.noCover == true, start.layout ?? "")
+            let bent = raised.bending(.arch, from: start)
+            XCTAssertFalse(bent.titleRaised)
+            XCTAssertEqual(bent.titleBend, .arch)
+            XCTAssertEqual(bent, start.bending(.arch, from: start))
+            XCTAssertTrue(bent.bending(.straight, raised: true, from: start).titleRaised)
+            let back = try XCTUnwrap(raised.bending(.straight, from: start).theme()), was = try XCTUnwrap(start.theme())
+            XCTAssertEqual(back.layers, was.layers)
+            XCTAssertEqual(EditorTool.cover.mark(back), EditorTool.cover.mark(was))
+        }
+    }
+
+    /// A title you bent stays with every set that has none of its own, and without stickers.
+    func testABentTitleKeepsItsPlace() throws {
+        let plain = ThemeSpec(from: Theme.everything[0], id: "own-t", name: "T"), bent = plain.bending(.arch, from: plain)
+        var bare = bent
+        bare.takeOffStickers()
+        XCTAssertEqual(bare, bent)
+        for set in LayerSet.all {
+            let new = set.on(bare, from: bent), look = try XCTUnwrap(new.theme())
+            XCTAssertEqual(look.layers.filter { $0.kind == .title }.count, 1, set.id)
+            XCTAssertEqual(new.titleBend == .arch, !set.titled || set.id == "soul", set.id)
+            XCTAssertEqual(LayerSet.all.filter { $0.isOn(new) }.map(\.id), [set.id])
+            var off = new
+            off.takeOffStickers()
+            XCTAssertEqual(off.titleBend == .arch, !set.titled, set.id)
+            if set.titled { XCTAssertFalse(off.noCover == true, set.id) }
+        }
+    }
+
+    /// Your own words: put on, changed where they are, kept with another set, never empty or too many.
+    func testYourOwnWords() throws {
+        let plain = ThemeSpec(from: Theme.everything[0], id: "own-t", name: "T")
+        XCTAssertNil(plain.saying("  \n", at: nil))
+        var (spec, at) = try XCTUnwrap(plain.saying("  Road trip ", at: nil))
+        XCTAssertEqual(spec.layers?[at].words, "Road trip")
+        spec.layer(at) { $0.x = 0.3; $0.y = 0.6 }
+        let changed = try XCTUnwrap(spec.saying(String(repeating: "a", count: 90), at: at))
+        XCTAssertEqual(changed.1, at)
+        XCTAssertEqual(changed.0.layers?[at].words?.count, ThemeLayer.longest)
+        XCTAssertEqual(changed.0.layers?[at].x, 0.3)
+        XCTAssertNil(spec.saying("Hi", at: 7))
+        for set in LayerSet.all {
+            let dressed = set.on(plain, from: spec)
+            XCTAssertEqual(dressed.layers?.filter { $0.words == "Road trip" }.count, 1, set.name)
+            XCTAssertTrue(set.isOn(dressed), set.name)
+        }
+        while let more = spec.saying("One more", at: nil) { spec = more.0 }
+        XCTAssertEqual(spec.layers?.count, ThemeLayer.most)
+    }
+
     /// Another cover takes the bent title away, not the stickers.
     func testAnotherCoverKeepsTheStickers() throws {
         var spec = ThemeSpec(from: Theme.everything[0], id: "own-t", name: "T")

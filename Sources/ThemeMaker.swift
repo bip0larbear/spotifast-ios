@@ -31,6 +31,10 @@ struct ThemeMaker<Phone: View>: View {
     @ViewBuilder let phone: () -> Phone
 
     @State private var tinting = false
+    /// Words of your own: being written, and the sticker they're for (nil: a new one).
+    @State private var writing = false
+    @State private var words = ""
+    @State private var wordsAt: Int?
     /// The theme as each step found it, and as it left it.
     @State private var before: [EditorTool: ThemeSpec] = [:]
     @State private var left: [EditorTool: ThemeSpec] = [:]
@@ -65,6 +69,11 @@ struct ThemeMaker<Phone: View>: View {
             if !steps.contains(now) { tool = .colours } else { arrive() }
         }
         .onChange(of: naming) { _, on in if !on { screen = .nowPlaying } }
+        .alert("Your words", isPresented: $writing) {
+            TextField("A name, a joke, anything", text: $words).accessibilityIdentifier("makerWordsField")
+            Button("Cancel", role: .cancel) {}
+            Button("Done", action: putWords)
+        }
         .sheet(isPresented: $tinting) {
             ColourPage(title: "Main colour", hex: Binding(get: { look.switchOn.hex }, set: tint)).ignoresSafeArea().presentationDetents([.medium, .large])
         }
@@ -228,7 +237,10 @@ struct ThemeMaker<Phone: View>: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(LetterBend.allCases) { bend in
-                            capsule(bend.name, nil, on: spec.titleBend == bend, id: "makerBend-\(bend.rawValue)") { apply(spec.bending(bend, from: before[.title] ?? spec)) }
+                            capsule(bend.name, nil, on: spec.titleBend == bend && !spec.titleRaised, id: "makerBend-\(bend.rawValue)") { apply(spec.bending(bend, from: before[.title] ?? spec)) }
+                            if bend == .straight {
+                                capsule("3D", nil, on: spec.titleRaised, id: "makerRaised") { apply(spec.bending(.straight, raised: true, from: before[.title] ?? spec)) }
+                            }
                         }
                     }
                     .padding(.trailing, 16)
@@ -257,6 +269,9 @@ struct ThemeMaker<Phone: View>: View {
             if let at = sticker, let one = spec.layers.flatMap({ $0.indices.contains(at) ? $0[at] : nil }) {
                 Text(one.kind.name).font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 4)
+                if one.kind == .words {
+                    Button { write(at) } label: { round("pencil") }.accessibilityLabel("Change the words").accessibilityIdentifier("stickerWrite")
+                }
                 tweak("minus", "Smaller", id: "stickerSmaller") { $0.layer(at) { $0.size = max(0.06, $0.size / 1.15) } }
                 tweak("plus", "Bigger", id: "stickerBigger") { $0.layer(at) { $0.size = min(1.6, $0.size * 1.15) } }
                 tweak("rotate.right", "Turn", id: "stickerTurn") { $0.layer(at) { $0.turn += 15 } }
@@ -266,6 +281,8 @@ struct ThemeMaker<Phone: View>: View {
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
+                        capsule("Your words", "character.cursor.ibeam", on: false, id: "makerWords") { write(nil) }
+                            .disabled((spec.layers?.count ?? 0) >= ThemeLayer.most)
                         ForEach(PhotoExtra.allCases) { extra in
                             let on = extra.isOn(spec)
                             capsule(extra.name, extra.symbol, on: on, id: "makerExtra-\(extra.rawValue)") {
@@ -285,6 +302,23 @@ struct ThemeMaker<Phone: View>: View {
         .padding(.horizontal, 16).frame(height: 46).frame(maxWidth: .infinity)
     }
 
+    private func round(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 14, weight: .bold)).foregroundStyle(theme.text)
+            .frame(width: 34, height: 34).background(theme.tile, in: Circle()).frame(width: 44, height: 44).contentShape(Rectangle())
+    }
+
+    private func write(_ at: Int?) {
+        wordsAt = at
+        words = at.flatMap { spec.layers?[$0].words } ?? ""
+        writing = true
+    }
+
+    private func putWords() {
+        guard let (new, at) = spec.saying(words, at: wordsAt) else { return }
+        apply(new)
+        sticker = at
+    }
+
     private func tweak(_ symbol: String, _ label: String, id: String, _ make: @escaping (inout ThemeSpec) -> Void) -> some View {
         Button {
             var new = spec
@@ -293,8 +327,7 @@ struct ThemeMaker<Phone: View>: View {
             if (new.layers?.count ?? 0) < (spec.layers?.count ?? 0) { sticker = nil }
             apply(new)
         } label: {
-            Image(systemName: symbol).font(.system(size: 14, weight: .bold)).foregroundStyle(theme.text)
-                .frame(width: 34, height: 34).background(theme.tile, in: Circle()).frame(width: 44, height: 44).contentShape(Rectangle())
+            round(symbol)
         }
         .accessibilityLabel(label).accessibilityIdentifier(id)
     }
@@ -418,9 +451,7 @@ struct ThemeMaker<Phone: View>: View {
     /// bring colours or take the cover away, and those go with them.
     private var bare: ThemeSpec {
         var new = before[.layers] ?? spec
-        // A title set as a sticker stood where the cover goes.
-        if new.layers?.contains(where: { $0.kind == .title }) == true { new.noCover = false }
-        new.layers = nil; new.noTitle = nil
+        new.takeOffStickers()
         new.settle(from: spec)
         return new
     }
@@ -679,15 +710,50 @@ extension ThemeSpec {
         if new != .regular, titleTicker != true, titleLaps != true, display != true { titleWraps = true }
     }
 
+    /// Without stickers. A title you bent stays; one that came with a set stood
+    /// where the cover goes, and leaves with it.
+    mutating func takeOffStickers() {
+        let title = layers?.filter { $0.kind == .title } ?? []
+        if title.isEmpty || LayerSet.all.contains(where: { [now = self] in $0.titled && $0.isOn(now) }) {
+            if !title.isEmpty { noCover = false }
+            layers = nil; noTitle = nil
+        } else { layers = title }
+    }
+
+    var withoutStickers: ThemeSpec { var bare = self; bare.takeOffStickers(); return bare }
+
+    /// Whether the title is big, straight letters standing off the page.
+    var titleRaised: Bool { titleBend == .straight && titleLayer.flatMap { layers?[$0].stack } == true }
+
+    /// With words of your own as a sticker: a new one on top, or the one at `at`
+    /// changed. Nil with nothing written, or no room for one more.
+    func saying(_ text: String, at: Int?) -> (ThemeSpec, Int)? {
+        let said = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(ThemeLayer.longest))
+        var new = self, place = layers?.count ?? 0
+        guard !said.isEmpty else { return nil }
+        if let at {
+            guard let all = layers, all.indices.contains(at), all[at].kind == .words else { return nil }
+            place = at
+            new.layer(at) { $0.words = said }
+        } else {
+            guard place < ThemeLayer.most else { return nil }
+            var one = ThemeLayer.fresh(.words)
+            one.words = said
+            new.layers = (layers ?? []) + [one.tidy()]
+        }
+        new.settle(from: self)
+        return (new, place)
+    }
+
     /// Where the cover goes under a bent title.
     static let underTitle = CoverPlace(scale: 0.5, x: 0.5, y: 1)
 
-    /// The title bent. A bent one is big and stands over the cover, which gets smaller;
+    /// The title bent, or `raised`: big 3D letters. A bent one is big and stands over the cover, which gets smaller;
     /// straight again, both are back as `start` had them.
-    func bending(_ bend: LetterBend, from start: ThemeSpec) -> ThemeSpec {
+    func bending(_ bend: LetterBend, raised: Bool = false, from start: ThemeSpec) -> ThemeSpec {
         var new = self
         if let at = titleLayer {
-            if bend == .straight, start.titleLayer == nil {
+            if bend == .straight, !raised, start.titleLayer == nil {
                 new.layers?.remove(at: at)
                 if new.layers?.isEmpty == true { new.layers = nil }
                 new.noTitle = start.noTitle
@@ -695,10 +761,13 @@ extension ThemeSpec {
                 MixKeep.timeline.carry(from: start, to: &new)
                 new.dropHidden()
                 return new
-            } else { new.layer(at) { $0.bend = bend == .straight ? nil : bend.rawValue } }
-        } else if bend != .straight, (layers?.count ?? 0) < ThemeLayer.most {
+            }
+            // A bent title keeps the depth the theme came with, not the one tried here.
+            let deep = bend == .straight ? nil : start.titleLayer.flatMap { start.layers?[$0].stack }
+            new.layer(at) { $0.bend = bend == .straight ? nil : bend.rawValue; $0.stack = raised ? true : deep }
+        } else if bend != .straight || raised, (layers?.count ?? 0) < ThemeLayer.most {
             var one = ThemeLayer.fresh(.title)
-            one.bend = bend.rawValue; one.face = titleFace
+            one.bend = bend == .straight ? nil : bend.rawValue; one.stack = raised ? true : nil; one.face = titleFace
             // The cover makes room under it, and only a theme without one has none.
             let covered = noCover != true
             one.tall = covered ? 0.36 : 0.6

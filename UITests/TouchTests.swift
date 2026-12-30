@@ -3097,6 +3097,9 @@ final class TouchTests: XCTestCase {
                 app.buttons["makerBend-arch"].tap()
                 XCTAssertTrue(app.buttons["makerBend-arch"].turnsSelected(), "the title doesn't bend")
                 snap("4-title-bent")
+                app.buttons["makerRaised"].tap()
+                XCTAssertTrue(app.buttons["makerRaised"].turnsSelected(), "no 3D letters")
+                snap("4-title-3d")
                 app.buttons["makerBend-straight"].tap()
                 XCTAssertTrue(app.buttons["makerBend-straight"].turnsSelected())
                 XCTAssertTrue(picture.isSelected, "bending lost the letters")
@@ -3117,6 +3120,16 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(app.buttons["makerExtra-moon"].turnsSelected(), "a single sticker doesn't go on")
             XCTAssertTrue(picture.isSelected, "Sunrise lost its mark")
             snap("\(n)-one-more")
+            undo.tap()
+            // Words of your own.
+            app.buttons["makerWords"].tap()
+            let field = app.alerts.textFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 5), "nowhere to write")
+            field.typeText("Road trip")
+            app.alerts.buttons["Done"].tap()
+            XCTAssertTrue(app.buttons["stickerWrite"].waitForExistence(timeout: 5), "the words aren't on it, picked")
+            snap("\(n)-words")
+            app.buttons["stickerDone"].tap()
             undo.tap()
         }
         XCTAssertGreaterThan(app.buttons["makerSurprise"].frame.width, 118, "no room for its words")

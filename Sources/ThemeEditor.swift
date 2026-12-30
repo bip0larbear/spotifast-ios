@@ -1458,12 +1458,12 @@ struct ThemeEditor: View {
     private func layerSets(_ title: String) -> some View {
         extras(title, least: 74) {
             ForEach(LayerSet.all) { set in
-                PictureChip(on: spec.layers == set.layers, label: set.name, id: "layers-\(set.id)") {
+                PictureChip(on: set.isOn(spec), label: set.name, id: "layers-\(set.id)") {
                     // On its own paper, as it comes out.
                     let paper = dressed(in: set)
                     ZStack { ForEach(Array(set.layers.enumerated()), id: \.offset) { _, layer in SetPicture(layer: layer, look: paper) } }
                         .background(paper.background).clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                } action: { screen = .nowPlaying; change { $0.layers = set.layers; set.dress(&$0) }; layerAt = set.layers.count - 1 }
+                } action: { screen = .nowPlaying; change { $0 = set.on($0.withoutStickers, from: $0) }; layerAt = set.layers.count - 1 }
             }
         }
     }
