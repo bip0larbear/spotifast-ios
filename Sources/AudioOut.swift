@@ -118,7 +118,7 @@ final class AudioOut {
     /// How much of the voice is left, 0 to 1.
     var voiceLevel = 1.0 { didSet { voicePlace.cut?.level = Float(voiceLevel); spotifast_voice_level(Float(voiceLevel)) } }
     /// How much later the sound is heard for it, in seconds of the song.
-    private(set) var voiceDelay = 0.0 { didSet { HeardSound.singing = voiceDelay } }
+    private(set) var voiceDelay = 0.0
 
     /// The song remover, while it works (see `SongCut`). It takes the voice out in
     /// the engine, so not for the tests' own sound.
@@ -220,6 +220,7 @@ final class AudioOut {
         let old = voicePlace.cut
         voicePlace.cut = made
         voiceDelay = made?.delay ?? 0
+        HeardSound.singing = voiceDelay
         // Never let go of on the audio thread.
         if let old { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { withExtendedLifetime(old) {} } }
         if wantRunning { try? engine.start() }
