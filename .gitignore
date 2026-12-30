@@ -12,3 +12,4 @@ SpotifastCore.xcframework/
 latest/
 
 .impeccable/
+__pycache__/
