@@ -1,5 +1,6 @@
 import AVFoundation
 import AudioToolbox
+import CoreML
 
 // How well and how fast iOS's own sound unit turns voices down.
 // Usage: sing VOICE.wav (mono or stereo). The music is made here.
