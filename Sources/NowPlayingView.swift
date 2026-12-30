@@ -265,7 +265,6 @@ struct NowPlayingView: View {
                         closing = true
                         leave()
                     } else if leftByIOS(value) {
-                        DayLog.note("Player", "iOS left a pull down alone (\(shown.held ? "told to" : "not told to")), closed by the app")
                         leave()
                     } else {
                         withAnimation(.spring(duration: 0.3)) { pull = 0 }

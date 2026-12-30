@@ -1467,3 +1467,11 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
   Home mixes in what played here (`HeardSongs.mixed`).
 
 - The car's speed button goes round the presets in the speed bubble and nothing else (owner, 30 Dec): `RemoteRules.row` and `pick`. The car knows only speeds, so reverb and two presets of one speed are worked out here.
+
+**Closing Now Playing by a pull.** In themes with "Player grows open" iOS closes
+the page itself, but only for a slow, long pull: a flick is left alone (seen in
+tests on iOS 18 and 26, and by the owner on 27). `leftByIOS` in NowPlayingView
+closes it then, unless iOS is moving the page already (`PlayerPage.moving`).
+`PullTests` flicks and pulls in every theme and after everything else done there.
+A drag iOS takes over never gets its `onEnded`: reset what it held with a
+`@GestureState` as well.

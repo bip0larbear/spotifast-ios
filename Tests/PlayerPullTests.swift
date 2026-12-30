@@ -19,6 +19,5 @@ import XCTest
         XCTAssertTrue(page.beganAtTop(other, now: true))
         XCTAssertTrue(page.beganAtTop(other, now: false))
         XCTAssertFalse(page.moving)
-        XCTAssertFalse(page.held)
     }
 }

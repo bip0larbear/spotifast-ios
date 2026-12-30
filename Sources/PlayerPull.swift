@@ -10,8 +10,9 @@ enum PullDown {
 }
 
 /// Now Playing as iOS presents it. A player that grows is closed by iOS, which
-/// at times leaves a pull alone: the page only stretched and sprang back. This
-/// tells whether iOS took it, so the app can close the page itself.
+/// follows a slow, long pull and leaves a quick flick alone (iOS 18 to 27): the
+/// page only stretched and sprang back. This tells whether iOS took it, so the
+/// app can close the page itself.
 @MainActor final class PlayerPage {
     fileprivate weak var view: UIView?
     private var start: CGPoint?
@@ -34,8 +35,6 @@ enum PullDown {
     }
     /// iOS is moving the page: closing it, or bringing it back.
     var moving: Bool { controller.map { $0.isBeingDismissed || $0.transitionCoordinator != nil } ?? false }
-    /// iOS was asked not to close it.
-    var held: Bool { controller?.isModalInPresentation ?? false }
 }
 
 struct PlayerPageMark: UIViewRepresentable {

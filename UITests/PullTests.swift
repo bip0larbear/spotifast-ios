@@ -52,13 +52,14 @@ final class PullTests: XCTestCase {
         for theme in themes {
             launch(theme)
             open(); flick(); gone("\(theme), a flick")
-            open(); pull(); gone("\(theme), a pull")
+            // The ring round the disc is its timeline: held there, the song moves.
+            open(); pull(0.5, theme == "disc" ? 0.33 : 0.2); gone("\(theme), a pull")
         }
     }
     func testEveryThemeA() { everyTheme(["midnight", "spotifast", "ember-night", "ember-day", "studio-night", "studio-day", "photocopy", "redblack", "glass", "disc"]) }
     func testEveryThemeB() { everyTheme(["moving-glass", "sunday-paper", "night-train", "record-club", "arcade", "seafoam", "just-words", "rose-garden", "concrete"]) }
     func testEveryThemeC() { everyTheme(["tape-deck", "pinned-up", "still-water", "one-hand", "ticket-stub", "notebook", "two-inks", "departures", "blueprint"]) }
-    func testAPlayerThatGrows() { for theme in ["midnight", "glass", "disc"] { launch(theme, ["-demoGrow"]); open(); flick(); gone("\(theme) grown, a flick"); open(); pull(); gone("\(theme) grown, a pull") } }
+    func testAPlayerThatGrows() { for theme in ["midnight", "glass", "disc"] { launch(theme, ["-demoGrow"]); open(); flick(); gone("\(theme) grown, a flick"); open(); pull(0.5, theme == "disc" ? 0.33 : 0.2); gone("\(theme) grown, a pull") } }
     func testOverACanvas() { for theme in ["midnight", "moving-glass"] { launch(theme, ["-demoCanvas", "-canvasShown", "YES"]); open(); sleep(3); flick(); gone("\(theme) canvas, a flick"); open(); sleep(8); pull(); gone("\(theme) canvas left alone, a pull") } }
 
     // MARK: After something else
@@ -80,7 +81,7 @@ final class PullTests: XCTestCase {
         after(theme, "lyrics, then the queue") { words.tapHere(in: app); sleep(1); queue.tapHere(in: app); sleep(1); queue.tapHere(in: app) }
         after(theme, "lyrics twice, fast") { for _ in 0..<4 { words.tapHere(in: app) } }
         after(theme, "the speed bubble") { app.buttons["speedButton"].firstMatch.tap(); sleep(1); at(0.5, 0.25).tap() }
-        after(theme, "a skip") { app.buttons["nextButton"].firstMatch.tap(); sleep(1); app.buttons["previousButton"].firstMatch.tap(); app.buttons["previousButton"].firstMatch.tap() }
+        after(theme, "a skip") { app.buttons["Next"].firstMatch.tap(); sleep(1); app.buttons["Previous"].firstMatch.tap(); app.buttons["Previous"].firstMatch.tap() }
         after(theme, "Karaoke") {
             words.tapHere(in: app)
             guard sing.waitForExistence(timeout: 6) else { return XCTFail("no Karaoke") }
