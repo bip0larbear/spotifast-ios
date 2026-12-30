@@ -344,8 +344,8 @@ enum PhotoExtra: String, CaseIterable, Identifiable {
         case .glow: [ThemeLayer(shape: "glow", x: 0.85, y: 0.14, size: 1.5, colour: "#FFD9A0", strength: 0.9)]
         case .moon: [ThemeLayer(shape: "moon", x: 0.84, y: 0.16, size: 0.15, colour: "#FFE9B0"), ThemeLayer(shape: "star", x: 0.13, y: 0.14, size: 0.06, turn: 10, colour: "#FFE9B0"),
                      ThemeLayer(shape: "star", x: 0.24, y: 0.2, size: 0.05, turn: -8, colour: "#FFE9B0", strength: 0.8), ThemeLayer(shape: "star", x: 0.66, y: 0.12, size: 0.05, colour: "#FFE9B0", strength: 0.8)]
-        case .paws: [ThemeLayer(shape: "paw", x: 0.1, y: 0.4, size: 0.11, turn: 24, colour: "text", strength: 0.85), ThemeLayer(shape: "paw", x: 0.2, y: 0.33, size: 0.11, turn: 12, colour: "text", strength: 0.85),
-                     ThemeLayer(shape: "paw", x: 0.1, y: 0.25, size: 0.11, turn: 20, colour: "text", strength: 0.85)]
+        case .paws: [ThemeLayer(shape: "paw", x: 0.1, y: 0.35, size: 0.11, turn: 24, colour: "text", strength: 0.85), ThemeLayer(shape: "paw", x: 0.2, y: 0.28, size: 0.11, turn: 12, colour: "text", strength: 0.85),
+                     ThemeLayer(shape: "paw", x: 0.1, y: 0.2, size: 0.11, turn: 20, colour: "text", strength: 0.85)]
         case .hearts: [ThemeLayer(shape: "heart", x: 0.87, y: 0.34, size: 0.13, turn: 14, colour: "#FF7A9A"), ThemeLayer(shape: "heart", x: 0.78, y: 0.28, size: 0.07, turn: -10, colour: "#FF7A9A", strength: 0.9),
                        ThemeLayer(shape: "heart", x: 0.91, y: 0.25, size: 0.05, turn: 6, colour: "#FF7A9A", strength: 0.8)]
         }

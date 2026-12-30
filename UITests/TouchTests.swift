@@ -3127,6 +3127,7 @@ final class TouchTests: XCTestCase {
         snap("8-name-home")
         app.switches["stickersEverywhere"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         XCTAssertTrue(app.descendants(matching: .any)["screenPreview-home"].exists, "Home went away")
+        sleep(2)
         snap("8-name-home-stickers")
         app.buttons["makerBack"].tap()
         XCTAssertTrue(app.buttons["step-buttons"].turnsSelected())
