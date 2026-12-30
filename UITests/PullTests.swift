@@ -112,7 +112,8 @@ final class PullTests: XCTestCase {
     func testFromAnywhere() {
         for theme in ["moving-glass", "midnight"] {
             launch(theme)
-            for y in [0.09, 0.2, 0.45, 0.6] { open(); flick(0.35, y); gone("\(theme) from \(y)") }
+            // Not from the timeline: held there, the song moves.
+            for y in [0.09, 0.2, 0.45, 0.52] { open(); flick(0.35, y); gone("\(theme) from \(y)") }
             // Ones too short to count first, one after the other.
             open()
             for _ in 0..<4 { flick(0.5, 0.3, by: 34); usleep(200_000) }
@@ -122,6 +123,22 @@ final class PullTests: XCTestCase {
         launch("moving-glass")
         open(); app.buttons["queueButton"].tapHere(in: app); sleep(2); flick(0.5, 0.07, by: 260); gone("by the handle over the queue")
         open(); app.buttons["lyricsButton"].tapHere(in: app); sleep(2); flick(0.5, 0.07, by: 260); gone("by the handle over the words")
+    }
+
+    /// Closed any way, it opens again: the app and iOS can both be closing it.
+    func testItOpensAgainEveryTime() {
+        launch("moving-glass")
+        for n in 1...5 {
+            for (button, name) in [("queueButton", "queue"), ("lyricsButton", "words"), ("", "cover")] {
+                open()
+                guard close.exists else { return XCTFail("round \(n), \(name): it doesn't open any more") }
+                if !button.isEmpty { app.buttons[button].tapHere(in: app); sleep(1) }
+                flick(0.5, 0.07, by: 260); gone("round \(n), by the handle over the \(name)")
+            }
+            open()
+            guard close.exists else { return XCTFail("round \(n): it doesn't open any more") }
+            pull(); gone("round \(n), a pull")
+        }
     }
 
     // MARK: Sheets

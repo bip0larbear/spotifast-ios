@@ -33,6 +33,15 @@ enum PullDown {
         while let parent = found?.parent { found = parent }
         return found
     }
+
+    /// Closes the page with `act`, once. While iOS is closing it already, only if
+    /// iOS changes its mind: both at a time left the app sure the page was still
+    /// open, and a tap on the small player did nothing any more.
+    func close(_ act: @escaping () -> Void) {
+        guard let controller, controller.isBeingDismissed, let way = controller.transitionCoordinator else { return act() }
+        way.animate(alongsideTransition: nil) { if $0.isCancelled { act() } }
+    }
+
     /// iOS is moving the page: closing it, or bringing it back.
     var moving: Bool { controller.map { $0.isBeingDismissed || $0.transitionCoordinator != nil } ?? false }
 }
