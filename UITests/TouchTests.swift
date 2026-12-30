@@ -3201,6 +3201,13 @@ final class TouchTests: XCTestCase {
         app.buttons["shape-circle"].tapHere(in: app)
         XCTAssertTrue(app.buttons["shape-circle"].turnsSelected(within: 20))
         snap("p2-shape-circle")
+        // A second photo, to take turns with the first.
+        app.buttons["makerAddPhoto"].tap()
+        let two = NSPredicate(format: "label BEGINSWITH '2 photos'")
+        expectation(for: two, evaluatedWith: app.staticTexts["makerDays"])
+        waitForExpectations(timeout: 20)
+        XCTAssertTrue(app.buttons["shape-circle"].isSelected, "another photo changed the shape")
+        snap("p2-two-photos")
         app.buttons["step-colours"].tap()
         XCTAssertTrue(app.buttons["ownColour"].waitForExistence(timeout: 5))
         snap("p3-colours")

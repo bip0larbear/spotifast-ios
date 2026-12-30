@@ -367,7 +367,7 @@ struct ThemeEditor: View {
     private var maker: some View {
         ThemeMaker(spec: spec, look: look, tool: $tool, name: $spec.name, naming: $naming, screen: $screen, sticker: $layerAt, photo: photoColours, canUndo: !history.isEmpty,
                    dress: { $0.theme()?.followingCover(model.hasTrack ? cover.color : Sample.cover?.color) },
-                   apply: { wear($0) }, tint: { hex in change(merging: true) { $0.accent = hex } }, undo: { undo() }, pickPhoto: { pick(leading: true) },
+                   apply: { wear($0) }, tint: { hex in change(merging: true) { $0.accent = hex } }, undo: { undo() }, pickPhoto: { pick(leading: true) }, addPhoto: { pickDay() },
                    allTools: { screen = .nowPlaying; naming = false; easy = false }, tryIt: { test.start() }, save: { save() }, close: { dismiss() }) { canvas }
     }
 
@@ -514,6 +514,11 @@ struct ThemeEditor: View {
                 photoStep = true
             } else if screen == .nowPlaying, look.layout == .fullArt { screen = .home }
         }
+    }
+
+    private func pickDay() {
+        photoCuts = false; photoDay = true
+        if let sample = Demo.picture { use(sample) } else { pickPicture = true }
     }
 
     private func addDay(_ data: Data) {
@@ -1250,7 +1255,7 @@ struct ThemeEditor: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 photoCard
-                startButton("New mix", "A new look with every tap", "dice.fill") { look.switchOn } _: { Haptics.tick(); mixIt() }
+                startButton("Surprise me", "A new look with every tap", "dice.fill") { look.switchOn } _: { Haptics.tick(); mixIt() }
                     .foregroundStyle(look.switchOn.ink(preferring: .white))
                     .accessibilityIdentifier("editorMix")
             }
@@ -1672,10 +1677,7 @@ struct ThemeEditor: View {
                 if others.count + 1 < ThemeSpec.mostPhotos {
                     PictureChip(on: false, label: "Add a photo", id: "photoAddDay") {
                         Image(systemName: "photo.badge.plus").font(.title3)
-                    } action: {
-                        photoCuts = false; photoDay = true
-                        if let sample = Demo.picture { use(sample) } else { pickPicture = true }
-                    }
+                    } action: { pickDay() }
                 }
                 ForEach(Array(others.enumerated()), id: \.offset) { i, photo in
                     PictureChip(on: false, label: "Show this one", id: "photoDay-\(i)") {

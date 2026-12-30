@@ -210,7 +210,7 @@ struct PhotoStep: View {
     /// Small things, each one tap on or off, and a new mix of everything.
     private var touches: some View {
             HStack(spacing: 2) {
-                touch("New mix", "dice.fill", on: false, id: "photoMix") {
+                touch("Surprise me", "dice.fill", on: false, id: "photoMix") {
                     made += 1
                     let mix = PhotoMood.mix(made, like: feel)
                     mixes = Array(([mix] + mixes).prefix(4))

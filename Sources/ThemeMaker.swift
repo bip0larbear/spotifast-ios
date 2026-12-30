@@ -24,6 +24,8 @@ struct ThemeMaker<Phone: View>: View {
     let tint: (String) -> Void
     let undo: () -> Void
     let pickPhoto: () -> Void
+    /// One more photo, to take turns with yours.
+    let addPhoto: () -> Void
     let allTools: () -> Void
     let tryIt: () -> Void
     let save: () -> Void
@@ -213,9 +215,22 @@ struct ThemeMaker<Phone: View>: View {
         switch tool {
         case .layers: stickerRow
         case .title: letterRow
+        case .cover where spec.picture != nil: dayRow
         case .cover where spec.sizesCover: coverRow
         default: EmptyView()
         }
+    }
+
+    /// Up to seven photos that take turns, one a day.
+    private var dayRow: some View {
+        let count = 1 + (spec.otherPhotos?.count ?? 0)
+        return HStack(spacing: 8) {
+            Text(count == 1 ? "A new photo every day?" : "\(count) photos, a new one every day").foregroundStyle(theme.text).lineLimit(1).minimumScaleFactor(0.7)
+                .accessibilityIdentifier("makerDays")
+            Spacer(minLength: 4)
+            if count < ThemeSpec.mostPhotos { capsule("Add photo", "plus", on: false, id: "makerAddPhoto", addPhoto) }
+        }
+        .font(.subheadline.weight(.semibold)).padding(.horizontal, 16).frame(height: 46)
     }
 
     private var coverRow: some View {
