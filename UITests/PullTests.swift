@@ -141,6 +141,29 @@ final class PullTests: XCTestCase {
         }
     }
 
+    func testProbeState() {
+        launch("moving-glass")
+        func say(_ what: String) {
+            let text = app.staticTexts["probeState"].firstMatch
+            print("PROBE \(what): \(text.exists ? text.label : "no probe") close=\(close.exists)")
+        }
+        for (button, name) in [("queueButton", "queue"), ("lyricsButton", "words"), ("", "cover")] {
+            app.terminate(); launch("moving-glass"); say("\(name) fresh")
+            open()
+            if !button.isEmpty { app.buttons[button].tapHere(in: app); sleep(1) }
+            flick(0.5, 0.07, by: 260); say("\(name) closing"); sleep(3); say("\(name) closed")
+            for n in 1...3 {
+                app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app); sleep(2); say("\(name) tap \(n)")
+                if close.exists { break }
+            }
+            guard !close.exists else { continue }
+            app.buttons["tab-Library"].firstMatch.tap(); sleep(1); say("\(name) other tab, selected=\(app.buttons["tab-Library"].firstMatch.isSelected)")
+            app.buttons["miniPlay"].firstMatch.tap(); sleep(1); say("\(name) play tapped")
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app); sleep(2); say("\(name) last tap")
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "pull-probe-\(name)"; shot.lifetime = .keepAlways; add(shot)
+        }
+    }
+
     // MARK: Sheets
 
     func testSheetsOverThePlayer() {

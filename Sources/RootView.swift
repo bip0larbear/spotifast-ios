@@ -35,6 +35,7 @@ struct RootView: View {
     /// The small player can be touched only while Now Playing isn't there. Should
     /// iOS have closed it without a word, it's still open to SwiftUI: closed first.
     private func openPlayer() {
+        ProbeState.opens += 1; ProbeState.was = showNow
         guard showNow else { showNow = true; return }
         DayLog.note("Player", "was still open to the app, opened again")
         showNow = false
@@ -44,6 +45,9 @@ struct RootView: View {
     var body: some View {
         ZStack {
             theme.foot.ignoresSafeArea()
+            TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                Text("probe now=\(String(showNow)) " + ProbeState.text()).font(.system(size: 6)).accessibilityIdentifier("probeState")
+            }
             ResourceMeter().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             ForEach(RootTab.allCases, id: \.self) { item in
                 Group {
@@ -417,7 +421,7 @@ struct MiniPlayer: View {
         .contentShape(Rectangle())
         // A tap only if the finger didn't move: a short sideways swipe (too
         // short to skip) used to open Now Playing.
-        .onTapGesture { if !TouchWatch.shared.moved { open() } }
+        .onTapGesture { ProbeState.taps += 1; ProbeState.moved = TouchWatch.shared.moved; if !TouchWatch.shared.moved { open() } }
         .gesture(
             DragGesture(minimumDistance: 24)
                 .updating($touched) { _, touching, _ in touching = true }
@@ -582,5 +586,25 @@ struct PageStack<Content: View>: View {
                 path.append(item)
                 model.openItem = nil
             }
+    }
+}
+
+@MainActor enum ProbeState {
+    static var taps = 0, opens = 0, moved = false, was = false
+    static func text() -> String {
+        var out = "taps=\(taps) moved=\(moved) opens=\(opens) was=\(was)"
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows {
+                var next = window.rootViewController
+                var chain = ""
+                while let page = next {
+                    chain += "/" + String(String(describing: type(of: page)).prefix(24)) + (page.isBeingDismissed ? "-going" : "") + (page.transitionCoordinator != nil ? "-moving" : "")
+                    next = page.presentedViewController
+                }
+                let hit = window.hitTest(CGPoint(x: 167, y: 563), with: nil)
+                out += " | key=\(window.isKeyWindow) on=\(window.isUserInteractionEnabled) \(chain) hit=" + String(String(describing: hit.map { type(of: $0) }).prefix(60)) + " subs=" + window.subviews.map { String(String(describing: type(of: $0)).prefix(22)) }.joined(separator: ",")
+            }
+        }
+        return out
     }
 }
