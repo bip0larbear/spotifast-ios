@@ -3106,6 +3106,7 @@ final class TouchTests: XCTestCase {
             app.buttons["stickerDone"].tap()
             app.buttons["makerExtra-moon"].tap()
             XCTAssertTrue(app.buttons["makerExtra-moon"].turnsSelected(), "a single sticker doesn't go on")
+            XCTAssertTrue(picture.isSelected, "Sunrise lost its mark")
             snap("\(n)-one-more")
             undo.tap()
         }

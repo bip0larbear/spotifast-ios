@@ -329,7 +329,7 @@ struct ThemeMaker<Phone: View>: View {
         case .layers:
             if before[tool]?.layers?.isEmpty == false { choice("As it was", id: "as-it-was", before[tool] ?? spec, high: low) { ThemePreview(look: $0) } }
             choice("None", id: "extra-none", bare, high: low) { ThemePreview(look: $0) }
-            ForEach(LayerSet.all) { set in choice(set.name, id: "extra-\(set.id)", wearing(set), high: low) { ThemePreview(look: $0) } }
+            ForEach(LayerSet.all) { set in choice(set.name, id: "extra-\(set.id)", wearing(set), high: low, on: set.isOn(spec)) { ThemePreview(look: $0) } }
         default:
             // Something finer than these, from a finished look or All tools.
             if let part = tool.part, let old = before[tool], let was = dress(old), !options.contains(where: { $0.shows(was) }) {
@@ -354,8 +354,9 @@ struct ThemeMaker<Phone: View>: View {
     private var low: CGFloat { 122 }
 
     /// A theme's own picture, big enough to tell what it is.
-    private func choice<Picture: View>(_ label: String, id: String, _ new: ThemeSpec, high: CGFloat = 150, @ViewBuilder _ picture: @escaping (Theme) -> Picture) -> some View {
-        let chosen = new == spec, worn = dress(new) ?? look
+    private func choice<Picture: View>(_ label: String, id: String, _ new: ThemeSpec, high: CGFloat = 150, on: Bool = false, @ViewBuilder _ picture: @escaping (Theme) -> Picture) -> some View {
+        // A set is still the one worn with a sticker of it dragged elsewhere.
+        let chosen = on || new == spec, worn = dress(new) ?? look
         return Button { sticker = nil; apply(new) } label: {
             // All of it: the letters at the top are often the best part.
             tile(label, chosen: chosen, high: high) {

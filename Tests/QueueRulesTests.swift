@@ -147,6 +147,17 @@ final class QueueRulesTests: XCTestCase {
         XCTAssertFalse(none.take(list[0]))
     }
 
+    /// The first message's clock took the second one away when both said the same.
+    @MainActor func testAMessageStaysItsOwnTime() async throws {
+        let model = AppModel(sample: ())
+        model.say("Removed")
+        try await Task.sleep(for: .seconds(1))
+        model.say("Removed", undo: {})
+        try await Task.sleep(for: .seconds(1.2))
+        XCTAssertEqual(model.toast, "Removed", "gone with the first one's clock")
+        XCTAssertTrue(model.toastHasUndo)
+    }
+
     /// Header, queue, next button and the playlist's page all tell the same.
     @MainActor func testASongFromALinkLeavesNothingOfThePlaylistBehind() {
         let model = AppModel(sample: ())

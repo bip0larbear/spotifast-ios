@@ -509,8 +509,10 @@ struct LayerSet: Identifiable {
     /// What else it takes to look finished: a cover out of its way.
     var dress: (inout ThemeSpec) -> Void = { _ in }
 
-    /// Whether all of them are on it, wherever they were put.
-    func isOn(_ spec: ThemeSpec) -> Bool { layers.allSatisfy { one in spec.layers?.contains { $0.like(one) } == true } }
+    /// Whether all of them are on it, wherever they were put and however big you made them.
+    func isOn(_ spec: ThemeSpec) -> Bool {
+        layers.allSatisfy { one in spec.layers?.contains { $0.shape == one.shape && $0.colour == one.colour } == true }
+    }
 
     /// The set on a theme without stickers. The moon, paws and hearts you added
     /// to the last one stay, unless they came with it.

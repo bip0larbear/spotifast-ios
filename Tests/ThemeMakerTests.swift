@@ -93,6 +93,16 @@ final class ThemeMakerTests: XCTestCase {
         }
     }
 
+    /// One set is marked at a time, also after its stickers were dragged and made smaller.
+    func testTheSetYouWearIsMarked() {
+        let plain = ThemeSpec(from: Theme.everything[0], id: "own-t", name: "T")
+        for set in LayerSet.all {
+            var spec = set.on(plain, from: plain)
+            for at in (spec.layers ?? []).indices { spec.layer(at) { $0.x = 0.4; $0.size *= 0.8; $0.turn += 15 } }
+            XCTAssertEqual(LayerSet.all.filter { $0.isOn(spec) }.map(\.id), [set.id])
+        }
+    }
+
     /// Another set of stickers keeps the ones you added yourself, where you put them.
     func testAnotherSetKeepsYourOwnStickers() throws {
         let plain = ThemeSpec(from: Theme.everything[0], id: "own-t", name: "T")
