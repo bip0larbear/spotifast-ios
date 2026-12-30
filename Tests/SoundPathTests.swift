@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import Spotifast
 
@@ -82,6 +83,54 @@ import XCTest
         func apart(_ more: Int) -> Float { (6_000..<8_000).reduce(Float(0)) { max($0, abs(heard[$1] - music(first + $1 - more))) } }
         let offs: [Float] = (0..<200).map { apart($0 - 100) }
         XCTAssertLessThan(offs.min()!, 0.01, "the way of the sound isn't whole after Sing")
+    }
+
+    /// Someone talking, by the phone itself, at the app's own rate.
+    static func someone() async throws -> [Float] {
+        let to = AVAudioFormat(standardFormatWithSampleRate: AudioOut.rate, channels: 1)!
+        final class Heard: @unchecked Sendable { var pieces: [AVAudioPCMBuffer] = []; var over = false }
+        let heard = Heard(), speaker = AVSpeechSynthesizer()
+        speaker.write(AVSpeechUtterance(string: "I will tell you a little story tonight, and you can come along with me until the morning light. Nobody knows where the road will end.")) { piece in
+            guard let piece = piece as? AVAudioPCMBuffer else { return }
+            if piece.frameLength == 0 { heard.over = true } else { heard.pieces.append(piece) }
+        }
+        for _ in 0..<200 where !heard.over { try await Task.sleep(for: .milliseconds(100)) }
+        guard let first = heard.pieces.first, let turn = AVAudioConverter(from: first.format, to: to) else { throw XCTSkip("no voice on this machine") }
+        let frames = heard.pieces.reduce(0) { $0 + Int($1.frameLength) }
+        let all = AVAudioPCMBuffer(pcmFormat: to, frameCapacity: AVAudioFrameCount(Double(frames) * AudioOut.rate / first.format.sampleRate) + 4_096)!
+        var next = 0
+        turn.convert(to: all, error: nil) { _, status in
+            guard next < heard.pieces.count else { status.pointee = .endOfStream; return nil }
+            status.pointee = .haveData; next += 1
+            return heard.pieces[next - 1]
+        }
+        let sound = Array(UnsafeBufferPointer(start: all.floatChannelData![0], count: Int(all.frameLength)))
+        let loudest = sound.reduce(Float(0)) { max($0, abs($1)) }
+        guard sound.count > 60_000, loudest > 0.01 else { throw XCTSkip("no voice on this machine") }
+        return sound.map { $0 * 0.5 / loudest }
+    }
+
+    /// On isn't enough: a voice has to go down, and all of it is there with
+    /// the slider up.
+    func testAVoiceIsReallyTurnedDown() async throws {
+        guard VoiceCut.ready else { throw XCTSkip("this iOS can't turn a voice down") }
+        let voice = try await Self.someone()
+        var loud: [Double] = []
+        for level in [1.0, 0] {
+            var n = 0
+            let audio = AudioOut { buffer, frames in
+                for i in 0..<Int(frames) { let x = n < voice.count ? voice[n] : 0; buffer[2 * i] = x; buffer[2 * i + 1] = x; n += 1 }
+            }
+            audio.voiceLevel = level
+            let on = await audio.cutVoice(true)
+            XCTAssertTrue(on, audio.voiceWhy)
+            let sound = try audio.rendered(frames: voice.count)
+            loud.append(sound.reduce(0) { $0 + Double($1) * Double($1) })
+        }
+        let left = loud[1] / loud[0]
+        print("SING voice left: \(left) of its power")
+        XCTAssertGreaterThan(loud[0], 1)
+        XCTAssertLessThan(left, 0.35, "it's on, and the singer is as loud as ever")
     }
 
     /// Karaoke starts, ends and starts again while the sound goes on, and one
