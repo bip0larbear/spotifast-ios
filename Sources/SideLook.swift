@@ -160,7 +160,8 @@ struct SideGround: View {
                         .frame(width: all.width, height: 70 * grid.down).position(x: all.midX, y: grid.y(259))
                 }
             case .poster:
-                FullArtBackground(url: cover, floor: .black, fills: true).stands(in: all)
+                // Behind a list only its colours: the cover itself stands beside it.
+                FullArtBackground(url: cover, floor: .black, fills: true).stands(in: all).blur(radius: open ? 36 : 0, opaque: true)
                 // The white bars show on any cover; a list needs it darker still.
                 if open { Color.black.opacity(0.66).stands(in: all) } else {
                     LinearGradient(stops: [.init(color: .clear, location: 0.2), .init(color: .black.opacity(0.5), location: 0.46), .init(color: .black.opacity(0.55), location: 1)], startPoint: .top, endPoint: .bottom).stands(in: all)

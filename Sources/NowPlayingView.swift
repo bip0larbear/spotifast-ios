@@ -1393,12 +1393,12 @@ struct NowPlayingView: View {
                 VStack(spacing: 0) {
                     sideTitle
                     ZStack {
-                        sideControls.modifier(GivesWay(away: insideUp))
+                        if !insideUp { sideControls.transition(.opacity) }
                         if let inside { sideInside(inside).grayscale(copied ? 1 : 0).opacity(insideUp ? 1 : 0) }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .background { if deck { DeckDisplay().padding(.horizontal, -12).padding(.vertical, -4) } }
+                .background { if deck { DeckDisplay().padding(.horizontal, -12).padding(.top, -8).padding(.bottom, -4) } }
                 .padding(.bottom, deck ? 10 : 0)
                 sideButtons(wide)
             }
@@ -1426,11 +1426,10 @@ struct NowPlayingView: View {
             Color.clear
             Boxed { lookCover(look, spots, grid) }
             Boxed { lookNames(look, spots, grid) }
-            Group {
-                likeButton.position(x: grid.x(spots.like.x), y: grid.y(spots.like.y))
-                moreMenu.position(x: grid.x(spots.more.x), y: grid.y(spots.more.y))
+            if !browsing {
+                likeButton.position(x: grid.x(spots.like.x), y: grid.y(spots.like.y)).transition(.opacity)
+                moreMenu.position(x: grid.x(spots.more.x), y: grid.y(spots.more.y)).transition(.opacity)
             }
-            .modifier(GivesWay(away: browsing))
             Boxed { ZStack { lookSeek(look, spots, grid) } }.opacity(browsing ? 0.18 : 1).allowsHitTesting(!browsing)
             Boxed { ZStack { lookButtons(look, spots, grid) } }.opacity(browsing ? 0.5 : 1)
             if browsing {
