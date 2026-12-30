@@ -2,11 +2,11 @@ import SwiftUI
 
 /// Karaoke ("sing" in the code): the voice in the song turned down, as far as you like, so you can
 /// sing it yourself. It's done as the song plays, on the phone
-/// (`VoiceCut`, `AudioOut.cutVoice`); nothing about the song is kept.
+/// (`SongCut`, or `VoiceCut` until that is ready; `AudioOut.cutVoice`); nothing about the song is kept.
 @MainActor final class Sing: ObservableObject {
     static let shared = Sing()
     /// Not on a phone whose iOS can't turn a voice down. The demo shows it anyway.
-    static let possible = Demo.on || VoiceCut.ready
+    static let possible = Demo.on || VoiceCut.ready || SongCut.file != nil
 
     @Published private(set) var on = false
     /// How much of the voice is left: 1 is the song as it is, 0 as little as can be.
@@ -45,7 +45,6 @@ import SwiftUI
         started = Task {
             let done = await audio.cutVoice(on)
             guard on == self.on else { return }
-            HeardSound.singing = audio.voiceDelay
             // The demo only makes believe where iOS has no such thing at all:
             // anywhere else its tests must see that it didn't start.
             if !done, on, !Demo.on || VoiceCut.ready {

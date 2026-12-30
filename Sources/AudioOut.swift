@@ -21,6 +21,7 @@ final class AudioOut {
 
     /// `feed`: the tests' own sound in place of the engine's.
     init(feed: ((UnsafeMutablePointer<Float>, UInt32) -> Void)? = nil) {
+        own = feed != nil
         let format = AVAudioFormat(standardFormatWithSampleRate: AudioOut.rate, channels: 2)!
         let scratch = self.scratch, voicePlace = self.voicePlace
         source = AVAudioSourceNode(format: format) { _, _, frameCount, audioBufferList -> OSStatus in
@@ -115,9 +116,17 @@ final class AudioOut {
     private let voicePlace = VoicePlace()
     private var voiceWanted = false
     /// How much of the voice is left, 0 to 1.
-    var voiceLevel = 1.0 { didSet { voicePlace.cut?.level = Float(voiceLevel) } }
+    var voiceLevel = 1.0 { didSet { voicePlace.cut?.level = Float(voiceLevel); spotifast_voice_level(Float(voiceLevel)) } }
     /// How much later the sound is heard for it, in seconds of the song.
-    private(set) var voiceDelay = 0.0
+    private(set) var voiceDelay = 0.0 { didSet { HeardSound.singing = voiceDelay } }
+
+    /// The song remover, while it works (see `SongCut`). It takes the voice out in
+    /// the engine, so not for the tests' own sound.
+    @MainActor private var songCut: SongCut?
+    @MainActor private var songCutLoads = false
+    /// It couldn't keep up on this phone: iOS's filter from now on.
+    @MainActor private var songCutTired = false
+    private let own: Bool
 
     /// Why iOS wouldn't, the last time it didn't.
     private(set) var voiceWhy = ""
@@ -126,6 +135,68 @@ final class AudioOut {
     @MainActor @discardableResult
     func cutVoice(_ on: Bool) async -> Bool {
         voiceWanted = on
+        guard on else {
+            if let songCut { DayLog.note("Karaoke", "song remover: \(songCut.told), voice heard for \(spotifast_voice_missed()) ms") }
+            songCut?.stop()
+            if songCut != nil {
+                songCut = nil
+                // The voice comes back softly, then the way is as it always was.
+                spotifast_voice_level(1)
+                try? await Task.sleep(for: .milliseconds(120))
+                guard !voiceWanted else { return false }
+                spotifast_voice_on(false)
+            }
+            return await placeVoice(false)
+        }
+        if songCut != nil { return true }
+        loadSongCut()
+        // A moment for the better one, so it needn't change over while you listen.
+        for _ in 0..<16 where songCutLoads { try? await Task.sleep(for: .milliseconds(50)) }
+        if songCut != nil || !voiceWanted { return true }
+        return await placeVoice(true)
+    }
+
+    /// Reads the song remover in and lets it work. iOS's filter, if it's in the way
+    /// by then, stays until the first voice is out.
+    @MainActor private func loadSongCut() {
+        guard !own, !songCutTired, !songCutLoads, let file = SongCut.file else { return }
+        songCutLoads = true
+        let since = Date()
+        Task {
+            let made = await Task.detached(priority: .userInitiated) { Result { try SongCut(file) } }.value
+            songCutLoads = false
+            guard voiceWanted, songCut == nil else { return }
+            switch made {
+            case .failure(let error):
+                songCutTired = true
+                DayLog.note("Karaoke", "song remover didn't start: \(VoiceCut.told(error))")
+            case .success(let cut):
+                DayLog.note("Karaoke", String(format: "song remover ready after %.0f ms", Date().timeIntervalSince(since) * 1000))
+                songCut = cut
+                spotifast_voice_level(Float(voiceLevel))
+                spotifast_voice_on(true)
+                cut.start { [weak self, weak cut] why in
+                    Task { @MainActor in
+                        guard let self, let cut, self.songCut === cut else { return }
+                        DayLog.note("Karaoke", "song remover gave up (\(why)): \(cut.told)")
+                        self.songCutTired = true
+                        self.songCut = nil
+                        spotifast_voice_on(false)
+                        if self.voiceWanted { await self.placeVoice(true) }
+                    }
+                }
+                guard voicePlace.cut != nil else { return }
+                // Paused, there is nothing to hear yet: the next sound decides.
+                while voiceWanted, songCut === cut, !spotifast_voice_here() { try? await Task.sleep(for: .milliseconds(100)) }
+                if voiceWanted, songCut === cut { await placeVoice(false, keeps: true) }
+            }
+        }
+    }
+
+    /// iOS's filter in the sound's way, or out of it. `keeps`: Karaoke goes on without it.
+    @MainActor @discardableResult
+    private func placeVoice(_ on: Bool, keeps: Bool = false) async -> Bool {
+        let wanted = on || keeps
         var made: VoiceCut?
         if on, voicePlace.cut == nil {
             do { made = try await VoiceCut.make() } catch {
@@ -134,14 +205,14 @@ final class AudioOut {
             }
         }
         // Tapped again meanwhile.
-        guard voiceWanted == on, (voicePlace.cut != nil) != on else { return voiceWanted == on }
+        guard voiceWanted == wanted, (voicePlace.cut != nil) != on else { return voiceWanted == wanted }
         // Changed in a moment of silence, or it's heard as a click.
         if engine.isRunning {
             engine.mainMixerNode.outputVolume = 0
             try? await Task.sleep(for: .milliseconds(40))
-            guard voiceWanted == on, (voicePlace.cut != nil) != on else {
+            guard voiceWanted == wanted, (voicePlace.cut != nil) != on else {
                 engine.mainMixerNode.outputVolume = loudness * gateLevel * sleepLevel
-                return voiceWanted == on
+                return voiceWanted == wanted
             }
         }
         engine.pause()

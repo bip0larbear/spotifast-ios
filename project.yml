@@ -12,7 +12,15 @@ targets:
   Spotifast:
     type: application
     platform: iOS
-    sources: [Sources, Shared]
+    sources:
+      - Sources
+      - Shared
+      # Karaoke's song remover, put there by tools/get-voice-model.sh. Without it
+      # the app builds all the same, and Karaoke uses iOS's own filter.
+      - path: Models/VoiceRemover.mlmodelc
+        type: folder
+        buildPhase: resources
+        optional: true
     dependencies:
       # Home Screen widgets and the lyrics Live Activity. The plain app file
       # leaves them out (see build.yml): they need a second App ID.

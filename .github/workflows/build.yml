@@ -57,6 +57,14 @@ jobs:
           cp gen/spotifast_core.swift Sources/Generated/
           xcodebuild -create-xcframework -library "$lib" -headers gen/include -output SpotifastCore.xcframework
 
+      - uses: actions/cache@v4
+        with:
+          path: Models
+          key: voice-model-${{ hashFiles('tools/get-voice-model.sh') }}
+
+      - name: Karaoke's song remover
+        run: bash tools/get-voice-model.sh
+
       - name: Generate the Xcode project
         run: |
           brew install xcodegen

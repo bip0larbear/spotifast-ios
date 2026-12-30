@@ -2,6 +2,7 @@ Spotifast.xcodeproj/
 Sources/Info.plist
 Widgets/Info.plist
 build/
+Models/
 Payload/
 *.ipa
 core/target/

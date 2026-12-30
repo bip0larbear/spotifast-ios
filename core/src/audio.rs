@@ -12,7 +12,7 @@
 //! with one player. Nothing is copied, so iOS's audio thread never waits.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use librespot_playback::audio_backend::{Sink, SinkError, SinkResult};
@@ -20,6 +20,8 @@ use librespot_playback::convert::Converter;
 use librespot_playback::decoder::AudioPacket;
 use ringbuf::traits::{Consumer, Observer, Producer, Split};
 use ringbuf::{HeapCons, HeapProd, HeapRb};
+
+use crate::remover::{self, Hand, Tap};
 
 /// Spotify's audio: stereo at 44.1 kHz.
 pub const RATE: u32 = 44_100;
@@ -84,6 +86,9 @@ struct Heard {
     /// Frames the crossfade lasts, and how many are done. No fade: 0 of 0.
     fade: u64,
     faded: u64,
+    /// Karaoke's song remover, only while it's on, and what it remembers for each ring.
+    tap: Option<Arc<Tap>>,
+    hands: [Hand; 2],
 }
 
 struct Ring {
@@ -100,7 +105,7 @@ fn ring() -> &'static Ring {
         Ring {
             producer: Mutex::new(Some(Pen { side: 0, producer })),
             spare: Mutex::new(Some(Pen { side: 1, producer: spare })),
-            consumer: Mutex::new(Heard { now, last, fade: 0, faded: 0 }),
+            consumer: Mutex::new(Heard { now, last, fade: 0, faded: 0, tap: None, hands: [Hand::default(); 2] }),
         }
     })
 }
@@ -118,8 +123,10 @@ pub fn flush() {
     // plays a moment of silence instead.
     if let Ok(mut heard) = ring().consumer.lock() {
         librespot_core::listening::add_unheard(heard.now.occupied_len() as u64);
-        heard.now.clear();
-        heard.last.clear();
+        let live = live();
+        remover::took(live, heard.now.clear(), true);
+        remover::took(live ^ 1, heard.last.clear(), true);
+        heard.hands = [Hand::default(); 2];
         (heard.fade, heard.faded) = (0, 0);
         PLAYED.store(0, Ordering::Relaxed);
         STARVING.store(false, Ordering::Relaxed);
@@ -132,7 +139,9 @@ pub fn fade_over() {
     FLUSHES.fetch_add(1, Ordering::AcqRel);
     if let Ok(mut heard) = ring().consumer.lock() {
         let heard = &mut *heard;
-        heard.last.clear();
+        let next = live() ^ 1;
+        remover::took(next, heard.last.clear(), true);
+        heard.hands[next] = Hand::default();
         std::mem::swap(&mut heard.now, &mut heard.last);
         heard.fade = (heard.last.occupied_len() / CHANNELS) as u64;
         heard.faded = 0;
@@ -140,6 +149,31 @@ pub fn fade_over() {
         PLAYED.store(0, Ordering::Relaxed);
         STARVING.store(false, Ordering::Relaxed);
     }
+}
+
+/// The ring the song playing is in.
+pub(crate) fn live() -> usize {
+    LIVE.load(Ordering::Acquire)
+}
+
+/// Karaoke's song remover comes in or goes. What already waits is copied for it,
+/// so it needn't wait for new sound; the audio thread misses a moment at most.
+pub(crate) fn tap(new: Option<Arc<Tap>>) {
+    let Ok(mut slot) = remover::TAP.lock() else { return };
+    let old = {
+        let Ok(mut heard) = ring().consumer.lock() else { return };
+        if let Some(tap) = &new {
+            let live = live();
+            let (a, b) = heard.now.as_slices();
+            let at = remover::READ[live].load(Ordering::Acquire);
+            tap.wrote(live, at, a);
+            tap.wrote(live, at + a.len() as u64, b);
+        }
+        heard.hands = [Hand::default(); 2];
+        std::mem::replace(&mut heard.tap, new.clone())
+    };
+    *slot = new;
+    drop(old);
 }
 
 /// Frames heard since the last flush.
@@ -231,6 +265,7 @@ impl Sink for RingSink {
                 }
             }
         }
+        let side = pen.side;
         let producer = &mut pen.producer;
         let mut rest: &[f32] = &samples;
         while !rest.is_empty() {
@@ -239,7 +274,14 @@ impl Sink for RingSink {
             if NEWEST.load(Ordering::Acquire) != number || FLUSHES.load(Ordering::Acquire) != flushes {
                 break;
             }
-            let pushed = producer.push_slice(rest);
+            let pushed = match remover::TAP.lock() {
+                Ok(tap) => {
+                    let pushed = producer.push_slice(rest);
+                    remover::wrote(&tap, side, &rest[..pushed]);
+                    pushed
+                }
+                Err(_) => producer.push_slice(rest),
+            };
             rest = &rest[pushed..];
             if rest.is_empty() {
                 break;
@@ -283,6 +325,12 @@ pub unsafe extern "C" fn spotifast_render(out: *mut f32, frames: u32) -> u32 {
     }
     let got = consumer.pop_slice(&mut out[..ready.min(wanted)]);
     out[got..].fill(0.0);
+    let live = live();
+    let at = remover::READ[live].load(Ordering::Relaxed);
+    if let Some(tap) = &heard.tap {
+        tap.take(live, at, &mut out[..got], &mut heard.hands[live]);
+    }
+    remover::took(live, got, false);
     let frames_got = (got / CHANNELS) as u32;
     soften(out, got, wanted, PLAYED.load(Ordering::Relaxed) > 0);
     if heard.fade > 0 {
@@ -299,6 +347,12 @@ fn cross(out: &mut [f32], heard: &mut Heard) {
     let mut old = [0.0f32; 512];
     for part in out.chunks_mut(old.len()) {
         let got = heard.last.pop_slice(&mut old[..part.len()]);
+        let side = live() ^ 1;
+        let at = remover::READ[side].load(Ordering::Relaxed);
+        if let Some(tap) = &heard.tap {
+            tap.take(side, at, &mut old[..got], &mut heard.hands[side]);
+        }
+        remover::took(side, got, false);
         old[got..].fill(0.0);
         for (frame, was) in part.chunks_mut(CHANNELS).zip(old.chunks(CHANNELS)) {
             let way = (heard.faded as f32 / heard.fade as f32).min(1.0) * std::f32::consts::FRAC_PI_2;
@@ -371,6 +425,11 @@ mod tests {
         let mut out = vec![9.0f32; frames as usize * CHANNELS];
         unsafe { spotifast_render(out.as_mut_ptr(), frames) };
         out
+    }
+
+    fn put(pen: &mut Pen, samples: &[f32]) {
+        pen.producer.push_slice(samples);
+        remover::wrote(&None, pen.side, samples);
     }
 
     /// A gap eases out and back in over 10 ms instead of a click.
@@ -578,20 +637,20 @@ mod tests {
         let mut producer = ring().producer.lock().unwrap().take().unwrap();
         LIVE.store(producer.side, Ordering::Release);
         // The old song, still waiting in the ring.
-        producer.producer.push_slice(&vec![0.5f32; 4000]);
+        put(&mut producer, &vec![0.5f32; 4000]);
         // Skip: flush, then the new song is decoded at once (preloaded).
         assert_eq!(producer.side, LIVE.load(Ordering::Acquire));
         flush();
         let new_song: Vec<f32> = (1..=2000).map(|i| i as f32).collect();
-        producer.producer.push_slice(&new_song);
+        put(&mut producer, &new_song);
         // Only now does iOS ask for sound.
         let out = render(1000);
         assert_eq!(&out[..], &new_song[..], "the new song's start was lost or mixed with the old one");
         assert_eq!(played_frames(), 1000);
         // A seek works the same way.
-        producer.producer.push_slice(&vec![0.25f32; 2000]);
+        put(&mut producer, &vec![0.25f32; 2000]);
         flush();
-        producer.producer.push_slice(&[7.0, 7.0, 8.0, 8.0]);
+        put(&mut producer, &[7.0, 7.0, 8.0, 8.0]);
         let out = render(2);
         assert_eq!(out, vec![7.0, 7.0, 8.0, 8.0], "a seek lost the sound at the new spot");
         *ring().producer.lock().unwrap() = Some(producer);

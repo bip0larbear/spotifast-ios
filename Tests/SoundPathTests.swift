@@ -133,6 +133,33 @@ import XCTest
         XCTAssertLessThan(left, 0.35, "it's on, and the singer is as loud as ever")
     }
 
+    /// The song remover is in the app, takes a voice out of music far better than
+    /// iOS's filter, and leaves music alone as it is.
+    func testTheSongRemoverTellsVoiceFromMusic() async throws {
+        let file = try XCTUnwrap(SongCut.file, "the app was built without it (tools/get-voice-model.sh)")
+        let cut = try await Task.detached { try SongCut(file) }.value
+        let someone = try await Self.someone(), long = SongCut.window, middle = long / 4..<long * 3 / 4
+        let voice = (0..<long).map { someone[$0 % someone.count] * 0.4 }
+        let music = (0..<long).map { i -> Float in
+            let t = Double(i) / AudioOut.rate, beat = t * 2 - (t * 2).rounded(.down)
+            let chord = [110, 220, 277.2, 329.6].reduce(0.0) { $0 + sin(2 * .pi * $1 * t) + 0.3 * sin(4 * .pi * $1 * t) } * 0.03
+            return Float(chord + sin(2 * .pi * 55 * beat / 2) * exp(-beat * 9) * 0.3)
+        }
+        func power(_ x: [Float]) -> Double { middle.reduce(0) { $0 + Double(x[$1]) * Double(x[$1]) } }
+        let since = Date()
+        // The left is louder, so the sides can't be mixed up.
+        let found = try cut.voice(zip(music, voice).map { $0 + $1 }, zip(music, voice).map { $0 + $1 * 0.5 })
+        print("SING a window took \(Date().timeIntervalSince(since) * 1000) ms")
+        let wrongLeft = power(zip(found.left, voice).map { $0 - $1 }) / power(voice)
+        let wrongRight = power(zip(found.right, voice).map { $0 - $1 * 0.5 }) / (power(voice) / 4)
+        print("SING wrong by \(10 * log10(wrongLeft)) and \(10 * log10(wrongRight)) dB")
+        XCTAssertLessThan(wrongLeft, 0.05)
+        XCTAssertLessThan(wrongRight, 0.08)
+        let none = try cut.voice(music, music)
+        print("SING harm to music \(10 * log10(power(none.left) / power(music))) dB")
+        XCTAssertLessThan(power(none.left) / power(music), 0.001)
+    }
+
     /// Every step of the slider leaves less of the singer, faster and with the echo on too.
     func testTheVoiceGoesDownStepByStep() async throws {
         guard VoiceCut.ready else { throw XCTSkip("this iOS can't turn a voice down") }

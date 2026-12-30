@@ -1433,7 +1433,12 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
   "muffled through a door"; since then it has no body (under 430 Hz), a little lift round 1.5 kHz and mostly comes from a small room. The slider is its `level`; at 1 the song
   is itself. Turning places down by a mask (Wiener) was tried: no buzz, but the music pumped. Late by iOS's 76 ms (finer
   model, iOS 26: 133 ms), which `heardNow` and the visualizers take off. Measured by `tools/probe/sing.swift` on the
-  branch `sing-probe`. Not told apart well: steady synths, which lose a little. A Core ML model would be the next step.
+  branch `sing-probe`. Not told apart well: steady synths, which lose a little. Since 30 Dec that filter is only the backup, and what is heard in the
+  first moment: **the song remover** (`SongCut.swift`, `core/src/remover.rs`) is a Core ML model for songs (UVR-MDX-NET Voc FT, MIT,
+  32 MB, fetched by `tools/get-voice-model.sh`, n_fft 7680 whatever its page says). On `sing-probe` it was 10 dB nearer the right
+  music than iOS's, with 0.25 s of what follows. It works on the ten seconds waiting in the ring, so nothing is heard later;
+  after a skip the voice is there until the first piece is done. Never on the graphics chip (iOS forbids it with the phone locked).
+  Three pieces slower than 1.3 s, and iOS's filter takes over. The owner wants the app with and without it as two files, on final builds only.
 - **Lyrics in the player**: other lines out of focus; looking around in them, the controls step back.
 - **Artist page with the name in the middle** (`artistMiddle`; unset, it follows `queueInside`).
 - **Long titles** (`Marquee`): title and artist set off together (`LapsTogether`), the left fade comes and goes softly,

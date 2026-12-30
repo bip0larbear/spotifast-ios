@@ -6,6 +6,7 @@
 use std::time::Duration;
 
 pub mod audio;
+mod remover;
 mod sing;
 mod visual;
 pub mod engine;

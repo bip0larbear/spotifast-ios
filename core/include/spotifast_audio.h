@@ -13,7 +13,17 @@ void spotifast_watch(bool on);
 void spotifast_spectrum(float *out, uint32_t bands, uint32_t lag, float speed);
 void spotifast_wave(float *out, uint32_t points, uint32_t lag, float speed);
 
-// Sing (core/src/sing.rs): lays a dull, steady voice under what iOS left.
+// Karaoke's song remover (core/src/remover.rs). The song that waits to be heard is
+// handed out in windows; the voice found in one is taken out as it is heard.
+typedef struct { uint64_t at; uint32_t side, step, past; } SongPiece;
+void spotifast_voice_on(bool on);
+void spotifast_voice_level(float level);
+bool spotifast_voice_next(float *left, float *right, uint32_t window, SongPiece *piece);
+void spotifast_voice_done(SongPiece piece, const float *left, const float *right, uint32_t window);
+bool spotifast_voice_here(void);
+uint64_t spotifast_voice_missed(void);
+
+// Karaoke by iOS's filter (core/src/sing.rs): lays a thin, steady voice under what it left.
 // `late` is iOS's own delay in samples; the sound to hear is written over the song.
 typedef struct Softener Softener;
 Softener *spotifast_sing_new(uint32_t late);
