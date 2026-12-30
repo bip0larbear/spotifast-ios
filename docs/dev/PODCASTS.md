@@ -19,3 +19,11 @@ Speed on the lock screen and in the car: Apple draws that button and gives
 apps no room for a panel, so it stays one button that steps through the speeds.
 Before building: check which of show, episode, resume point and transcript
 Spotify still gives to apps like ours.
+
+## Speed presets of their own (owner's wish, 29 Dec)
+
+Podcasts get a list of speed presets apart from the songs' one. The speed
+bubble's row, its plus and minus, the list under More and the car's
+hold-to-change follow whichever is playing. Starters for talk: 0.8, 1, 1.25,
+1.5, 1.75, 2, with no reverb. Changing one list never changes the other.
+Until then an episode shows the songs' presets (`SpeedChoice.row`).
