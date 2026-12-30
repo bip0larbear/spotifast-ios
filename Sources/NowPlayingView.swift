@@ -1111,9 +1111,10 @@ struct NowPlayingView: View {
         }
     }
 
-    private var previousButton: some View { Button { model.previous() } label: { skipFace("backward.fill") } }
+    private var previousButton: some View { Button { model.previous() } label: { skipFace("backward.fill") }.accessibilityLabel("Previous").accessibilityIdentifier("previousButton") }
     private var nextButton: some View {
         Button { model.next() } label: { skipFace("forward.fill") }
+            .accessibilityLabel("Next").accessibilityIdentifier("nextButton")
             .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)
     }
     private var mainButton: some View {

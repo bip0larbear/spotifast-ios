@@ -251,7 +251,7 @@ struct LyricsView: View {
             }
             ScrubBar(clock: model.clock).padding(.horizontal, 24)
             HStack {
-                Button { model.previous() } label: { Image(systemName: "backward.fill") }
+                Button { model.previous() } label: { Image(systemName: "backward.fill") }.accessibilityLabel("Previous")
                 Spacer()
                 Button { model.togglePause() } label: {
                     Group { if model.loading { ProgressView().tint(.black).scaleEffect(1.3) } else { Image(systemName: model.audible ? "pause.fill" : "play.fill") } }
@@ -260,7 +260,7 @@ struct LyricsView: View {
                 }
                 .accessibilityLabel(model.audible ? "Pause" : "Play").accessibilityIdentifier("lyricsPlay")
                 Spacer()
-                Button { model.next() } label: { Image(systemName: "forward.fill") }
+                Button { model.next() } label: { Image(systemName: "forward.fill") }.accessibilityLabel("Next")
                     .disabled(!model.canNext)
             }
             .font(.title).buttonStyle(CleanTapStyle(pressedOpacity: 1))

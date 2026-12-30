@@ -81,7 +81,7 @@ final class PullTests: XCTestCase {
         after(theme, "lyrics, then the queue") { words.tapHere(in: app); sleep(1); queue.tapHere(in: app); sleep(1); queue.tapHere(in: app) }
         after(theme, "lyrics twice, fast") { for _ in 0..<4 { words.tapHere(in: app) } }
         after(theme, "the speed bubble") { app.buttons["speedButton"].firstMatch.tap(); sleep(1); at(0.5, 0.25).tap() }
-        after(theme, "a skip") { app.buttons["Next"].firstMatch.tap(); sleep(1); app.buttons["Previous"].firstMatch.tap(); app.buttons["Previous"].firstMatch.tap() }
+        after(theme, "a skip") { app.buttons["nextButton"].firstMatch.tap(); sleep(1); app.buttons["previousButton"].firstMatch.tap(); app.buttons["previousButton"].firstMatch.tap() }
         after(theme, "Karaoke") {
             words.tapHere(in: app)
             guard sing.waitForExistence(timeout: 6) else { return XCTFail("no Karaoke") }
