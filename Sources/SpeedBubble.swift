@@ -194,6 +194,7 @@ struct SpeedBubble: View {
     /// The dial between two lines, under the finger.
     @State private var held: Double?
     @State private var from: Double?
+    @GestureState private var touched = false
     /// The row is full of yours: the next one tapped makes place.
     @State private var placing = false
 
@@ -236,6 +237,8 @@ struct SpeedBubble: View {
             .frame(height: 62)
             .contentShape(Rectangle())
             .highPriorityGesture(turn)
+            // iOS took the touch over: it settles on its line, and the next one starts from there.
+            .onChange(of: touched) { _, on in if !on, from != nil || held != nil { from = nil; withAnimation(.snappy(duration: 0.2)) { held = nil } } }
             HStack(spacing: 0) {
                 Text(words).font(.footnote).foregroundStyle(ink.opacity(0.75)).lineLimit(1).contentTransition(.opacity)
                     // In the middle of the bubble, beside the button.
@@ -364,6 +367,7 @@ struct SpeedBubble: View {
 
     private var turn: some Gesture {
         DragGesture(minimumDistance: 8)
+            .updating($touched) { _, on, _ in on = true }
             .onChanged { touch in
                 if from == nil {
                     from = model.speed

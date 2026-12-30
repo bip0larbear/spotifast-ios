@@ -616,6 +616,7 @@ struct CoverShelf: View {
     /// The song in the middle, in between while a finger moves them.
     @State private var at: Double = 0
     @State private var from: Double?
+    @GestureState private var touched = false
     @State private var back: Task<Void, Never>?
     @State private var turning = false
     /// From one cover to the next.
@@ -626,7 +627,16 @@ struct CoverShelf: View {
         ShelfRow(at: at, songs: songs, side: side, radius: radius, tap: tap)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
+            .onChange(of: touched) { _, on in
+                // iOS took the touch over: the row rests on a cover all the same.
+                guard !on, from != nil else { return }
+                from = nil
+                withAnimation(.smooth(duration: 0.45)) { at = min(max(at.rounded(), 0), Double(max(songs.count - 1, 0))) }
+                look()
+                goBackLater()
+            }
             .simultaneousGesture(DragGesture(minimumDistance: 8)
+                .updating($touched) { _, on, _ in on = true }
                 .onChanged { drag in
                     guard !turning, from != nil || abs(drag.translation.width) > abs(drag.translation.height) else { return }
                     let start = from ?? at

@@ -69,6 +69,7 @@ struct NowPlayingView: View {
     @State private var insideTurn = 0
     /// Not watched here: only the list redraws while it's scrolled.
     @State private var insideScroll = QueueScroll()
+    @State private var shown = PlayerPage()
     private var opensInside: Bool { (sideNow || QueueInside.fits(theme) && !wideNow) && !previewing }
     private var insideWanted: InsidePage? { opensInside ? (showLyrics ? .lyrics : showQueue ? .queue : nil) : nil }
     /// The smallest iPhones (SE): less air around the title and controls, so
@@ -173,6 +174,14 @@ struct NowPlayingView: View {
     /// says they closed; that isn't you closing them.)
     private func turned() { sideNow = true; wideNow = true }
 
+    /// A pull that should close a growing player, and iOS isn't closing it.
+    private func leftByIOS(_ value: DragGesture.Value) -> Bool {
+        guard Growing.on(theme), !sideNow, !previewing, !scrolledDown, shown.beganAtTop(value.startLocation, now: false),
+              PullDown.closes(pulled: value.translation.height, thrown: value.predictedEndTranslation.height), !shown.moving else { return false }
+        // Over a list only from its top, and never while its words are scrolled.
+        return inside == nil || value.startLocation.y < insideScroll.top || inside == .queue && insideScroll.stretched > 16
+    }
+
     /// Every way out: the app stands up again with it.
     private func leave() {
         if !previewing { Turning.closing() }
@@ -234,6 +243,7 @@ struct NowPlayingView: View {
         .mask { RoundedRectangle(cornerRadius: pull > 0 ? 28 : 0, style: .continuous).ignoresSafeArea() }
         // While pulled down, the app shows behind, not a white page.
         .modifier(ClearBehind(on: !previewing && !Growing.on(theme)))
+        .background { PlayerPageMark(page: shown).allowsHitTesting(false).accessibilityHidden(true) }
         .offset(y: pull)
         .simultaneousGesture(
             // The screen follows your finger down, and closes if you pull far enough.
@@ -241,7 +251,8 @@ struct NowPlayingView: View {
                 .updating($pullTouch) { _, touching, _ in touching = true }
                 .onChanged { value in
                     // Growing themes: iOS shrinks the page after the finger itself.
-                    guard !Growing.on(theme) || sideNow, axis(for: value) == .vertical, !scrolledDown,
+                    let top = shown.beganAtTop(value.startLocation, now: !scrolledDown && (inside != .queue || insideScroll.atTop))
+                    guard !Growing.on(theme) || sideNow, axis(for: value) == .vertical, top, !scrolledDown,
                           inside == nil || value.startLocation.y < insideScroll.top || sideNow && value.startLocation.x < insideScroll.left else { return }
                     pull = max(0, value.translation.height)
                 }
@@ -250,8 +261,11 @@ struct NowPlayingView: View {
                         withAnimation(.spring(duration: 0.3)) { pull = 0 }
                         return
                     }
-                    if pull > 140 || (pull > 40 && value.predictedEndTranslation.height > 400) {
+                    if PullDown.closes(pulled: pull, thrown: value.predictedEndTranslation.height) {
                         closing = true
+                        leave()
+                    } else if leftByIOS(value) {
+                        DayLog.note("Player", "iOS left a pull down alone (\(shown.held ? "told to" : "not told to")), closed by the app")
                         leave()
                     } else {
                         withAnimation(.spring(duration: 0.3)) { pull = 0 }

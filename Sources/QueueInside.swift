@@ -114,6 +114,8 @@ struct QueuePin: Equatable {
     @Published var sizes = QueueSizes() { didSet { if sizes != oldValue { again() } } }
     /// Nothing above: only from here a pull closes the player.
     @Published private(set) var atTop = false
+    /// How far the list is pulled past its top now.
+    private(set) var stretched: CGFloat = 0
     /// Looking around in the lyrics: they take the whole page, the controls step back.
     @Published var reading = false
     private weak var page: UIScrollView?
@@ -156,6 +158,7 @@ struct QueuePin: Equatable {
 
     private func moved(to y: CGFloat, _ sizes: QueueSizes) {
         home = abs(y - sizes.home) < 24
+        stretched = max(0, -y)
         if atTop != (y < 1) { atTop = y < 1 }
         // Half a point off is still home.
         let now = QueuePin.at(abs(y - sizes.home) < 1 ? sizes.home : y, sizes)
@@ -319,9 +322,13 @@ struct HoldsStill: ViewModifier {
 struct HandlePull: View {
     let close: () -> Void
     @State private var done = false
+    @GestureState private var touching = false
     var body: some View {
         Color.clear.contentShape(Rectangle())
+            // Also when iOS took the touch over.
+            .onChange(of: touching) { _, on in if on { done = false } }
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .updating($touching) { _, on, _ in on = true }
                 .onChanged { if $0.translation.height > 60, !done { done = true; close() } }
                 .onEnded { end in
                     // A tap closes it too, as on the handle itself.

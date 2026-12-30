@@ -10,12 +10,17 @@ struct ArtViewer: View {
     let url: String?
     var goToAlbum: (() -> Void)?
     @State private var tilt: CGSize = .zero
+    @GestureState private var touched = false
 
     var body: some View {
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height) - 32
             ZStack {
+                // Beside the cover a pull down closes it; on the cover it tilts.
                 Color.black.ignoresSafeArea()
+                    .gesture(DragGesture(minimumDistance: 20).onEnded {
+                        if $0.translation.height > abs($0.translation.width), PullDown.closes(pulled: $0.translation.height, thrown: $0.predictedEndTranslation.height) { dismiss() }
+                    })
                 Cover(url: url, radius: 6)
                     .frame(width: side, height: side)
                     .rotation3DEffect(.degrees(Double(tilt.height) * 14), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
@@ -23,6 +28,7 @@ struct ArtViewer: View {
                     .shadow(color: .black.opacity(0.6), radius: 24, x: -tilt.width * 14, y: 12 - tilt.height * 14)
                     .gesture(
                         DragGesture(minimumDistance: 0)
+                            .updating($touched) { _, on, _ in on = true }
                             .onChanged { g in
                                 guard !reduceMotion else { return }
                                 // -1…1 from the art's centre: the corner under the finger lifts.
@@ -33,6 +39,7 @@ struct ArtViewer: View {
                             }
                             .onEnded { _ in withAnimation(.spring(response: 0.5, dampingFraction: 0.6)) { tilt = .zero } }
                     )
+                    .onChange(of: touched) { _, on in if !on, tilt != .zero { withAnimation(.spring(response: 0.5, dampingFraction: 0.6)) { tilt = .zero } } }
                     .accessibilityLabel("Album cover")
                     .accessibilityIdentifier("artViewerCover")
                     .position(x: geo.size.width / 2, y: geo.size.height / 2)

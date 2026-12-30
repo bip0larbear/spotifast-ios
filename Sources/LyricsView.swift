@@ -193,6 +193,8 @@ struct LyricsView: View {
     @ObservedObject private var lyrics = LyricsStore.shared
     /// How far the page is pulled down by a drag that started on the header.
     @State private var pull: CGFloat = 0
+    @State private var closing = false
+    @GestureState private var pulling = false
     @State private var sharing = false
 
     var body: some View {
@@ -229,11 +231,14 @@ struct LyricsView: View {
             .background(base)
             .contentShape(Rectangle())
             .highPriorityGesture(DragGesture(minimumDistance: 6, coordinateSpace: .global)
+                .updating($pulling) { _, on, _ in on = true }
                 .onChanged { pull = max(0, $0.translation.height) }
                 .onEnded { value in
-                    if value.translation.height > 90 || value.predictedEndTranslation.height > 220 { dismiss() }
+                    if value.translation.height > 90 || value.predictedEndTranslation.height > 220 { closing = true; dismiss() }
                     else { withAnimation(.spring(duration: 0.3)) { pull = 0 } }
                 })
+            // iOS took the touch over: the page goes back to its place.
+            .onChange(of: pulling) { _, on in if !on, !closing, pull != 0 { withAnimation(.spring(duration: 0.3)) { pull = 0 } } }
             .zIndex(1)
             LyricsBody(lyrics: lyrics, clock: model.clock)
                 .clipped()
@@ -314,6 +319,7 @@ struct GlideLyrics: View {
     @State private var backCheck: Task<Void, Never>?
     @State private var manual: CGFloat = 0
     @State private var manualBase: CGFloat = 0
+    @GestureState private var touched = false
     @State private var settle: Task<Void, Never>?
 
     private let lift = Animation.easeInOut(duration: 0.4)
@@ -352,6 +358,8 @@ struct GlideLyrics: View {
             .animation(lift, value: shownTop)
             .animation(lift, value: manual)
             .gesture(drag, including: interactive ? .all : .none)
+            // iOS took the touch over: the words still go back to the line being sung.
+            .onChange(of: touched) { _, on in if !on, manual != manualBase { manual = held(manual); manualBase = manual; returnToCurrent(after: 3) } }
         }
         .clipped()
         .mask(
@@ -434,6 +442,7 @@ struct GlideLyrics: View {
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 6)
+            .updating($touched) { _, on, _ in on = true }
             .onChanged { value in
                 settle?.cancel()
                 look(true)

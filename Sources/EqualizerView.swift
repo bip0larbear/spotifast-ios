@@ -165,6 +165,7 @@ struct VerticalBand: View {
     let tint: Color
     let length: CGFloat
     @Binding var dragging: Bool
+    @GestureState private var touching = false
     let knob: CGFloat = 28
 
     var body: some View {
@@ -182,7 +183,10 @@ struct VerticalBand: View {
             }
             .frame(width: g.size.width, height: h)
             .contentShape(Rectangle())
+            // Also when iOS took the touch over: the page stayed held for good.
+            .onChange(of: touching) { _, on in if !on { dragging = false } }
             .highPriorityGesture(DragGesture(minimumDistance: 0)
+                .updating($touching) { _, on, _ in on = true }
                 .onChanged { drag in
                     if !dragging { dragging = true }
                     let f = 1 - (drag.location.y - knob / 2) / max(1, h - knob)
