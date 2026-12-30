@@ -65,12 +65,13 @@ final class RemoteRulesTests: XCTestCase {
     /// Pressed as the car does, from the list it was told: each of yours once
     /// round, with its reverb, whatever the car knows of it.
     func testTheCarsButtonGoesRoundYourPresets() {
-        let sets = [[sound(0.8), sound(0.9), sound(1), sound(1.1)], [sound(0.85, true), sound(1), sound(1.25)],
+        let sets: [[SpeedPreset]] = [[sound(0.8), sound(0.9), sound(1), sound(1.1)], [sound(0.85, true), sound(1), sound(1.25)],
                     [sound(1), sound(1, true), sound(1.25)], [sound(0.8), sound(0.8, true), sound(2, true)], [sound(1.3), sound(0.7, true)]]
         for presets in sets {
             let row = RemoteRules.row(presets)
             for stuck in [false, true] {
-                var button = RateButton(), speed = row[0].speed, reverb = row[0].reverb, heard: [String] = [], asks = row[0].speed
+                var button = RateButton(), heard: [String] = []
+                var speed: Double = row[0].speed, reverb: Bool = row[0].reverb, asks: Double = row[0].speed
                 for _ in 0..<row.count {
                     let rates = RemoteRules.rates(current: speed, row: row), at = rates.firstIndex { abs($0 - speed) < 0.001 }!
                     // One that missed the change goes on asking for the same.
@@ -78,7 +79,8 @@ final class RemoteRulesTests: XCTestCase {
                     (speed, reverb) = button.press(requested: RemoteRules.told(asks), speed: speed, reverb: reverb, row: row)
                     heard.append(SpeedChoice.name(speed, reverb: reverb))
                 }
-                let wanted = (row.dropFirst() + row.prefix(1)).map { SpeedChoice.name($0.speed, reverb: $0.reverb) }
+                let names: [String] = row.map { SpeedChoice.name($0.speed, reverb: $0.reverb) }
+                let wanted: [String] = Array(names.dropFirst()) + [names[0]]
                 XCTAssertEqual(heard, wanted, "stuck: \(stuck)")
             }
         }

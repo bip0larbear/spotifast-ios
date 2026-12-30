@@ -2941,16 +2941,25 @@ enum RemoteRules {
     /// nowhere to go: normal speed too, or the ones everybody starts with.
     static func row(_ presets: [SpeedPreset]) -> [Spot] {
         let mine = SpeedChoice.row(presets)
-        guard let first = mine.first, mine.allSatisfy({ SpeedChoice.same($0.speed, first.speed) }) else { return mine.isEmpty ? SpeedChoice.row(SpeedChoice.starters) : mine }
-        let more = SpeedChoice.same(first.speed, 1) ? SpeedChoice.starters : SpeedChoice.starters.filter { SpeedChoice.same($0.speed, 1) }
-        return SpeedChoice.row(mine.map(\.preset) + more)
+        guard let first = mine.first?.speed else { return SpeedChoice.row(SpeedChoice.starters) }
+        if mine.contains(where: { !SpeedChoice.same($0.speed, first) }) { return mine }
+        var more: [SpeedPreset] = SpeedChoice.starters
+        if !SpeedChoice.same(first, 1) { more = more.filter { SpeedChoice.same($0.speed, 1) } }
+        let own: [SpeedPreset] = mine.map { $0.preset }
+        return SpeedChoice.row(own + more)
     }
 
     /// Their speeds as the car is told them, and always the one playing now:
     /// it can't step from a speed it doesn't know.
     static func rates(current: Double, row: [Spot]) -> [Double] {
-        let rounded = (row.map(\.speed) + [current]).map { ($0 * 100).rounded() / 100 }.filter { $0 >= 0.25 && $0 <= 2 }
-        return Array(Set(rounded)).sorted()
+        var all: [Double] = row.map { $0.speed }
+        all.append(current)
+        var rates: [Double] = []
+        for speed in all {
+            let rounded: Double = (speed * 100).rounded() / 100
+            if rounded >= 0.25, rounded <= 2, !rates.contains(rounded) { rates.append(rounded) }
+        }
+        return rates.sorted()
     }
 
     /// A speed as iOS is told it: iOS keeps it in less detail and gives back
@@ -2962,13 +2971,20 @@ enum RemoteRules {
     /// is a press of its button: the next preset, with its reverb. The car knows
     /// only speeds, so 1× and 1× + reverb are one to it, and two to you.
     static func pick(requested: Double, again: Bool = false, speed: Double, reverb: Bool, row: [Spot]) -> (speed: Double, reverb: Bool) {
-        let wanted = (requested * 100).rounded() / 100
+        let wanted: Double = (requested * 100).rounded() / 100
         func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.005 }
-        let rates = Self.rates(current: speed, row: row), on = SpeedChoice.picked(row, speed: speed, reverb: reverb)
-        let up = rates.first { $0 > speed + 0.005 } ?? rates.first ?? 1
-        var spot = row.first { near($0.speed, wanted) }
+        let rates: [Double] = Self.rates(current: speed, row: row)
+        let on: Spot? = SpeedChoice.picked(row, speed: speed, reverb: reverb)
+        let faster: Double? = rates.first { $0 > speed + 0.005 }
+        let up: Double = faster ?? rates.first ?? 1
+        var spot: Spot? = row.first { near($0.speed, wanted) }
         if again || near(wanted, speed) || near(wanted, up) {
-            if let on, let at = row.firstIndex(of: on) { spot = row[(at + 1) % row.count] } else { spot = row.first { $0.speed > speed + 0.005 } ?? row.first }
+            if let on, let at = row.firstIndex(of: on) {
+                spot = row[(at + 1) % row.count]
+            } else {
+                let next: Spot? = row.first { $0.speed > speed + 0.005 }
+                spot = next ?? row.first
+            }
         }
         // Reverb you turned on yourself stays; a preset's goes with it.
         guard let spot else { return (wanted, reverb) }
