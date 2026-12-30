@@ -3,11 +3,11 @@ import SwiftUI
 @testable import Spotifast
 
 final class SideLookTests: XCTestCase {
-    /// Only who asks for them gets new pages in the app's own themes.
+    /// Only who asks for them gets new pages in the app's own themes, but for those graded good enough.
     func testTheAppsOwnThemesAreAsTheyWere() {
         for theme in Theme.builtIn {
             XCTAssertEqual(theme.sideLook, .split, theme.id)
-            XCTAssertEqual(SideLook.of(theme, own: false), .split, theme.id)
+            XCTAssertEqual(SideLook.of(theme, own: false) == .split, !SideLook.passed.contains(theme.id), theme.id)
         }
         for id in SideLook.own.keys { XCTAssertTrue(Theme.builtIn.contains { $0.id == id }, id) }
         XCTAssertEqual(SideLook.of(.disc, own: true), .disc)

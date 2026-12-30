@@ -60,9 +60,11 @@ struct SidePlaces: Equatable {
     var columnWidth: CGFloat { max(1, size.width - columnX - 14) }
     var handle: CGFloat { full * 0.085 - insets.top }
     /// The title moves up a little to make room for a list.
-    func top(open: Bool, remote: Bool) -> CGFloat { full * (open ? 0.172 : remote ? 0.135 : 0.207) - insets.top }
+    func top(open: Bool, remote: Bool) -> CGFloat { full * (open ? 0.14 : remote ? 0.135 : 0.207) - insets.top }
     /// The foot of the buttons' row; the output's name hangs under it.
     var foot: CGFloat { min(size.height - 14, full * 0.862 - insets.top) }
+    /// With a list open that name isn't there: the songs get its room.
+    var openFoot: CGFloat { min(size.height - 6, full * 0.93 - insets.top) }
 }
 
 extension View {

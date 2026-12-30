@@ -9,7 +9,7 @@ struct ThemesView: View {
     @AppStorage("theme") private var themeId = Theme.midnight.id
     /// Off until the new editor's judges grade it above 8.5.
     @AppStorage("newThemeEditor") private var newEditor = false
-    @AppStorage(SideLook.key) private var sideLooks = SideLook.passed
+    @AppStorage(SideLook.key) private var sideLooks = false
     @AppStorage("appearance") private var appearance = Theme.Appearance.auto.rawValue
     @ObservedObject private var custom = CustomThemes.shared
     @State private var editing: ThemeEdit?
@@ -207,10 +207,10 @@ struct ThemesView: View {
                 .font(.caption).foregroundStyle(theme.dim)
             if !ThisDevice.isPad {
                 Toggle(isOn: $sideLooks) {
-                    Text("Own pages on its side").font(.subheadline).foregroundStyle(theme.text)
+                    Text("More pages on its side").font(.subheadline).foregroundStyle(theme.text)
                 }
                 .tint(theme.switchOn).padding(.top, 8).accessibilityIdentifier("sideLooksSwitch")
-                Text("Turn the phone while a song plays: Spotifast becomes a shelf of covers, Studio a deck, Disc a big CD.")
+                Text("Turn the phone while a song plays: Spotifast becomes a shelf of covers, Disc a big CD, Red and black a theatre sign.")
                     .font(.caption).foregroundStyle(theme.dim)
             }
         }

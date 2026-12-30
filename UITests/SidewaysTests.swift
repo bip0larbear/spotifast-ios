@@ -31,7 +31,7 @@ final class SidewaysTests: XCTestCase {
     private func looksRight(_ what: String, open: Bool = false) {
         XCTAssertTrue(onSide, "\(what): the page didn't turn")
         let window = app.windows.firstMatch.frame
-        let ids = ["lyricsButton", "outputPicker", "queueButton"] + (open ? [] : ["previousButton", "playPause", "nextButton", "speedButton", "likeButton"])
+        let ids = ["lyricsButton", "outputPicker", "queueButton"] + ["previousButton", "playPause", "nextButton"] + (open ? [] : ["speedButton", "likeButton"])
         var frames: [(String, CGRect)] = []
         for id in ids {
             let b = app.buttons[id].firstMatch
@@ -51,6 +51,16 @@ final class SidewaysTests: XCTestCase {
             // Its frame has the room the next cover slides in through, so it is wider and higher than what shows.
             XCTAssertTrue((0.25...0.5).contains(cover.frame.width / window.width), "\(what): the cover's size (\(cover.frame))")
         }
+    }
+
+    /// With the list open: pause is there, and more than one song to come.
+    private func pausesInTheQueue(_ theme: String) {
+        let play = app.buttons["playPause"].firstMatch, was = play.label
+        play.tap(); sleep(1)
+        XCTAssertNotEqual(play.label, was, "\(theme): can't pause with the queue open")
+        play.tap()
+        let last = app.text("Queue song 3 with a fairly long title").firstMatch
+        XCTAssertTrue(last.exists && last.frame.maxY < app.buttons["queueButton"].firstMatch.frame.minY, "\(theme): only one song shows")
     }
 
     private func themes(_ list: [String]) throws {
@@ -119,6 +129,7 @@ final class SidewaysTests: XCTestCase {
             app.buttons["queueButton"].tap(); sleep(1)
             keep("own-\(theme)-queue")
             looksRight("\(theme) queue", open: true)
+            pausesInTheQueue(theme)
             app.buttons["queueButton"].tap(); sleep(1)
             XCTAssertTrue(app.buttons["playPause"].firstMatch.isHittable, "\(theme): the page didn't come back")
         }
@@ -142,6 +153,9 @@ final class SidewaysTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.3)))
         sleep(1)
         keep("own-shelf-looking")
+        let playing = app.buttons["shelfBack"]
+        XCTAssertTrue(playing.exists && playing.label.contains("Queue song 1"), "it doesn't say what is playing")
+        XCTAssertFalse(app.buttons["likeButton"].exists, "a like button for which song?")
         XCTAssertGreaterThan(abs(app.buttons["nowPlayingCover"].firstMatch.frame.midX - middle), 40, "the flick moved nothing")
         sleep(9)
         XCTAssertEqual(app.buttons["nowPlayingCover"].firstMatch.frame.midX, middle, accuracy: 6, "it didn't go back to the song playing")
@@ -162,6 +176,7 @@ final class SidewaysTests: XCTestCase {
             sleep(1)
             keep("\(theme)-queue")
             looksRight("\(theme) queue", open: true)
+            pausesInTheQueue(theme)
             XCTAssertTrue(app.buttons["queueShuffle"].isHittable && app.buttons["queueRepeat"].isHittable && app.buttons["queueCrossfade"].isHittable, "\(theme): no pills")
             XCTAssertTrue(app.text("Queue song 2 with a fairly long title").firstMatch.exists, "\(theme): no songs to come")
             app.buttons["lyricsButton"].tap()

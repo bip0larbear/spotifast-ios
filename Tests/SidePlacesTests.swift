@@ -27,7 +27,7 @@ final class SidePlacesTests: XCTestCase {
             // Title 48, buttons 44; between them the bar, play and the volume.
             XCTAssertGreaterThan(at.foot - at.top(open: false, remote: false) - 92, 54 + 48 + 30, name)
             XCTAssertGreaterThan(at.foot - at.top(open: false, remote: true) - 92, 54 + 48 + 76, name)
-            XCTAssertGreaterThan(at.foot - at.top(open: true, remote: false) - 92, 160, "\(name): no room for a list")
+            XCTAssertGreaterThan(at.openFoot - at.top(open: true, remote: false) - 92, 195, "\(name): no room for a list")
             XCTAssertLessThanOrEqual(at.foot, size.height - 14, name)
         }
     }

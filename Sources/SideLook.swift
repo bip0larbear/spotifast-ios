@@ -9,15 +9,16 @@ enum SideLook: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// Those of the app's own themes. They are used once they are good enough
-    /// for everybody (`passed`), or by who turns them on (Settings > Themes).
+    /// Those of the app's own themes. The ones good enough for everybody
+    /// (`passed`) are simply there; the others are for who turns them on
+    /// (Settings > Themes).
     static let own: [String: SideLook] = ["ember-night": .poster, "ember-day": .poster, "studio-night": .deck, "studio-day": .deck,
                                           "photocopy": .blocks, "redblack": .marquee, "disc": .disc, "spotifast": .shelf]
     static let key = "sideLooks"
-    static let passed = false
+    static let passed: Set<String> = ["ember-night", "studio-night"]
 
     static func of(_ theme: Theme, own on: Bool) -> SideLook {
-        theme.sideLook != .split ? theme.sideLook : on ? own[theme.id] ?? .split : .split
+        theme.sideLook != .split ? theme.sideLook : on || passed.contains(theme.id) ? own[theme.id] ?? .split : .split
     }
 
     /// No place on it for a video, which stands in the cover's place.
@@ -44,7 +45,7 @@ enum SideLook: String, CaseIterable, Identifiable {
                       seek: CGRect(x: 0, y: 176, width: 874, height: 128), high: 128, buttons: 351, back: 330, play: 437, next: 544,
                       row: 351, words: 84, route: 692, list: 790, speed: CGPoint(x: 196, y: 351))
         case .disc:
-            SideSpots(names: CGRect(x: 482, y: 52, width: 240, height: 104), size: 31, lines: 2, like: CGPoint(x: 748, y: 80), more: CGPoint(x: 794, y: 80),
+            SideSpots(names: CGRect(x: 482, y: 52, width: 230, height: 104), size: 31, lines: 2, like: CGPoint(x: 748, y: 80), more: CGPoint(x: 794, y: 80),
                       seek: CGRect(x: 482, y: 168, width: 330, height: 40), buttons: 262, back: 540, play: 647, next: 754,
                       volume: CGRect(x: 482, y: 302, width: 330, height: 30), row: 352, words: 496, route: 647, list: 798)
         case .deck:
@@ -60,7 +61,7 @@ enum SideLook: String, CaseIterable, Identifiable {
                       like: CGPoint(x: 736, y: 84), more: CGPoint(x: 780, y: 84), seek: CGRect(x: 346, y: 128, width: 440, height: 60),
                       buttons: 228, back: 446, play: 566, next: 686, volume: CGRect(x: 346, y: 272, width: 440, height: 30), row: 325, words: 366, route: 566, list: 766)
         case .shelf:
-            SideSpots(cover: CGRect(x: 0, y: 20, width: 874, height: 204), names: CGRect(x: 187, y: 231, width: 500, height: 52), size: 23, middle: true,
+            SideSpots(cover: CGRect(x: 0, y: 26, width: 874, height: 198), names: CGRect(x: 187, y: 231, width: 500, height: 52), size: 23, middle: true,
                       like: CGPoint(x: 130, y: 256), more: CGPoint(x: 744, y: 256), seek: CGRect(x: 62, y: 281, width: 750, height: 40),
                       buttons: 356, back: 335, play: 437, next: 539, row: 356, words: 84, route: 665, list: 790, speed: CGPoint(x: 209, y: 356))
         case .ticket:
@@ -176,18 +177,11 @@ struct SideGround: View {
 
     private func deck(_ all: CGRect) -> some View {
         let panel = grid.rect(CGRect(x: 52, y: 34, width: 770, height: 196))
-        // The list and the words are white: they stand on the dark face.
-        let light = theme.scheme == .light && !open
         return ZStack {
-            Ribs().fill(light ? Color(white: 0.8) : Color(white: 0.13)).stands(in: all)
-            if !open {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color(red: 0.027, green: 0.063, blue: 0.11))
-                    .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(LinearGradient(colors: [.black, .white.opacity(0.25)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5) }
-                    .stands(in: panel)
-            }
+            BrushedMetal(light: theme.scheme == .light).stands(in: all)
+            // A list has the display to itself, beside the cover (`splitPage`).
+            if !open { DeckDisplay().stands(in: panel) }
         }
-        .background { (light ? Color(white: 0.87) : Color(white: 0.18)).stands(in: all) }
     }
 
     private func marquee(_ all: CGRect) -> some View {
@@ -195,7 +189,7 @@ struct SideGround: View {
             RadialGradient(colors: [theme.switchOn.under(.black, 0.6), .black], center: .init(x: 0.5, y: 0.4), startRadius: 0, endRadius: all.width * 0.6).stands(in: all)
             // All of them on the glass, on a phone without room of its own at the ends too.
             let out: CGFloat = grid.at.insets.leading > 20 ? 8 : -3
-            Bulbs(lit: playing, sides: !open).stands(in: CGRect(x: -out, y: grid.y(8), width: grid.at.size.width + out * 2, height: 376 * grid.down))
+            Bulbs(lit: playing).opacity(open ? 0.5 : 0.8).stands(in: CGRect(x: -out, y: grid.y(8), width: grid.at.size.width + out * 2, height: 376 * grid.down))
         }
     }
 
@@ -261,13 +255,29 @@ private struct Lines: Shape {
     }
 }
 
-/// Fine ribs down a metal face.
-private struct Ribs: Shape {
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        var x: CGFloat = 0
-        while x < rect.width { p.addRect(CGRect(x: x, y: 0, width: 1, height: rect.height)); x += 3 }
-        return p
+/// A brushed metal face: fine uneven strokes along it, and one soft band of light.
+private struct BrushedMetal: View {
+    let light: Bool
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(white: light ? 0.84 : 0.17)))
+            // The same strokes every time it's drawn.
+            var seed: UInt32 = 7
+            func chance() -> Double { seed = seed &* 1_664_525 &+ 1_013_904_223; return Double(seed >> 8) / Double(1 << 24) }
+            let most = light ? 0.09 : 0.055
+            var y: CGFloat = 0
+            while y < size.height {
+                for _ in 0..<2 {
+                    let from = size.width * (chance() * 1.3 - 0.3), long = size.width * (0.25 + chance() * 0.8)
+                    let tone: Color = chance() < 0.5 ? .white : .black
+                    context.fill(Path(CGRect(x: from, y: y, width: long, height: 0.7)), with: .color(tone.opacity(chance() * most)))
+                }
+                y += 0.7
+            }
+            context.fill(Path(CGRect(origin: .zero, size: size)),
+                         with: .linearGradient(Gradient(stops: [.init(color: .clear, location: 0.05), .init(color: .white.opacity(light ? 0.4 : 0.1), location: 0.36), .init(color: .clear, location: 0.7), .init(color: .black.opacity(light ? 0.1 : 0.25), location: 1)]),
+                                               startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)))
+        }
     }
 }
 
@@ -302,34 +312,34 @@ struct TicketShape: Shape {
 /// The bulbs round a theatre's sign: every other one swaps while the music plays.
 private struct Bulbs: View {
     let lit: Bool
-    /// Beside a list they would crowd it.
-    var sides = true
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.6)) { time in
             let beat = lit && !still ? Int(time.date.timeIntervalSinceReferenceDate / 0.6) % 2 : 0
             Canvas { context, size in
-                let places = Self.places(size, sides: sides)
+                let places = Self.places(size)
                 for (i, spot) in places.enumerated() {
                     let on = lit && (still || i % 2 == beat)
                     let ball = Path(ellipseIn: CGRect(x: spot.x - 4.5, y: spot.y - 4.5, width: 9, height: 9))
                     if on { context.fill(Path(ellipseIn: CGRect(x: spot.x - 10, y: spot.y - 10, width: 20, height: 20)), with: .radialGradient(Gradient(colors: [Color.orange.opacity(0.55), .clear]), center: spot, startRadius: 2, endRadius: 10)) }
+                    // Its socket.
+                    context.fill(Path(ellipseIn: CGRect(x: spot.x - 6.5, y: spot.y - 6.5, width: 13, height: 13)), with: .color(.black.opacity(0.55)))
                     context.fill(ball, with: .color(on ? Color(red: 1, green: 0.88, blue: 0.62) : Color(red: 0.55, green: 0.3, blue: 0.2)))
                 }
             }
         }
     }
 
-    static func places(_ size: CGSize, sides: Bool) -> [CGPoint] {
+    static func places(_ size: CGSize) -> [CGPoint] {
         let r = CGRect(origin: .zero, size: size).insetBy(dx: 10, dy: 10)
         guard r.width > 60, r.height > 60 else { return [] }
         let across = max(2, Int(r.width / 38)), down = max(2, Int(r.height / 38))
         var out: [CGPoint] = []
         for i in 0..<across { out.append(CGPoint(x: r.minX + r.width * CGFloat(i) / CGFloat(across), y: r.minY)) }
-        if sides { for i in 0..<down { out.append(CGPoint(x: r.maxX, y: r.minY + r.height * CGFloat(i) / CGFloat(down))) } }
+        for i in 0..<down { out.append(CGPoint(x: r.maxX, y: r.minY + r.height * CGFloat(i) / CGFloat(down))) }
         for i in 0..<across { out.append(CGPoint(x: r.maxX - r.width * CGFloat(i) / CGFloat(across), y: r.maxY)) }
-        if sides { for i in 0..<down { out.append(CGPoint(x: r.minX, y: r.maxY - r.height * CGFloat(i) / CGFloat(down))) } }
+        for i in 0..<down { out.append(CGPoint(x: r.minX, y: r.maxY - r.height * CGFloat(i) / CGFloat(down))) }
         return out
     }
 }
@@ -562,6 +572,12 @@ struct CoverShelf: View {
                 })
             .onAppear { fill() }
             .onDisappear { back?.cancel(); looking = nil }
+            // Sent back from outside, by the name of the song playing.
+            .onChange(of: looking) { _, now in
+                guard now == nil, from == nil, !turning, at.rounded() != here else { return }
+                back?.cancel()
+                withAnimation(.smooth(duration: 0.4)) { at = here }
+            }
             .onChange(of: model.uri) { _, now in turn(to: now) }
             .onChange(of: model.queue.count) { _, _ in if !turning, from == nil, looking == nil { fill() } }
     }
@@ -716,22 +732,58 @@ struct ShelfSong: Identifiable, Equatable {
 
 // MARK: - Small parts
 
-/// The blue of the deck's display.
-enum DeckDisplay { static let ink = Color(red: 0.55, green: 0.77, blue: 1) }
+/// The deck's display, set into the metal.
+struct DeckDisplay: View {
+    static let ink = Color(red: 0.55, green: 0.77, blue: 1)
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        shape.fill(Color(red: 0.027, green: 0.063, blue: 0.11))
+            .overlay { shape.strokeBorder(LinearGradient(colors: [.black, .white.opacity(0.25)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5) }
+    }
+}
+
+/// A picture as a photocopier prints it: a screen of dots, hard black and white.
+struct Photocopied: ViewModifier {
+    let on: Bool
+    /// One dot in the middle, one on the corners: the screen stands at 45 degrees.
+    private static let dots: UIImage = {
+        let side = 5.0, cells = 15
+        let form = UIGraphicsImageRendererFormat(); form.scale = 3; form.opaque = true
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: form).image { page in
+            for row in 0..<cells {
+                for column in 0..<cells {
+                    let across = cos((Double(column) + 0.5) / Double(cells) * 2 * .pi), down = cos((Double(row) + 0.5) / Double(cells) * 2 * .pi)
+                    UIColor(white: 0.5 + across * down * 0.5, alpha: 1).setFill()
+                    page.fill(CGRect(x: Double(column) / 3, y: Double(row) / 3, width: 1.0 / 3, height: 1.0 / 3))
+                }
+            }
+        }
+    }()
+    @ViewBuilder func body(content: Content) -> some View {
+        if on {
+            content.grayscale(1).contrast(1.15)
+                .overlay { Image(uiImage: Self.dots).resizable(resizingMode: .tile).opacity(0.4).allowsHitTesting(false) }
+                .compositingGroup().contrast(2.4)
+        } else { content }
+    }
+}
 
 /// A wide metal key with its sign pressed in.
 struct MetalKey: View {
     let symbol: String
     let width: CGFloat, height: CGFloat
     var busy = false
+    var sign: CGFloat = 22
+    /// Pressed in: what it opens is open.
+    var down = false
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
-        shape.fill(LinearGradient(colors: [Color(white: 0.96), Color(white: 0.8), Color(white: 0.67)], startPoint: .top, endPoint: .bottom))
+        shape.fill(LinearGradient(colors: down ? [Color(white: 0.5), Color(white: 0.62), Color(white: 0.7)] : [Color(white: 0.96), Color(white: 0.8), Color(white: 0.67)], startPoint: .top, endPoint: .bottom))
             .overlay { shape.strokeBorder(LinearGradient(colors: [.white, Color(white: 0.5)], startPoint: .top, endPoint: .bottom), lineWidth: 1.2) }
             .shadow(color: .black.opacity(0.45), radius: 3, y: 2)
             .overlay {
                 if busy { ProgressView().tint(MetalFace.ink) } else {
-                    Image(systemName: symbol).font(.title2).foregroundStyle(MetalFace.ink).shadow(color: .white.opacity(0.8), radius: 0, y: 1)
+                    Image(systemName: symbol).font(.system(size: sign)).foregroundStyle(MetalFace.ink).shadow(color: .white.opacity(down ? 0.3 : 0.8), radius: 0, y: 1)
                 }
             }
             .frame(width: width, height: height).contentShape(Rectangle())

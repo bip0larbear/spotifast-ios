@@ -272,11 +272,13 @@ struct DiscCover: View {
                     Circle().fill(ink).frame(width: dragFraction == nil ? 14 : 20)
                         .position(x: side / 2 + r * cos(a), y: side / 2 + r * sin(a))
                     if self.side {
-                        // The times stand at the ends of the ring, as on a bar.
-                        ForEach([0.0, 1.0], id: \.self) { end in
-                            let turn = (start + sweep * end) * .pi / 180, ms = end == 0 ? fraction * total : total
-                            let x: CGFloat = side / 2 + r * CGFloat(cos(turn)) + 34, y: CGFloat = side / 2 + r * CGFloat(sin(turn)) + (end == 0 ? -4 : 6)
-                            Text(Int(ms).clock).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(ink.opacity(0.8)).fixedSize()
+                        // How far it is goes along with the dot; how long it is stands at the end.
+                        ForEach([false, true], id: \.self) { far in
+                            let spot = far ? 1 : fraction, turn = (start + sweep * spot) * .pi / 180
+                            let x: CGFloat = side / 2 + r * CGFloat(cos(turn)) + 34, y: CGFloat = side / 2 + r * CGFloat(sin(turn)) + (far ? 6 : 0)
+                            Text(Int(spot * total).clock).font(far ? .footnote.weight(.medium) : .subheadline.weight(.semibold)).monospacedDigit()
+                                .foregroundStyle(ink.opacity(far ? 0.7 : 1)).fixedSize()
+                                .opacity(far && fraction > 0.86 ? 0 : 1)
                                 .position(x: x, y: y)
                         }
                     }

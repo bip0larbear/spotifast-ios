@@ -434,7 +434,9 @@ struct InsideList: View {
     init(parts: QueueParts) { self.parts = parts; scroll = parts.scroll }
 
     private var past: [Track] { model.heard.before(model.uri) }
-    private var sizes: QueueSizes { QueueSizes(row: row, now: parts.alone ? 1 : 88, heading: heading, heard: past.count, queued: model.userQueued) }
+    /// Beside the cover the page is low: the three pills stand in the heading's
+    /// own line, so more songs show.
+    private var sizes: QueueSizes { QueueSizes(row: parts.alone ? min(row, 52) : row, now: parts.alone ? 1 : 88, modes: parts.alone ? 1 : 54, heading: heading, heard: past.count, queued: model.userQueued) }
 
     var body: some View {
         GeometryReader { room in
@@ -479,16 +481,16 @@ struct InsideList: View {
                     }
                 }
                 Group { if parts.alone { Color.clear } else { InsideNow(parts: parts) } }.frame(height: s.now).padding(.horizontal, edge).background { QueueSpy(scroll: scroll) }.id(Self.here)
-                QueueUnpinned(scroll: scroll, away: \.songs) { modes }
+                QueueUnpinned(scroll: scroll, away: \.songs) { modesRow }
                 if model.userQueued > 0 {
-                    QueueUnpinned(scroll: scroll, away: \.songs) { headingRow(second: false) }
+                    QueueUnpinned(scroll: scroll, away: \.songs) { headingRow(second: false, first: true) }
                     ForEach(all.filter { $0.offset >= first && $0.offset < rest }, id: \.offset) { coming($0.element, at: $0.offset, high: s.row) }
                         .onMove { from, to in model.moveQueue(from: IndexSet(from.map { $0 + first }), to: to + first) }
                         .onDelete { model.removeFromQueue(at: IndexSet($0.map { $0 + first })) }
                 }
                 if after > 0 || model.userQueued == 0 {
                     let alone = model.userQueued == 0
-                    QueueUnpinned(scroll: scroll, away: { $0.songs && ($0.second || alone) }) { headingRow(second: true) }
+                    QueueUnpinned(scroll: scroll, away: { $0.songs && ($0.second || alone) }) { headingRow(second: true, first: alone) }
                 }
                 ForEach(all.filter { $0.offset >= rest }, id: \.offset) { coming($0.element, at: $0.offset, high: s.row) }
                     .onMove { from, to in model.moveQueue(from: IndexSet(from.map { $0 + rest }), to: to + rest) }
@@ -519,8 +521,12 @@ struct InsideList: View {
         .frame(height: high).padding(.horizontal, edge)
     }
 
+    @ViewBuilder private var modesRow: some View {
+        if parts.alone { Color.clear.frame(height: sizes.modes) } else { modes.padding(.horizontal, edge).frame(height: sizes.modes) }
+    }
+
     private var modes: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: parts.alone ? 6 : 12) {
             mode("Shuffle", "shuffle", on: model.shuffle, value: model.shuffle ? "On" : "Off", id: "queueShuffle") { model.toggleShuffle() }
             mode("Repeat", model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, value: ["Off", "All", "One"][model.repeatMode], id: "queueRepeat") { model.cycleRepeat() }
             mode("Crossfade", "circle.lefthalf.filled.righthalf.striped.horizontal", on: crossfade != 0, value: Crossfade.name(crossfade), id: "queueCrossfade") {
@@ -529,8 +535,6 @@ struct InsideList: View {
                 model.say(crossfade == 0 ? "Crossfade off" : "Crossfade on · \(Crossfade.name(crossfade))")
             }
         }
-        .padding(.horizontal, edge)
-        .frame(height: sizes.modes)
     }
 
     private func mode(_ title: String, _ symbol: String, on: Bool, value: String, id: String, _ action: @escaping () -> Void) -> some View {
@@ -546,7 +550,17 @@ struct InsideList: View {
         .accessibilityLabel(title).accessibilityValue(value).accessibilityIdentifier(id)
     }
 
-    private func headingRow(second: Bool) -> some View {
+    /// `first`: the one at the top, which has the pills beside it on a low page.
+    private func headingRow(second: Bool, first: Bool) -> some View {
+        HStack(spacing: 10) {
+            headingWords(second: second)
+            if first, parts.alone { modes.frame(width: 150) }
+        }
+        .padding(.horizontal, edge)
+        .frame(height: sizes.heading)
+    }
+
+    private func headingWords(second: Bool) -> some View {
         let yours = !second && model.userQueued > 0
         return VStack(alignment: .leading, spacing: 1) {
             Text(yours ? "Queued by you" : "Continue playing").font(.headline).foregroundStyle(parts.ink)
@@ -556,8 +570,6 @@ struct InsideList: View {
         }
         .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, edge)
-        .frame(height: sizes.heading)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
     }
 
@@ -576,8 +588,8 @@ struct InsideList: View {
     @ViewBuilder private func pinned(_ pin: QueuePin) -> some View {
         if pin.songs {
             VStack(spacing: 0) {
-                modes
-                headingRow(second: pin.second || model.userQueued == 0)
+                modesRow
+                headingRow(second: pin.second || model.userQueued == 0, first: true)
             }
             .background { Color.clear.contentShape(Rectangle()).onTapGesture {} }
         } else if pin.history {

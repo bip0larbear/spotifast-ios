@@ -52,7 +52,7 @@ struct NowPlayingView: View {
     /// On a wide screen the video stands beside the controls: they stay.
     @State private var wideNow = false
     /// The app's own themes too have pages of their own on their side.
-    @AppStorage(SideLook.key) private var sideLooks = SideLook.passed
+    @AppStorage(SideLook.key) private var sideLooks = false
     private var sideLook: SideLook {
         let look = SideLook.of(theme, own: sideLooks)
         return look.needsCover && video != nil ? .split : look
@@ -1375,7 +1375,11 @@ struct NowPlayingView: View {
     }
 
     private func splitPage(_ at: SidePlaces, top: CGFloat) -> some View {
-        ZStack(alignment: .topLeading) {
+        let look = sideLook, deck = look == .deck
+        // Clear of the bulbs down the side, and of the display's own edge.
+        let wide = at.columnWidth - (look == .marquee ? 16 : deck ? 8 : 0)
+        let foot = !insideUp ? at.foot : look == .marquee ? min(at.openFoot, at.full * 0.875 - at.insets.top) : at.openFoot
+        return ZStack(alignment: .topLeading) {
             Color.clear
             sideCover(at)
                 .frame(width: at.cover + 48, height: at.full)
@@ -1386,21 +1390,24 @@ struct NowPlayingView: View {
                 .gesture(swipe)
                 .offset(x: at.coverX - 24, y: -at.insets.top)
             VStack(spacing: 0) {
-                sideTitle
-                ZStack {
-                    sideControls.modifier(GivesWay(away: insideUp))
-                    if let inside { sideInside(inside).grayscale(copied ? 1 : 0).opacity(insideUp ? 1 : 0) }
+                VStack(spacing: 0) {
+                    sideTitle
+                    ZStack {
+                        sideControls.modifier(GivesWay(away: insideUp))
+                        if let inside { sideInside(inside).grayscale(copied ? 1 : 0).opacity(insideUp ? 1 : 0) }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                sideButtons
+                .background { if deck { DeckDisplay().padding(.horizontal, -12).padding(.vertical, -4) } }
+                .padding(.bottom, deck ? 10 : 0)
+                sideButtons(wide)
             }
-            .frame(width: at.columnWidth, height: max(1, at.foot - top))
+            .frame(width: wide, height: max(1, foot - top))
             .offset(x: at.columnX, y: top)
-            sideHandle.position(x: at.size.width / 2, y: at.handle)
+            handle(deckInk(look)).position(x: at.size.width / 2, y: at.handle)
         }
     }
 
-    private var sideHandle: some View { handle(ink) }
     private func handle(_ colour: Color) -> some View {
         Button { leave() } label: {
             Capsule().fill(colour.opacity(0.45)).frame(width: 60, height: 5).frame(width: 200, height: 40).contentShape(Rectangle())
@@ -1413,18 +1420,33 @@ struct NowPlayingView: View {
 
     private func lookPage(_ look: SideLook, _ grid: SideGrid) -> some View {
         let spots = look.spots
+        // Another song's name is up: what belongs to the one playing steps back.
+        let browsing = look == .shelf && looking != nil
         return ZStack {
             Color.clear
             Boxed { lookCover(look, spots, grid) }
             Boxed { lookNames(look, spots, grid) }
-            likeButton.position(x: grid.x(spots.like.x), y: grid.y(spots.like.y))
-            moreMenu.position(x: grid.x(spots.more.x), y: grid.y(spots.more.y))
-            Boxed { ZStack { lookSeek(look, spots, grid) } }
-            Boxed { ZStack { lookButtons(look, spots, grid) } }
+            Group {
+                likeButton.position(x: grid.x(spots.like.x), y: grid.y(spots.like.y))
+                moreMenu.position(x: grid.x(spots.more.x), y: grid.y(spots.more.y))
+            }
+            .modifier(GivesWay(away: browsing))
+            Boxed { ZStack { lookSeek(look, spots, grid) } }.opacity(browsing ? 0.18 : 1).allowsHitTesting(!browsing)
+            Boxed { ZStack { lookButtons(look, spots, grid) } }.opacity(browsing ? 0.5 : 1)
+            if browsing {
+                Button { looking = nil } label: {
+                    Label("Playing: \(model.title)", systemImage: "speaker.wave.2.fill").font(.footnote.weight(.semibold)).lineLimit(1).foregroundStyle(ink)
+                        .padding(.horizontal, 14).padding(.vertical, 7).background(.black.opacity(0.55), in: Capsule())
+                        .frame(maxWidth: 420 * grid.across).hitTarget()
+                }
+                .accessibilityHint("Goes back to the song playing").accessibilityIdentifier("shelfBack")
+                .position(x: grid.x(spots.seek.midX), y: grid.y(spots.seek.midY)).transition(.opacity)
+            }
             Boxed { ZStack { lookRow(look, spots, grid) } }
             handle(look == .shelf || look == .poster ? ink : deckInk(look)).scaleEffect(0.8)
                 .position(x: look == .blocks ? grid.x(264) : grid.at.size.width / 2, y: max(8, grid.y(look == .marquee ? 40 : 15)))
         }
+        .animation(.easeInOut(duration: 0.2), value: browsing)
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
     }
 
@@ -1432,8 +1454,10 @@ struct NowPlayingView: View {
         switch look {
         case .shelf:
             if let place = spots.cover {
-                CoverShelf(side: place.height * grid.scale, radius: theme.coverRadius, looking: $looking) { showArt = true }
-                    .stands(in: CGRect(x: grid.all.minX, y: grid.y(place.minY), width: grid.all.width, height: place.height * grid.down))
+                // They stand on the shelf, whatever the phone's shape.
+                let side = place.height * grid.scale
+                CoverShelf(side: side, radius: theme.coverRadius, looking: $looking) { showArt = true }
+                    .stands(in: CGRect(x: grid.all.minX, y: grid.y(place.maxY) - side, width: grid.all.width, height: side))
             }
         case .poster:
             // The cover is the whole page: the free middle of it swipes and opens it.
@@ -1443,14 +1467,16 @@ struct NowPlayingView: View {
                 .accessibilityIdentifier("nowPlayingCover")
                 .stands(in: grid.rect(CGRect(x: 62, y: 114, width: 750, height: 60)))
         case .disc:
+            // Always well over the top and the foot of the page: just touching them looks like a mistake.
+            let across = max(516 * grid.scale, grid.at.full * 1.28)
             DiscCover(url: model.coverUrl, spinning: model.audible, arc: theme.seekBar == .arc, clock: model.clock, side: true)
-                .frame(width: 516 * grid.scale, height: 516 * grid.scale)
+                .frame(width: across, height: across)
                 .neighborCover(drag: drag, gap: 72, radius: 400, disc: true)
                 .offset(x: drag)
                 .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
                 .contentShape(.interaction, Circle())
                 .gesture(swipe)
-                .position(x: grid.x(175), y: grid.y(205))
+                .position(x: grid.x(433) - across / 2, y: grid.y(201))
         default:
             if let place = spots.cover { lookPicture(look, look == .blocks ? blocksCover(grid) : grid.square(place)) }
         }
@@ -1469,7 +1495,7 @@ struct NowPlayingView: View {
                 LoopingVideo(file: video, rate: videoRate).accessibilityElement().accessibilityLabel("Canvas video").accessibilityIdentifier("canvasArea")
             } else {
                 Cover(url: model.coverUrl, radius: radius)
-                    .grayscale(copied ? 1 : 0).contrast(copied ? 1.25 : 1)
+                    .modifier(Photocopied(on: copied))
                     .modifier(CoverDress(theme: theme.with { $0.coverTurn = 0 }))
                     .accessibilityElement()
                     .accessibilityLabel("Album cover").accessibilityHint("Shows it full screen").accessibilityAddTraits(.isButton)
@@ -1567,17 +1593,17 @@ struct NowPlayingView: View {
         if look == .deck {
             Button { model.previous() } label: { MetalKey(symbol: "backward.fill", width: 130 * grid.across, height: 74 * grid.down) }
                 .accessibilityLabel("Previous").accessibilityIdentifier("previousButton").position(x: grid.x(spots.back), y: y)
-            Button { model.togglePause() } label: { MetalKey(symbol: model.audible ? "pause.fill" : "play.fill", width: 274 * grid.across, height: 74 * grid.down, busy: model.loading) }
+            Button { model.togglePause() } label: { MetalKey(symbol: model.audible ? "pause.fill" : "play.fill", width: 274 * grid.across, height: 74 * grid.down, busy: model.loading, sign: 32) }
                 .accessibilityLabel(model.audible ? "Pause" : "Play").accessibilityIdentifier("playPause").position(x: grid.x(spots.play), y: y)
             Button { model.next() } label: { MetalKey(symbol: "forward.fill", width: 130 * grid.across, height: 74 * grid.down) }
                 .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.6)
                 .accessibilityLabel("Next").accessibilityIdentifier("nextButton").position(x: grid.x(spots.next), y: y)
         } else {
-            Button { model.previous() } label: { lookSkip(look, back: true) }
+            Button { model.previous() } label: { lookSkip(look, back: true, grid) }
                 .accessibilityLabel("Previous").accessibilityIdentifier("previousButton").position(x: grid.x(spots.back), y: y)
-            Button { model.togglePause() } label: { lookPlay(look).scaleEffect(look == .disc ? max(0.95, big) : big) }
+            Button { model.togglePause() } label: { lookPlay(look, grid).scaleEffect(look == .disc ? max(0.95, big) : look == .blocks ? 1 : big) }
                 .accessibilityLabel(model.audible ? "Pause" : "Play").accessibilityIdentifier("playPause").position(x: grid.x(spots.play), y: spots.playY.map(grid.y) ?? y)
-            Button { model.next() } label: { lookSkip(look, back: false) }
+            Button { model.next() } label: { lookSkip(look, back: false, grid) }
                 .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)
                 .accessibilityLabel("Next").accessibilityIdentifier("nextButton").position(x: grid.x(spots.next), y: y)
         }
@@ -1586,21 +1612,22 @@ struct NowPlayingView: View {
     /// The deck's own face is light in the light theme; only its display is dark.
     private func deckInk(_ look: SideLook) -> Color { look == .deck && theme.scheme == .light ? MetalFace.ink : ink }
 
-    @ViewBuilder private func lookSkip(_ look: SideLook, back: Bool) -> some View {
+    @ViewBuilder private func lookSkip(_ look: SideLook, back: Bool, _ grid: SideGrid) -> some View {
         if look == .blocks {
-            Text(back ? "BACK" : "NEXT").font(.system(size: 21, weight: .bold, design: theme.fontDesign)).fixedSize().hitTarget(56)
+            Text(back ? "BACK" : "NEXT").font(.system(size: 21, weight: .bold, design: theme.fontDesign))
+                .frame(width: 128 * grid.across, height: 52 * grid.down).overlay { Rectangle().strokeBorder(ink, lineWidth: 2) }.contentShape(Rectangle())
         } else {
             Image(systemName: (back ? "backward" : "forward") + (look == .notebook ? "" : ".fill")).font(.title).hitTarget(56)
         }
     }
 
-    @ViewBuilder private func lookPlay(_ look: SideLook) -> some View {
+    @ViewBuilder private func lookPlay(_ look: SideLook, _ grid: SideGrid) -> some View {
         switch look {
         case .blocks:
             let on = theme.switchOn.ink(preferring: .black)
             Text(model.audible ? "PAUSE" : "PLAY").font(.system(size: 29, weight: .bold, design: theme.fontDesign)).foregroundStyle(on)
                 .opacity(model.loading ? 0 : 1).overlay { if model.loading { ProgressView().tint(on) } }
-                .frame(width: 118, height: 48).background(theme.switchOn).contentShape(Rectangle())
+                .frame(width: 128 * grid.across, height: 52 * grid.down).background(theme.switchOn).contentShape(Rectangle())
         case .marquee:
             Circle().fill(theme.switchOn).shadow(color: theme.switchOn.opacity(0.7), radius: 16).frame(width: 68, height: 68).overlay { playSymbol(.white, 28) }.contentShape(Circle())
         case .ticket:
@@ -1664,7 +1691,7 @@ struct NowPlayingView: View {
                 .accessibilityElement().accessibilityLabel("Canvas video").accessibilityIdentifier("canvasArea")
         } else {
             Cover(url: model.coverUrl, radius: radius)
-                .grayscale(copied ? 1 : 0).contrast(copied ? 1.25 : 1)
+                .modifier(Photocopied(on: copied))
                 .frame(width: at.cover, height: at.cover)
                 .modifier(CoverDress(theme: theme))
                 .overlay { if sideLook == .marquee { Rectangle().strokeBorder(CoverMount.gold, lineWidth: 5) } }
@@ -1766,27 +1793,63 @@ struct NowPlayingView: View {
         .cleanTaps().environment(\.theme, darkTheme)
     }
 
-    private var sideButtons: some View { Boxed { sideButtonsParts } }
-    @ViewBuilder private var sideButtonsParts: some View {
-        let words = inside == .lyrics, queue = inside == .queue
-        HStack(spacing: 0) {
-            Button { toggleLyrics() } label: { opener("quote.bubble", lit: insideUp && words) }
+    /// With a list open the song's own buttons come down here: pausing never
+    /// takes closing the list first.
+    private func sideButtons(_ wide: CGFloat) -> some View { Boxed { sideButtonsParts(wide) } }
+    @ViewBuilder private func sideButtonsParts(_ wide: CGFloat) -> some View {
+        let words = inside == .lyrics, queue = inside == .queue, deck = sideLook == .deck
+        // Five keys and a wider one, and where it plays between them.
+        let key = max(36, (wide - 44 - 30) / 5.7)
+        HStack(spacing: deck ? 6 : 0) {
+            Button { toggleLyrics() } label: {
+                if deck { MetalKey(symbol: "quote.bubble", width: key, height: 42, sign: 18, down: insideUp && words) } else { opener("quote.bubble", lit: insideUp && words) }
+            }
                 .accessibilityLabel("Lyrics").accessibilityAddTraits(words ? .isSelected : []).accessibilityIdentifier("lyricsButton")
             Spacer(minLength: 0)
+            if insideUp {
+                sideTransport(deck ? key : nil).transition(.opacity)
+                Spacer(minLength: 0)
+            }
             RoutePicker(showDevices: $showDevices).frame(width: 44, height: 44)
+                .environment(\.playerInk, deckInk(sideLook))
                 .overlay(alignment: .bottom) {
-                    if let name = (model.mirroring ? model.elsewhere?.device : nil) ?? model.outputDevice?.name {
-                        Text(name).font(.caption2.weight(.semibold)).lineLimit(1).frame(maxWidth: 160).fixedSize().foregroundStyle(softInk).offset(y: 10)
+                    if !insideUp, let name = (model.mirroring ? model.elsewhere?.device : nil) ?? model.outputDevice?.name {
+                        Text(name).font(.caption2.weight(.semibold)).lineLimit(1).frame(maxWidth: 160).fixedSize().foregroundStyle(deck ? deckInk(sideLook) : softInk).offset(y: 10)
                             .accessibilityHidden(true)
                     }
                 }
-            Spacer(minLength: 0)
-            Button { toggleQueue() } label: { opener("list.bullet", lit: insideUp && queue) }
+            if !insideUp { Spacer(minLength: 0) }
+            Button { toggleQueue() } label: {
+                if deck { MetalKey(symbol: "list.bullet", width: key, height: 42, sign: 18, down: insideUp && queue) } else { opener("list.bullet", lit: insideUp && queue) }
+            }
                 .accessibilityLabel("Queue").accessibilityAddTraits(queue ? .isSelected : []).accessibilityIdentifier("queueButton")
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        .padding(.horizontal, -4)
+        .padding(.horizontal, deck ? 0 : -4)
         .frame(height: 44)
+    }
+
+    /// Back, pause and next, small; as keys of the deck this wide.
+    @ViewBuilder private func sideTransport(_ key: CGFloat?) -> some View {
+        let play = model.audible ? "pause.fill" : "play.fill"
+        HStack(spacing: key == nil ? 14 : 6) {
+            Button { model.previous() } label: {
+                if let key { MetalKey(symbol: "backward.fill", width: key, height: 42, sign: 18) } else { Image(systemName: "backward.fill").font(.title3).foregroundStyle(ink).hitTarget() }
+            }
+            .accessibilityLabel("Previous").accessibilityIdentifier("previousButton")
+            Button { model.togglePause() } label: {
+                if let key { MetalKey(symbol: play, width: key * 1.7, height: 42, busy: model.loading) } else {
+                    Image(systemName: play).font(.title).foregroundStyle(ink).opacity(model.loading ? 0 : 1)
+                        .overlay { if model.loading { ProgressView().tint(ink) } }.frame(width: 48, height: 44).contentShape(Rectangle())
+                }
+            }
+            .accessibilityLabel(model.audible ? "Pause" : "Play").accessibilityIdentifier("playPause")
+            Button { model.next() } label: {
+                if let key { MetalKey(symbol: "forward.fill", width: key, height: 42, sign: 18) } else { Image(systemName: "forward.fill").font(.title3).foregroundStyle(ink).hitTarget() }
+            }
+            .disabled(!model.canNext).opacity(model.canNext ? 1 : 0.4)
+            .accessibilityLabel("Next").accessibilityIdentifier("nextButton")
+        }
     }
 
     private var speedText: String {

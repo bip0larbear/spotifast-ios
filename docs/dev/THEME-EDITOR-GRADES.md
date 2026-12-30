@@ -376,3 +376,18 @@ A page of its own for a phone on its side, in the app's own themes. Each judge s
 | Studio, day | 7.6 | 7.8 | 7.8 | no: its queue was white on pale metal |
 
 All three said the pages beat what is there now, and that the queues fall back too far. Changed after it: a dark queue for Studio, whole and fewer bulbs with room for the handle, shade behind Ember's wave and its cover kept behind the queue, the times at the ends of Disc's ring, a black and white queue for Photocopy, and on the shelf a larger title, fewer buttons in the row and "Tap to play" on a cover you are only looking at.
+
+## 2026-12-29, sideways pages, round 2
+
+| Theme | Designer | Artist | Listener | |
+|---|---|---|---|---|
+| Studio, night | 8.9 | 8.68 | 9.0 | passed |
+| Ember, night | 8.6 | 8.76 | 8.7 | passed |
+| Studio, day | 8.6 | 8.56 | 8.8 | above the bar, but all three want its queue light first |
+| Red and black | 8.5 | 8.62 | 8.8 | on the bar with one judge |
+| Photocopy | 8.6 | 8.42 | 8.5 | no |
+| Disc | 8.3 | 8.62 | 8.4 | no |
+| Spotifast | 8.4 | 8.64 | 8.4 | no |
+| Ember, day | 7.6 | 7.72 | 7.8 | no: it is the night page, there is no light one |
+
+All three named the open queue as the weakest part of every page: no pause, and one song. Changed after it, not graded yet: back, pause and next under the queue and the words, the three pills beside the heading and room for about three songs, Studio's list on its own display in brushed metal with keys under it, a whole frame of dimmer bulbs, a screen of dots and boxed words for Photocopy, a clear crop and a time that goes with the dot for Disc, and on the shelf the name of the song playing while you look at another.
