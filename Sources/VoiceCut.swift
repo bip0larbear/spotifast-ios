@@ -3,9 +3,9 @@ import spotifast_coreFFI
 
 /// The voice in the song turned down, in two steps. iOS's own sound unit tells
 /// a voice from the rest. Alone it leaves scraps of the singer that buzz and
-/// pump; the engine's second step (`core/src/sing.rs`) lays a quiet, dull and
-/// steady voice under them, like someone behind a door. Runs on iOS's audio thread, as
-/// the song comes in.
+/// pump; the engine's second step (`core/src/sing.rs`) lays a quiet, thin and
+/// steady voice under them, from a small room far behind the band. Runs on iOS's
+/// audio thread, as the song comes in.
 ///
 /// The unit lives in a small sound engine of its own that is only ever asked
 /// for sound here. Set up by hand (build 253 to 256) iOS refused to start it.

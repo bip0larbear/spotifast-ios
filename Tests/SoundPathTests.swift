@@ -133,6 +133,31 @@ import XCTest
         XCTAssertLessThan(left, 0.35, "it's on, and the singer is as loud as ever")
     }
 
+    /// Every step of the slider leaves less of the singer, faster and with the echo on too.
+    func testTheVoiceGoesDownStepByStep() async throws {
+        guard VoiceCut.ready else { throw XCTSkip("this iOS can't turn a voice down") }
+        let voice = try await Self.someone()
+        for (speed, echo) in [(1.0, false), (1.25, true)] {
+            var loud: [Double] = []
+            for level in [1.0, 0.75, 0.5, 0.25, 0] {
+                var n = 0
+                let audio = AudioOut { buffer, frames in
+                    for i in 0..<Int(frames) { let x = n < voice.count ? voice[n] : 0; buffer[2 * i] = x; buffer[2 * i + 1] = x; n += 1 }
+                }
+                audio.setSpeed(speed)
+                audio.setReverb(echo)
+                audio.voiceLevel = level
+                let on = await audio.cutVoice(true)
+                XCTAssertTrue(on, audio.voiceWhy)
+                let sound = try audio.rendered(frames: Int(Double(voice.count) / speed))
+                XCTAssertTrue(sound.allSatisfy { $0.isFinite && abs($0) <= 1.01 })
+                loud.append(sound.reduce(0) { $0 + Double($1) * Double($1) })
+            }
+            print("SING steps at \(speed), echo \(echo): \(loud.map { $0 / loud[0] })")
+            for i in 1..<loud.count { XCTAssertLessThan(loud[i], loud[i - 1], "step \(i) at \(speed)") }
+        }
+    }
+
     /// Karaoke starts, ends and starts again while the sound goes on, and one
     /// made after the other is gone too (it once started on no phone at all).
     func testKaraokeStartsEveryTime() async throws {

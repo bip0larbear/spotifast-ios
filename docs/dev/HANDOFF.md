@@ -1428,8 +1428,9 @@ The car fixes of 224/225 and fast skips are confirmed by the owner on the real c
 - **The speed bubble** has Reverb, Karaoke and More on top, the six speeds, and your presets with a plus below.
 - **Karaoke** (called Sing until 29 Dec, and still in the code: `Sing.swift`, `VoiceCut.swift`, `AudioOut.cutVoice`): iOS's AUSoundIsolation with a mix below 0 takes the
   voice away. It is in the sound's way only while on, before the speed. Alone it buzzes and pumps (what is left of the
-  voice goes 10 dB up and down): `core/src/sing.rs` lays a quiet, dull, steady copy of the voice under it (song less iOS's
-  rest, through a low pass), 2 to 3 times steadier, with the music a little fuller. The slider is its `level`; at 1 the song
+  voice goes 10 dB up and down): `core/src/sing.rs` lays a quiet, steady copy of the voice under it (song less iOS's
+  rest), 2 to 3 times steadier, with the music a little fuller. Until build 258 that copy was only dull, which the owner heard as
+  "muffled through a door"; since then it has no body (under 430 Hz), a little lift round 1.5 kHz and mostly comes from a small room. The slider is its `level`; at 1 the song
   is itself. Turning places down by a mask (Wiener) was tried: no buzz, but the music pumped. Late by iOS's 76 ms (finer
   model, iOS 26: 133 ms), which `heardNow` and the visualizers take off. Measured by `tools/probe/sing.swift` on the
   branch `sing-probe`. Not told apart well: steady synths, which lose a little. A Core ML model would be the next step.
