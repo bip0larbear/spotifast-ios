@@ -210,7 +210,7 @@ struct ThemesView: View {
                     Text("More pages on its side").font(.subheadline).foregroundStyle(theme.text)
                 }
                 .tint(theme.switchOn).padding(.top, 8).accessibilityIdentifier("sideLooksSwitch")
-                Text("Turn the phone while a song plays: Spotifast becomes a shelf of covers, Disc a big CD, Red and black a theatre sign.")
+                Text("Turn the phone while a song plays: Spotifast becomes a shelf of covers. Most themes already have a page of their own.")
                     .font(.caption).foregroundStyle(theme.dim)
             }
         }

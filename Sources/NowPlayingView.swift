@@ -1430,12 +1430,12 @@ struct NowPlayingView: View {
                 likeButton.position(x: grid.x(spots.like.x), y: grid.y(spots.like.y)).transition(.opacity)
                 moreMenu.position(x: grid.x(spots.more.x), y: grid.y(spots.more.y)).transition(.opacity)
             }
-            Boxed { ZStack { lookSeek(look, spots, grid) } }.opacity(browsing ? 0.18 : 1).allowsHitTesting(!browsing)
-            Boxed { ZStack { lookButtons(look, spots, grid) } }.opacity(browsing ? 0.5 : 1)
+            Boxed { ZStack { lookSeek(look, spots, grid) } }.opacity(browsing ? 0 : 1).allowsHitTesting(!browsing).accessibilityHidden(browsing)
+            Boxed { ZStack { lookButtons(look, spots, grid) } }
             if browsing {
                 Button { looking = nil } label: {
                     Label("Playing: \(model.title)", systemImage: "speaker.wave.2.fill").font(.footnote.weight(.semibold)).lineLimit(1).foregroundStyle(ink)
-                        .padding(.horizontal, 14).padding(.vertical, 7).background(.black.opacity(0.55), in: Capsule())
+                        .padding(.horizontal, 14).padding(.vertical, 7).background(ink.opacity(0.14), in: Capsule())
                         .frame(maxWidth: 420 * grid.across).hitTarget()
                 }
                 .accessibilityHint("Goes back to the song playing").accessibilityIdentifier("shelfBack")
@@ -1475,7 +1475,7 @@ struct NowPlayingView: View {
                 .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
                 .contentShape(.interaction, Circle())
                 .gesture(swipe)
-                .position(x: grid.x(433) - across / 2, y: grid.y(201))
+                .position(x: grid.x(416) - across / 2, y: grid.y(201))
         default:
             if let place = spots.cover { lookPicture(look, look == .blocks ? blocksCover(grid) : grid.square(place)) }
         }

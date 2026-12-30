@@ -391,3 +391,19 @@ All three said the pages beat what is there now, and that the queues fall back t
 | Ember, day | 7.6 | 7.72 | 7.8 | no: it is the night page, there is no light one |
 
 All three named the open queue as the weakest part of every page: no pause, and one song. Changed after it, not graded yet: back, pause and next under the queue and the words, the three pills beside the heading and room for about three songs, Studio's list on its own display in brushed metal with keys under it, a whole frame of dimmer bulbs, a screen of dots and boxed words for Photocopy, a clear crop and a time that goes with the dot for Disc, and on the shelf the name of the song playing while you look at another.
+
+## 2026-12-29, sideways pages, round 3
+
+Three new judges, none told of the scores before.
+
+| Theme | Designer | Artist | Listener | |
+|---|---|---|---|---|
+| Studio, day | 9.12 | 9.04 | 9.26 | passed |
+| Studio, night | 9.16 | 8.88 | 9.26 | passed |
+| Photocopy | 9.06 | 9.08 | 9.08 | passed |
+| Ember, night | 9.00 | 9.00 | 8.98 | passed |
+| Red and black | 8.76 | 8.52 | 8.72 | passed |
+| Disc | 8.66 | 8.82 | 8.68 | passed |
+| Spotifast | 8.72 | 8.44 | 8.50 | no: unclear while another song is looked at |
+
+Changed after it, on their word: bulbs that glow, no mark beside the deck's needle, the time clear of the artist on Disc, and on the shelf a clean "Playing" line with the buttons at full strength. Open: the queue of Photocopy and Ember loses the page's own character, darker keys for Studio at night, a smaller hub on Disc, volume on Ember and Photocopy.

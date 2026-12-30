@@ -15,7 +15,7 @@ enum SideLook: String, CaseIterable, Identifiable {
     static let own: [String: SideLook] = ["ember-night": .poster, "ember-day": .poster, "studio-night": .deck, "studio-day": .deck,
                                           "photocopy": .blocks, "redblack": .marquee, "disc": .disc, "spotifast": .shelf]
     static let key = "sideLooks"
-    static let passed: Set<String> = ["ember-night", "studio-night"]
+    static let passed: Set<String> = ["ember-night", "studio-night", "studio-day", "photocopy", "redblack", "disc"]
 
     static func of(_ theme: Theme, own on: Bool) -> SideLook {
         theme.sideLook != .split ? theme.sideLook : on || passed.contains(theme.id) ? own[theme.id] ?? .split : .split
@@ -62,7 +62,7 @@ enum SideLook: String, CaseIterable, Identifiable {
                       buttons: 228, back: 446, play: 566, next: 686, volume: CGRect(x: 346, y: 272, width: 440, height: 30), row: 325, words: 366, route: 566, list: 766)
         case .shelf:
             SideSpots(cover: CGRect(x: 0, y: 26, width: 874, height: 198), names: CGRect(x: 187, y: 231, width: 500, height: 52), size: 23, middle: true,
-                      like: CGPoint(x: 130, y: 256), more: CGPoint(x: 744, y: 256), seek: CGRect(x: 62, y: 281, width: 750, height: 40),
+                      like: CGPoint(x: 84, y: 256), more: CGPoint(x: 790, y: 256), seek: CGRect(x: 62, y: 281, width: 750, height: 40),
                       buttons: 356, back: 335, play: 437, next: 539, row: 356, words: 84, route: 665, list: 790, speed: CGPoint(x: 209, y: 356))
         case .ticket:
             SideSpots(cover: CGRect(x: 78, y: 58, width: 148, height: 148), names: CGRect(x: 248, y: 54, width: 352, height: 82), size: 33,
@@ -190,7 +190,7 @@ struct SideGround: View {
             RadialGradient(colors: [theme.switchOn.under(.black, 0.6), .black], center: .init(x: 0.5, y: 0.4), startRadius: 0, endRadius: all.width * 0.6).stands(in: all)
             // All of them on the glass, on a phone without room of its own at the ends too.
             let out: CGFloat = grid.at.insets.leading > 20 ? 8 : -3
-            Bulbs(lit: playing).opacity(open ? 0.5 : 0.8).stands(in: CGRect(x: -out, y: grid.y(8), width: grid.at.size.width + out * 2, height: 376 * grid.down))
+            Bulbs(lit: playing).opacity(open ? 0.6 : 0.9).stands(in: CGRect(x: -out, y: grid.y(8), width: grid.at.size.width + out * 2, height: 376 * grid.down))
         }
     }
 
@@ -323,10 +323,12 @@ private struct Bulbs: View {
                 for (i, spot) in places.enumerated() {
                     let on = lit && (still || i % 2 == beat)
                     let ball = Path(ellipseIn: CGRect(x: spot.x - 4.5, y: spot.y - 4.5, width: 9, height: 9))
-                    if on { context.fill(Path(ellipseIn: CGRect(x: spot.x - 10, y: spot.y - 10, width: 20, height: 20)), with: .radialGradient(Gradient(colors: [Color.orange.opacity(0.55), .clear]), center: spot, startRadius: 2, endRadius: 10)) }
+                    if on { context.fill(Path(ellipseIn: CGRect(x: spot.x - 17, y: spot.y - 17, width: 34, height: 34)), with: .radialGradient(Gradient(colors: [Color.orange.opacity(0.65), Color.orange.opacity(0.16), .clear]), center: spot, startRadius: 3, endRadius: 17)) }
                     // Its socket.
                     context.fill(Path(ellipseIn: CGRect(x: spot.x - 6.5, y: spot.y - 6.5, width: 13, height: 13)), with: .color(.black.opacity(0.55)))
-                    context.fill(ball, with: .color(on ? Color(red: 1, green: 0.88, blue: 0.62) : Color(red: 0.55, green: 0.3, blue: 0.2)))
+                    if on {
+                        context.fill(ball, with: .radialGradient(Gradient(colors: [.white, Color(red: 1, green: 0.84, blue: 0.5), Color(red: 1, green: 0.62, blue: 0.25)]), center: spot, startRadius: 0.5, endRadius: 4.5))
+                    } else { context.fill(ball, with: .color(Color(red: 0.38, green: 0.2, blue: 0.14))) }
                 }
             }
         }
@@ -420,7 +422,10 @@ struct SideTrack: View {
         case .deck:
             // A tuner's scale with its red needle.
             for i in 0...60 {
-                let at = size.width * CGFloat(i) / 60, high = size.height * (i % 10 == 0 ? 0.62 : 0.34)
+                let at = size.width * CGFloat(i) / 60
+                // Beside the needle a mark looks like its double.
+                guard abs(at - x) > 4 else { continue }
+                let high = size.height * (i % 10 == 0 ? 0.62 : 0.34)
                 box(CGRect(x: min(at, size.width - 2), y: (size.height - high) / 2, width: 2, height: high), accent.opacity(at <= x ? 1 : 0.5))
             }
             box(CGRect(x: min(max(x - 2, 0), size.width - 4), y: 0, width: 4, height: size.height), Color(red: 1, green: 0.35, blue: 0.3))

@@ -75,8 +75,8 @@ final class SidewaysTests: XCTestCase {
         }
     }
 
-    func testEveryKindOfThemeA() throws { try themes(["moving-glass", "midnight", "ember-night", "ember-day", "studio-day", "studio-night"]) }
-    func testEveryKindOfThemeB() throws { try themes(["spotifast", "photocopy", "redblack", "glass", "disc", "pinned-up"]) }
+    func testEveryKindOfThemeA() throws { try themes(["moving-glass", "midnight", "ember-day"]) }
+    func testEveryKindOfThemeB() throws { try themes(["spotifast", "glass", "pinned-up"]) }
 
     /// "…" really opens on every page, the app's sheet or iOS's menu.
     private func more(_ list: [String]) throws {
@@ -132,6 +132,21 @@ final class SidewaysTests: XCTestCase {
             pausesInTheQueue(theme)
             app.buttons["queueButton"].tap(); sleep(1)
             XCTAssertTrue(app.buttons["playPause"].firstMatch.isHittable, "\(theme): the page didn't come back")
+        }
+    }
+
+    /// Songs with a video on those pages: everything is still there to press.
+    func testOwnPagesWithAVideo() throws {
+        for theme in ["ember-night", "studio-night", "photocopy", "redblack", "disc"] {
+            try open(theme, ["-demoCanvas", "-canvasShown", "YES"])
+            turn(.landscapeLeft)
+            sleep(1)
+            keep("own-\(theme)-canvas")
+            let window = app.windows.firstMatch.frame
+            for id in ["lyricsButton", "outputPicker", "queueButton", "previousButton", "playPause", "nextButton", "likeButton"] {
+                let b = app.buttons[id].firstMatch
+                XCTAssertTrue(b.waitForExistence(timeout: 4) && window.contains(b.frame) && b.isHittable, "\(theme) with a video: \(id) can't be touched")
+            }
         }
     }
 
@@ -218,7 +233,7 @@ final class SidewaysTests: XCTestCase {
     }
 
     func testCanvasHasTheCoversPlace() throws {
-        for theme in ["midnight", "moving-glass", "photocopy"] {
+        for theme in ["midnight", "moving-glass"] {
             try open(theme, ["-demoCanvas", "-canvasShown", "YES"])
             turn(.landscapeLeft)
             sleep(1)
