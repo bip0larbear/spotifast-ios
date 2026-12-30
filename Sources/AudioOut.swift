@@ -126,6 +126,8 @@ final class AudioOut {
     @MainActor private var songCutLoads = false
     /// It couldn't keep up on this phone: iOS's filter from now on.
     @MainActor private var songCutTired = false
+    /// That was in Low Power Mode, which slows the phone: tried again without it.
+    @MainActor private var tiredByPower = false
     private let own: Bool
 
     /// Why iOS wouldn't, the last time it didn't.
@@ -136,7 +138,7 @@ final class AudioOut {
     func cutVoice(_ on: Bool) async -> Bool {
         voiceWanted = on
         guard on else {
-            if let songCut { DayLog.note("Karaoke", "song remover: \(songCut.told), voice heard \(spotifast_voice_times()) times, \(spotifast_voice_missed()) ms in all, longest \(spotifast_voice_longest())") }
+            if let songCut { DayLog.note("Karaoke", "song remover: \(songCut.told)\(ProcessInfo.processInfo.isLowPowerModeEnabled ? ", Low Power Mode" : ""), voice heard \(spotifast_voice_times()) times, \(spotifast_voice_missed()) ms in all, longest \(spotifast_voice_longest())") }
             songCut?.stop()
             if songCut != nil {
                 songCut = nil
@@ -159,6 +161,7 @@ final class AudioOut {
     /// Reads the song remover in and lets it work. iOS's filter, if it's in the way
     /// by then, stays until the first voice is out.
     @MainActor private func loadSongCut() {
+        if tiredByPower, !ProcessInfo.processInfo.isLowPowerModeEnabled { songCutTired = false; tiredByPower = false }
         guard !own, !songCutTired, !songCutLoads, let file = SongCut.file else { return }
         songCutLoads = true
         let since = Date()
@@ -178,8 +181,10 @@ final class AudioOut {
                 cut.start { [weak self, weak cut] why in
                     Task { @MainActor in
                         guard let self, let cut, self.songCut === cut else { return }
-                        DayLog.note("Karaoke", "song remover gave up (\(why)): \(cut.told)")
+                        let low = ProcessInfo.processInfo.isLowPowerModeEnabled
+                        DayLog.note("Karaoke", "song remover gave up (\(why)\(low ? ", Low Power Mode" : "")): \(cut.told)")
                         self.songCutTired = true
+                        self.tiredByPower = low
                         self.songCut = nil
                         spotifast_voice_on(false)
                         if self.voiceWanted { await self.placeVoice(true) }
