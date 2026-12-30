@@ -62,6 +62,27 @@ final class SideLookTests: XCTestCase {
         XCTAssertEqual(FlapTitle.rows("", columns: 12), [""])
     }
 
+    /// Before the first line and in a break, the one coming; after the last, none.
+    @MainActor func testTheLineUnderTheTitle() {
+        let lines = [LyricLine(id: 0, ms: 5000, text: " "), LyricLine(id: 1, ms: 9000, text: "one"), LyricLine(id: 2, ms: 14_000, text: ""), LyricLine(id: 3, ms: 30_000, text: "two"), LyricLine(id: 4, ms: 40_000, text: "")]
+        func told(_ id: Int?) -> String { SideWords.line(lines, current: id).map { $0.text + ($0.now ? "!" : "") } ?? "-" }
+        XCTAssertEqual([nil, 0, 1, 2, 3, 4].map(told), ["one", "one", "one!", "two", "two!", "-"])
+        XCTAssertEqual(SideWords.line([], current: nil)?.text, nil)
+    }
+
+    /// Clear of a title of two lines, and of what stands under it.
+    func testTheRoomUnderTheTitle() throws {
+        for look in SideLook.allCases {
+            let spots = look.spots
+            guard let one = spots.air(under: 1), let two = spots.air(under: spots.lines) else { continue }
+            XCTAssertEqual(one.maxY, two.maxY, accuracy: 0.5, look.rawValue)
+            XCTAssertGreaterThan(two.height, 24, look.rawValue)
+            // The speed's pill is 18 high, in the middle of the disc's empty bar.
+            let under = look == .disc ? spots.seek.midY - 9 : try XCTUnwrap(spots.volume).minY
+            XCTAssertLessThanOrEqual(two.maxY, under, look.rawValue)
+        }
+    }
+
     func testAFlickRestsOnACover() {
         XCTAssertEqual(CoverShelf.rest(from: 8, thrown: 0.4, count: 20), 8)
         XCTAssertEqual(CoverShelf.rest(from: 8, thrown: -2.7, count: 20), 11)

@@ -47,7 +47,8 @@ enum SideLook: String, CaseIterable, Identifiable {
         case .disc:
             SideSpots(names: CGRect(x: 482, y: 52, width: 230, height: 104), size: 31, lines: 2, like: CGPoint(x: 748, y: 80), more: CGPoint(x: 794, y: 80),
                       seek: CGRect(x: 482, y: 168, width: 330, height: 40), buttons: 262, back: 540, play: 647, next: 754,
-                      volume: CGRect(x: 482, y: 302, width: 330, height: 30), row: 352, words: 496, route: 647, list: 798)
+                      volume: CGRect(x: 482, y: 302, width: 330, height: 30), row: 352, words: 496, route: 647, list: 798,
+                      air: CGRect(x: 482, y: 112, width: 330, height: 60))
         case .deck:
             SideSpots(cover: CGRect(x: 68, y: 50, width: 164, height: 164), names: CGRect(x: 254, y: 46, width: 450, height: 66), size: 25,
                       like: CGPoint(x: 740, y: 74), more: CGPoint(x: 788, y: 74), seek: CGRect(x: 254, y: 122, width: 552, height: 90), high: 56,
@@ -67,7 +68,8 @@ enum SideLook: String, CaseIterable, Identifiable {
         case .ticket:
             SideSpots(cover: CGRect(x: 78, y: 58, width: 148, height: 148), names: CGRect(x: 248, y: 54, width: 352, height: 82), size: 33,
                       like: CGPoint(x: 686, y: 82), more: CGPoint(x: 768, y: 82), seek: CGRect(x: 78, y: 214, width: 522, height: 86), high: 54,
-                      buttons: 292, back: 686, play: 727, next: 768, playY: 188, volume: CGRect(x: 248, y: 162, width: 352, height: 30), row: 324, words: 100, route: 339, list: 580)
+                      buttons: 292, back: 686, play: 727, next: 768, playY: 188, volume: CGRect(x: 248, y: 168, width: 352, height: 30), row: 324, words: 100, route: 339, list: 580,
+                      air: CGRect(x: 248, y: 122, width: 352, height: 34))
         case .notebook:
             SideSpots(cover: CGRect(x: 84, y: 66, width: 196, height: 196), names: CGRect(x: 352, y: 38, width: 366, height: 80), size: 32,
                       like: CGPoint(x: 744, y: 66), more: CGPoint(x: 790, y: 66), seek: CGRect(x: 352, y: 134, width: 452, height: 62), high: 40,
@@ -107,6 +109,15 @@ struct SideSpots: Equatable {
     var routeY: CGFloat?
     /// nil: between the times.
     var speed: CGPoint?
+    /// Room left under a short title, for the line being sung.
+    var air: CGRect?
+
+    /// That room under a title over this many lines.
+    func air(under rows: Int) -> CGRect? {
+        guard let air else { return nil }
+        let lower = CGFloat(max(0, rows - 1)) * size * 1.1
+        return CGRect(x: air.minX, y: air.minY + lower, width: air.width, height: max(26, air.height - lower))
+    }
 }
 
 /// The page's places on this phone.
@@ -132,6 +143,56 @@ struct SideGrid: Equatable {
 extension View {
     func stands(in r: CGRect, _ way: Alignment = .center) -> some View {
         frame(width: max(1, r.width), height: max(1, r.height), alignment: way).position(x: r.midX, y: r.midY)
+    }
+}
+
+/// The line being sung, where a page on its side would be empty; without timed
+/// words, the song that comes next. A tap opens the lyrics or the queue.
+struct SideWords: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var clock: PlaybackClock
+    let ink: Color
+    let room: CGFloat
+    let words: () -> Void, queue: () -> Void
+    @ObservedObject private var lyrics = LyricsStore.shared
+
+    /// The line now; before the first one and in a break, the one coming, quieter.
+    static func line(_ lines: [LyricLine], current: Int?) -> (text: String, now: Bool)? {
+        func plain(_ line: LyricLine) -> String { line.text.trimmingCharacters(in: .whitespaces) }
+        let at = lines.firstIndex { $0.id == current }
+        if let at, !plain(lines[at]).isEmpty { return (plain(lines[at]), true) }
+        return lines[(at.map { $0 + 1 } ?? 0)...].first { !plain($0).isEmpty }.map { (plain($0), false) }
+    }
+
+    var body: some View {
+        let sung = lyrics.synced ? Self.line(lyrics.lines, current: lyrics.current(at: clock.ms)) : nil
+        Group {
+            if let sung {
+                Button(action: words) {
+                    Text(sung.text).font(.title3.weight(.bold)).lineLimit(room > 48 ? 2 : 1).minimumScaleFactor(0.75)
+                        .multilineTextAlignment(.leading).opacity(sung.now ? 1 : 0.45)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(Rectangle())
+                }
+                .id(sung.text)
+                .accessibilityHint("Opens the lyrics")
+            } else if !lyrics.loading, let next = model.upNext {
+                Button(action: queue) {
+                    HStack(spacing: 6) {
+                        Text("Next").fontWeight(.semibold).opacity(0.6)
+                        Text(next.name).fontWeight(.semibold).lineLimit(1).opacity(0.85)
+                    }
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(Rectangle())
+                }
+                .id(next.uri)
+                .accessibilityHint("Opens the queue")
+            }
+        }
+        .foregroundStyle(ink)
+        .transition(.opacity)
+        .animation(.easeOut(duration: 0.25), value: sung?.text)
+        .accessibilityIdentifier("sideWords")
+        .task(id: model.uri) { await lyrics.load(model: model) }
     }
 }
 

@@ -223,6 +223,19 @@ import XCTest
         sing.turn(true)
         await sing.started?.value
         XCTAssertTrue(sing.on, audio.voiceWhy)
+        // Slid all the way up the singer is back: off. Then it starts where it was.
+        let kept = UserDefaults.standard.object(forKey: "singLevel")
+        defer { UserDefaults.standard.set(kept, forKey: "singLevel") }
+        sing.set(0.4); sing.keep()
+        XCTAssertTrue(sing.on)
+        sing.set(0.97)
+        XCTAssertTrue(sing.on, "off while the finger is still on it")
+        sing.keep()
+        await sing.started?.value
+        XCTAssertFalse(sing.on, "all the way up it still says on")
+        sing.turn(true)
+        await sing.started?.value
+        XCTAssertEqual(sing.level, 0.4, accuracy: 0.001)
         sing.turn(false)
         await sing.started?.value
         XCTAssertFalse(sing.on)

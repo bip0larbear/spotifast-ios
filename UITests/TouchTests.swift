@@ -2532,6 +2532,15 @@ final class TouchTests: XCTestCase {
             let value = sing.value as? String ?? ""
             XCTAssertTrue(value.hasPrefix("On") && value != "On, voice at 0%", "\(theme): the drag moved nothing (\(value))")
             keep("sing-2-\(theme)")
+            // All the way up the singer is back: that's off, not on.
+            at.press(forDuration: 0.1, thenDragTo: at.withOffset(CGVector(dx: 0, dy: -170)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            sleep(1)
+            XCTAssertEqual(sing.value as? String, "Off", "\(theme): all the way up it still says on")
+            XCTAssertFalse(app.staticTexts["singWord"].firstMatch.exists, "\(theme): it still says Karaoke")
+            keep("sing-2-full-\(theme)")
+            sing.tap()
+            sleep(1)
+            XCTAssertEqual(sing.value as? String, value, "\(theme): it doesn't start where it was")
             sing.tap()
             sleep(1)
             XCTAssertEqual(sing.value as? String, "Off", "\(theme): a tap doesn't end it")

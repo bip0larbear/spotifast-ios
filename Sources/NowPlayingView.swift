@@ -1429,6 +1429,11 @@ struct NowPlayingView: View {
             Color.clear
             Boxed { lookCover(look, spots, grid) }
             Boxed { lookNames(look, spots, grid) }
+            if let air = spots.air(under: titleRows(spots, grid)) {
+                let place = grid.rect(air)
+                SideWords(clock: model.clock, ink: ink, room: place.height) { toggleLyrics() } queue: { toggleQueue() }
+                    .stands(in: place, .topLeading)
+            }
             if !browsing {
                 likeButton.position(x: grid.x(spots.like.x), y: grid.y(spots.like.y)).transition(.opacity)
                 moreMenu.position(x: grid.x(spots.more.x), y: grid.y(spots.more.y)).transition(.opacity)
@@ -1517,6 +1522,15 @@ struct NowPlayingView: View {
         .onTapGesture { if video == nil, !TouchWatch.shared.moved { showArt = true } }
         .gesture(swipe)
         .position(x: place.midX, y: place.midY)
+    }
+
+    /// How many lines the title takes there.
+    private func titleRows(_ spots: SideSpots, _ grid: SideGrid) -> Int {
+        guard spots.lines > 1 else { return 1 }
+        let size = spots.size * grid.scale, font = theme.titleFace.uiFont(size) ?? .systemFont(ofSize: size, weight: .bold)
+        let name = theme.titleCaps ? model.title.uppercased() : model.title
+        let wide = (name as NSString).size(withAttributes: [.font: font]).width
+        return wide > spots.names.width * grid.across ? 2 : 1
     }
 
     @ViewBuilder private func lookNames(_ look: SideLook, _ spots: SideSpots, _ grid: SideGrid) -> some View {

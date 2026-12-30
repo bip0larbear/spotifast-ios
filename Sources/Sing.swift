@@ -18,8 +18,8 @@ import SwiftUI
     func turn(_ on: Bool) {
         guard on != self.on, Self.possible else { return }
         self.on = on
-        // Slid all the way up last time, turning it on would do nothing.
-        if on, level > 0.9 { level = 0 }
+        // Slid all the way up last time, turning it on would do nothing: as low as you last had it.
+        if on, level >= Self.full { level = lowered }
         Haptics.tick()
         apply()
     }
@@ -32,7 +32,17 @@ import SwiftUI
         audio?.voiceLevel = next
     }
 
-    func keep() { UserDefaults.standard.set(level, forKey: "singLevel") }
+    /// So near the top that the singer is simply back.
+    static let full = 0.95
+    /// Where the slider last stood with the singer turned down.
+    private lazy var lowered = level >= Self.full ? 0 : level
+
+    /// The finger let go. All the way up there's nothing left to turn down, so
+    /// Karaoke is off; the next time it starts where you had it before.
+    func keep() {
+        guard on else { return }
+        if level >= Self.full { set(1); turn(false) } else { lowered = level; UserDefaults.standard.set(level, forKey: "singLevel") }
+    }
 
     private func apply() {
         guard let audio else {
@@ -113,8 +123,7 @@ struct SingButton: View {
                 if !moved { withAnimation(.spring(duration: 0.3, bounce: 0.2)) { sing.turn(!sing.on) } }
                 from = nil
                 ControlDrag.active = false
-                sing.keep()
-                withAnimation(.spring(duration: 0.35, bounce: 0.15)) { held = false }
+                withAnimation(.spring(duration: 0.35, bounce: 0.15)) { sing.keep(); held = false }
             })
         .accessibilityElement()
         .accessibilityLabel("Karaoke")

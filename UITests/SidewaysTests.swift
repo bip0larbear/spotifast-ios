@@ -109,7 +109,9 @@ final class SidewaysTests: XCTestCase {
             let window = app.windows.firstMatch.frame
             XCTAssertTrue(onSide, theme)
             var frames: [(String, CGRect)] = []
-            for id in ["lyricsButton", "outputPicker", "queueButton", "previousButton", "playPause", "nextButton", "speedButton", "likeButton", "moreButton"] {
+            let filled = ["disc", "ticket-stub"].contains(theme)
+            if filled { XCTAssertTrue(app.buttons["sideWords"].firstMatch.waitForExistence(timeout: 5), "\(theme): the room under the title is empty") }
+            for id in ["lyricsButton", "outputPicker", "queueButton", "previousButton", "playPause", "nextButton", "speedButton", "likeButton", "moreButton"] + (filled ? ["sideWords"] : []) {
                 // As a menu it goes by its name alone.
                 let menus = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == 'More'", id))
                 let b = id == "moreButton" ? menus.allElementsBoundByIndex.first { $0.isHittable } ?? menus.firstMatch : app.buttons[id].firstMatch
@@ -133,6 +135,23 @@ final class SidewaysTests: XCTestCase {
             app.buttons["queueButton"].tap(); sleep(1)
             XCTAssertTrue(app.buttons["playPause"].firstMatch.isHittable, "\(theme): the page didn't come back")
         }
+    }
+
+    /// A song without words tells what comes next there; a tap opens the queue.
+    func testNextSongWhereTheWordsWouldBe() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "an iPad has its own wide page")
+        XCUIDevice.shared.orientation = .portrait
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-theme", "disc"]
+        app.launch()
+        app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+        XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8))
+        turn(.landscapeLeft)
+        let next = app.buttons["sideWords"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 20), "nothing where the words would be")
+        XCTAssertTrue(next.label.contains("Queue song 2"), next.label)
+        keep("disc-next")
+        next.tap()
+        XCTAssertTrue(app.buttons["queueCrossfade"].waitForExistence(timeout: 5), "the queue didn't open")
     }
 
     /// Songs with a video on those pages: everything is still there to press.
