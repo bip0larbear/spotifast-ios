@@ -49,19 +49,48 @@ enum SpeedChoice {
     /// A song sounds different at every step; talk is only sped up.
     static func usual(talk: Bool) -> [Double] { talk ? [0.8, 1, 1.25, 1.5, 1.75, 2] : [0.8, 0.9, 1, 1.1, 1.25, 1.5] }
 
-    /// The six in the bubble: the usual ones until you put your own in their place.
-    static func key(talk: Bool) -> String { talk ? "speedSpotsTalk" : "speedSpots" }
-    static func spots(talk: Bool, in store: UserDefaults = .standard) -> [Double] {
-        let kept = (store.array(forKey: key(talk: talk)) as? [Double] ?? []).filter { $0 >= least && $0 <= most }
-        return kept.count == usual(talk: talk).count ? kept.sorted() : usual(talk: talk)
+    /// The most in the bubble's row.
+    static let room = 8
+
+    /// The bubble's one row: the presets you saved, first ones first, and as
+    /// many usual speeds as fill it up to six. 1× is always there: the way back.
+    static func row(_ presets: [SpeedPreset], talk: Bool) -> [Spot] {
+        var row: [Spot] = []
+        for preset in presets where preset.speed >= least && preset.speed <= most && !(talk && preset.reverb) {
+            let spot = Spot(speed: preset.speed, reverb: preset.reverb, preset: preset)
+            if !row.contains(where: { $0.sounds(like: spot) }) { row.append(spot) }
+        }
+        let one = Spot(speed: 1, reverb: false, preset: nil)
+        if let at = row.firstIndex(where: { $0.sounds(like: one) }) { row.insert(row.remove(at: at), at: 0) } else { row.insert(one, at: 0) }
+        row = Array(row.prefix(room))
+        // Those used most stay longest.
+        for speed in talk ? [1.5, 1.25, 2, 1.75, 0.8] : [1.25, 0.8, 1.1, 0.9, 1.5] where row.count < 6 {
+            let spot = Spot(speed: speed, reverb: false, preset: nil)
+            if !row.contains(where: { $0.sounds(like: spot) }) { row.append(spot) }
+        }
+        return row.sorted { ($0.speed, $0.reverb ? 1 : 0) < ($1.speed, $1.reverb ? 1 : 0) }
     }
-    /// 1× keeps its place: the way back.
-    static func placing(_ speed: Double, over old: Double, in spots: [Double]) -> [Double] {
-        guard !same(old, 1), !spots.contains(where: { same($0, speed) }), let at = spots.firstIndex(where: { same($0, old) }) else { return spots }
-        var new = spots
-        new[at] = speed
-        return new.sorted()
+
+    /// The one that plays: the same sound, or else the same speed.
+    static func picked(_ row: [Spot], speed: Double, reverb: Bool) -> Spot? {
+        row.first { same($0.speed, speed) && $0.reverb == reverb } ?? row.first { same($0.speed, speed) && !$0.reverb }
     }
+
+    /// Speeds put in the row before it held presets, as presets.
+    static func moved(from store: UserDefaults, into presets: [SpeedPreset]) -> [SpeedPreset] {
+        var all = presets
+        for (key, talk) in [("speedSpots", false), ("speedSpotsTalk", true)] {
+            for speed in store.array(forKey: key) as? [Double] ?? [] where speed >= least && speed <= most {
+                guard !usual(talk: talk).contains(where: { same($0, speed) }), !all.contains(where: { same($0.speed, speed) && !$0.reverb }) else { continue }
+                all.append(SpeedPreset(name: name(speed, reverb: false), speed: speed, reverb: false))
+            }
+            store.removeObject(forKey: key)
+        }
+        return all
+    }
+
+    /// Named by what it is, without typing: "1.25× + reverb".
+    static func name(_ speed: Double, reverb: Bool) -> String { text(speed) + "×" + (reverb ? " + reverb" : "") }
     static func same(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.001 }
 
     /// 1, 1.1, 1.25.
@@ -74,6 +103,15 @@ enum SpeedChoice {
         min(most, max(least, speed - Double(width / gap) * step))
     }
     static func nearest(_ speed: Double) -> Double { min(most, max(least, (speed / step).rounded() * step)) }
+}
+
+/// One place in the bubble's row.
+struct Spot: Identifiable, Equatable {
+    let speed: Double, reverb: Bool
+    /// Yours; none is one of the usual speeds.
+    let preset: SpeedPreset?
+    var id: String { SpeedChoice.text(speed) + (reverb ? "-reverb" : "") }
+    func sounds(like other: Spot) -> Bool { SpeedChoice.same(speed, other.speed) && reverb == other.reverb }
 }
 
 /// The bubble in the theme's manner: its colours, the shape of its buttons, and
@@ -117,8 +155,8 @@ private struct SpeedGround: ViewModifier {
     }
 }
 
-/// Reverb, Karaoke and the rest, six speeds, on a swipe a dial with all of
-/// them, and your presets.
+/// Reverb, Karaoke and the rest; one row with the usual speeds and the presets
+/// you saved; on a swipe a dial with every speed.
 struct SpeedBubble: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.theme) private var theme
@@ -129,14 +167,21 @@ struct SpeedBubble: View {
     /// The dial between two lines, under the finger.
     @State private var held: Double?
     @State private var from: Double?
-    @State private var spots: [Double] = []
-    /// The speed waiting for the one it replaces.
-    @State private var placing: Double?
+    /// The row is full of yours: the next one tapped makes place.
+    @State private var placing = false
 
     private var talk: Bool { model.uri.contains(":episode:") }
     private var look: SpeedLook { SpeedLook(theme) }
     private var ink: Color { look.ink }
-    private var isNew: Bool { !spots.isEmpty && !spots.contains { SpeedChoice.same($0, model.speed) } }
+    private var row: [Spot] { SpeedChoice.row(model.presets, talk: talk) }
+    private var picked: Spot? { SpeedChoice.picked(row, speed: model.speed, reverb: model.reverb) }
+    /// A podcast is kept without its echo: its row has none.
+    private var echo: Bool { model.reverb && !talk }
+    /// This sound isn't in the row yet, nor saved further down the list.
+    private var isNew: Bool {
+        !row.contains { SpeedChoice.same($0.speed, model.speed) && $0.reverb == echo }
+            && !model.presets.contains { SpeedChoice.same($0.speed, model.speed) && $0.reverb == echo }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -145,7 +190,8 @@ struct SpeedBubble: View {
                     .fontWeight(model.reverb ? .semibold : .regular)
                     .accessibilityAddTraits(model.reverb ? .isSelected : []).accessibilityIdentifier("speedReverb")
                 line
-                if Sing.possible {
+                // Another device's sound isn't here to change.
+                if Sing.possible, !model.mirroring {
                     // It ticks by itself.
                     Button { sing.turn(!sing.on) } label: { top("Karaoke", sing.on ? "checkmark" : "music.mic") }
                         .fontWeight(sing.on ? .semibold : .regular)
@@ -154,7 +200,7 @@ struct SpeedBubble: View {
                     line
                 }
                 Button { more() } label: { top("More", "slider.horizontal.3") }
-                .accessibilityHint("Your speeds, the equalizer, repeating a part").accessibilityIdentifier("speedMore")
+                .accessibilityHint("The equalizer, repeating a part, your presets by name").accessibilityIdentifier("speedMore")
             }
             .font(Sing.possible ? .footnote : .subheadline)
             Rectangle().fill(ink.opacity(0.18)).frame(height: 0.5).padding(.horizontal, 24)
@@ -166,13 +212,11 @@ struct SpeedBubble: View {
             .contentShape(Rectangle())
             .highPriorityGesture(turn)
             HStack(spacing: 0) {
-                if placing == nil, !model.presets.isEmpty { presets } else {
-                    Text(placing != nil ? "Tap the one to replace" : dial ? "Adjust playback speed" : "Swipe for more speeds")
-                        .font(.footnote).foregroundStyle(ink.opacity(0.75)).contentTransition(.opacity)
-                        // In the middle of the bubble, beside the plus.
-                        .frame(maxWidth: .infinity).padding(.leading, placing == nil ? 56 : 0)
-                }
-                if placing == nil { plus }
+                Text(words).font(.footnote).foregroundStyle(ink.opacity(0.75)).lineLimit(1).contentTransition(.opacity)
+                    // In the middle of the bubble, beside the plus.
+                    .frame(maxWidth: .infinity).padding(.leading, plusThere ? 56 : 0).padding(.horizontal, plusThere ? 0 : 16)
+                    .accessibilityIdentifier("speedWords")
+                if plusThere { plus.transition(.opacity) }
             }
             .frame(height: 44)
         }
@@ -181,8 +225,8 @@ struct SpeedBubble: View {
         .frame(width: 284)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .sensoryFeedback(.selection, trigger: model.speed)
-        .onAppear { spots = SpeedChoice.spots(talk: talk) }
-        .onChange(of: talk) { spots = SpeedChoice.spots(talk: talk); placing = nil }
+        .animation(.easeInOut(duration: 0.2), value: plusThere)
+        .onChange(of: talk) { placing = false }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("speedBubble")
     }
@@ -196,48 +240,23 @@ struct SpeedBubble: View {
     }
     private var line: some View { Rectangle().fill(ink.opacity(0.18)).frame(width: 0.5, height: 22) }
 
-    /// Yours, each one tap: its speed and its reverb.
-    private var presets: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(model.presets) { preset in
-                    let on = SpeedChoice.same(preset.speed, model.speed) && preset.reverb == model.reverb
-                    Button {
-                        Haptics.tick()
-                        withAnimation(.spring(duration: 0.3, bounce: 0.3)) { model.apply(preset) }
-                    } label: {
-                        Text(preset.name).font(.caption.weight(.medium)).lineLimit(1).frame(maxWidth: 130)
-                            .foregroundStyle(on ? look.onPicked : ink)
-                            .padding(.horizontal, 11).frame(height: 28)
-                            .background(on ? look.picked : ink.opacity(0.14), in: theme.playButton == .square || theme.oneShape || theme.coverRadius <= 4 ? AnyShape(theme.block(28)) : AnyShape(Capsule()))
-                            .frame(height: 44).contentShape(Rectangle())
-                    }
-                    .fixedSize()
-                    .accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("bubblePreset-\(preset.name)")
-                }
-            }
-            .padding(.leading, 16).padding(.trailing, 10)
-        }
-        // Those further on go out softly under the plus.
-        .mask { HStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 14) } }
+    private var plusThere: Bool { isNew && !placing }
+    /// The name you gave the one that plays, or what to do here.
+    private var words: String {
+        if placing { return "Tap the one to replace" }
+        if dial { return "Adjust playback speed" }
+        if let mine = picked?.preset, mine.reverb == model.reverb, mine.name != SpeedChoice.name(mine.speed, reverb: mine.reverb) { return mine.name }
+        return "Swipe for more speeds"
     }
 
-    /// Named by what it is, without typing: "1.25× + reverb".
-    static func presetName(speed: Double, reverb: Bool) -> String { SpeedChoice.text(speed) + "×" + (reverb ? " + reverb" : "") }
-
-    /// Keeps the sound as a preset, or its speed as one of the six.
+    /// Keeps this sound in the row.
     private var plus: some View {
-        Menu {
-            Button {
-                withAnimation(.spring(duration: 0.3)) { model.saveCurrentAsPreset(named: Self.presetName(speed: model.speed, reverb: model.reverb)) }
-            } label: { Label("Save as a preset", systemImage: "bookmark") }
-                .accessibilityIdentifier("bubbleSave")
-            if isNew {
-                Button {
-                    Haptics.tick()
-                    withAnimation(.easeInOut(duration: 0.25)) { placing = model.speed; dial = false }
-                } label: { Label("Put \(SpeedChoice.text(model.speed))× in the row", systemImage: "arrow.left.arrow.right") }
-                    .accessibilityIdentifier("bubblePlace")
+        Button {
+            let full = row.count >= SpeedChoice.room && row.allSatisfy { $0.preset != nil || SpeedChoice.same($0.speed, 1) }
+            if full { Haptics.tick() } else { Haptics.thump() }
+            withAnimation(.spring(duration: 0.4, bounce: 0.3)) {
+                dial = false
+                if full { placing = true } else { model.keepSound(reverb: echo) }
             }
         } label: {
             Image(systemName: "plus").font(.footnote.weight(.bold))
@@ -246,51 +265,58 @@ struct SpeedBubble: View {
                 .frame(width: 48, height: 44).contentShape(Rectangle())
         }
         .padding(.trailing, 8)
-        .accessibilityLabel("Keep \(SpeedChoice.text(model.speed))× here").accessibilityIdentifier("speedKeep")
+        .accessibilityLabel("Save \(SpeedChoice.name(model.speed, reverb: echo)) as a preset").accessibilityIdentifier("speedKeep")
     }
 
-    private func tap(_ speed: Double) {
-        guard let new = placing else {
-            withAnimation(.spring(duration: 0.3, bounce: 0.3)) { model.setSpeed(speed) }
+    private func tap(_ spot: Spot) {
+        guard placing else {
+            // Off a preset with reverb its reverb goes too; one you turned on yourself stays.
+            let reverb = spot.reverb || (model.reverb && picked?.reverb != true)
+            withAnimation(.spring(duration: 0.3, bounce: 0.3)) { model.setSpeed(spot.speed, reverb: reverb) }
             return
         }
-        withAnimation(.spring(duration: 0.4, bounce: 0.3)) {
-            spots = SpeedChoice.placing(new, over: speed, in: spots)
-            placing = nil
-        }
-        UserDefaults.standard.set(spots, forKey: SpeedChoice.key(talk: talk))
         Haptics.thump()
+        withAnimation(.spring(duration: 0.4, bounce: 0.3)) {
+            model.keepSound(reverb: echo, over: spot.preset)
+            placing = false
+        }
     }
 
     private var chips: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(spots.enumerated()), id: \.element) { at, speed in
-                chip(speed, odd: at % 2 == 1)
+        let row = row, now = picked
+        return HStack(spacing: 0) {
+            ForEach(Array(row.enumerated()), id: \.element.id) { at, spot in
+                chip(spot, on: !placing && spot.id == now?.id, odd: at % 2 == 1, small: row.count > 6)
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, small(row) ? 6 : 12)
     }
+    private func small(_ row: [Spot]) -> Bool { row.count > 6 }
 
-    private func chip(_ speed: Double, odd: Bool) -> some View {
-        let on: Bool = placing == nil && SpeedChoice.same(model.speed, speed)
-        let name: String = SpeedChoice.text(speed)
-        let side: CGFloat = on ? 40 : 32
+    private func chip(_ spot: Spot, on: Bool, odd: Bool, small: Bool) -> some View {
+        let name: String = SpeedChoice.text(spot.speed)
+        let side: CGFloat = small ? (on ? 34 : 30) : (on ? 40 : 32)
         // 1× keeps its place.
-        let stays: Bool = placing != nil && SpeedChoice.same(speed, 1)
+        let stays: Bool = placing && spot.preset == nil
         let colour: Color = on ? look.onPicked : look.metal ? MetalFace.ink : ink
-        return Button { tap(speed) } label: {
-            Text(on ? name + "×" : name).font(.system(size: name.count > 3 ? 12 : 13, weight: .medium, design: theme.fontDesign)).monospacedDigit()
+        let label: String = spot.preset?.name ?? SpeedChoice.name(spot.speed, reverb: false)
+        return Button { tap(spot) } label: {
+            Text(on && !small ? name + "×" : name).font(.system(size: name.count > 3 ? 12 : 13, weight: .medium, design: theme.fontDesign)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .foregroundStyle(colour)
                 .frame(width: side, height: side)
                 .background { if look.metal, !on { MetalFace() } else { look.shape(side).fill(on ? look.picked : ink.opacity(0.14)) } }
-                .overlay { if placing != nil, !stays { look.shape(side).stroke(look.picked, lineWidth: 1.5) } }
-                .modifier(Wobble(on: placing != nil && !stays && !still, odd: odd))
+                .overlay { if placing, !stays { look.shape(side).stroke(look.picked, lineWidth: 1.5) } }
+                // Its reverb, by the sign it has above.
+                .overlay(alignment: .topTrailing) {
+                    if spot.reverb { Image(systemName: "wand.and.stars").font(.system(size: 9, weight: .semibold)).foregroundStyle(ink).offset(x: 4, y: -5) }
+                }
+                .modifier(Wobble(on: placing && !stays && !still, odd: odd))
                 .frame(maxWidth: .infinity).frame(height: 48).contentShape(Rectangle())
         }
         .disabled(stays).opacity(stays ? 0.35 : 1)
-        .accessibilityLabel(placing == nil ? name + "×" : "Replace \(name)×")
-        .accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("speed-\(name)")
+        .accessibilityLabel(placing ? "Replace \(label)" : label)
+        .accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("speed-\(spot.id)")
     }
 
     private var wheel: some View {
@@ -322,7 +348,7 @@ struct SpeedBubble: View {
             .onChanged { touch in
                 if from == nil {
                     from = model.speed
-                    if !dial || placing != nil { withAnimation(.easeInOut(duration: 0.25)) { dial = true; placing = nil } }
+                    if !dial || placing { withAnimation(.easeInOut(duration: 0.25)) { dial = true; placing = false } }
                 }
                 let at = SpeedChoice.dragged(from: from ?? model.speed, by: touch.translation.width)
                 held = at

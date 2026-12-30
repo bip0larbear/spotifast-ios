@@ -13,20 +13,39 @@ final class SpeedChoiceTests: XCTestCase {
         XCTAssertEqual([1, 1.1, 1.25, 2, 0.8].map(SpeedChoice.text), ["1", "1.1", "1.25", "2", "0.8"])
     }
 
-    func testYourOwnTakesTheirPlace() throws {
-        let six = SpeedChoice.usual(talk: false)
-        XCTAssertEqual(SpeedChoice.placing(1.35, over: 1.5, in: six), [0.8, 0.9, 1, 1.1, 1.25, 1.35])
-        XCTAssertEqual(SpeedChoice.placing(0.7, over: 1.5, in: six).first, 0.7, "not in order")
-        XCTAssertEqual(SpeedChoice.placing(1.35, over: 1, in: six), six, "1 went away")
-        XCTAssertEqual(SpeedChoice.placing(1.1, over: 1.5, in: six), six, "the same one twice")
+    private func own(_ speed: Double, _ reverb: Bool = false, _ name: String = "Mine") -> SpeedPreset { SpeedPreset(name: name, speed: speed, reverb: reverb) }
+
+    /// One row: yours and the usual ones, nothing in it twice.
+    func testTheRowHoldsYoursAndNothingTwice() {
+        XCTAssertEqual(SpeedChoice.row([], talk: false).map(\.speed), SpeedChoice.usual(talk: false))
+        XCTAssertEqual(SpeedChoice.row([], talk: true).map(\.speed), SpeedChoice.usual(talk: true))
+        let row = SpeedChoice.row([own(1.25, false, "Nightcore"), own(0.85, true, "Slowed"), own(1.25, false, "Again")], talk: false)
+        XCTAssertEqual(row.map(\.id), ["0.8", "0.85-reverb", "0.9", "1", "1.1", "1.25"])
+        XCTAssertEqual(row.last?.preset?.name, "Nightcore")
+        XCTAssertEqual(Set(row.map(\.id)).count, row.count)
+        XCTAssertFalse(SpeedChoice.row([own(0.85, true)], talk: true).contains { $0.reverb }, "talk with an echo")
+        let many = (0..<12).map { own(0.3 + Double($0) * 0.05, false, "\($0)") }
+        let full = SpeedChoice.row(many, talk: false)
+        XCTAssertEqual(full.count, SpeedChoice.room)
+        XCTAssertTrue(full.contains { $0.speed == 1 }, "no way back to 1")
+    }
+
+    func testTheOneThatPlaysIsLit() {
+        let row = SpeedChoice.row([own(1.25, true), own(0.7, true)], talk: false)
+        XCTAssertEqual(SpeedChoice.picked(row, speed: 1.25, reverb: true)?.id, "1.25-reverb")
+        XCTAssertEqual(SpeedChoice.picked(row, speed: 1.1, reverb: true)?.id, "1.1", "the speed is the same")
+        XCTAssertNil(SpeedChoice.picked(row, speed: 0.7, reverb: false), "it has no echo now")
+    }
+
+    /// The numbers put in the row up to build 256 stay in it.
+    func testNumbersOfYourOwnBecomePresets() throws {
         let store = try XCTUnwrap(UserDefaults(suiteName: "speedSpotsTest"))
         defer { store.removePersistentDomain(forName: "speedSpotsTest") }
-        XCTAssertEqual(SpeedChoice.spots(talk: false, in: store), six)
-        store.set([0.5, 1.0, 9.0], forKey: SpeedChoice.key(talk: false))
-        XCTAssertEqual(SpeedChoice.spots(talk: false, in: store), six, "a broken list is used")
-        store.set([1.5, 0.7, 1, 1.1, 1.25, 0.9], forKey: SpeedChoice.key(talk: false))
-        XCTAssertEqual(SpeedChoice.spots(talk: false, in: store), [0.7, 0.9, 1, 1.1, 1.25, 1.5])
-        XCTAssertEqual(SpeedChoice.spots(talk: true, in: store), SpeedChoice.usual(talk: true), "talk has its own")
+        store.set([0.7, 0.9, 1, 1.1, 1.35, 9], forKey: "speedSpots")
+        let all = SpeedChoice.moved(from: store, into: [own(0.7)])
+        XCTAssertEqual(all.map(\.speed), [0.7, 1.35])
+        XCTAssertEqual(all.last?.name, "1.35×")
+        XCTAssertEqual(SpeedChoice.moved(from: store, into: all), all, "moved twice")
     }
 
     func testTheUsualSpeeds() {

@@ -695,52 +695,51 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(app.buttons["closeNowPlaying"].exists, "\(theme): the player closed with it")
             XCTAssertNotEqual(number.label, "Speed 1×", "\(theme): the number stayed")
         }
-        // A speed of your own, in the place of one of the six; still there after a start.
+        // A sound of your own goes into the row, once; still there after a start.
         app.buttons["speedButton"].firstMatch.tap()
-        let keepIt = app.buttons["speedKeep"]
-        XCTAssertTrue(keepIt.waitForExistence(timeout: 5), "no plus in the bubble")
+        let keepIt = app.buttons["speedKeep"], chips = app.buttons.matching(NSPredicate(format: "identifier MATCHES 'speed-[0-9.]+(-reverb)?'"))
+        XCTAssertTrue(app.buttons["speed-1"].waitForExistence(timeout: 5))
         sleep(1)
-        // A preset, saved and used right there.
-        keepIt.tap()
-        let save = app.buttons["Save as a preset"]
-        XCTAssertTrue(save.waitForExistence(timeout: 5), "the plus offers no preset")
-        save.tap()
-        let preset = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bubblePreset-'")).firstMatch
-        XCTAssertTrue(preset.waitForExistence(timeout: 5), "the preset isn't in the bubble")
-        XCTAssertTrue(preset.isSelected)
-        sleep(1)
+        if app.buttons["speedReverb"].isSelected { app.buttons["speedReverb"].tap() }
         app.buttons["speed-1"].tap()
         sleep(1)
-        XCTAssertFalse(preset.isSelected, "still picked at another speed")
-        keep("bubble-7-preset")
-        preset.tap()
+        XCTAssertFalse(keepIt.exists, "1 is in the row already")
+        app.buttons["speedReverb"].tap()
+        XCTAssertTrue(keepIt.waitForExistence(timeout: 5), "no plus for a new sound")
+        let before = chips.count
+        keepIt.tap()
+        let mine = app.buttons["speed-1-reverb"]
+        XCTAssertTrue(mine.waitForExistence(timeout: 5), "the preset isn't in the row")
+        XCTAssertTrue(mine.turnsSelected(within: 3))
+        XCTAssertEqual(chips.count, before, "the row grew before it was full of yours")
+        XCTAssertTrue(keepIt.waitForNonExistence(timeout: 3), "the same can be kept twice")
+        XCTAssertFalse(app.staticTexts["Presets"].exists)
         sleep(1)
-        XCTAssertTrue(preset.isSelected, "the preset does nothing")
-        // Karaoke, from here too.
-        let karaoke = app.buttons["speedKaraoke"], sung = karaoke.isSelected
+        keep("bubble-7-preset")
+        app.buttons["speed-1"].tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons["speedReverb"].isSelected, "the preset's echo stayed")
+        XCTAssertFalse(mine.isSelected, "still picked")
+        mine.tap()
+        XCTAssertTrue(mine.turnsSelected(within: 3), "the preset does nothing")
+        XCTAssertTrue(app.buttons["speedReverb"].isSelected, "the preset has no echo")
+        // Karaoke, from here too: still on once it had time to be refused.
+        let karaoke = app.buttons["speedKaraoke"]
+        XCTAssertFalse(karaoke.isSelected)
+        karaoke.tap()
+        sleep(4)
+        XCTAssertTrue(karaoke.isSelected, "Karaoke didn't start")
+        keep("bubble-8-karaoke")
         karaoke.tap()
         sleep(1)
-        XCTAssertNotEqual(karaoke.isSelected, sung, "Karaoke does nothing")
-        keep("bubble-8-karaoke")
-        let mine = keepIt.label.components(separatedBy: " ").first { $0.hasSuffix("×") }.map { String($0.dropLast()) } ?? ""
-        keepIt.tap()
-        let place = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Put '")).firstMatch
-        XCTAssertTrue(place.waitForExistence(timeout: 5), "it can't go in the row")
-        place.tap()
-        sleep(1)
-        keep("bubble-5-replace")
-        XCTAssertFalse(app.buttons["speed-1"].isEnabled, "1 can be replaced")
-        app.buttons["speed-0.8"].tap()
-        XCTAssertTrue(app.buttons["speed-\(mine)"].waitForExistence(timeout: 5), "\(mine) isn't kept")
-        XCTAssertFalse(app.buttons["speed-0.8"].exists, "0.8 is still there")
-        sleep(1)
-        keep("bubble-6-kept")
+        XCTAssertFalse(karaoke.isSelected, "Karaoke doesn't end")
         app.terminate(); app.launch()
         app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
         XCTAssertTrue(app.buttons["speedButton"].firstMatch.waitForExistence(timeout: 8))
         sleep(1)
         app.buttons["speedButton"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["speed-\(mine)"].waitForExistence(timeout: 5), "\(mine) is gone after a start")
+        XCTAssertTrue(app.buttons["speed-1-reverb"].waitForExistence(timeout: 5), "it's gone after a start")
+        app.buttons["speed-1"].tap()
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
         sleep(1)
         // The small player's.
@@ -753,6 +752,10 @@ final class TouchTests: XCTestCase {
         sleep(1)
         keep("bubble-4-small")
         theBubbleIsWhole("small player")
+        app.buttons["speedKaraoke"].tap()
+        sleep(4)
+        XCTAssertTrue(app.buttons["speedKaraoke"].isSelected, "Karaoke didn't start from the small player")
+        app.buttons["speedKaraoke"].tap()
         app.buttons["speed-1"].tap()
         app.buttons["speedMore"].tap()
         XCTAssertTrue(app.navigationBars["Playback speed"].waitForExistence(timeout: 5), "More opens nothing")
@@ -760,9 +763,7 @@ final class TouchTests: XCTestCase {
 
     /// Its first and last row are there: iOS squeezes a bubble without room.
     private func theBubbleIsWhole(_ theme: String) {
-        // Its last row is the hint, or your presets once there are some.
-        let words = app.staticTexts["Swipe for more speeds"].firstMatch, mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bubblePreset-'")).firstMatch
-        let last = words.exists ? words : mine
+        let last = app.staticTexts["speedWords"].firstMatch
         XCTAssertTrue(app.buttons["speedReverb"].isHittable && app.buttons["speedMore"].isHittable && last.exists && last.isHittable, "\(theme): the bubble is cut off")
     }
 
@@ -2498,8 +2499,9 @@ final class TouchTests: XCTestCase {
             keep("sing-0-\(theme)")
             XCTAssertEqual(sing.value as? String, "Off")
             sing.tap()
-            sleep(1)
-            XCTAssertEqual(sing.value as? String, "On, voice at 0%")
+            // Time enough to be refused.
+            sleep(4)
+            XCTAssertEqual(sing.value as? String, "On, voice at 0%", "\(theme): Karaoke didn't start")
             XCTAssertTrue(app.staticTexts["singWord"].firstMatch.exists, "\(theme): nothing says Karaoke is on")
             XCTAssertEqual(sing.label, "Karaoke")
             keep("sing-1-\(theme)")

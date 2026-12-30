@@ -12,6 +12,8 @@ import SwiftUI
     /// How much of the voice is left: 1 is the song as it is, 0 as little as can be.
     @Published private(set) var level = min(1, max(0, UserDefaults.standard.double(forKey: "singLevel")))
     weak var audio: AudioOut?
+    /// The last start or stop, until it's done.
+    private(set) var started: Task<Void, Never>?
 
     func turn(_ on: Bool) {
         guard on != self.on, Self.possible else { return }
@@ -33,18 +35,24 @@ import SwiftUI
     func keep() { UserDefaults.standard.set(level, forKey: "singLevel") }
 
     private func apply() {
-        guard let audio else { return }
+        guard let audio else {
+            on = false
+            DayLog.note("Karaoke", "didn't start: no sound to change")
+            return
+        }
         audio.voiceLevel = level
         let since = Date(), on = on
-        Task {
+        started = Task {
             let done = await audio.cutVoice(on)
             guard on == self.on else { return }
             HeardSound.singing = audio.voiceDelay
-            if !done, on, !Demo.on {
+            // The demo only makes believe where iOS has no such thing at all:
+            // anywhere else its tests must see that it didn't start.
+            if !done, on, !Demo.on || VoiceCut.ready {
                 self.on = false
                 AppModel.current?.say("Karaoke couldn’t start", icon: "exclamationmark.circle")
             }
-            DayLog.note("Karaoke", on ? (done ? String(format: "on after %.0f ms, sound %.0f ms later", Date().timeIntervalSince(since) * 1000, audio.voiceDelay * 1000) : "didn't start") : "off")
+            DayLog.note("Karaoke", on ? (done ? String(format: "on after %.0f ms, sound %.0f ms later", Date().timeIntervalSince(since) * 1000, audio.voiceDelay * 1000) : "didn't start: \(audio.voiceWhy)") : "off")
         }
     }
 }

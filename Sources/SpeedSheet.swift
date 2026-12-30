@@ -72,13 +72,10 @@ struct SpeedSheet: View {
                     }
                     .onMove { model.movePreset(from: $0, to: $1) }
                     .onDelete { offsets in offsets.map { model.presets[$0] }.forEach(model.deleteCustomPreset) }
-                    if model.presets.isEmpty {
-                        Text("No presets yet. Set a speed, then save it here.").foregroundStyle(theme.dim)
-                    }
                     Button("Save as preset…") { newName = ""; naming = true }
                         .foregroundStyle(theme.link)
                 } footer: {
-                    Text("Pitch changes with speed.")
+                    Text("Your presets are the numbers in the speed bubble too. Pitch changes with speed.")
                 }
                 Section {
                     Toggle("Reverb", isOn: Binding(get: { model.reverb }, set: { model.setReverb($0) }))

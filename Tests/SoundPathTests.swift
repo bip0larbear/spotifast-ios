@@ -40,7 +40,7 @@ import XCTest
             throw XCTSkip("this iOS can't turn a voice down")
         }
         let on = await audio.cutVoice(true)
-        XCTAssertTrue(on)
+        XCTAssertTrue(on, "it didn't start: \(audio.voiceWhy)")
         print("SING heard \(audio.voiceDelay * 1000) ms later")
         XCTAssertLessThan(audio.voiceDelay, 0.5)
         let late = Int((audio.voiceDelay * AudioOut.rate).rounded())
@@ -82,6 +82,43 @@ import XCTest
         func apart(_ more: Int) -> Float { (6_000..<8_000).reduce(Float(0)) { max($0, abs(heard[$1] - music(first + $1 - more))) } }
         let offs: [Float] = (0..<200).map { apart($0 - 100) }
         XCTAssertLessThan(offs.min()!, 0.01, "the way of the sound isn't whole after Sing")
+    }
+
+    /// Karaoke starts, ends and starts again while the sound goes on, and one
+    /// made after the other is gone too (it once started on no phone at all).
+    func testKaraokeStartsEveryTime() async throws {
+        guard VoiceCut.ready else { throw XCTSkip("this iOS can't turn a voice down") }
+        let audio = AudioOut { buffer, frames in for i in 0..<Int(frames) * 2 { buffer[i] = 0.1 } }
+        // Where a test machine has no sound to play on, it starts all the same.
+        try? audio.start()
+        defer { audio.pause() }
+        for turn in 1...4 {
+            let on = await audio.cutVoice(true)
+            XCTAssertTrue(on, "time \(turn): \(audio.voiceWhy)")
+            try await Task.sleep(for: .milliseconds(200))
+            let off = await audio.cutVoice(false)
+            XCTAssertTrue(off)
+        }
+        XCTAssertEqual(audio.voiceWhy, "")
+    }
+
+    /// The button stays on only when the sound changed, and its reason is an
+    /// error's kind and number, never a name.
+    func testTheKaraokeButtonTellsTheTruth() async throws {
+        guard VoiceCut.ready else { throw XCTSkip("this iOS can't turn a voice down") }
+        let sing = Sing.shared, was = sing.audio, audio = AudioOut { buffer, frames in for i in 0..<Int(frames) * 2 { buffer[i] = 0 } }
+        sing.audio = audio
+        defer { sing.audio = was }
+        sing.turn(true)
+        await sing.started?.value
+        XCTAssertTrue(sing.on, audio.voiceWhy)
+        sing.turn(false)
+        await sing.started?.value
+        XCTAssertFalse(sing.on)
+        sing.audio = nil
+        sing.turn(true)
+        XCTAssertFalse(sing.on, "on without any sound")
+        XCTAssertEqual(VoiceCut.told(NSError(domain: "com.apple.coreaudio", code: -10868)), "com.apple.coreaudio -10868")
     }
 
     /// A line of the words is a start and an end; an empty line ends the one before it.

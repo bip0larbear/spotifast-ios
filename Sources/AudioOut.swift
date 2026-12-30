@@ -119,14 +119,19 @@ final class AudioOut {
     /// How much later the sound is heard for it, in seconds of the song.
     private(set) var voiceDelay = 0.0
 
-    /// Puts it in the sound's way, or takes it out. False when iOS wouldn't.
+    /// Why iOS wouldn't, the last time it didn't.
+    private(set) var voiceWhy = ""
+
+    /// Puts it in the sound's way, or takes it out. False when iOS wouldn't (`voiceWhy`).
     @MainActor @discardableResult
     func cutVoice(_ on: Bool) async -> Bool {
         voiceWanted = on
         var made: VoiceCut?
         if on, voicePlace.cut == nil {
-            made = await VoiceCut.make()
-            guard made != nil else { return false }
+            do { made = try await VoiceCut.make() } catch {
+                voiceWhy = VoiceCut.told(error)
+                return false
+            }
         }
         // Tapped again meanwhile.
         guard voiceWanted == on, (voicePlace.cut != nil) != on else { return voiceWanted == on }

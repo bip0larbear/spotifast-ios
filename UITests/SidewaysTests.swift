@@ -171,8 +171,9 @@ final class SidewaysTests: XCTestCase {
             let sing = app.buttons["singButton"]
             XCTAssertTrue(sing.waitForExistence(timeout: 5) && sing.isHittable, "\(theme): no Sing")
             sing.tap()
-            sleep(1)
-            XCTAssertEqual(sing.value as? String, "On, voice at 0%")
+            // Time enough to be refused.
+            sleep(4)
+            XCTAssertEqual(sing.value as? String, "On, voice at 0%", "\(theme): Karaoke didn't start")
             let at = sing.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
             at.press(forDuration: 0.1, thenDragTo: at.withOffset(CGVector(dx: 0, dy: -40)), withVelocity: .slow, thenHoldForDuration: 0.5)
             keep("\(theme)-sing")

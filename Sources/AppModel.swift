@@ -1885,6 +1885,15 @@ final class AppModel: ObservableObject {
         say("Saved preset \(clean)", icon: "checkmark.circle")
     }
 
+    /// This sound in the speed bubble's row, named by what it is; `old` makes place for it.
+    func keepSound(reverb: Bool, over old: SpeedPreset? = nil) {
+        let new = SpeedPreset(name: SpeedChoice.name(speed, reverb: reverb), speed: speed, reverb: reverb)
+        // One of that name plays differently now: that one takes this sound.
+        presetList.removeAll { $0.name == new.name && $0 != old }
+        if let old, let at = presetList.firstIndex(of: old) { presetList[at] = new } else { presetList.append(new) }
+        savePresets()
+    }
+
     func deleteCustomPreset(_ preset: SpeedPreset) {
         presetList.removeAll { $0 == preset }
         customPresets.removeAll { $0 == preset }
@@ -1937,6 +1946,9 @@ final class AppModel: ObservableObject {
             defaults.set(true, forKey: "presetsWithoutBuiltIns")
             savePresets()
         }
+        // Until build 256 the bubble kept six numbers of its own beside them.
+        let moved = SpeedChoice.moved(from: defaults, into: presetList)
+        if moved != presetList { presetList = moved; savePresets() }
         speed = defaults.object(forKey: Self.lastSpeedKey) as? Double ?? 1.0
         reverb = defaults.bool(forKey: Self.lastSpeedKey + "Reverb")
         audio.setSpeed(speed)
