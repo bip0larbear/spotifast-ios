@@ -32,7 +32,7 @@ enum ThemeFile {
     static let photoKey = "photo"
     private static let photoPlaces: [(String, WritableKeyPath<ThemeSpec, Double?>, ClosedRange<Double>)] = [
         ("photoFade", \.pictureFade, OwnPicture.fades), ("photoX", \.pictureX, 0...1), ("photoY", \.pictureY, 0...1), ("photoZoom", \.pictureZoom, 1...3)]
-    private static let photoKeys = [photoKey, "photoLook", "photoForm", "photoLit"] + photoPlaces.map(\.0)
+    private static let photoKeys: [String] = [photoKey, "photoLook", "photoForm", "photoLit", "photoFade", "photoX", "photoY", "photoZoom"]
 
     static let colourKeys = ["background", "tile", "text", "dim", "accent"]
     static let fonts = TextLetters.all.map(\.id)
@@ -213,8 +213,20 @@ enum ThemeFile {
     private static let places: [(String, WritableKeyPath<ThemeSpec, Double?>)] = [("coverScale", \.coverScale), ("coverX", \.coverX), ("coverY", \.coverY), ("wear", \.wear),
                                                                             ("coverTurn", \.coverTurn), ("titleTurn", \.titleTurn), ("buttonSize", \.buttonSize), ("seekPlace", \.seekPlace), ("buttonsPlace", \.buttonsPlace)]
 
-    private static let known: Set<String> = Set(["visualizer", "titleSpot", "menus", "chrome", "discStyle", "likeMark", "titleFace", "artistFace", "coverInk", "sideLook", "titleSize", "titleSide", "buttonsSide", "fadeTo", "textSize", otherLook, layersKey] + places.map { $0.0 } + ThemeSpec.pages.map { $0.name } + flags.map { $0.0 } + [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
-                                                 "seekBar", "layout", "playButton", "glass"] + colourKeys + photoKeys)
+    private static let known: Set<String> = {
+        // In steps: as one sum it was too much for the compiler.
+        let words: [String] = ["visualizer", "titleSpot", "menus", "chrome", "discStyle", "likeMark", "titleFace", "artistFace", "coverInk", "sideLook", "titleSize", "titleSide", "buttonsSide", "fadeTo", "textSize", otherLook, layersKey]
+        let basics: [String] = [marker, "id", "name", "detail", "dark", "coverTint", "radius", "font",
+                                                 "seekBar", "layout", "playButton", "glass"]
+        var all = Set<String>(words)
+        all.formUnion(basics)
+        all.formUnion(places.map { $0.0 })
+        all.formUnion(ThemeSpec.pages.map { $0.name })
+        all.formUnion(flags.map { $0.0 })
+        all.formUnion(colourKeys)
+        all.formUnion(photoKeys)
+        return all
+    }()
 
     private static func read(fields: [String: Any], id: String, needsMarker: Bool) -> Swift.Result<Result, Problem> {
         if needsMarker {

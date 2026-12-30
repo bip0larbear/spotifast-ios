@@ -203,7 +203,8 @@ struct ThemeMaker<Phone: View>: View {
             VStack(spacing: 0) {
             tools
             ScrollView(.vertical, showsIndicators: false) {
-                WrapRow(least: 100, gap: 10, line: 12) { choices }.padding(.horizontal, 16).padding(.vertical, 12)
+                // The five shapes of a photo side by side: the last two were below the edge.
+                WrapRow(least: shapes ? 58 : 100, gap: shapes ? 8 : 10, line: 12) { choices }.padding(.horizontal, 16).padding(.vertical, 12)
             }
             .id(tool)
             }
@@ -409,6 +410,7 @@ struct ThemeMaker<Phone: View>: View {
         }
     }
 
+    private var shapes: Bool { tool == .cover && spec.picture != nil }
     private var tall: CGFloat { 150 }
     /// Under a row of tools, so the names below still show.
     private var low: CGFloat { 122 }
@@ -607,7 +609,7 @@ struct MakerPicture: View {
     var body: some View {
         switch tool {
         case .cover where look.picture != nil:
-            MoodPicture(look: look.with { $0.layers = [] }).frame(width: 78, height: 104)
+            MoodPicture(look: look.with { $0.layers = [] }).frame(minWidth: 0, maxWidth: 78).frame(height: 104)
         case .title:
             Text("Song title").font(look.titleFace.uiFont(27).map { Font($0) } ?? .system(size: 27, weight: .bold, design: look.fontDesign))
                 .fontDesign(nil).textCase(look.titleCaps ? .uppercase : nil).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.5)
