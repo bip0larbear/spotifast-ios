@@ -511,7 +511,9 @@ struct LayerSet: Identifiable {
 
     /// Whether all of them are on it, wherever they were put and however big you made them.
     func isOn(_ spec: ThemeSpec) -> Bool {
-        layers.allSatisfy { one in spec.layers?.contains { $0.shape == one.shape && $0.colour == one.colour } == true }
+        // The soul sleeve has the rings of the seventies, under its own big title.
+        func titled(_ all: [ThemeLayer]) -> Bool { all.contains { $0.kind == .title } }
+        return titled(layers) == titled(spec.layers ?? []) && layers.allSatisfy { one in spec.layers?.contains { $0.shape == one.shape && $0.colour == one.colour } == true }
     }
 
     /// The set on a theme without stickers. The moon, paws and hearts you added
