@@ -689,7 +689,7 @@ struct ThemeEditor: View {
                     Text(note).font(.caption).foregroundStyle(theme.dim).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 8)
-                Toggle("", isOn: .constant(on)).labelsHidden().fixedSize().tint(look.switchOn).allowsHitTesting(false)
+                Toggle("", isOn: .constant(on)).labelsHidden().fixedSize().environment(\.theme, look).allowsHitTesting(false)
             }
             .frame(minHeight: 50).contentShape(Rectangle())
         }

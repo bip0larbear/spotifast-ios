@@ -180,7 +180,9 @@ struct ThemeMaker<Phone: View>: View {
                         apply(new)
                         screen = page
                     }))
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(theme.text).tint(look.switchOn).accessibilityIdentifier("stickersEverywhere")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(theme.text)
+                    // Our switch takes its color from the theme, not from a tint.
+                    .environment(\.theme, look).accessibilityIdentifier("stickersEverywhere")
                 } else {
                     Text("You can change it any time from Themes.").font(.caption).foregroundStyle(theme.dim)
                 }

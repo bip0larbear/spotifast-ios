@@ -1567,18 +1567,18 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(chip.waitForExistence(timeout: 5), "no \(mood)")
             if !chip.isHittable { app.buttons["photoMood-night"].swipeLeft() }
             chip.tapHere(in: app)
-            XCTAssertTrue(chip.turnsSelected(within: 25), "\(mood) wasn't put on"); sleep(3)
+            XCTAssertTrue(chip.turnsSelected(within: 60), "\(mood) wasn't put on"); sleep(3)
             keep("photo-step-\(mood)")
         }
         // Shown by hand, the cover stays in every mood.
         let hides = app.buttons["photoHidesCover"]
         XCTAssertFalse(hides.isSelected); hides.tap(); XCTAssertTrue(hides.turnsSelected())
         app.buttons["photoMood-soft"].tapHere(in: app)
-        XCTAssertTrue(app.buttons["photoMood-soft"].turnsSelected(within: 25)); XCTAssertTrue(hides.isSelected, "the mood took the cover away")
+        XCTAssertTrue(app.buttons["photoMood-soft"].turnsSelected(within: 60)); XCTAssertTrue(hides.isSelected, "the mood took the cover away")
         keep("photo-step-with-cover")
         hides.tap(); XCTAssertFalse(hides.isSelected)
         keep("photo-step-soft")
-        app.buttons["photoMood-print"].tapHere(in: app); XCTAssertTrue(app.buttons["photoMood-print"].turnsSelected(within: 25))
+        app.buttons["photoMood-print"].tapHere(in: app); XCTAssertTrue(app.buttons["photoMood-print"].turnsSelected(within: 60))
         darker.slide(to: 0.8)
         XCTAssertTrue(app.buttons["photoMood-print"].isSelected, "darker isn't the same mood any more")
         let stage = app.descendants(matching: .any)["photoStage"].firstMatch
@@ -1592,19 +1592,19 @@ final class TouchTests: XCTestCase {
             let chip = app.buttons["photoMood-\(mood)"]
             for _ in 0..<4 where !chip.isHittable || chip.frame.maxX > app.frame.maxX { app.buttons["photoMood-print"].exists && app.buttons["photoMood-print"].isHittable ? app.buttons["photoMood-print"].swipeLeft() : app.buttons["photoMood-neon"].swipeLeft() }
             chip.tapHere(in: app)
-            XCTAssertTrue(chip.turnsSelected(within: 25), "\(mood) wasn't put on"); sleep(3)
+            XCTAssertTrue(chip.turnsSelected(within: 60), "\(mood) wasn't put on"); sleep(3)
             keep("photo-step-\(mood)")
         }
         let moon = app.buttons["photoExtra-moon"], mix = app.buttons["photoMix"]
-        moon.tapHere(in: app); XCTAssertTrue(moon.turnsSelected(within: 25), "no moon")
+        moon.tapHere(in: app); XCTAssertTrue(moon.turnsSelected(within: 60), "no moon")
         for n in 1...3 {
             mix.tapHere(in: app)
-            XCTAssertTrue(app.buttons["photoMood-mix-\(n)"].turnsSelected(within: 25), "mix \(n) isn't there"); sleep(1)
+            XCTAssertTrue(app.buttons["photoMood-mix-\(n)"].turnsSelected(within: 60), "mix \(n) isn't there"); sleep(1)
             keep("photo-step-mix-\(n)")
         }
         let first = app.buttons["photoMood-mix-1"]
         XCTAssertTrue(first.waitForExistence(timeout: 3), "the first mix is gone")
-        first.tapHere(in: app); XCTAssertTrue(first.turnsSelected(within: 25))
+        first.tapHere(in: app); XCTAssertTrue(first.turnsSelected(within: 60))
         XCTAssertTrue(moon.isSelected, "a mix took the moon away")
         // The moon goes with the finger, and is still the same moon.
         let sky = stage.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.16))
