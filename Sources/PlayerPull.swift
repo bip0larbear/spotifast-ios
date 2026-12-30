@@ -17,7 +17,6 @@ enum PullDown {
     fileprivate weak var view: UIView?
     private var start: CGPoint?
     private var top = false
-    private var left = Date.distantPast
 
     /// Whether this touch began with nothing above to scroll to. Asked at its
     /// first movement, and remembered: a page scrolled back up by a long pull
@@ -33,16 +32,6 @@ enum PullDown {
         var found = next as? UIViewController
         while let parent = found?.parent { found = parent }
         return found
-    }
-
-    /// Closes the page with `act`, once. While iOS is closing it already, only if
-    /// iOS changes its mind.
-    func close(_ act: @escaping () -> Void) {
-        // One pull can end two ways at once.
-        guard Date().timeIntervalSince(left) > 0.4 else { return }
-        left = Date()
-        guard let controller, controller.isBeingDismissed, let way = controller.transitionCoordinator else { return act() }
-        way.animate(alongsideTransition: nil) { if $0.isCancelled { act() } }
     }
 
     /// iOS is moving the page: closing it, or bringing it back.

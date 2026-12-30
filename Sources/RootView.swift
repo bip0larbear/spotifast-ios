@@ -32,15 +32,6 @@ struct RootView: View {
     @State private var barHeight: CGFloat = 0
     @Namespace private var growing
 
-    /// The small player can be touched only while Now Playing isn't there. Should
-    /// iOS have closed it without a word, it's still open to SwiftUI: closed first.
-    private func openPlayer() {
-        guard showNow else { showNow = true; return }
-        DayLog.note("Player", "was still open to the app, opened again")
-        showNow = false
-        DispatchQueue.main.async { showNow = true }
-    }
-
     var body: some View {
         ZStack {
             theme.foot.ignoresSafeArea()
@@ -64,7 +55,7 @@ struct RootView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            RootBars(tab: $tab, height: $barHeight, open: openPlayer) { resets[$0, default: 0] += 1 }
+            RootBars(tab: $tab, height: $barHeight, open: { showNow = true }) { resets[$0, default: 0] += 1 }
                 .environment(\.playerOpen, showNow)
                 .environment(\.growing, Growing.on(theme) ? growing : nil)
         }

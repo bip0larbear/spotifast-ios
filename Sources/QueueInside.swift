@@ -327,38 +327,24 @@ struct HoldsStill: ViewModifier {
 
 /// Over the handle while a list or words are open: iOS is kept from closing the
 /// player then, so this takes the finger from the start and does it itself.
-/// Only once the finger lifts: a growing player closed under a finger left the
-/// app under it deaf to every tap from then on (iOS 18).
 struct HandlePull: View {
     let close: () -> Void
-    /// How far the finger is, or was when iOS took it over.
-    @State private var pulled: CGFloat = 0
-    /// One pull closes once.
     @State private var done = false
     @GestureState private var touching = false
     var body: some View {
         Color.clear.contentShape(Rectangle())
-            // Also when iOS took the touch over: then `onEnded` never comes.
-            .onChange(of: touching) { _, on in
-                if on { done = false } else if pulled > 60 { closes() }
-            }
+            // Also when iOS took the touch over.
+            .onChange(of: touching) { _, on in if on { done = false } }
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                 .updating($touching) { _, on, _ in on = true }
-                .onChanged { pulled = $0.translation.height }
+                .onChanged { if $0.translation.height > 60, !done { done = true; close() } }
                 .onEnded { end in
                     // A tap closes it too, as on the handle itself.
                     let still = abs(end.translation.width) < 10 && abs(end.translation.height) < 10
-                    pulled = 0
-                    if still || end.translation.height > 60 || end.predictedEndTranslation.height > 160 { closes() }
+                    if !done, still || end.predictedEndTranslation.height > 160 { close() }
+                    done = false
                 })
             .accessibilityHidden(true)
-    }
-
-    private func closes() {
-        pulled = 0
-        guard !done else { return }
-        done = true
-        close()
     }
 }
 

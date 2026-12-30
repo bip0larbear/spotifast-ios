@@ -185,7 +185,7 @@ struct NowPlayingView: View {
     /// Every way out: the app stands up again with it.
     private func leave() {
         if !previewing { Turning.closing() }
-        shown.close { dismiss() }
+        dismiss()
     }
 
     /// The cover flies to its small place and back; everything under it stays.
