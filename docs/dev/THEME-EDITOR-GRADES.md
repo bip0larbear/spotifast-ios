@@ -7,6 +7,21 @@ average from each of them; until then the new editor stays a switch, off, at
 the foot of Themes (`newThemeEditor`), and `ClassicThemeEditor` is what
 everyone gets. (The rounds below counted 7 as a pass.)
 
+## 2026-12-30, simple maker, round 15 of the editor
+
+| | Artist | On the fence | First timer |
+|---|---|---|---|
+| First minute | 9.0 | 8.8 | 9.2 |
+| Finding things | 8.0 | 8.0 | 8.4 |
+| Words and pictures | 8.4 | 8.4 | 8.3 |
+| Creative reach | 8.7 | 8.9 | 8.6 |
+| Wanting to come back | 8.5 | 7.9 | 8.0 |
+| Average | 8.5 | 8.4 | 8.5 |
+
+None is above 8.5, so it stays off. Built since: a bent title keeps the cover, smaller, under it; the last step and the theme's
+card show the photo behind Home (it always was, nobody could tell); another cover leaves the stickers. Open: a poster step in the
+maker (artist), words in the color the swatch shows, single stickers and words in the maker, daily photos in the simple steps.
+
 ## 2026-12-27, fifth round (photos keep their light, more stickers, player parts)
 
 | | Artist | On the fence | First timer |

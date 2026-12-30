@@ -3193,11 +3193,14 @@ final class TouchTests: XCTestCase {
         snap("p3-stickers-paws")
         app.buttons["step-save"].tap()
         XCTAssertTrue(app.textFields["themeName"].waitForExistence(timeout: 5))
+        app.segmentedControls["makerPages"].buttons["Home"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["screenPreview-home"].waitForExistence(timeout: 5), "Home isn't shown")
+        snap("p4-name-home")
         app.buttons["saveTheme"].tap()
         let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-'")).firstMatch
         XCTAssertTrue(mine.waitForExistence(timeout: 10), "Save didn't keep it")
         XCTAssertTrue(mine.turnsSelected(), "it isn't the theme in use")
-        snap("p4-saved")
+        snap("p5-saved")
     }
 
     func testIdeasInATrayAndABentTitle() {

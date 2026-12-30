@@ -169,7 +169,7 @@ struct ThemeMaker<Phone: View>: View {
             VStack(spacing: 12) {
                 Picker("Page", selection: $screen) { ForEach(CanvasScreen.allCases) { Text($0.title).tag($0) } }
                     .pickerStyle(.segmented).accessibilityIdentifier("makerPages")
-                Text("Name it at the top, or keep this name.").font(.subheadline).foregroundStyle(theme.dim).lineLimit(1).minimumScaleFactor(0.7)
+                Text(spec.picture == nil ? "Name it at the top, or keep this name." : "Your photo is softly behind every page.").font(.subheadline).foregroundStyle(theme.dim).lineLimit(1).minimumScaleFactor(0.7)
                 big("Try it in the app first", "play.fill", theme.tile, theme.text, id: "testTheme", tryIt).frame(maxWidth: 280)
                 if spec.layers?.contains(where: { !ThemeLayer.sung.contains($0.kind) }) == true {
                     Toggle("Stickers on every page", isOn: Binding(get: { spec.stickersEverywhere }, set: { on in
@@ -520,7 +520,11 @@ struct MakerOption: Identifiable {
     private static func cover(_ id: String, _ name: String, _ make: @escaping (inout ThemeSpec) -> Void) -> MakerOption {
         func whole(_ spec: inout ThemeSpec) {
             // A title set as a sticker lies where the cover comes back.
-            if spec.noCover == true, id != "none", spec.layers?.contains(where: { $0.kind == .title }) == true { spec.layers = nil }
+            // Only that one goes: the other stickers are still yours.
+            if id != "none", spec.layers?.contains(where: { $0.kind == .title }) == true {
+                spec.layers?.removeAll { $0.kind == .title }
+                if spec.layers?.isEmpty == true { spec.layers = nil }
+            }
             // A title that leaned with the cover stands straight with it.
             if spec.coverTurn != nil { spec.titleTurn = nil }
             spec.layout = PlayerLayout.classic.rawValue
@@ -676,7 +680,10 @@ extension ThemeSpec {
         if new != .regular, titleTicker != true, titleLaps != true, display != true { titleWraps = true }
     }
 
-    /// The title bent. A bent one is big and stands where the cover would;
+    /// Where the cover goes under a bent title.
+    static let underTitle = CoverPlace(scale: 0.5, x: 0.5, y: 1)
+
+    /// The title bent. A bent one is big and stands over the cover, which gets smaller;
     /// straight again, both are back as `start` had them.
     func bending(_ bend: LetterBend, from start: ThemeSpec) -> ThemeSpec {
         var new = self
@@ -692,9 +699,17 @@ extension ThemeSpec {
             } else { new.layer(at) { $0.bend = bend == .straight ? nil : bend.rawValue } }
         } else if bend != .straight, (layers?.count ?? 0) < ThemeLayer.most {
             var one = ThemeLayer.fresh(.title)
-            one.bend = bend.rawValue; one.face = titleFace; one.tall = 0.6
+            one.bend = bend.rawValue; one.face = titleFace
+            // The cover makes room under it, and only a theme without one has none.
+            let covered = noCover != true
+            one.tall = covered ? 0.36 : 0.6
+            if covered { one.y = 0.205 }
             new.layers = (layers ?? []) + [one.tidy()]
-            new.noTitle = true; new.noCover = true
+            new.noTitle = true; new.smallCover = false
+            if covered {
+                new.layout = PlayerLayout.classic.rawValue; new.reflection = false
+                new.coverScale = Self.underTitle.scale; new.coverX = Self.underTitle.x; new.coverY = Self.underTitle.y; new.coverTurn = nil
+            }
         }
         new.settle(from: self)
         return new

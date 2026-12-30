@@ -393,7 +393,10 @@ struct PagePicture: View {
             bar
         }
         .frame(height: 84).frame(maxWidth: .infinity)
-        .background { PageBackground().environment(\.theme, look) }
+        // As tall as a phone, so a photo shows its top, not a strip of its middle.
+        .background(alignment: .top) {
+            GeometryReader { room in PageBackground().environment(\.theme, look).frame(height: room.size.width * PhoneShape.size.height / PhoneShape.size.width) }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(look.dim.opacity(0.3), lineWidth: 1) }
         .accessibilityHidden(true)

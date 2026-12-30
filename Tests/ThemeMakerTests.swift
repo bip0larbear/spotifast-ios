@@ -69,12 +69,27 @@ final class ThemeMakerTests: XCTestCase {
         for start in starts where start.layers?.contains(where: { $0.kind == .title }) != true {
             let bent = start.bending(.arch, from: start)
             XCTAssertEqual(bent.titleBend, .arch, start.layout ?? "")
+            // A cover you had is still there, under it.
+            XCTAssertEqual(bent.noCover == true, start.noCover == true, start.layout ?? "")
+            if start.noCover != true { XCTAssertEqual(try XCTUnwrap(bent.theme()).coverPlace, ThemeSpec.underTitle) }
             XCTAssertEqual(try XCTUnwrap(bent.theme()).layers.filter { $0.kind == .title }.count, 1)
             let back = try XCTUnwrap(bent.bending(.wave, from: start).bending(.straight, from: start).theme()), was = try XCTUnwrap(start.theme())
             XCTAssertEqual(back.layers, was.layers)
             XCTAssertEqual(back.noTitle, was.noTitle)
             XCTAssertEqual(EditorTool.cover.mark(back), EditorTool.cover.mark(was))
             XCTAssertEqual(EditorTool.seek.mark(back), EditorTool.seek.mark(was))
+        }
+    }
+
+    /// Another cover takes the bent title away, not the stickers.
+    func testAnotherCoverKeepsTheStickers() throws {
+        var spec = ThemeSpec(from: Theme.everything[0], id: "own-t", name: "T")
+        PhotoExtra.moon.put(true, &spec)
+        let bent = spec.bending(.arch, from: spec)
+        for item in MakerOption.of(.cover, disc: false) where item.id != "cover-none" {
+            let new = item.on(bent)
+            XCTAssertEqual(new.titleBend, .straight, item.id)
+            XCTAssertTrue(PhotoExtra.moon.isOn(new), item.id)
         }
     }
 
