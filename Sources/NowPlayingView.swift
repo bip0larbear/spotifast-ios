@@ -185,6 +185,11 @@ struct NowPlayingView: View {
     /// Every way out: the app stands up again with it.
     private func leave() {
         if !previewing { Turning.closing() }
+        if UserDefaults.standard.bool(forKey: "probeFold"), inside != nil {
+            showLyrics = false; showQueue = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { dismiss() }
+            return
+        }
         shown.close { dismiss() }
     }
 

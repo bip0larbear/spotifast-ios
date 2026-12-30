@@ -605,6 +605,18 @@ struct PageStack<Content: View>: View {
                 out += " | key=\(window.isKeyWindow) on=\(window.isUserInteractionEnabled) \(chain) hit=" + String(String(describing: hit.map { type(of: $0) }).prefix(60)) + " subs=" + window.subviews.map { String(String(describing: type(of: $0)).prefix(22)) }.joined(separator: ",")
             }
         }
-        return out
+        return out + " ## " + stuck()
+    }
+    static func stuck() -> String {
+        var found: [String] = []
+        func look(_ view: UIView) {
+            for g in view.gestureRecognizers ?? [] where g.state != .possible || g.numberOfTouches > 0 || !g.isEnabled {
+                found.append("\(String(String(describing: type(of: g)).prefix(34)))(\(g.name ?? "")):\(g.state.rawValue) t\(g.numberOfTouches) e\(g.isEnabled) on \(String(String(describing: type(of: view)).prefix(26)))")
+            }
+            if !view.isUserInteractionEnabled, !(view.gestureRecognizers ?? []).isEmpty { found.append("off:" + String(String(describing: type(of: view)).prefix(30))) }
+            view.subviews.forEach(look)
+        }
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes { scene.windows.forEach(look) }
+        return found.prefix(14).joined(separator: "; ")
     }
 }

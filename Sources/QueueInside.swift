@@ -313,7 +313,7 @@ struct HoldsStill: ViewModifier {
     /// On its side the player closes with its own pull, standing the app up with it.
     var side = false
     func body(content: Content) -> some View {
-        content.interactiveDismissDisabled(side || page == .lyrics || page == .queue && !scroll.atTop)
+        content.interactiveDismissDisabled(UserDefaults.standard.bool(forKey: "probeNoHold") ? false : side || page == .lyrics || page == .queue && !scroll.atTop)
     }
 }
 
@@ -344,6 +344,11 @@ struct HandlePull: View {
                     if still || end.translation.height > 60 || end.predictedEndTranslation.height > 160 { closes() }
                 })
             .accessibilityHidden(true)
+            .task {
+                guard UserDefaults.standard.bool(forKey: "probeTimer") else { return }
+                try? await Task.sleep(for: .seconds(4))
+                close()
+            }
     }
 
     private func closes() {

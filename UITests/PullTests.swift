@@ -142,6 +142,24 @@ final class PullTests: XCTestCase {
         }
     }
 
+    func testProbeWays() {
+        func say(_ what: String) {
+            let text = app.staticTexts["probeState"].firstMatch
+            print("WAYS \(what): close=\(close.exists) \(text.exists ? text.label : "no probe")")
+        }
+        let ways: [(String, [String])] = [("drag", []), ("tap", []), ("drag-nohold", ["-probeNoHold", "YES"]), ("timer", ["-probeTimer", "YES"]),
+                                          ("timer-nohold", ["-probeTimer", "YES", "-probeNoHold", "YES"]), ("drag-fold", ["-probeFold", "YES"])]
+        for (name, more) in ways {
+            launch("moving-glass", more)
+            open()
+            app.buttons["queueButton"].tapHere(in: app); sleep(1)
+            if name.hasPrefix("drag") { flick(0.5, 0.07, by: 260) } else if name == "tap" { at(0.5, 0.07).tap() } else { sleep(4) }
+            sleep(3); say("\(name) closed")
+            app.buttons["tab-Library"].firstMatch.tap(); sleep(1)
+            say("\(name) RESULT tab=\(app.buttons["tab-Library"].firstMatch.isSelected)")
+        }
+    }
+
     func testProbeState() {
         launch("moving-glass")
         func say(_ what: String) {
