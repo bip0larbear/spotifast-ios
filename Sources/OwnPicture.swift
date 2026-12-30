@@ -174,12 +174,14 @@ enum OwnPicture {
 /// the theme has one.
 struct PageBackground: View {
     @Environment(\.theme) private var theme
+    /// Only the colours: the photo and stickers are elsewhere on the page.
+    var plain = false
     var body: some View {
-        ground.overlay { LayerArt(look: theme, place: .pages) }
+        ground.overlay { if !plain { LayerArt(look: theme, place: .pages) } }
     }
 
     @ViewBuilder private var ground: some View {
-        if let image = theme.ownPicture {
+        if !plain, let image = theme.ownPicture {
             PictureFill(image: image, spot: theme.pictureSpot).overlay(theme.background.opacity(theme.pictureFade))
         } else if let foot = theme.fadeTo {
             LinearGradient(colors: [theme.background, foot], startPoint: .top, endPoint: .bottom)

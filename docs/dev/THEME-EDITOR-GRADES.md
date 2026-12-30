@@ -423,3 +423,23 @@ Three new judges, none told of the scores before.
 | Spotifast | 8.72 | 8.44 | 8.50 | no: unclear while another song is looked at |
 
 Changed after it, on their word: bulbs that glow, no mark beside the deck's needle, the time clear of the artist on Disc, and on the shelf a clean "Playing" line with the buttons at full strength. Open: the queue of Photocopy and Ember loses the page's own character, darker keys for Studio at night, a smaller hub on Disc, volume on Ember and Photocopy.
+
+## 2026-12-30, round 16
+
+First timer 8.4 (9.2, 8.3, 8.2, 8.4, 8.0); on the fence 8.5 (8.8, 8.2, 8.5, 9.0,
+8.0); artist 8.4 (8.8, 7.9, 8.4, 8.6, 8.3). Not passed: it stays optional.
+
+All three: Home doesn't live up to the player (a circle photo comes back whole
+and faint behind the lists, stickers fade under words); tools cut off at the
+right edge. Two of three: a bent or 3D title turned a record into a small square
+without a word; the full-size hint lay over the artist or couldn't be read.
+
+Built after it, not graded: the photo in its own shape, or the stickers, clear on
+top of Home with the lists under it (HomeTop.swift); a record stays a record
+under a big title and a full-screen cover stays full; stickers and bends in rows
+that fit; the picture of the set you wear shows what you moved; the sun's rays
+beside a face, and the moon off the sun; a lighter photo in a circle; the hint at
+the top in white on black. Open: real textures (concrete, halftone, ink), an own
+font, pages with a layout of their own, earlier surprises in the maker, Neon's
+cover high in its rings, a mix that cuts the title's first letter, near twins
+among the letters.

@@ -1048,6 +1048,20 @@ struct NowPlayingView: View {
                 .offset(x: drag)
                 .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
                 .gesture(swipe)
+        case .disc where theme.coverPlace != nil:
+            GeometryReader { room in
+                let place = (theme.coverPlace ?? .small).frame(in: room.size)
+                DiscCover(url: model.coverUrl, spinning: model.audible, arc: theme.seekBar == .arc, clock: model.clock)
+                    .frame(width: place.width, height: place.height)
+                    .editorPart(.cover, "canvas-cover")
+                    .neighborCover(drag: drag, gap: 280, radius: 400, disc: true)
+                    .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
+                    .offset(x: place.minX + drag, y: place.minY)
+            }
+            .editorPart(.cover, PreviewPart.coverRoom)
+            .padding(.horizontal, 24).padding(.top, short ? 4 : 12)
+            .contentShape(Rectangle())
+            .gesture(swipe)
         case .disc:
             DiscCover(url: model.coverUrl, spinning: model.audible, arc: theme.seekBar == .arc, clock: model.clock)
                 .frame(maxWidth: 320)

@@ -31,7 +31,7 @@ struct StarterLook: Identifiable {
     static let all = [
         StarterLook(id: "sleeve", name: "Soul sleeve", palette: "Soul") {
             $0.noCover = true; $0.noTitle = true; $0.layers = StarterLook.sleeve; $0.titleFace = "soul"; $0.artistFace = "script"
-            $0.playButton = "record"; $0.seekBar = "dots"; $0.grain = true; $0.wear = 0.4; $0.home = "covers"; $0.header = "banner"
+            $0.playButton = "record"; $0.seekBar = "dots"; $0.grain = true; $0.wear = 0.4; $0.home = "covers"; $0.header = "banner"; $0.homeArt = true
         },
         StarterLook(id: "concrete", name: "Concrete", palette: "Bold print") {
             StarterLook.grey(&$0)
@@ -61,13 +61,13 @@ struct StarterLook: Identifiable {
             // At the top of its space: there it's in the rings on every phone.
             $0.radius = 24; $0.coverScale = 0.46; $0.coverX = 0.5; $0.coverY = 0
             $0.titleFace = "script"; $0.titleSize = "large"; $0.titleWraps = true; $0.titleSide = "middle"
-            $0.playButton = "bigRound"; $0.seekBar = "dots"
+            $0.playButton = "bigRound"; $0.seekBar = "dots"; $0.homeArt = true
             $0.layers = [ThemeLayer(shape: "ring", x: 0.5, y: 0.224, size: 0.41, strength: 0.9),
                          ThemeLayer(shape: "ring", x: 0.5, y: 0.224, size: 0.48, colour: "#3CE7FF", strength: 0.5)]
         },
         StarterLook(id: "lamp", name: "By the lamp", palette: "Lamplight") {
             $0.font = "rounded"; $0.radius = 24; $0.coverScale = 0.62; $0.coverX = 0.5; $0.coverY = 0.5
-            $0.titleSize = "large"; $0.titleWraps = true; $0.titleSide = "middle"; $0.playButton = "bigRound"; $0.pillMini = true
+            $0.titleSize = "large"; $0.titleWraps = true; $0.titleSide = "middle"; $0.playButton = "bigRound"; $0.pillMini = true; $0.homeArt = true
             // One soft light behind the cover, not rings.
             $0.layers = [ThemeLayer(shape: "glow", x: 0.5, y: 0.3, size: 1.6, colour: "#FFC27A", strength: 0.95)]
         },

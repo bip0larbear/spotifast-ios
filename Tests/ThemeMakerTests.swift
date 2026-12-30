@@ -71,7 +71,9 @@ final class ThemeMakerTests: XCTestCase {
             XCTAssertEqual(bent.titleBend, .arch, start.layout ?? "")
             // A cover you had is still there, under it.
             XCTAssertEqual(bent.noCover == true, start.noCover == true, start.layout ?? "")
-            if start.noCover != true { XCTAssertEqual(try XCTUnwrap(bent.theme()).coverPlace, ThemeSpec.underTitle) }
+            // A record stays a record, and a full-screen cover stays one.
+            XCTAssertEqual(bent.layout ?? PlayerLayout.classic.rawValue, start.layout ?? PlayerLayout.classic.rawValue)
+            if start.noCover != true, start.layout != PlayerLayout.fullArt.rawValue { XCTAssertEqual(try XCTUnwrap(bent.theme()).coverPlace, ThemeSpec.underTitle, start.layout ?? "") }
             XCTAssertEqual(try XCTUnwrap(bent.theme()).layers.filter { $0.kind == .title }.count, 1)
             let back = try XCTUnwrap(bent.bending(.wave, from: start).bending(.straight, from: start).theme()), was = try XCTUnwrap(start.theme())
             XCTAssertEqual(back.layers, was.layers)
@@ -235,6 +237,26 @@ final class ThemeMakerTests: XCTestCase {
         let screen = CGSize(width: 375, height: 667), sun = try XCTUnwrap(spec.layers?.last).frame(in: screen)
         XCTAssertFalse(sun.contains(CGPoint(x: screen.width / 2, y: screen.height * 0.26)))
         XCTAssertGreaterThan(sun.minX, screen.width * 0.6)
+    }
+
+    /// Home shows the photo or stickers on top when asked, never the song's own name.
+    func testThePictureOnHome() throws {
+        var spec = ThemeSpec(from: Theme.everything[0], id: "own-t", name: "T")
+        spec.homeArt = true
+        XCTAssertFalse(HomeTop.on(try XCTUnwrap(spec.theme())), "nothing to show")
+        spec.layers = [ThemeLayer.fresh(.title)]
+        XCTAssertFalse(HomeTop.on(try XCTUnwrap(spec.theme())))
+        spec.layers = StarterLook.sleeve
+        let look = try XCTUnwrap(spec.theme())
+        XCTAssertTrue(HomeTop.on(look))
+        XCTAssertTrue(ThemeSpec(from: look, id: "own-t", name: "T").homeArt == true)
+        spec.homeArt = nil
+        XCTAssertFalse(HomeTop.on(try XCTUnwrap(spec.theme())))
+        XCTAssertFalse(Theme.everything.contains(where: HomeTop.on), "a ready theme changed")
+        for x in [0, 0.2, 0.5, 0.9, 1] { XCTAssertGreaterThanOrEqual(HomeTop.beside(ThemeLayer(shape: "ring", x: x)).x, 0.65) }
+        for screen in [CGSize(width: 375, height: 667), CGSize(width: 440, height: 956), CGSize(width: 1024, height: 1366)] {
+            XCTAssertLessThan(HomeTop.height(photo: true, in: screen), screen.height * 0.37)
+        }
     }
 
     /// Three lines of title don't shrink a cover that was small already.

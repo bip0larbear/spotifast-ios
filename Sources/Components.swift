@@ -1173,9 +1173,9 @@ struct CleanBack: ViewModifier {
 
 extension View {
     /// No shade of iOS's own behind the top bar (iOS 26 and later).
-    @ViewBuilder func clearTopEdge() -> some View {
+    @ViewBuilder func clearTopEdge(_ on: Bool = true) -> some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *) { scrollEdgeEffectHidden(true, for: .top) } else { self }
+        if #available(iOS 26.0, *) { scrollEdgeEffectHidden(on, for: .top) } else { self }
         #else
         self
         #endif

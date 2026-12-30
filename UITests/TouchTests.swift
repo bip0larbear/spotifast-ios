@@ -3231,6 +3231,15 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(mine.waitForExistence(timeout: 10), "Save didn't keep it")
         XCTAssertTrue(mine.turnsSelected(), "it isn't the theme in use")
         snap("p5-saved")
+        // The real Home, with the photo on top; further down the bar is there again.
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPicture", "-demoPlaying", "-demoAt", "52000"]
+        app.launch()
+        XCTAssertTrue(app.buttons["settingsButton"].firstMatch.waitForExistence(timeout: 10))
+        snap("p6-home")
+        app.swipeUp()
+        snap("p6-home-down")
+        XCTAssertTrue(app.buttons["settingsButton"].firstMatch.isHittable)
     }
 
     func testIdeasInATrayAndABentTitle() {

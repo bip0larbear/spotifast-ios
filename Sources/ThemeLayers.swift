@@ -342,6 +342,8 @@ struct LayerView: View {
     let look: Theme
     let screen: CGSize
     var onPages = false
+    /// On a page, but where no words run over it: as strong as it was made.
+    var whole = false
 
     var body: some View {
         let box = layer.frame(in: screen), paint = look.colour(of: layer, onPages: onPages)
@@ -373,7 +375,7 @@ struct LayerView: View {
         .frame(width: box.width, height: box.height)
         .modifier(StickerEdge(width: layer.edge == true ? max(1, box.width * 0.02) : 0))
         .rotationEffect(.degrees(layer.kind == .frame ? 0 : layer.turn))
-        .opacity(onPages ? look.pageStrength(of: layer) : layer.strength)
+        .opacity(onPages && !whole ? look.pageStrength(of: layer) : layer.strength)
         .position(x: box.midX, y: box.midY)
         // Ink darkens paper and covers; on a dark page it would be gone, so there it's light instead.
         .blendMode(blend)
@@ -535,6 +537,10 @@ struct LayerSet: Identifiable {
             let mine = (old.layers ?? []).filter { my in extra.layers.contains { my.like($0) } }
             if (new.layers?.count ?? 0) + mine.count <= ThemeLayer.most { new.layers = (new.layers ?? []) + mine }
         }
+        // The moon you put on a photo stays in its corner: the sun comes up lower down.
+        if id == "sunrise", new.picture != nil, new.layers?.contains(where: { $0.kind == .moon }) == true {
+            for at in (new.layers ?? []).indices where new.layers?[at].kind == .circle || new.layers?[at].kind == .rays { new.layer(at) { $0.x = 0.94; $0.y = 0.36 } }
+        }
         let said = (old.layers ?? []).filter { my in my.kind == .words && !worn.contains { $0.like(my) } }
         if !said.isEmpty, (new.layers?.count ?? 0) + said.count <= ThemeLayer.most { new.layers = (new.layers ?? []) + said }
         new.settle(from: bare)
@@ -556,6 +562,8 @@ struct LayerSet: Identifiable {
             ThemeLayer(shape: "circle", x: 0.5, y: 0.225, size: 0.48, colour: "#FFC145")]) {
             // Over a photo it would hide whoever is on it: up in the corner instead.
             if $0.picture != nil, let sun = $0.layers?.firstIndex(where: { $0.kind == .circle }) { $0.layer(sun) { $0.x = 0.86; $0.y = 0.15; $0.size = 0.24 } }
+            // Its rays come from there too, not across the face.
+            if $0.picture != nil, let rays = $0.layers?.firstIndex(where: { $0.kind == .rays }) { $0.layer(rays) { $0.x = 0.86; $0.y = 0.15; $0.size = 0.7 } }
             guard $0.sizesCover, $0.smallCover != true, $0.coverScale == nil else { return }
             $0.coverScale = 0.46; $0.coverX = 0.5; $0.coverY = 0
             $0.reflection = false

@@ -100,6 +100,7 @@ extension ThemeSpec {
         queueInside = look.queueInside
         calmPlayer = look.calmPlayer
         artistMiddle = look.artistMiddle
+        homeArt = look.homeArt ? true : nil
         likeMark = look.likeMark?.rawValue
         menus = look.menus.rawValue
         chrome = look.chrome.rawValue
@@ -205,7 +206,8 @@ extension ThemeSpec {
         if layout != PlayerLayout.classic.rawValue {
             if smallCover == true { smallCover = false }
             if noCover == true { noCover = false }
-            coverScale = nil
+            // A disc is only made smaller for the big title over it.
+            if layout != PlayerLayout.disc.rawValue || layers?.contains(where: { $0.kind == .title }) != true { coverScale = nil }
         }
         if coverScale == nil { coverX = nil; coverY = nil }
         if waveScroll == true, seekBar != SeekBarStyle.mirror.rawValue { waveScroll = false }
@@ -890,6 +892,11 @@ struct ThemeEditor: View {
         case .pages:
             VStack(alignment: .leading, spacing: 12) {
                 choices("Home", HomeStyle.self, \.home, "home", on: .home)
+                if spec.picture != nil || spec.layers?.isEmpty == false {
+                    switches("On top of Home") {
+                        toggle(spec.picture != nil ? "Your photo" : "Your stickers", "Clear, with the lists under it", "photo.on.rectangle", id: "home-art", \.homeArt, on: .home)
+                    }
+                }
                 choices("Library", LibraryStyle.self, \.library, "library", on: .library)
                 choices("Playlist and album pages", HeaderStyle.self, \.header, "header", on: .album)
                 switches("Artist pages") {

@@ -332,11 +332,14 @@ struct FullPreview: View {
     var body: some View {
         PhonePreview(look: look, screen: screen)
             .ignoresSafeArea()
-            .overlay(alignment: .center) {
+            .overlay(alignment: .top) {
                 if hint {
                     Text("Tap anywhere to go back").font(.footnote.weight(.semibold))
+                        .foregroundStyle(.white)
                         .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(.regularMaterial, in: Capsule())
+                        .background(.black.opacity(0.8), in: Capsule())
+                        // Over the top bar, not over the title or the cover.
+                        .padding(.top, 8)
                         .transition(.opacity)
                 }
             }

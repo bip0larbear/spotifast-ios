@@ -498,6 +498,11 @@ struct ThemePreview: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 10).padding(.bottom, look.reflection ? 8 : 0)
+            case .disc where look.coverPlace != nil:
+                GeometryReader { room in
+                    let place = (look.coverPlace ?? .small).frame(in: room.size)
+                    DiscFace(style: look.discStyle) { art }.frame(width: place.width, height: place.height).offset(x: place.minX, y: place.minY)
+                }
             case .disc:
                 DiscFace(style: look.discStyle) { art }
                     .overlay {

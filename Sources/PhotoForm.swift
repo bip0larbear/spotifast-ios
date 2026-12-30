@@ -100,7 +100,7 @@ struct PhotoBehind: View {
     }
 
     /// Darker still does something where nothing lies over the photo.
-    private var shade: Color { base.opacity(max(0, look.pictureFade - OwnPicture.fades.lowerBound) * 0.8) }
+    private var shade: Color { base.opacity(max(0, look.pictureFade - OwnPicture.fades.lowerBound) * 0.4) }
 
     @ViewBuilder private func page(_ screen: CGSize) -> some View {
         let box = form.window(in: screen), place = form.frame(of: image.size, spot: look.pictureSpot, in: screen)

@@ -180,7 +180,7 @@ struct ThemeMaker<Phone: View>: View {
             VStack(spacing: 12) {
                 Picker("Page", selection: $screen) { ForEach(CanvasScreen.allCases) { Text($0.title).tag($0) } }
                     .pickerStyle(.segmented).accessibilityIdentifier("makerPages")
-                Text(spec.picture == nil ? "Name it at the top, or keep this name." : "Your photo is softly behind every page.").font(.subheadline).foregroundStyle(theme.dim).lineLimit(1).minimumScaleFactor(0.7)
+                Text(spec.picture == nil ? "Name it at the top, or keep this name." : spec.homeArt == true ? "Your photo is on top of Home, too." : "Your photo is softly behind every page.").font(.subheadline).foregroundStyle(theme.dim).lineLimit(1).minimumScaleFactor(0.7)
                 big("Try it in the app first", "play.fill", theme.tile, theme.text, id: "testTheme", tryIt).frame(maxWidth: 280)
                 if spec.layers?.contains(where: { !ThemeLayer.sung.contains($0.kind) }) == true {
                     Toggle("Stickers on every page", isOn: Binding(get: { spec.stickersEverywhere }, set: { on in
@@ -249,17 +249,15 @@ struct ThemeMaker<Phone: View>: View {
             tweak("textformat.size.smaller", "Smaller letters", id: "lettersSmaller") { $0.sizeTitle(up: false) }
             tweak("textformat.size.larger", "Bigger letters", id: "lettersBigger") { $0.sizeTitle(up: true) }
             if spec.picture == nil {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 4) {
                         ForEach(LetterBend.allCases) { bend in
-                            capsule(bend.name, nil, on: spec.titleBend == bend && !spec.titleRaised, id: "makerBend-\(bend.rawValue)") { apply(spec.bending(bend, from: before[.title] ?? spec)) }
+                            chip(bend.name, nil, on: spec.titleBend == bend && !spec.titleRaised, id: "makerBend-\(bend.rawValue)") { apply(spec.bending(bend, from: before[.title] ?? spec)) }
                             if bend == .straight {
-                                capsule("3D", nil, on: spec.titleRaised, id: "makerRaised") { apply(spec.bending(.straight, raised: true, from: before[.title] ?? spec)) }
+                                chip("3D", nil, on: spec.titleRaised, id: "makerRaised") { apply(spec.bending(.straight, raised: true, from: before[.title] ?? spec)) }
                             }
                         }
                     }
-                    .padding(.trailing, 16)
-                }
+                    .padding(.trailing, 12)
             } else { Spacer(minLength: 0) }
         }
         .padding(.leading, 12).frame(height: 46)
@@ -273,6 +271,21 @@ struct ThemeMaker<Phone: View>: View {
             }
             .foregroundStyle(on ? theme.background : theme.text)
             .padding(.horizontal, 12).frame(height: 34).background(on ? theme.text : theme.tile, in: Capsule())
+            .frame(height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(label).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier(id)
+    }
+
+    /// One of a row that all fit side by side: nothing is hidden past the edge.
+    private func chip(_ label: String, _ symbol: String?, on: Bool, id: String, _ act: @escaping () -> Void) -> some View {
+        Button { Haptics.tick(); act() } label: {
+            VStack(spacing: 2) {
+                if let symbol { Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).frame(height: 17).accessibilityHidden(true) }
+                Text(label).font(.system(size: symbol == nil ? 13 : 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(on ? theme.background : theme.text)
+            .padding(.horizontal, 3).frame(maxWidth: .infinity).frame(height: symbol == nil ? 36 : 42)
+            .background(on ? theme.text : theme.tile, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .frame(height: 44).contentShape(Rectangle())
         }
         .accessibilityLabel(label).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier(id)
@@ -294,13 +307,12 @@ struct ThemeMaker<Phone: View>: View {
                 Button { sticker = nil } label: { Text("Done").font(.subheadline.weight(.bold)).foregroundStyle(theme.text).padding(.leading, 6).frame(height: 44).contentShape(Rectangle()) }
                     .accessibilityHint("Back to the stickers to add").accessibilityIdentifier("stickerDone")
             } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        capsule("Your words", "character.cursor.ibeam", on: false, id: "makerWords") { write(nil) }
+                    HStack(spacing: 6) {
+                        chip("Words", "character.cursor.ibeam", on: false, id: "makerWords") { write(nil) }
                             .disabled((spec.layers?.count ?? 0) >= ThemeLayer.most)
                         ForEach(PhotoExtra.allCases) { extra in
                             let on = extra.isOn(spec)
-                            capsule(extra.name, extra.symbol, on: on, id: "makerExtra-\(extra.rawValue)") {
+                            chip(extra.name, extra.symbol, on: on, id: "makerExtra-\(extra.rawValue)") {
                                 var new = spec
                                 extra.put(!on, &new)
                                 new.settle(from: spec)
@@ -309,9 +321,6 @@ struct ThemeMaker<Phone: View>: View {
                             .disabled(!on && !extra.fits(spec))
                         }
                     }
-                    .padding(.horizontal, 16)
-                }
-                .padding(.horizontal, -16)
             }
         }
         .padding(.horizontal, 16).frame(height: 46).frame(maxWidth: .infinity)
@@ -375,7 +384,8 @@ struct ThemeMaker<Phone: View>: View {
             .accessibilityLabel("Your own main colour").accessibilityHint("Opens every colour").accessibilityIdentifier("ownColour")
             ForEach(Palette.friendly) { colours($0) }
         case .layers:
-            if before[tool]?.layers?.isEmpty == false { choice("As it was", id: "as-it-was", before[tool] ?? spec, high: low) { ThemePreview(look: $0) } }
+            // With only a lamp, "None" with the lamp's own button says the same.
+            if before[tool]?.layers?.contains(where: { $0.kind != .glow }) == true { choice("As it was", id: "as-it-was", before[tool] ?? spec, high: low) { ThemePreview(look: $0) } }
             choice("None", id: "extra-none", bare, high: low) { ThemePreview(look: $0) }
             ForEach(LayerSet.all) { set in choice(set.name, id: "extra-\(set.id)", wearing(set), high: low, on: set.isOn(spec)) { ThemePreview(look: $0) } }
         default:
@@ -472,7 +482,8 @@ struct ThemeMaker<Phone: View>: View {
     }
 
     private func wearing(_ set: LayerSet) -> ThemeSpec {
-        set.on(bare, from: spec)
+        // The one you wear shows what you did with it.
+        set.isOn(spec) ? spec : set.on(bare, from: spec)
     }
 
     // MARK: Going on
@@ -784,13 +795,16 @@ extension ThemeSpec {
             var one = ThemeLayer.fresh(.title)
             one.bend = bend == .straight ? nil : bend.rawValue; one.stack = raised ? true : nil; one.face = titleFace
             // The cover makes room under it, and only a theme without one has none.
-            let covered = noCover != true
+            // A full-screen cover needs none: the title lies over it. A record stays a record.
+            let covered = noCover != true && layout != PlayerLayout.fullArt.rawValue
             one.tall = covered ? 0.36 : 0.6
             if covered { one.y = 0.205 }
             new.layers = (layers ?? []) + [one.tidy()]
             new.noTitle = true; new.smallCover = false
             if covered {
-                new.layout = PlayerLayout.classic.rawValue; new.reflection = false
+                new.reflection = false
+                // The timeline round a disc would be too small for a finger.
+                if new.layout == PlayerLayout.disc.rawValue, new.seekBar == SeekBarStyle.arc.rawValue { new.seekBar = SeekBarStyle.line.rawValue }
                 new.coverScale = Self.underTitle.scale; new.coverX = Self.underTitle.x; new.coverY = Self.underTitle.y; new.coverTurn = nil
             }
         }

@@ -7,6 +7,9 @@ struct HomeView: View {
     @EnvironmentObject private var auth: SpotifyAuth
     @EnvironmentObject private var library: Library
     @Binding var showSettings: Bool
+    /// The room of the top bar, for a picture that goes up under it.
+    @State private var topRoom: CGFloat = 0
+    @State private var pastTop = false
 
     /// Played here and anywhere else: Spotify itself isn't told what plays in this app.
     private var recent: [Track] { model.heard.mixed(with: library.recent, at: library.recentAt) }
@@ -26,7 +29,11 @@ struct HomeView: View {
     /// Nothing here yet, but on its way.
     private var waiting: Bool { library.playlists.isEmpty && library.loading }
 
-    private func pageTitle(_ text: String) -> some View {
+    @ViewBuilder private func pageTitle(_ text: String) -> some View {
+        if HomeTop.on(theme) { HomeTop(title: text, up: model.needsSignIn ? 0 : topRoom) } else { plainTitle(text) }
+    }
+
+    private func plainTitle(_ text: String) -> some View {
         Text(text).font(theme.headings == .small ? theme.title(.title3, .title3) : theme.title(.title, .title1)).titled(theme).foregroundStyle(theme.text)
             .editorPart(.title, "screen-heading").padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
     }
@@ -160,6 +167,7 @@ struct HomeView: View {
     }
 
     var body: some View {
+        let pictured = HomeTop.on(theme) && auth.connected
         PageStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -213,7 +221,26 @@ struct HomeView: View {
                 BarSpacer()
             }
             .refreshable { await library.load(api: api, force: true) }
-            .pageBackground()
+            .background {
+                GeometryReader { page in Color.clear.onChange(of: page.safeAreaInsets.top, initial: true) { _, now in topRoom = now } }
+            }
+            // The picture is on top, clear: not once more behind the lists.
+            .background { PageBackground(plain: pictured).ignoresSafeArea() }
+            .coordinateSpace(name: HomeTop.space)
+            .onPreferenceChange(HomeTopFoot.self) { foot in
+                let past = foot < 8
+                if past != pastTop { pastTop = past }
+            }
+            // As on an artist's page: clear over the picture, coloured under it.
+            .clearTopEdge(pictured)
+            .toolbarBackground(pictured ? .hidden : .automatic, for: .navigationBar)
+            .overlay(alignment: .top) {
+                if pictured {
+                    theme.background.ignoresSafeArea(edges: .top).frame(height: 0).opacity(pastTop ? 1 : 0)
+                        .animation(.easeInOut(duration: 0.2), value: pastTop)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
             .navigationTitle("Home")
             .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) } }
             .navigationBarTitleDisplayMode(.inline)

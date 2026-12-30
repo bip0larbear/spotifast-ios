@@ -309,6 +309,7 @@ struct PhotoMood: Identifiable {
         colours?.paint(&spec)
         spec.lightPlayer = colours?.dark == false
         spec.pictureLook = look.rawValue
+        spec.homeArt = true
         spec.pictureFade = fade; spec.pictureLit = true; spec.pictureForm = form == .full ? nil : form.rawValue
         spec.font = font
         spec.titleFace = face.rawValue; spec.titleSize = size.rawValue

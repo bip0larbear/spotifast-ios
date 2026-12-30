@@ -64,6 +64,8 @@ struct Theme: Identifiable, Equatable {
     var calmPlayer: Bool = false
     /// Artist pages: a tall picture, the name and a big play button in the middle.
     var artistMiddle: Bool = false
+    /// The photo, or the stickers, clear on top of Home (HomeTop.swift).
+    var homeArt: Bool = false
     /// The like button's picture; nil is the usual one (`mark`).
     var likeMark: LikeMark? = nil
     /// Now Playing's background is the cover itself, blurred and dimmed.
@@ -97,7 +99,14 @@ struct Theme: Identifiable, Equatable {
     /// The cover made smaller and moved by hand; and no cover at all.
     var coverOwn: CoverPlace?
     var noCover: Bool = false
-    var coverPlace: CoverPlace? { layout != .classic || noCover ? nil : coverOwn ?? (smallCover ? .small : nil) }
+    var coverPlace: CoverPlace? {
+        switch layout {
+        case .classic: noCover ? nil : coverOwn ?? (smallCover ? .small : nil)
+        // Under a bent title a disc is smaller too.
+        case .disc: coverOwn
+        case .fullArt: nil
+        }
+    }
     /// Shapes, frames and words laid on by hand (ThemeLayers.swift).
     var layers: [ThemeLayer] = []
     /// How your picture is printed (PhotoMoods.swift).
@@ -469,6 +478,8 @@ struct ThemeSpec: Codable, Equatable {
     var queueInside: Bool? = nil
     var calmPlayer: Bool? = nil
     var artistMiddle: Bool? = nil
+    /// Your photo or stickers on top of Home.
+    var homeArt: Bool? = nil
     /// Goes with the queue in the player until it's picked by itself.
     var artistPage: Bool? {
         get { artistMiddle ?? queueInside }
@@ -619,6 +630,7 @@ struct ThemeSpec: Codable, Equatable {
                 t.queueInside = queueInside ?? false
                 t.calmPlayer = calmPlayer == true && !photoLeads
                 t.artistMiddle = artistPage ?? false
+                t.homeArt = homeArt ?? false
                 t.likeMark = LikeMark(rawValue: likeMark ?? "")
                 t.menus = MenuStyle(rawValue: menus ?? "") ?? .native
                 t.chrome = PlayerChrome(rawValue: chrome ?? "") ?? .standard
