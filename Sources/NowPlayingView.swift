@@ -109,7 +109,10 @@ struct NowPlayingView: View {
     /// The quieter words and lines.
     private var softInk: Color { calm ? Color(uiColor: CalmColours.words(coverTint.color ?? .white)) : ink }
     /// The title's: white over the cover and on the black strips.
-    private var titleInk: Color { theme.titleTags || theme.titleSpot == .onCover && !theme.noCover ? .white : ink }
+    private var titleInk: Color {
+        if theme.titleTags || theme.titleSpot == .onCover && !theme.noCover { return .white }
+        return theme.colouredTitle && behind == nil ? theme.text : ink
+    }
 
     /// The direction of this touch, fixed by its first clear movement.
     private func axis(for value: DragGesture.Value) -> Axis? {

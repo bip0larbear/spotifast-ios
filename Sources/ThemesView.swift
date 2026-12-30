@@ -408,7 +408,7 @@ struct PagePicture: View {
 struct ThemePreview: View {
     let look: Theme
     private var ink: Color { look.lightPlaying ? look.text : .white }
-    private var titleInk: Color { look.titleTags ? .white : ink }
+    private var titleInk: Color { look.titleTags ? .white : look.colouredTitle ? look.text : ink }
 
     /// A stand-in cover: the theme's own colours, so every tile differs.
     private var art: some View {

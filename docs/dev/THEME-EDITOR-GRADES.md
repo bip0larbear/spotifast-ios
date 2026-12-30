@@ -20,7 +20,8 @@ everyone gets. (The rounds below counted 7 as a pass.)
 
 None is above 8.5, so it stays off. Built since: a bent title keeps the cover, smaller, under it; the last step and the theme's
 card show the photo behind Home (it always was, nobody could tell); another cover leaves the stickers. Open: a poster step in the
-maker (artist), words in the color the swatch shows, single stickers and words in the maker, daily photos in the simple steps.
+maker (artist), words and daily photos in the simple steps. Also since: the title wears the color its swatch shows, and another
+set of stickers keeps the moon, paws or hearts you added.
 
 ## 2026-12-27, fifth round (photos keep their light, more stickers, player parts)
 

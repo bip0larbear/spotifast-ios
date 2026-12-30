@@ -377,6 +377,8 @@ struct ThemeMaker<Phone: View>: View {
         var new = spec
         palette.paint(&new)
         new.lightPlayer = !palette.dark
+        // The song's name in the colour the picture of it shows.
+        new.titleColoured = true
         new.settle(from: spec)
         let chosen = new == spec
         func paint(_ hex: String) -> Color { ThemeSpec.color(hex) ?? .gray }
@@ -423,12 +425,7 @@ struct ThemeMaker<Phone: View>: View {
     }
 
     private func wearing(_ set: LayerSet) -> ThemeSpec {
-        var new = bare
-        let plain = new
-        new.layers = set.layers
-        set.dress(&new)
-        new.settle(from: plain)
-        return new
+        set.on(bare, from: spec)
     }
 
     // MARK: Going on
@@ -454,6 +451,7 @@ struct ThemeMaker<Phone: View>: View {
             var new = spec
             palette.paint(&new)
             new.lightPlayer = !palette.dark
+            new.titleColoured = true
             apply(new)
         case .layers:
             if let set = LayerSet.all.filter({ $0.layers != spec.layers }).randomElement() { apply(wearing(set)) }

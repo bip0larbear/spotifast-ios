@@ -509,6 +509,24 @@ struct LayerSet: Identifiable {
     /// What else it takes to look finished: a cover out of its way.
     var dress: (inout ThemeSpec) -> Void = { _ in }
 
+    /// Whether all of them are on it, wherever they were put.
+    func isOn(_ spec: ThemeSpec) -> Bool { layers.allSatisfy { one in spec.layers?.contains { $0.like(one) } == true } }
+
+    /// The set on a theme without stickers. The moon, paws and hearts you added
+    /// to the last one stay, unless they came with it.
+    func on(_ bare: ThemeSpec, from old: ThemeSpec) -> ThemeSpec {
+        var new = bare
+        new.layers = layers
+        dress(&new)
+        let worn = LayerSet.all.filter { $0.isOn(old) }.flatMap(\.layers)
+        for extra in PhotoExtra.allCases where extra.isOn(old) && !extra.layers.contains(where: { one in worn.contains { $0.like(one) } }) {
+            let mine = (old.layers ?? []).filter { my in extra.layers.contains { my.like($0) } }
+            if (new.layers?.count ?? 0) + mine.count <= ThemeLayer.most { new.layers = (new.layers ?? []) + mine }
+        }
+        new.settle(from: bare)
+        return new
+    }
+
     /// Made for its own paper; a photo keeps the colours it has.
     static func paper(_ name: String, _ spec: inout ThemeSpec) {
         guard spec.picture == nil, let found = Palette.all.first(where: { $0.name == name }) else { return }

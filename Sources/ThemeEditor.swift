@@ -93,6 +93,7 @@ extension ThemeSpec {
         if look.coverRoles.contains(.accent) { accent = album }
         titleTags = look.titleTags
         titleTicker = look.titleTicker
+        titleColoured = look.titleColoured
         titleLaps = look.titleLaps
         barFolds = look.barFolds
         playerGrows = look.playerGrows

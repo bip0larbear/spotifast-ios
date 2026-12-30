@@ -93,6 +93,38 @@ final class ThemeMakerTests: XCTestCase {
         }
     }
 
+    /// Another set of stickers keeps the ones you added yourself, where you put them.
+    func testAnotherSetKeepsYourOwnStickers() throws {
+        let plain = ThemeSpec(from: Theme.everything[0], id: "own-t", name: "T")
+        let sets = LayerSet.all
+        let first = try XCTUnwrap(sets.first { $0.id == "sunrise" })
+        var spec = first.on(plain, from: plain)
+        PhotoExtra.moon.put(true, &spec)
+        let moon = try XCTUnwrap(spec.layers?.firstIndex { $0.kind == .moon })
+        spec.layer(moon) { $0.x = 0.3 }
+        XCTAssertEqual(first.on(plain, from: spec), spec, "Sunrise lost its mark")
+        for set in sets {
+            let new = set.on(plain, from: spec)
+            XCTAssertTrue(set.isOn(new), set.id)
+            XCTAssertTrue(PhotoExtra.moon.isOn(new), set.id)
+            XCTAssertTrue(new.layers?.contains { $0.kind == .moon && $0.x == 0.3 } == true, set.id)
+            // And the last set is gone.
+            if set.id != "sunrise" { XCTAssertFalse(first.isOn(new), set.id) }
+        }
+    }
+
+    /// The name of the song wears the colour, only where it can be read.
+    func testAColouredTitleIsForDarkPlayers() throws {
+        var spec = ThemeSpec(from: Theme.everything[0], id: "own-t", name: "T")
+        spec.titleColoured = true
+        for palette in Palette.all {
+            palette.paint(&spec); spec.lightPlayer = !palette.dark
+            XCTAssertEqual(try XCTUnwrap(spec.theme()).colouredTitle, palette.dark, palette.name)
+        }
+        spec.layout = PlayerLayout.fullArt.rawValue
+        XCTAssertFalse(try XCTUnwrap(spec.theme()).colouredTitle, "over the cover it stays white")
+    }
+
     func testCoverAndLettersGrowAndShrink() {
         var spec = ThemeSpec(from: Theme.everything[0], id: "own-t", name: "T")
         spec.layout = PlayerLayout.classic.rawValue; spec.noCover = false

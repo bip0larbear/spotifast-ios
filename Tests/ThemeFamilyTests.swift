@@ -126,6 +126,7 @@ final class EditorCoversEveryOptionTests: XCTestCase {
             XCTAssertEqual(back.titleSpot, t.titleSpot, t.id)
             XCTAssertEqual(back.titleTags, t.titleTags, t.id)
             XCTAssertEqual(back.titleTicker, t.titleTicker, t.id)
+            XCTAssertFalse(t.titleColoured, "\(t.id): built-in titles stay as they were")
             XCTAssertEqual(back.artBlur, t.artBlur, t.id)
             XCTAssertEqual(back.menus, t.menus, t.id)
             XCTAssertEqual(back.chrome, t.chrome, t.id)

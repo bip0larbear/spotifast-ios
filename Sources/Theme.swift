@@ -46,6 +46,9 @@ struct Theme: Identifiable, Equatable {
     var titleSpot: TitleSpot = .belowCover
     /// Title and artist printed on solid black strips, like an upload page.
     var titleTags: Bool = false
+    /// The title and artist in the theme's own words' colour on a dark player,
+    /// instead of white.
+    var titleColoured: Bool = false
     /// A long title runs past like a ticker, without stopping, instead of
     /// waiting and sliding back.
     var titleTicker: Bool = false
@@ -106,6 +109,8 @@ struct Theme: Identifiable, Equatable {
     /// Now Playing as light as the pages, on a light theme; dark otherwise.
     var lightPlayer: Bool = false
     var lightPlaying: Bool { lightPlayer && scheme == .light && layout != .fullArt && !artBlur && !calmPlayer && chrome != .uploadPage }
+    /// Only on a dark player that shows the theme's colour, where its words were made to be read.
+    var colouredTitle: Bool { titleColoured && scheme == .dark && layout != .fullArt && !artBlur && !calmPlayer }
     /// How "…" and the sleep timer open: iOS's own menus, or the app's own
     /// sheets with big rows, as Spotify does.
     var menus: MenuStyle = .native
@@ -451,6 +456,8 @@ struct ThemeSpec: Codable, Equatable {
     var lightPlayer: Bool? = nil
     /// Small tags (Explicit, the year) beside the title.
     var titleTags: Bool? = nil
+    /// The title in the words' colour, not white.
+    var titleColoured: Bool? = nil
     /// A long title scrolls sideways instead of being cut off.
     var titleTicker: Bool? = nil
     /// A long title goes round and rests, instead of sliding back.
@@ -605,6 +612,7 @@ struct ThemeSpec: Codable, Equatable {
                 t.lightPlayer = lightPlayer ?? false
                 t.titleTags = titleTags ?? false
                 t.titleTicker = titleTicker ?? false
+                t.titleColoured = titleColoured ?? false
                 t.titleLaps = titleLaps ?? false
                 t.barFolds = barFolds ?? false
                 t.playerGrows = playerGrows ?? false
