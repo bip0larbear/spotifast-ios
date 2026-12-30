@@ -459,6 +459,11 @@ final class WidgetTests: XCTestCase {
         XCTAssertTrue(AppModel.lists([end.addingTimeInterval(-3_000), end.addingTimeInterval(-20)], endedAt: end))
         XCTAssertFalse(AppModel.lists([end.addingTimeInterval(-3_000)], endedAt: end))
         XCTAssertFalse(AppModel.lists([], endedAt: end))
+        XCTAssertTrue(AppModel.lists([end.addingTimeInterval(-149)], endedAt: end, lasted: 149), "listed by when it began")
+        XCTAssertFalse(AppModel.lists([end.addingTimeInterval(-400)], endedAt: end, lasted: 149))
+        XCTAssertEqual(AppModel.accepted("a play of 149 s sent, Spotify accepted it (80 ms)"), 149)
+        XCTAssertNil(AppModel.accepted("a play of 12 s sent, Spotify accepted it (80 ms)"))
+        XCTAssertNil(AppModel.accepted("a play of 149 s sent, but it failed after 80 ms: x"))
     }
 
     func testWhatStandsInABreak() {

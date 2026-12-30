@@ -1129,31 +1129,45 @@ final class AppModel: ObservableObject {
     }
     /// One line in the log for every play sent, and what Spotify said to it.
     private func notePlaysTold() {
-        for note in engine?.playsNotes() ?? [] { DayLog.note("Tell Spotify what you play", Redact.text(note)) }
+        for note in engine?.playsNotes() ?? [] {
+            DayLog.note("Tell Spotify what you play", Redact.text(note))
+            if let seconds = Self.accepted(note) { lastPlayLong = seconds }
+        }
         guard Self.tellsPlays, playsListed == nil, (engine?.playsLong() ?? 0) > 0 else { return }
         playsListed = "Checking…"
         let ended = Date()
-        Task { await lookForPlay(endedAt: ended) }
+        let long = lastPlayLong
+        Task { await lookForPlay(endedAt: ended, lasted: long) }
     }
     /// Accepted isn't listed: whether one shows in Spotify's Recently played,
     /// looked up once or twice each time the app is opened. Nothing yet: nil.
     private(set) var playsListed: String?
-    private func lookForPlay(endedAt: Date) async {
+    /// How long the last one Spotify took was heard, in seconds.
+    private var lastPlayLong: Double = 0
+    nonisolated static func accepted(_ note: String) -> Double? {
+        guard note.contains("accepted"), let digits = note.range(of: #"(?<=a play of )\d+(?= s)"#, options: .regularExpression).map({ note[$0] }), let seconds = Double(digits), seconds > 30 else { return nil }
+        return seconds
+    }
+    private func lookForPlay(endedAt: Date, lasted: Double) async {
         var last = "Couldn’t check"
         for minutes in [3, 15] {
             try? await Task.sleep(for: .seconds(max(1, endedAt.addingTimeInterval(Double(minutes) * 60).timeIntervalSinceNow)))
             guard Self.tellsPlays else { playsListed = nil; return }
             if let list = try? await SpotifyAPI.current?.recentlyPlayed() {
-                let there = Self.lists(Array(list.at.values), endedAt: endedAt)
+                let times = Array(list.at.values)
+                let there = Self.lists(times, endedAt: endedAt, lasted: lasted)
+                // How far off the nearest one is: a wrong clock, or nothing at all.
+                let off = times.map { abs($0.timeIntervalSince(endedAt)) }.min().map { "the nearest there is \(Int($0 / 60)) min away" } ?? "the list is empty"
                 last = there ? "Yes" : "No"
-                DayLog.note("Tell Spotify what you play", there ? "it's in Recently played" : "not in Recently played after \(minutes) minutes")
+                DayLog.note("Tell Spotify what you play", there ? "it's in Recently played" : "not in Recently played after \(minutes) minutes, \(off)")
                 if there { break }
             } else { DayLog.note("Tell Spotify what you play", "Recently played couldn't be checked") }
         }
         playsListed = last
     }
-    nonisolated static func lists(_ played: [Date], endedAt: Date) -> Bool {
-        played.contains { abs($0.timeIntervalSince(endedAt)) < 120 }
+    /// Spotify lists some by when they began and some by when they ended.
+    nonisolated static func lists(_ played: [Date], endedAt: Date, lasted: Double = 0) -> Bool {
+        played.contains { $0 > endedAt.addingTimeInterval(-lasted - 120) && $0 < endedAt.addingTimeInterval(120) }
     }
     /// How many Spotify took since the app opened, or what went wrong.
     var playsTold: String {
@@ -2566,7 +2580,7 @@ extension AppModel {
     func stepPreset(forward: Bool) {
         let list = presets
         guard !list.isEmpty else {
-            say("No speed presets yet. Save one in the speed sheet.", icon: "speedometer")
+            say("No speed presets yet. Tap the speed, then the plus.", icon: "speedometer")
             return
         }
         let target: SpeedPreset
