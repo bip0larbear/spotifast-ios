@@ -125,7 +125,8 @@ final class PullTests: XCTestCase {
         open(); app.buttons["lyricsButton"].tapHere(in: app); sleep(2); flick(0.5, 0.07, by: 260); gone("by the handle over the words")
     }
 
-    /// Closed any way, it opens again: the app and iOS can both be closing it.
+    /// Closed any way, the app under it still answers, and the player opens
+    /// again. Closed under a finger, it left the whole app deaf (iOS 18).
     func testItOpensAgainEveryTime() {
         launch("moving-glass")
         for n in 1...5 {
