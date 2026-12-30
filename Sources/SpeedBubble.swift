@@ -148,11 +148,44 @@ struct SpeedLook {
 private struct SpeedGround: ViewModifier {
     let colour: Color?
     @ViewBuilder func body(content: Content) -> some View {
-        if let colour { content.presentationBackground(colour) } else if #available(iOS 26.0, *) { content } else {
+        if #available(iOS 26.0, *) {
+            // A background there fills only the inside: the point and the rim
+            // stayed clear glass around it. The popover itself takes the colour.
+            if let colour { content.background(PopoverColour(colour: UIColor(colour))) } else { content }
+        } else if let colour { content.presentationBackground(colour) } else {
             // Before Liquid Glass iOS's own is nearly solid.
             content.presentationBackground(.ultraThinMaterial)
         }
     }
+}
+
+/// Colours the whole popover it stands in, its point and rim too.
+private struct PopoverColour: UIViewRepresentable {
+    let colour: UIColor
+
+    final class Finder: UIView {
+        var colour: UIColor? { didSet { paint() } }
+        override func didMoveToWindow() { super.didMoveToWindow(); paint() }
+        private func paint() {
+            guard window != nil else { return }
+            var next: UIResponder? = self
+            while let now = next {
+                if let page = now as? UIViewController, let popover = page.presentationController as? UIPopoverPresentationController {
+                    if popover.backgroundColor != colour { popover.backgroundColor = colour }
+                    return
+                }
+                next = now.next
+            }
+        }
+    }
+
+    func makeUIView(context: Context) -> Finder {
+        let view = Finder()
+        view.isUserInteractionEnabled = false
+        view.colour = colour
+        return view
+    }
+    func updateUIView(_ view: Finder, context: Context) { if view.colour != colour { view.colour = colour } }
 }
 
 /// Reverb, Karaoke and the rest; one row with the usual speeds and the presets

@@ -761,6 +761,26 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Playback speed"].waitForExistence(timeout: 5), "More opens nothing")
     }
 
+    /// The point on the number is as solid as the rest: it was clear glass once.
+    private func itsPointIsItsColour(_ theme: String, number: CGRect) {
+        let row = app.buttons["speedMore"].frame, last = app.staticTexts["speedWords"].firstMatch.frame
+        guard let image = XCUIScreen.main.screenshot().image.cgImage else { return XCTFail("no picture") }
+        let scale = CGFloat(image.width) / app.windows.firstMatch.frame.width
+        func colour(_ at: CGPoint) -> [Int] {
+            var dot = [UInt8](repeating: 0, count: 4)
+            guard let one = image.cropping(to: CGRect(x: at.x * scale, y: at.y * scale, width: 1, height: 1)),
+                  let context = CGContext(data: &dot, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return [] }
+            context.draw(one, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return dot.prefix(3).map(Int.init)
+        }
+        // Just outside the rows, where the point begins.
+        let under = number.midY < row.midY
+        let point = colour(CGPoint(x: number.midX, y: under ? row.minY - 4 : last.maxY + 18)), inside = colour(CGPoint(x: row.minX + 2, y: row.minY + 5))
+        let off = zip(point, inside).map { abs($0 - $1) }.max() ?? 255
+        print("POINT \(theme): \(point) beside \(inside)")
+        XCTAssertLessThan(off, 25, "\(theme): the bubble's point isn't its colour (\(point), \(inside))")
+    }
+
     /// Its first and last row are there: iOS squeezes a bubble without room.
     private func theBubbleIsWhole(_ theme: String) {
         let last = app.staticTexts["speedWords"].firstMatch
@@ -817,6 +837,7 @@ final class TouchTests: XCTestCase {
             sleep(1)
             keep("bubble-row-\(theme)")
             theBubbleIsWhole(theme)
+            if theme != "glass" { itsPointIsItsColour(theme, number: number.frame) }
             let at = one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: -60, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.2)
             XCTAssertTrue(app.descendants(matching: .any)["speedDial"].firstMatch.waitForExistence(timeout: 3), "\(theme): no dial")
