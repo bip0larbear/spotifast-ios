@@ -136,7 +136,7 @@ final class AudioOut {
     func cutVoice(_ on: Bool) async -> Bool {
         voiceWanted = on
         guard on else {
-            if let songCut { DayLog.note("Karaoke", "song remover: \(songCut.told), voice heard for \(spotifast_voice_missed()) ms") }
+            if let songCut { DayLog.note("Karaoke", "song remover: \(songCut.told), voice heard \(spotifast_voice_times()) times, \(spotifast_voice_missed()) ms in all, longest \(spotifast_voice_longest())") }
             songCut?.stop()
             if songCut != nil {
                 songCut = nil

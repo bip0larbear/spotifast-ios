@@ -38,6 +38,10 @@ pub static START: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
 static LEVEL: AtomicU32 = AtomicU32::new(0);
 /// Frames heard with the voice still in them.
 static MISSED: AtomicU64 = AtomicU64::new(0);
+/// The same, one stretch at a time: the one now, the longest, and how many.
+static STRETCH: AtomicU64 = AtomicU64::new(0);
+static LONGEST: AtomicU64 = AtomicU64::new(0);
+static TIMES: AtomicU64 = AtomicU64::new(0);
 
 /// The writer holds this while it writes, so nothing slips by when it is put in.
 pub static TAP: Mutex<Option<Arc<Tap>>> = Mutex::new(None);
@@ -185,6 +189,7 @@ impl Tap {
         let (from, ready) = (it.from.load(Ordering::Acquire), it.ready.load(Ordering::Acquire));
         let level = f32::from_bits(LEVEL.load(Ordering::Relaxed)).clamp(0.0, 1.0).powf(1.6);
         let mut missed = 0;
+        let mut stretch = STRETCH.load(Ordering::Relaxed);
         for (i, frame) in out.chunks_mut(CHANNELS).enumerate() {
             let place = at + (i * CHANNELS) as u64;
             let known = place >= from && place < ready;
@@ -198,6 +203,13 @@ impl Tap {
             hand.stays += (level - hand.stays) * 0.002;
             if hand.have < 0.5 {
                 missed += 1;
+                stretch += 1;
+                if stretch == 1 {
+                    TIMES.fetch_add(1, Ordering::Relaxed);
+                }
+                LONGEST.fetch_max(stretch, Ordering::Relaxed);
+            } else {
+                stretch = 0;
             }
             if known {
                 for (n, x) in frame.iter_mut().enumerate() {
@@ -206,6 +218,7 @@ impl Tap {
             }
         }
         MISSED.fetch_add(missed, Ordering::Relaxed);
+        STRETCH.store(stretch, Ordering::Relaxed);
     }
 
     /// The voice is known where the song is being heard.
@@ -226,7 +239,9 @@ fn tap() -> Option<Arc<Tap>> {
 #[unsafe(no_mangle)]
 pub extern "C" fn spotifast_voice_on(on: bool) {
     crate::audio::tap(on.then(|| Arc::new(Tap::new())));
-    MISSED.store(0, Ordering::Relaxed);
+    for count in [&MISSED, &STRETCH, &LONGEST, &TIMES] {
+        count.store(0, Ordering::Relaxed);
+    }
 }
 
 #[unsafe(no_mangle)]
@@ -276,6 +291,18 @@ pub extern "C" fn spotifast_voice_here() -> bool {
 #[unsafe(no_mangle)]
 pub extern "C" fn spotifast_voice_missed() -> u64 {
     MISSED.load(Ordering::Relaxed) * 1000 / u64::from(RATE)
+}
+
+/// The longest of those moments, in milliseconds.
+#[unsafe(no_mangle)]
+pub extern "C" fn spotifast_voice_longest() -> u64 {
+    LONGEST.load(Ordering::Relaxed) * 1000 / u64::from(RATE)
+}
+
+/// How many there were.
+#[unsafe(no_mangle)]
+pub extern "C" fn spotifast_voice_times() -> u64 {
+    TIMES.load(Ordering::Relaxed)
 }
 
 /// Which ring is which, for `audio.rs`.
@@ -379,6 +406,8 @@ mod tests {
         let out = heard(200_192);
         assert!(worst(&out, 10_240, music) < 1e-3, "{}", worst(&out, 10_240, music));
         assert!(spotifast_voice_missed() < 60, "{}", spotifast_voice_missed());
+        assert!(spotifast_voice_longest() <= spotifast_voice_missed());
+        assert_eq!(spotifast_voice_times() > 0, spotifast_voice_longest() > 0);
         spotifast_voice_on(false);
         let out = heard(5_120);
         assert!(worst(&out, 210_432, |i| music(i) + voice(i)) < 1e-5);
