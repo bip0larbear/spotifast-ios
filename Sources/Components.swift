@@ -344,7 +344,17 @@ private struct CleanSwitch: View {
 @MainActor final class TouchWatch: NSObject, UIGestureRecognizerDelegate {
     static let shared = TouchWatch()
     /// The finger moved since the last touch down: a tap ending now isn't clean.
-    private(set) var moved = false
+    /// Also asked of the finger itself: a flick is over before the pan below says so.
+    var moved: Bool {
+        if panned { return true }
+        guard let finger else { return false }
+        let now = finger.location(in: nil)
+        return Self.isMove(from: start, to: now)
+    }
+    private var panned = false
+    private var start = CGPoint.zero
+    /// As far as a pan needs to begin.
+    nonisolated static func isMove(from: CGPoint, to: CGPoint) -> Bool { hypot(to.x - from.x, to.y - from.y) > 10 }
     private var watching = false
     /// When a finger last touched the screen.
     private(set) var lastTouch = Date()
@@ -368,7 +378,7 @@ private struct CleanSwitch: View {
 
     private func add(to window: UIWindow) {
         guard !(window.gestureRecognizers ?? []).contains(where: { $0.name == "touchWatch" }) else { return }
-        let pan = UIPanGestureRecognizer(target: self, action: #selector(panned))
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(pans))
         pan.name = "touchWatch"
         pan.cancelsTouchesInView = false
         pan.delaysTouchesBegan = false
@@ -377,13 +387,13 @@ private struct CleanSwitch: View {
         window.addGestureRecognizer(pan)
     }
 
-    @objc private func panned(_ pan: UIPanGestureRecognizer) {
-        if pan.state == .began || pan.state == .changed { moved = true }
+    @objc private func pans(_ pan: UIPanGestureRecognizer) {
+        if pan.state == .began || pan.state == .changed || pan.state == .ended { panned = true }
     }
 
     // A new touch starts clean.
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        if touch.phase == .began { moved = false; ControlDrag.active = false; lastTouch = Date(); finger = touch; ScrollEnds.touched(touch) }
+        if touch.phase == .began { panned = false; start = touch.location(in: nil); ControlDrag.active = false; lastTouch = Date(); finger = touch; ScrollEnds.touched(touch) }
         return true
     }
 
