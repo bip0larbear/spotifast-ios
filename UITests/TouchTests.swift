@@ -708,12 +708,17 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(keepIt.waitForExistence(timeout: 5), "no plus for a new sound")
         let before = chips.count
         keepIt.tap()
-        let mine = app.buttons["speed-1-reverb"]
+        let mine = app.buttons["speed-1-reverb"], remove = app.buttons["speedDelete"]
         XCTAssertTrue(mine.waitForExistence(timeout: 5), "the preset isn't in the row")
         XCTAssertTrue(mine.turnsSelected(within: 3))
-        XCTAssertEqual(chips.count, before, "the row grew before it was full of yours")
-        XCTAssertTrue(keepIt.waitForNonExistence(timeout: 3), "the same can be kept twice")
-        XCTAssertFalse(app.staticTexts["Presets"].exists)
+        XCTAssertEqual(chips.count, before + 1)
+        XCTAssertTrue(app.staticTexts["Swipe for more speeds"].exists, "nothing says it can be swiped")
+        // Out of the row and back.
+        remove.tap()
+        XCTAssertTrue(mine.waitForNonExistence(timeout: 5), "a preset can't be deleted")
+        XCTAssertEqual(chips.count, before)
+        keepIt.tap()
+        XCTAssertTrue(mine.waitForExistence(timeout: 5), "it doesn't come back")
         sleep(1)
         keep("bubble-7-preset")
         app.buttons["speed-1"].tap()
@@ -739,7 +744,9 @@ final class TouchTests: XCTestCase {
         sleep(1)
         app.buttons["speedButton"].firstMatch.tap()
         XCTAssertTrue(app.buttons["speed-1-reverb"].waitForExistence(timeout: 5), "it's gone after a start")
-        app.buttons["speed-1"].tap()
+        app.buttons["speedDelete"].tap()
+        XCTAssertTrue(app.buttons["speed-1-reverb"].waitForNonExistence(timeout: 5))
+        app.buttons["speedReverb"].tap()
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
         sleep(1)
         // The small player's.

@@ -75,7 +75,7 @@ struct SpeedSheet: View {
                     Button("Save as preset…") { newName = ""; naming = true }
                         .foregroundStyle(theme.link)
                 } footer: {
-                    Text("Your presets are the numbers in the speed bubble too. Pitch changes with speed.")
+                    Text("These are the numbers in the speed bubble. Pitch changes with speed.")
                 }
                 Section {
                     Toggle("Reverb", isOn: Binding(get: { model.reverb }, set: { model.setReverb($0) }))

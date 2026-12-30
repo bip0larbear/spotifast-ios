@@ -1899,10 +1899,12 @@ final class AppModel: ObservableObject {
         say("Saved preset \(clean)", icon: "checkmark.circle")
     }
 
-    /// This sound in the speed bubble's row, named by what it is; `old` makes place for it.
-    func keepSound(reverb: Bool, over old: SpeedPreset? = nil) {
-        let new = SpeedPreset(name: SpeedChoice.name(speed, reverb: reverb), speed: speed, reverb: reverb)
-        // One of that name plays differently now: that one takes this sound.
+    /// This sound in the speed bubble's row, named by what it is. `back`: one
+    /// just taken out, as it was if this is its sound; `old` makes place for it.
+    func keepSound(back: SpeedPreset? = nil, over old: SpeedPreset? = nil) {
+        var new = SpeedPreset(name: SpeedChoice.name(speed, reverb: reverb), speed: speed, reverb: reverb)
+        if let back, SpeedChoice.same(back.speed, speed), back.reverb == reverb { new = back }
+        // One of that name plays differently now: this sound takes its place.
         presetList.removeAll { $0.name == new.name && $0 != old }
         if let old, let at = presetList.firstIndex(of: old) { presetList[at] = new } else { presetList.append(new) }
         savePresets()
@@ -1960,9 +1962,12 @@ final class AppModel: ObservableObject {
             defaults.set(true, forKey: "presetsWithoutBuiltIns")
             savePresets()
         }
-        // Until build 256 the bubble kept six numbers of its own beside them.
-        let moved = SpeedChoice.moved(from: defaults, into: presetList)
-        if moved != presetList { presetList = moved; savePresets() }
+        // Until build 256 the bubble had six numbers of its own beside them.
+        if !defaults.bool(forKey: "presetsInTheRow") {
+            defaults.set(true, forKey: "presetsInTheRow")
+            presetList = SpeedChoice.moved(from: defaults, into: presetList)
+            savePresets()
+        }
         speed = defaults.object(forKey: Self.lastSpeedKey) as? Double ?? 1.0
         reverb = defaults.bool(forKey: Self.lastSpeedKey + "Reverb")
         audio.setSpeed(speed)
