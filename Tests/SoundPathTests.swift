@@ -141,17 +141,27 @@ import XCTest
         let someone = try await Self.someone(), long = SongCut.window, middle = long / 4..<long * 3 / 4
         let voice = (0..<long).map { someone[$0 % someone.count] * 0.4 }
         let music = (0..<long).map { i -> Float in
-            let t = Double(i) / AudioOut.rate, beat = t * 2 - (t * 2).rounded(.down)
-            let chord = [110, 220, 277.2, 329.6].reduce(0.0) { $0 + sin(2 * .pi * $1 * t) + 0.3 * sin(4 * .pi * $1 * t) } * 0.03
-            return Float(chord + sin(2 * .pi * 55 * beat / 2) * exp(-beat * 9) * 0.3)
+            let t: Double = Double(i) / AudioOut.rate, turn: Double = 2 * Double.pi * t
+            let beat: Double = t * 2 - (t * 2).rounded(.down)
+            var sound = 0.0
+            for note: Double in [110, 220, 277.2, 329.6] {
+                sound += sin(turn * note) * 0.03
+                sound += sin(turn * note * 2) * 0.009
+            }
+            let drum: Double = sin(Double.pi * 55 * beat) * exp(-beat * 9)
+            return Float(sound + drum * 0.3)
         }
         func power(_ x: [Float]) -> Double { middle.reduce(0) { $0 + Double(x[$1]) * Double(x[$1]) } }
         let since = Date()
         // The left is louder, so the sides can't be mixed up.
-        let found = try cut.voice(zip(music, voice).map { $0 + $1 }, zip(music, voice).map { $0 + $1 * 0.5 })
+        let left: [Float] = voice.indices.map { music[$0] + voice[$0] }
+        let right: [Float] = voice.indices.map { music[$0] + voice[$0] * 0.5 }
+        let found = try cut.voice(left, right)
         print("SING a window took \(Date().timeIntervalSince(since) * 1000) ms")
-        let wrongLeft = power(zip(found.left, voice).map { $0 - $1 }) / power(voice)
-        let wrongRight = power(zip(found.right, voice).map { $0 - $1 * 0.5 }) / (power(voice) / 4)
+        let offLeft: [Float] = voice.indices.map { found.left[$0] - voice[$0] }
+        let offRight: [Float] = voice.indices.map { found.right[$0] - voice[$0] * 0.5 }
+        let sung: Double = power(voice)
+        let wrongLeft: Double = power(offLeft) / sung, wrongRight: Double = power(offRight) * 4 / sung
         print("SING wrong by \(10 * log10(wrongLeft)) and \(10 * log10(wrongRight)) dB")
         XCTAssertLessThan(wrongLeft, 0.05)
         XCTAssertLessThan(wrongRight, 0.08)
