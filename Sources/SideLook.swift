@@ -640,30 +640,46 @@ private struct ShelfRow: View, Animatable {
         let middle = Int(at.rounded())
         ZStack {
             ForEach(Array(songs.enumerated()).filter { abs($0.offset - middle) <= Self.near }, id: \.element.id) { place, song in
-                let off = Double(place) - at, turned = min(1, max(-1, off)), far = abs(turned)
-                Button { tap(song) } label: { Cover(url: song.cover, radius: radius).frame(width: side, height: side) }
-                    .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous).fill(.black.opacity(0.3 * far + 0.12 * min(3, max(0, abs(off) - 1)))).allowsHitTesting(false)
-                    }
-                    .overlay(alignment: .bottom) {
-                        // Looked at, not playing.
-                        if song.kind != .now, abs(off) < 0.4 {
-                            Label("Tap to play", systemImage: "play.fill").font(.footnote.weight(.semibold)).foregroundStyle(.white)
-                                .padding(.horizontal, 12).padding(.vertical, 7).background(.black.opacity(0.72), in: Capsule()).padding(.bottom, 12)
-                                .transition(.opacity).allowsHitTesting(false).accessibilityHidden(true)
-                        }
-                    }
-                    .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
-                    .scaleEffect(1 - 0.2 * far)
-                    .rotation3DEffect(.degrees(-46 * turned), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
-                    // The ones at the sides stand a little off the middle one.
-                    .offset(x: side * (0.84 * off * (1 - 0.3 * far) + 0.3 * turned))
-                    .zIndex(-abs(off))
-                    .accessibilityLabel(song.said)
-                    .accessibilityIdentifier(song.kind == .now ? "nowPlayingCover" : "shelf-\(song.id)")
+                ShelfCover(song: song, off: Double(place) - at, side: side, radius: radius) { tap(song) }
+                    .zIndex(-abs(Double(place) - at))
             }
         }
+    }
+}
+
+/// One cover on the shelf, `off` places from the middle.
+private struct ShelfCover: View {
+    let song: ShelfSong
+    let off: Double
+    let side: CGFloat
+    let radius: CGFloat
+    let tap: () -> Void
+
+    private var turned: Double { min(1, max(-1, off)) }
+    private var far: Double { abs(turned) }
+    /// The further away, the less light.
+    private var shade: Double { 0.3 * far + 0.12 * min(3, max(0, abs(off) - 1)) }
+    /// The ones at the sides stand a little off the middle one.
+    private var across: CGFloat { side * CGFloat(0.84 * off * (1 - 0.3 * far) + 0.3 * turned) }
+
+    var body: some View {
+        Button(action: tap) { Cover(url: song.cover, radius: radius).frame(width: side, height: side) }
+            .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+            .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color.black.opacity(shade)).allowsHitTesting(false) }
+            .overlay(alignment: .bottom) { if song.kind != .now, abs(off) < 0.4 { hint } }
+            .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
+            .scaleEffect(1 - 0.2 * far)
+            .rotation3DEffect(.degrees(-46 * turned), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+            .offset(x: across)
+            .accessibilityLabel(song.said)
+            .accessibilityIdentifier(song.kind == .now ? "nowPlayingCover" : "shelf-\(song.id)")
+    }
+
+    /// Looked at, not playing.
+    private var hint: some View {
+        Label("Tap to play", systemImage: "play.fill").font(.footnote.weight(.semibold)).foregroundStyle(.white)
+            .padding(.horizontal, 12).padding(.vertical, 7).background(Color.black.opacity(0.72), in: Capsule())
+            .padding(.bottom, 12).allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
