@@ -281,6 +281,10 @@ final class TouchTests: XCTestCase {
                 sleep(1)
                 XCTAssertNotEqual(song(2).frame.minY < song(3).frame.minY, was, "\(theme): drag \(go) did nothing")
             }
+            // Clear of the bar at the foot.
+            let lower = app.place(of: song(4))
+            lower.press(forDuration: 0.05, thenDragTo: lower.withOffset(CGVector(dx: 0, dy: -min(150, max(40, song(4).frame.minY - app.frame.height * 0.3)))), withVelocity: 200, thenHoldForDuration: 0.4)
+            sleep(1)
             // Up again, quickly, among the songs of the playlist.
             let four = song(4).frame.midY
             let low = handle(5)
@@ -290,10 +294,9 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(app.buttons["closeNowPlaying"].exists || app.navigationBars.buttons["Close"].exists, "\(theme): the drag closed the page")
             keep("move-\(theme)-after")
             // A tap on the lines isn't a tap on the song.
-            let playing = song(3).exists
-            handle(3).tap()
+            handle(4).tap()
             sleep(1)
-            XCTAssertEqual(song(3).exists, playing, "\(theme): the handle played the song")
+            XCTAssertTrue(song(4).exists && song(5).frame.minY < song(4).frame.minY, "\(theme): the handle played the song")
             // Beside the lines the list still scrolls.
             let low3 = song(6).frame.minY
             app.place(of: song(6)).press(forDuration: 0.05, thenDragTo: app.place(of: song(6)).withOffset(CGVector(dx: 0, dy: -90)))
