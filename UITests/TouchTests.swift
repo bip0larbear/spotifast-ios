@@ -239,6 +239,31 @@ final class TouchTests: XCTestCase {
     func testSongsMoveByTheirHandles() { movesByHandles("midnight") }
     func testSongsMoveByTheirHandlesInside() { movesByHandles("moving-glass") }
 
+    /// Thrown rather than carried: let go the moment it is over the next row.
+    func testAThrownSongLandsWhereItWasLetGo() {
+        executionTimeAllowance = 480
+        app.terminate()
+        app.launchArguments += ["-theme", "moving-glass"]
+        app.launch()
+        openNowPlaying()
+        app.buttons["queueButton"].tap()
+        func song(_ n: Int) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Queue song \(n) ")).firstMatch }
+        XCTAssertTrue(song(3).waitForExistence(timeout: 6))
+        if app.buttons["hintDismiss-queue"].exists { app.buttons["hintDismiss-queue"].tap() }
+        sleep(1)
+        let two = song(2).frame, row = song(3).frame.midY - two.midY
+        let grip = app.images.matching(identifier: "dragHandle").allElementsBoundByIndex.min { abs($0.frame.midY - two.midY) < abs($1.frame.midY - two.midY) }!.frame
+        let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: grip.midX, dy: two.midY))
+        var missed: [Int] = []
+        for go in 1...8 {
+            let was = song(2).frame.minY < song(3).frame.minY
+            from.press(forDuration: 0, thenDragTo: from.withOffset(CGVector(dx: 0, dy: row * 1.1)), withVelocity: 1500, thenHoldForDuration: 0)
+            for _ in 0..<12 where (song(2).frame.minY < song(3).frame.minY) == was { usleep(300_000) }
+            if (song(2).frame.minY < song(3).frame.minY) == was { missed.append(go) }
+        }
+        XCTAssertEqual(missed, [], "thrown songs that stayed where they were")
+    }
+
     private func movesByHandles(_ theme: String) {
         executionTimeAllowance = 420
         do {
