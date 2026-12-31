@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 /// A song in the queue, known by itself and not by its place: a list that knows
 /// its rows by place can't tell a moved song from one that changed its name, and
@@ -29,19 +30,12 @@ struct RowMover: UIViewRepresentable {
     func makeUIView(context: Context) -> Grip { Grip() }
     func updateUIView(_ grip: Grip, context: Context) {}
 
-    final class Grip: UIView, UIGestureRecognizerDelegate {
-        private weak var list: UICollectionView?
-        private var moving = false
-        /// From the finger to the middle of the row, which moves up and down only.
-        private var middle = CGPoint.zero
+    final class Grip: UIView {
+        fileprivate weak var list: UICollectionView?
 
         init() {
             super.init(frame: .zero)
-            let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed))
-            press.minimumPressDuration = 0
-            press.allowableMovement = .greatestFiniteMagnitude
-            press.delegate = self
-            addGestureRecognizer(press)
+            addGestureRecognizer(Pull())
         }
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
@@ -52,43 +46,95 @@ struct RowMover: UIViewRepresentable {
             while let view = up, !(view is UICollectionView) { up = view.superview }
             list = up as? UICollectionView
         }
+    }
 
-        // The page, the list and the player's own pull wait: this finger is the row's.
-        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { other.name != "touchWatch" }
-        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { other.name == "touchWatch" }
+    /// Works from the touches themselves, not from an action: the page's own
+    /// gestures can make a recognizer wait for them, and then its action hears
+    /// of the whole drag only once the finger is gone.
+    final class Pull: UIGestureRecognizer {
+        private weak var list: UICollectionView?
+        private weak var finger: UITouch?
+        /// From the finger to the middle of the row, which moves up and down only.
+        private var middle = CGPoint.zero
 
-        @objc private func pressed(_ press: UILongPressGestureRecognizer) {
-            guard let list else { return }
-            let finger = press.location(in: list)
-            switch press.state {
-            case .began:
-                let row = convert(CGPoint(x: bounds.midX, y: bounds.midY), to: list)
-                guard let path = list.indexPathForItem(at: row), let cell = list.cellForItem(at: path) else { return }
-                moving = list.beginInteractiveMovementForItem(at: path)
-                guard moving else { return DayLog.note("Queue", "the list wouldn't move a row by its handle") }
-                middle = CGPoint(x: cell.center.x, y: cell.center.y - finger.y)
-                // The player's own pull and swipes leave this finger alone. Not
-                // `active`: that draws the whole player anew as the drag starts.
-                ControlDrag.asking = true
-                Haptics.thump()
-                list.updateInteractiveMovementTargetPosition(cell.center)
-            case .changed:
-                guard moving else { return }
-                ControlDrag.asking = true
-                list.updateInteractiveMovementTargetPosition(CGPoint(x: middle.x, y: finger.y + middle.y))
-            case .ended:
-                if moving {
-                    // Where it was let go: a busy phone hears of the way there and the end at once.
-                    list.updateInteractiveMovementTargetPosition(CGPoint(x: middle.x, y: finger.y + middle.y))
-                    list.endInteractiveMovement()
-                }
-                letGo()
-            default:
-                if moving { list.cancelInteractiveMovement() }
-                letGo()
-            }
+        init() {
+            super.init(target: nil, action: nil)
+            cancelsTouchesInView = true
         }
 
-        private func letGo() { moving = false; ControlDrag.asking = false }
+        // The list, the page and the player's own pull wait: this finger is the row's.
+        override func canPrevent(_ other: UIGestureRecognizer) -> Bool { other.name != "touchWatch" }
+        override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+        override func shouldRequireFailure(of other: UIGestureRecognizer) -> Bool { false }
+        override func shouldBeRequiredToFail(by other: UIGestureRecognizer) -> Bool { other.name != "touchWatch" }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard finger == nil, let touch = touches.first, let grip = view as? Grip, let list = grip.list else {
+                touches.forEach { ignore($0, for: event) }
+                return
+            }
+            let row = grip.convert(CGPoint(x: grip.bounds.midX, y: grip.bounds.midY), to: list)
+            guard let path = list.indexPathForItem(at: row), let cell = list.cellForItem(at: path) else { state = .failed; return }
+            let moving = list.beginInteractiveMovementForItem(at: path)
+            guard moving else {
+                DayLog.note("Queue", "the list wouldn't move a row by its handle")
+                state = .failed
+                return
+            }
+            self.list = list
+            finger = touch
+            middle = CGPoint(x: cell.center.x, y: cell.center.y - touch.location(in: list).y)
+            list.panGestureRecognizer.isEnabled = false
+            // The player's own pull and swipes leave this finger alone. Not
+            // `active`: that draws the whole player anew as the drag starts.
+            ControlDrag.asking = true
+            Haptics.thump()
+            follow()
+            state = .began
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard let finger, touches.contains(finger) else { return }
+            ControlDrag.asking = true
+            follow()
+            state = .changed
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard let finger, touches.contains(finger) else { return }
+            follow()
+            list?.endInteractiveMovement()
+            letGo()
+            state = .ended
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard let finger, touches.contains(finger) else { return }
+            giveUp()
+            state = .cancelled
+        }
+
+        /// Also when iOS ends it without a touch saying so.
+        override func reset() {
+            super.reset()
+            giveUp()
+        }
+
+        private func follow() {
+            guard let finger, let list else { return }
+            list.updateInteractiveMovementTargetPosition(CGPoint(x: middle.x, y: finger.location(in: list).y + middle.y))
+        }
+
+        private func giveUp() {
+            guard finger != nil else { return }
+            list?.cancelInteractiveMovement()
+            letGo()
+        }
+
+        private func letGo() {
+            finger = nil
+            list?.panGestureRecognizer.isEnabled = true
+            ControlDrag.asking = false
+        }
     }
 }
