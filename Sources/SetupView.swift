@@ -32,6 +32,16 @@ import SwiftUI
     struct Look { let theme: Theme; var spec: ThemeSpec? }
 }
 
+@MainActor enum Probe {
+    static func has(_ word: String) -> Bool { ProcessInfo.processInfo.arguments.contains("-probe-" + word) }
+    static var drawn = 0, sets: [String] = []
+    static let label: UILabel = { let l = UILabel(frame: CGRect(x: 0, y: 40, width: 390, height: 60)); l.numberOfLines = 4; l.font = .systemFont(ofSize: 9); l.textColor = .white; l.backgroundColor = .black; l.accessibilityIdentifier = "probe"; return l }()
+    static func say(_ text: String) {
+        sets.append(text); label.text = "drawn \(drawn) | " + sets.suffix(12).joined(separator: " ")
+        if label.superview == nil { DispatchQueue.main.async { PhoneShape.window?.addSubview(label) } }
+    }
+}
+
 struct SetupView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var auth: SpotifyAuth
@@ -41,6 +51,7 @@ struct SetupView: View {
     var body: some View {
         ZStack {
             switch step {
+            case .look where Probe.has("nobox"): LookStep { }
             case .look: Boxed { LookStep { go(model.signedInAs != nil && !Demo.on ? .library : .code) } }.transition(.opacity)
             case .code: Boxed { CodePage(later: { Setup.shared.finish() }) { go(.library) } }.transition(.opacity)
             case .library: Boxed { KeyPage(later: { Setup.shared.finish() }, done: { Setup.shared.finish() }) }.transition(.opacity)
@@ -71,6 +82,7 @@ private struct LookStep: View {
 
     var body: some View {
         let looks = looks
+        let _ = { Probe.drawn += 1; Probe.say("b\(spot ?? -1)/\(Int(strip))/\(tint.main == nil ? "-" : "c")") }()
         // Not a page TabView: on iOS 26 it turns without saying to which page.
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 0) {
@@ -78,7 +90,7 @@ private struct LookStep: View {
                 ZStack {
                     look.background
                     // The one you see and the ones beside it: four players at once are a lot for an older phone.
-                    if abs(at - page) <= 1 { PhonePreview(look: look, foot: strip, sampleOnly: true) }
+                    if abs(at - page) <= 1, !Probe.has("bare") { PhonePreview(look: look, foot: strip, sampleOnly: true) }
                 }
                 .containerRelativeFrame([.horizontal, .vertical])
                 .contentShape(Rectangle())
@@ -130,7 +142,7 @@ private struct LookStep: View {
         .background(GeometryReader { room in
             // Down to the phone's foot, the home bar's room and all.
             let high = room.size.height + PhoneShape.insets.bottom
-            Color.clear.onAppear { strip = high }.onChange(of: high) { _, high in strip = high }
+            Color.clear.onAppear { Probe.say("s\(Int(high))"); strip = high }.onChange(of: high) { _, high in strip = high }
         })
         .background(ground.ignoresSafeArea(edges: .bottom))
         .animation(.easeInOut(duration: 0.25), value: page)
@@ -155,16 +167,19 @@ private struct LookStep: View {
         tint.bright = cover.bright
         tint.main = cover.main
         tint.color = cover.color
+        Probe.say("tint")
     }
 
     private func play() async {
         let sample = AppModel.sample
-        sample.playing = true
+        sample.playing = !Probe.has("still")
+        Probe.say("task")
         let start = Date(), from = sample.clock.ms
         while !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(500))
             // The app starting up beside this clears them once.
             colour()
+            if Probe.has("noclock") { continue }
             sample.clock.ms = (from + Date().timeIntervalSince(start) * 1000).truncatingRemainder(dividingBy: max(1, sample.durationMs))
         }
     }

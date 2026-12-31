@@ -2492,6 +2492,25 @@ final class TouchTests: XCTestCase {
         waitForExpectations(timeout: 10)
     }
 
+    func testProbe() {
+        executionTimeAllowance = 600
+        var all: [String] = []
+        for how in ["asis", "still", "bare", "nobox", "noclock"] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoFresh", "-demoSetup", "-demoSignedOut", "-probe-" + how]
+            app.launch()
+            let look = app.descendants(matching: .any)["setupLook"], probe = app.staticTexts["probe"]
+            _ = look.waitForExistence(timeout: 15)
+            sleep(3)
+            let before = probe.label
+            app.swipeLeft()
+            sleep(3)
+            keep("probe-" + how)
+            all.append("PROBE \(how) value=\(look.value ?? "") before=[\(before)] after=[\(probe.label)]")
+        }
+        XCTFail("\n" + all.joined(separator: "\n"))
+    }
+
     /// Someone new: a look, a code, a key, and into the app.
     func testTheFirstMinute() {
         app.terminate()
