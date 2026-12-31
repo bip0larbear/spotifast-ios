@@ -278,7 +278,8 @@ final class TouchTests: XCTestCase {
                 let was = song(2).frame.minY < song(3).frame.minY
                 let upper = handle(was ? 2 : 3)
                 upper.press(forDuration: 0.02, thenDragTo: upper.withOffset(CGVector(dx: 0, dy: row * 1.1)), withVelocity: go % 2 == 0 ? 60 : 400, thenHoldForDuration: 0.3)
-                sleep(1)
+                // A slow phone takes a while to say where its rows are now.
+                for _ in 0..<12 where (song(2).frame.minY < song(3).frame.minY) == was { usleep(500_000) }
                 XCTAssertNotEqual(song(2).frame.minY < song(3).frame.minY, was, "\(theme): drag \(go) did nothing")
             }
             // Clear of the bar at the foot.
@@ -289,7 +290,7 @@ final class TouchTests: XCTestCase {
             let four = song(4).frame.midY
             let low = handle(5)
             low.press(forDuration: 0.02, thenDragTo: low.withOffset(CGVector(dx: 0, dy: four - song(5).frame.midY - 6)), withVelocity: .default, thenHoldForDuration: 0.2)
-            sleep(1)
+            for _ in 0..<12 where song(5).frame.minY > song(4).frame.minY { usleep(500_000) }
             XCTAssertLessThan(song(5).frame.minY, song(4).frame.minY, "\(theme): not up again")
             XCTAssertTrue(app.buttons["closeNowPlaying"].exists || app.navigationBars.buttons["Close"].exists, "\(theme): the drag closed the page")
             keep("move-\(theme)-after")
