@@ -236,9 +236,12 @@ final class TouchTests: XCTestCase {
 
     /// The three lines move a song at once, without holding it first, in the
     /// queue's own page and inside Now Playing; and a message shows once.
-    func testSongsMoveByTheirHandles() {
+    func testSongsMoveByTheirHandles() { movesByHandles("midnight") }
+    func testSongsMoveByTheirHandlesInside() { movesByHandles("moving-glass") }
+
+    private func movesByHandles(_ theme: String) {
         executionTimeAllowance = 420
-        for theme in ["midnight", "moving-glass"] {
+        do {
             app.terminate()
             app.launchArguments += ["-theme", theme]
             app.launch()
