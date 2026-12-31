@@ -433,6 +433,7 @@ struct InsideLyrics: View {
 
 /// The list inside the player.
 struct InsideList: View {
+    @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var library: Library
     let parts: QueueParts
