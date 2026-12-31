@@ -1813,7 +1813,8 @@ struct NowPlayingView: View {
     private var sideScale: CGFloat {
         switch theme.playButton {
         case .bare: 1
-        case .bigRound, .record, .mark: 0.72
+        case .bigRound, .record: 0.72
+        case .mark: 0.65
         case .square, .outline, .metal: 0.8
         default: 0.85
         }
@@ -1838,7 +1839,9 @@ struct NowPlayingView: View {
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
             .padding(.horizontal, 30)
-            .frame(minHeight: 48, maxHeight: 70)
+            .frame(minHeight: 48, maxHeight: theme.playButton == .mark ? 62 : 70)
+            // Clear of the speed over it.
+            .padding(.top, theme.playButton == .mark ? 8 : 0)
             Spacer(minLength: 0)
             if model.mirroring { RemoteStrip() } else { SystemVolume().frame(height: 30) }
             Spacer(minLength: 0)
