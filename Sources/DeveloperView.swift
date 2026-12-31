@@ -13,6 +13,8 @@ struct DeveloperView: View {
     @ObservedObject private var waits = Waits.shared
     @State private var reach = ""
     @ObservedObject private var loads = TrackLoads.shared
+    @State private var asked: FreshStart.Wish?
+    private let away = FreshStart.app.isAway
 
     var body: some View {
         List {
@@ -72,6 +74,7 @@ struct DeveloperView: View {
             } header: { Text("Experiment") } footer: {
                 Text("Sends Spotify each song you hear here and for how long. In our tests Spotify accepts them but never lists them in Recently played, so don’t count on this for Wrapped or suggestions. Spotify has no official way for other apps to do this: it uses Spotify’s own private messages, and Spotify could limit or close your account for it.")
             }
+            newUser
             Section("Play a song link") {
                 TextField("Spotify song link", text: $songLink)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -96,6 +99,39 @@ struct DeveloperView: View {
         .navigationTitle("Developer")
         .navigationBarTitleDisplayMode(.inline)
         .privacyCover()
+    }
+
+    /// The app as someone new sees it, and back.
+    private var newUser: some View {
+        Section {
+            if away {
+                Button("Bring my things back") { asked = .back }.accessibilityIdentifier("freshBack")
+            } else {
+                Button("Start as a new user") { asked = .aside }.accessibilityIdentifier("freshStart")
+                Button("Erase everything", role: .destructive) { asked = .erase }.accessibilityIdentifier("freshErase")
+            }
+        } header: { Text("New user") } footer: {
+            Text(away ? "You’re trying the app as someone new. Your sign-in, themes, presets and history are kept on this \(ThisDevice.word)."
+                 : "Shows the app as someone new sees it. Your sign-in, themes, presets and history are put aside; bring them back here any time.")
+        }
+        .alert(asked == .erase ? "Erase everything?" : "Spotifast will close", isPresented: Binding(get: { asked != nil }, set: { if !$0 { asked = nil } }), presenting: asked) { wish in
+            Button(wish == .erase ? "Erase" : "Close Spotifast", role: wish == .erase ? .destructive : nil) { restart(for: wish) }
+            Button("Cancel", role: .cancel) {}
+        } message: { wish in
+            switch wish {
+            case .aside: Text("Open it again to start as a new user.")
+            case .back: Text("Open it again and your things are back. What you set up as a new user goes away.")
+            case .erase: Text("Your sign-in, themes, presets and history go from this \(ThisDevice.word). This can’t be undone. Your Spotify playlists stay. Spotifast closes; open it again to start over.")
+            }
+        }
+    }
+
+    /// iOS lets no app start itself again.
+    private func restart(for wish: FreshStart.Wish) {
+        guard !Demo.on else { return }
+        guard FreshStart.app.ask(wish) else { return model.say("Couldn’t do that. Is this \(ThisDevice.word) full?", icon: "exclamationmark.circle") }
+        LastRun.forget()
+        exit(0)
     }
 
     /// The reliability section in words, for the shared log.

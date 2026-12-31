@@ -177,7 +177,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if model.needsSignIn { SignInCard() }
                     if !auth.connected {
-                        ConnectCard(showSettings: $showSettings)
+                        ConnectCard()
                     } else if library.playlists.isEmpty, let error = library.error {
                         Notice(text: error) { Task { await library.load(api: api, force: true) } }
                     } else {
@@ -285,19 +285,21 @@ struct HomeWash: View {
 
 struct ConnectCard: View {
     @Environment(\.theme) private var theme
-    @Binding var showSettings: Bool
+    @State private var show = false
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Connect your library").font(.headline)
-            Text("Spotifast needs a one-time sign-in to show your playlists, liked songs and search. Playing songs already works.")
+            Text("Your playlists, liked songs and search need a key from Spotify. It’s free, and you only do it once.")
                 .font(.subheadline).foregroundStyle(theme.dim)
-            Button("Open Settings") { showSettings = true }
+            Button("Connect") { show = true }
                 .buttonStyle(.borderedProminent).tint(theme.switchOn).foregroundStyle(.black)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(theme.tile, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .padding(16)
+        .sheet(isPresented: $show) { KeySheet().cleanTaps() }
+        .accessibilityIdentifier("connectCard")
     }
 }
 

@@ -186,9 +186,9 @@ struct AccountView: View {
     @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var auth: SpotifyAuth
-    @AppStorage(SpotifyAuth.clientKey) private var clientId = ""
     @AppStorage("pairLink") private var pairLink = ""
     @State private var showPhoneSignIn = false
+    @State private var showKey = false
 
     var body: some View {
         List {
@@ -217,23 +217,19 @@ struct AccountView: View {
                     Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(theme.switchOn)
                     Button("Disconnect", role: .destructive) { auth.disconnect() }
                 } else {
-                    SecureField("Spotify app client ID", text: $clientId)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button(auth.busy ? "Connecting…" : "Connect library") {
-                        Task { await auth.connect(clientId: clientId) }
-                    }
-                    .disabled(auth.busy || clientId.isEmpty)
+                    Button("Connect your library") { showKey = true }.accessibilityIdentifier("connectLibrary")
                 }
                 if !auth.message.isEmpty { Text(Redact.text(auth.message)).font(.footnote).foregroundStyle(.secondary) }
             } header: {
                 Text("Library")
             } footer: {
-                Text("One time: at developer.spotify.com/dashboard open your Spotify app, add this redirect URI and save: \(SpotifyAuth.redirect). Then paste the app's client ID here (the same one Spotifast on the computer uses).\n\nKeep it to yourself: the client ID isn't a password, but it belongs to your own Spotify developer app. Don't post it or show it in videos.")
+                Text("Your playlists, liked songs and search need a key from Spotify. It’s free, and you only do it once.")
             }
         }
         .navigationTitle("Sign-in and library")
         .navigationBarTitleDisplayMode(.inline)
         .privacyCover()
         .sheet(isPresented: $showPhoneSignIn) { PhoneSignInSheet() }
+        .sheet(isPresented: $showKey) { KeySheet().cleanTaps() }
     }
 }

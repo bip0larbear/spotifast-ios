@@ -21,7 +21,7 @@ struct LibraryView: View {
         PageStack {
             ScrollView {
                 if !auth.connected {
-                    ConnectCard(showSettings: $showSettings)
+                    ConnectCard()
                 } else if library.playlists.isEmpty, let error = library.error {
                     Notice(text: error) { Task { await library.load(api: api, force: true) } }
                 } else if theme.library == .tabs {

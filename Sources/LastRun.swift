@@ -101,7 +101,7 @@ import UIKit
         if let data = try? JSONEncoder().encode(note) { try? data.write(to: file) }
     }
 
-    nonisolated private static func forget() { try? FileManager.default.removeItem(at: file) }
+    nonisolated static func forget() { try? FileManager.default.removeItem(at: file) }
 
     private static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "" }
 }

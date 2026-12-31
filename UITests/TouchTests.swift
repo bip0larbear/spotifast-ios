@@ -2488,6 +2488,58 @@ final class TouchTests: XCTestCase {
         waitForExpectations(timeout: 10)
     }
 
+    /// Someone new: a look, a code, a key, and into the app.
+    func testTheFirstMinute() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoFresh", "-demoSetup", "-demoSignedOut"]
+        app.launch()
+        let use = app.buttons["setupUseLook"], look = app.descendants(matching: .any)["setupLook"]
+        XCTAssertTrue(use.waitForExistence(timeout: 15), "no setup")
+        for (at, name) in ["Afterglow", "Midnight", "Moving glass", "Ember"].enumerated() {
+            for _ in 0..<10 where !((look.value as? String)?.hasPrefix(name) ?? false) { usleep(300_000) }
+            XCTAssertTrue((look.value as? String)?.hasPrefix(name) ?? false, "look \(at) is \(look.value ?? "none"), not \(name)")
+            sleep(2)
+            keep("setup-\(at + 1)")
+            if at < 3 { app.swipeLeft() }
+        }
+        app.swipeRight()
+        XCTAssertTrue(use.isHittable)
+        use.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["phoneSignInCode"].waitForExistence(timeout: 5), "no code")
+        XCTAssertTrue(app.buttons["phoneSignInOpen"].isHittable)
+        sleep(1); keep("setup-5-code")
+        app.buttons["setupLater"].tap()
+        XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 5), "Later doesn't lead to the app")
+        XCTAssertTrue(app.buttons["signInCard"].waitForExistence(timeout: 5), "Home doesn't offer the sign-in left for later")
+        keep("setup-6-home")
+    }
+
+    /// The key page, from Settings, and the new user buttons.
+    func testTheKeyPageAndStartingFresh() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoSetup", "-demoKey"]
+        app.launch()
+        let connect = app.buttons["setupConnect"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 15), "no key page")
+        XCTAssertFalse(connect.isEnabled, "Connect without a key")
+        sleep(1); keep("setup-7-key")
+        app.buttons["setupCopy"].tap()
+        XCTAssertTrue(app.images["Done"].firstMatch.waitForExistence(timeout: 3) || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Done'")).firstMatch.exists, "no tick after Copy")
+        keep("setup-8-copied")
+        app.buttons["setupLater"].tap()
+        XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 5))
+        app.buttons["settingsButton"].tap()
+        for _ in 0..<12 where !app.buttons["developerRow"].isHittable { app.scrollOn() }
+        app.buttons["developerRow"].tap()
+        for _ in 0..<12 where !app.buttons["freshErase"].isHittable { app.scrollOn() }
+        XCTAssertTrue(app.buttons["freshStart"].exists, "no way to start as a new user")
+        keep("setup-9-developer")
+        app.buttons["freshErase"].tap()
+        XCTAssertTrue(app.alerts.buttons["Cancel"].waitForExistence(timeout: 5), "erases without asking")
+        keep("setup-10-erase")
+        app.alerts.buttons["Cancel"].tap()
+    }
+
     /// Signed out away from the computer: Home offers a sign-in on the
     /// phone, which shows Spotify's code and a button to its page; Settings
     /// offers the same.
@@ -2500,7 +2552,7 @@ final class TouchTests: XCTestCase {
         card.tap()
         XCTAssertTrue(app.descendants(matching: .any)["phoneSignInCode"].waitForExistence(timeout: 5), "no code to approve")
         XCTAssertTrue(app.buttons["phoneSignInOpen"].exists, "no way to open Spotify's page")
-        app.buttons["Close"].tap()
+        app.buttons["setupLater"].tap()
         app.buttons["settingsButton"].tap()
         for _ in 0..<5 where !app.buttons["phoneSignIn"].exists { app.scrollOn() }
         XCTAssertTrue(app.buttons["phoneSignIn"].waitForExistence(timeout: 5), "Settings has no phone sign-in")

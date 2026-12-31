@@ -61,7 +61,8 @@ struct RootView: View {
         }
         .overlay { if theme.grain { Grain(wear: theme.wear) } }
         .overlay(alignment: .bottom) {
-            if let text = model.toast ?? model.loadNote {
+            // The player on top says it itself.
+            if !showNow, let text = model.toast ?? model.loadNote {
                 ToastLabel(text: text, icon: model.toast == nil ? "hourglass" : model.toastIcon)
                     .font(.footnote.weight(.semibold))
                     .padding(.horizontal, 16).padding(.vertical, 10)

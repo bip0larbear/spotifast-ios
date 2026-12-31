@@ -129,15 +129,19 @@ struct PhonePreview: View {
     @EnvironmentObject private var library: Library
     let look: Theme
     var screen: CanvasScreen = .nowPlaying
+    /// The page ends this far above the phone's foot, for something of ours there.
+    var foot: CGFloat = 0
+    /// Never the song playing.
+    var sampleOnly = false
     /// Told where the parts are, when someone wants to know.
     var found: (([PreviewPart]) -> Void)?
 
     var body: some View {
         PhoneHost(content: PreviewScreen(look: look, screen: screen)
                     // Nothing playing: a sample song.
-                    .environmentObject(model.hasTrack ? model : AppModel.sample)
+                    .environmentObject(model.hasTrack && !sampleOnly ? model : AppModel.sample)
                     .environmentObject(api).environmentObject(auth).environmentObject(library),
-                  dark: screen == .nowPlaying || look.scheme == .dark, titles: look.barType, found: found)
+                  dark: screen == .nowPlaying || look.scheme == .dark, titles: look.barType, foot: foot, found: found)
             .accessibilityHidden(true)
     }
 }
@@ -191,6 +195,7 @@ private struct PhoneHost<Content: View>: UIViewControllerRepresentable {
     let content: Content
     let dark: Bool
     let titles: BarType
+    let foot: CGFloat
     let found: (([PreviewPart]) -> Void)?
 
     func makeUIViewController(context: Context) -> PhoneHostController<Content> { PhoneHostController(content) }
@@ -198,6 +203,7 @@ private struct PhoneHost<Content: View>: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: PhoneHostController<Content>, context: Context) {
         controller.found = found
         controller.titles = titles
+        controller.foot = foot
         controller.host.overrideUserInterfaceStyle = dark ? .dark : .light
         withTransaction(context.transaction) { controller.host.rootView = content }
         controller.place()
@@ -208,6 +214,7 @@ private final class PhoneHostController<Content: View>: UIViewController {
     let host: UIHostingController<Content>
     var found: (([PreviewPart]) -> Void)?
     var titles = BarType()
+    var foot: CGFloat = 0
     private var last: [PreviewPart] = []
     private var timer: Timer?
     private var width: UIUserInterfaceSizeClass?
@@ -266,7 +273,9 @@ private final class PhoneHostController<Content: View>: UIViewController {
 
     func place() {
         guard isViewLoaded, view.bounds.width > 0 else { return }
-        let phone = PhoneShape.size, room = PhoneShape.insets, own = view.safeAreaInsets
+        var phone = PhoneShape.size, room = PhoneShape.insets
+        let own = view.safeAreaInsets
+        if foot > 0 { phone.height -= foot; room.bottom = 0 }
         // The status bar and home bar take the same room as on the phone.
         let extra = UIEdgeInsets(top: max(0, room.top - own.top), left: max(0, room.left - own.left),
                                  bottom: max(0, room.bottom - own.bottom), right: max(0, room.right - own.right))
@@ -281,7 +290,7 @@ private final class PhoneHostController<Content: View>: UIViewController {
         let scale = min(view.bounds.width / phone.width, view.bounds.height / phone.height)
         host.view.transform = .identity
         host.view.bounds = CGRect(origin: .zero, size: phone)
-        host.view.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+        host.view.center = CGPoint(x: view.bounds.midX, y: foot > 0 ? phone.height * scale / 2 : view.bounds.midY)
         host.view.transform = CGAffineTransform(scaleX: scale, y: scale)
     }
 
@@ -375,17 +384,16 @@ extension AppModel {
               durationMs: 200_000 + i * 9_000, cover: cover?.link, albumId: "sample", artistId: nil)
     }
 
+    /// One of the photos that come with the app, cut square.
     static let cover: (link: String, color: UIColor?)? = {
-        let size = CGSize(width: 640, height: 640)
+        guard let url = PackedPhoto.dunes.url, let photo = UIImage(contentsOfFile: url.path) else { return nil }
+        let size = CGSize(width: 768, height: 768)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
-            let colors = [UIColor(red: 0.98, green: 0.55, blue: 0.35, alpha: 1).cgColor, UIColor(red: 0.45, green: 0.2, blue: 0.6, alpha: 1).cgColor]
-            if let blend = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 1]) {
-                context.cgContext.drawLinearGradient(blend, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
-            }
-            UIColor(white: 1, alpha: 0.85).setFill()
-            context.cgContext.fillEllipse(in: CGRect(x: 190, y: 190, width: 260, height: 260))
+        let scale = max(size.width / photo.size.width, size.height / photo.size.height)
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            photo.draw(in: CGRect(x: (size.width - photo.size.width * scale) / 2, y: (size.height - photo.size.height * scale) / 2,
+                                  width: photo.size.width * scale, height: photo.size.height * scale))
         }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("sample-cover.png")
         guard let data = image.pngData(), (try? data.write(to: file)) != nil else { return nil }
