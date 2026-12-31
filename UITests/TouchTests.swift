@@ -261,8 +261,8 @@ final class TouchTests: XCTestCase {
             let row = song(3).frame.midY - song(2).frame.midY
             // What it looks like on the way.
             let from = handle(2)
-            for time in 1...5 {
-                DispatchQueue.global().asyncAfter(deadline: .now() + Double(time) * 0.9) {
+            for time in 1...6 {
+                DispatchQueue.global().asyncAfter(deadline: .now() + 1.5 + Double(time) * 0.8) {
                     let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                     shot.name = "move-\(theme)-moving-\(time)"; shot.lifetime = .keepAlways
                     DispatchQueue.main.async { self.add(shot) }
@@ -273,6 +273,14 @@ final class TouchTests: XCTestCase {
             sleep(1)
             guard song(2).exists, song(3).exists else { XCTFail("\(theme): the list rolled away"); continue }
             XCTAssertLessThan(song(3).frame.minY, song(2).frame.minY, "\(theme): the handle didn't move the song")
+            // Every time, not now and then.
+            for go in 1...4 {
+                let was = song(2).frame.minY < song(3).frame.minY
+                let upper = handle(was ? 2 : 3)
+                upper.press(forDuration: 0.02, thenDragTo: upper.withOffset(CGVector(dx: 0, dy: row * 1.1)), withVelocity: go % 2 == 0 ? 60 : 400, thenHoldForDuration: 0.3)
+                sleep(1)
+                XCTAssertNotEqual(song(2).frame.minY < song(3).frame.minY, was, "\(theme): drag \(go) did nothing")
+            }
             // Up again, quickly, among the songs of the playlist.
             let four = song(4).frame.midY
             let low = handle(5)

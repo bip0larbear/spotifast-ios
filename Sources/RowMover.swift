@@ -67,15 +67,21 @@ struct RowMover: UIViewRepresentable {
                 moving = list.beginInteractiveMovementForItem(at: path)
                 guard moving else { return DayLog.note("Queue", "the list wouldn't move a row by its handle") }
                 middle = CGPoint(x: cell.center.x, y: cell.center.y - finger.y)
-                ControlDrag.active = true
+                // The player's own pull and swipes leave this finger alone. Not
+                // `active`: that draws the whole player anew as the drag starts.
+                ControlDrag.asking = true
                 Haptics.thump()
                 list.updateInteractiveMovementTargetPosition(cell.center)
             case .changed:
                 guard moving else { return }
-                ControlDrag.active = true
+                ControlDrag.asking = true
                 list.updateInteractiveMovementTargetPosition(CGPoint(x: middle.x, y: finger.y + middle.y))
             case .ended:
-                if moving { list.endInteractiveMovement() }
+                if moving {
+                    // Where it was let go: a busy phone hears of the way there and the end at once.
+                    list.updateInteractiveMovementTargetPosition(CGPoint(x: middle.x, y: finger.y + middle.y))
+                    list.endInteractiveMovement()
+                }
                 letGo()
             default:
                 if moving { list.cancelInteractiveMovement() }
@@ -83,6 +89,6 @@ struct RowMover: UIViewRepresentable {
             }
         }
 
-        private func letGo() { moving = false; ControlDrag.active = false }
+        private func letGo() { moving = false; ControlDrag.asking = false }
     }
 }
