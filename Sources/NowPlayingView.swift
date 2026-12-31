@@ -1157,6 +1157,15 @@ struct NowPlayingView: View {
     }
     private var mainButton: some View {
         Button { model.togglePause() } label: { playButton }.accessibilityIdentifier("playPause")
+            .background {
+                if behind == nil {
+                    GeometryReader { geo in
+                        let wide = max(geo.size.width, geo.size.height) * VisualizerStyle.ringRoom
+                        PlayerVisualizer(around: true).frame(width: wide, height: wide).position(x: geo.size.width / 2, y: geo.size.height / 2)
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
     }
 
     /// A button that says what it does. As wide as it may be from the start, so

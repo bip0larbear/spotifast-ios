@@ -469,6 +469,7 @@ struct ThemePreview: View {
         case .outline: Image(systemName: "play.fill").font(.system(size: 10)).foregroundStyle(ink).frame(width: 28, height: 28).overlay(Circle().strokeBorder(ink, lineWidth: 1.5))
         case .record: RecordFace(label: look.switchOn).frame(width: 32, height: 32).overlay(Image(systemName: "play.fill").font(.system(size: 7)).foregroundStyle(look.switchOn.ink(preferring: .white)))
         case .mark: MarkFace(colour: look.switchOn).frame(width: 34, height: 34)
+            .background { if look.visualizer == .ring { VisualizerPicture(style: .ring, look: look, side: 34 * VisualizerStyle.ringRoom) } }
         default: plainPlay
         }
     }

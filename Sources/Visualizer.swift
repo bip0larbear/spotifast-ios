@@ -16,6 +16,8 @@ enum VisualizerStyle: String, CaseIterable, Identifiable {
     case blocks
     /// Soft filled curves.
     case hills
+    /// Bars all around the play button.
+    case ring
 
     var id: String { rawValue }
     var name: String {
@@ -26,6 +28,7 @@ enum VisualizerStyle: String, CaseIterable, Identifiable {
         case .twin: "Twin bars"
         case .blocks: "Lit blocks"
         case .hills: "Hills"
+        case .ring: "Around the play button"
         }
     }
 
@@ -36,9 +39,22 @@ enum VisualizerStyle: String, CaseIterable, Identifiable {
 
     static func chosen(_ choice: String?, theme: Theme) -> VisualizerStyle { choice.flatMap(VisualizerStyle.init) ?? theme.visualizer }
     static func onMini(_ choice: String?, mini: Bool, theme: Theme) -> VisualizerStyle {
-        guard let own = choice.flatMap(VisualizerStyle.init) else { return theme.miniVisualizer ? theme.visualizer : .none }
-        return mini ? own : .none
+        let own = choice.flatMap(VisualizerStyle.init)
+        let style = own.map { mini ? $0 : .none } ?? (theme.miniVisualizer ? theme.visualizer : .none)
+        // Its play button has no room around it.
+        return style == .ring ? .none : style
     }
+
+    /// Behind the buttons, or around the play button: one of the two. Where
+    /// there is no round button to go around, bars stand behind them instead.
+    static func drawn(_ style: VisualizerStyle, around: Bool, theme: Theme) -> VisualizerStyle {
+        guard style == .ring else { return around ? .none : style }
+        if around { return theme.takesRing ? .ring : .none }
+        return theme.takesRing ? .none : .twin
+    }
+
+    /// A play button as wide as 1 has a ring as wide as this.
+    static let ringRoom: CGFloat = 1.45
 }
 
 /// How high everything stands now: up at once with the sound, down at a steady
@@ -244,6 +260,22 @@ enum VisualizerInk {
             back.opacity *= 0.4
             back.fill(hill(resampled(meter.caps, 9), 1), with: across)
             c.fill(hill(resampled(meter.levels, 13), 0.8), with: across)
+        case .ring:
+            // The bass at the foot, up both sides to the treble at the top.
+            let outer = min(w, h) / 2, inner = outer * 0.73, thick = max(1.5, inner * 0.055)
+            let half = resampled(meter.levels, w < 60 ? 9 : 24)
+            var rays = Path()
+            for (i, level) in half.enumerated() where level > 0.02 {
+                let turn = (CGFloat(i) + 0.5) / CGFloat(half.count) * .pi
+                // Shorter at the sides, where the other buttons are.
+                let long = CGFloat(level) * (outer - inner - thick / 2) * (0.6 + 0.4 * abs(cos(turn)))
+                for side in [CGFloat(1), -1] {
+                    let x = side * sin(turn), y = cos(turn)
+                    rays.move(to: CGPoint(x: w / 2 + x * inner, y: h / 2 + y * inner))
+                    rays.addLine(to: CGPoint(x: w / 2 + x * (inner + long), y: h / 2 + y * (inner + long)))
+                }
+            }
+            c.stroke(rays, with: across, style: StrokeStyle(lineWidth: thick, lineCap: .round))
         }
     }
 
@@ -296,6 +328,8 @@ struct VisualizerView: View {
     private var moves: Bool { sounding && (phase == .active || previewing) && !covered }
 
     private var colours: [Color] {
+        // As the button it goes around.
+        if style == .ring { return [theme.switchOn, theme.switchOn] }
         let cover: Color? = theme.tintsFromCover ? model.tint : nil
         return VisualizerInk.colours(accent: theme.switchOn, cover: cover, dark: theme.scheme == .dark)
     }
@@ -327,7 +361,7 @@ struct VisualizerView: View {
     }
 
     private var foot: LinearGradient {
-        let low = Color.black.opacity(footed ? 0.4 : 1)
+        let low = Color.black.opacity(footed && style != .ring ? 0.4 : 1)
         let stops: [Gradient.Stop] = [.init(color: .black, location: 0.45), .init(color: low, location: 0.85)]
         return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
     }
@@ -365,12 +399,14 @@ struct PlayerVisualizer: View {
     @AppStorage(VisualizerStyle.key) private var choice: String?
     @AppStorage(VisualizerStyle.miniKey) private var mini = false
     var onMini = false
+    /// The one that stands behind the play button alone.
+    var around = false
 
     var body: some View {
         // The theme editor shows the theme's own.
         let own = previewing ? nil : choice
-        let style = onMini ? VisualizerStyle.onMini(own, mini: mini, theme: theme) : VisualizerStyle.chosen(own, theme: theme)
-        if style != .none { VisualizerView(style: style, strength: onMini ? 0.26 : 0.42, footed: !onMini) }
+        let style = onMini ? VisualizerStyle.onMini(own, mini: mini, theme: theme) : VisualizerStyle.drawn(VisualizerStyle.chosen(own, theme: theme), around: around, theme: theme)
+        if style != .none { VisualizerView(style: style, strength: onMini ? 0.26 : around ? 0.95 : 0.42, footed: !onMini) }
     }
 }
 
@@ -386,11 +422,11 @@ struct VisualizerSection: View {
                 ForEach(VisualizerStyle.allCases) { Text($0.name).tag($0.rawValue) }
             }
             .accessibilityIdentifier("visualizer")
-            if let choice, choice != VisualizerStyle.none.rawValue {
+            if let choice, ![VisualizerStyle.none, .ring].map(\.rawValue).contains(choice) {
                 Toggle("On the mini player too", isOn: $mini).accessibilityIdentifier("visualizerMini")
             }
         } header: { Text("Visualizer") } footer: {
-            Text("Moves with the music behind the buttons on Now Playing, on any theme. A Canvas video takes its place. It uses some battery while it’s on screen and none otherwise.")
+            Text("Moves with the music on Now Playing, behind the buttons or around the play button, on any theme. A Canvas video takes its place. It uses some battery while it’s on screen and none otherwise.")
         }
     }
 }
@@ -399,12 +435,13 @@ struct VisualizerSection: View {
 struct VisualizerPicture: View {
     let style: VisualizerStyle
     let look: Theme
+    var side: CGFloat?
     var body: some View {
         if style == .none { Image(systemName: "nosign").font(.title3) } else {
             Canvas { context, size in
                 VisualizerInk.draw(style, .still, in: &context, size: size, colours: VisualizerInk.colours(accent: look.switchOn, cover: nil, dark: look.scheme == .dark))
             }
-            .frame(width: 52, height: 32)
+            .frame(width: side ?? 52, height: side ?? 32)
         }
     }
 }

@@ -49,6 +49,20 @@ final class VisualizerTests: XCTestCase {
         XCTAssertEqual(VisualizerStyle.chosen("from a later version", theme: theme), .wave)
     }
 
+    /// Around the play button or behind the buttons, never both, and never nothing.
+    func testTheRingHasOnePlace() {
+        for theme in Theme.builtIn + Gallery.packed().compactMap({ $0.theme() }) {
+            for style in VisualizerStyle.allCases {
+                let shown = [true, false].map { VisualizerStyle.drawn(style, around: $0, theme: theme) }.filter { $0 != .none }
+                XCTAssertEqual(shown.count, style == .none ? 0 : 1, "\(theme.id): \(style)")
+            }
+            if theme.tapsArt { XCTAssertFalse(theme.takesRing, theme.id) }
+        }
+        XCTAssertEqual(VisualizerStyle.chosen(nil, theme: .cover), .ring)
+        XCTAssertEqual(VisualizerStyle.onMini("ring", mini: true, theme: .cover), .none, "no room around the small button")
+        XCTAssertTrue(Theme.builtIn.allSatisfy { $0.id == "cover" || $0.visualizer != .ring }, "the other themes stay as they are")
+    }
+
     func testAThemeTakesItAlongWhenShared() throws {
         var spec = ThemeSpec(from: .spotifast, id: "x", name: "X")
         spec.visualizer = "blocks"; spec.miniVisualizer = true

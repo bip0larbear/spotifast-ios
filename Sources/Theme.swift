@@ -279,7 +279,7 @@ struct Theme: Identifiable, Equatable {
     static let cover = make("cover", "Afterglow", "Every cover lights up the page, and the logo glows with the music", bg: 0x121214, tile: 0x242428, text: 0xFFFFFF,
                             dim: 0xB4B4BA, accent: 0x1ED760, cover: true, radius: 16, dark: true)
         .with { $0.playButton = .mark; $0.chrome = .handset; $0.calmPlayer = true; $0.queueInside = true; $0.likeMark = .plus
-                $0.titleSize = .large; $0.homeWash = true; $0.home = .cards; $0.coverRoles = [.background, .tile, .accent] }
+                $0.titleSize = .large; $0.homeWash = true; $0.home = .cards; $0.visualizer = .ring; $0.coverRoles = [.background, .tile, .accent] }
     // Ember: a creator's upload page. Flat, square-ish, the waveform is the star.
     static let emberNight = make("ember-night", "Ember · Night", "Orange on black, tall mirrored waveform", bg: 0x111111, tile: 0x1E1E1E, text: 0xFFFFFF,
                                       dim: 0xA0A0A0, accent: 0xFF5500, cover: false, radius: 2, dark: true)
@@ -879,6 +879,8 @@ extension Theme {
     /// Shuffle and the speed stand either side of the app's mark, so neither
     /// is in the bottom row, nor shuffle once more in the queue under it.
     var markRow: Bool { playButton == .mark && chrome == .handset }
+    /// A round play button that bars can go around.
+    var takesRing: Bool { !tapsArt && ![.words, .square].contains(playButton) && !(oneShape && playButton == .bigRound) }
 
     /// This theme with its album colours made from the cover's colour:
     /// the accent bright, the background and tiles deep (or pale on a light

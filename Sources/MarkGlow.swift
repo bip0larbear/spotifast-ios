@@ -7,6 +7,7 @@ struct MarkGlow: View {
     static let size: CGFloat = 300
     @EnvironmentObject private var model: AppModel
     @Environment(\.scenePhase) private var phase
+    @AppStorage(VisualizerStyle.key) private var choice: String?
     @State private var pulse = Pulse()
     @State private var asleep = true
 
@@ -25,8 +26,9 @@ struct MarkGlow: View {
     }
 
     private var lit: Bool { model.playing && !model.loading }
-    /// Another device's sound isn't here to follow: a steady light.
-    private var moves: Bool { lit && !model.mirroring && phase == .active }
+    /// Another device's sound isn't here to follow: a steady light. So it is
+    /// for who wants no visualizer.
+    private var moves: Bool { lit && !model.mirroring && phase == .active && choice != VisualizerStyle.none.rawValue }
 
     private func level(at now: Date) -> Double {
         guard moves else { return pulse.step(to: now, heard: nil) }

@@ -2225,7 +2225,7 @@ final class TouchTests: XCTestCase {
     /// Every visualizer behind the buttons and on the mini player, on a dark and a
     /// light theme, without getting in the way of a tap.
     func testVisualizersMoveBehindTheButtons() {
-        for (style, theme) in [("bars", "spotifast"), ("wave", "spotifast"), ("twin", "spotifast"), ("blocks", "spotifast"), ("hills", "spotifast"), ("bars", "ember-day")] {
+        for (style, theme) in [("bars", "spotifast"), ("wave", "spotifast"), ("twin", "spotifast"), ("blocks", "spotifast"), ("hills", "spotifast"), ("bars", "ember-day"), ("ring", "midnight"), ("ring", "studio-day")] {
             app.terminate()
             app.launchArguments = ["-demo", "-demoArt", "-demoLyrics", "-demoPlaying", "-theme", theme, "-visualizer", style, "-visualizerMini", "YES"]
             app.launch()
