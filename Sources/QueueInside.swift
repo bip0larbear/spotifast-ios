@@ -260,6 +260,8 @@ struct QueueInside: View {
     /// The big cover flies here; else it only fades.
     let flies: Bool
     /// Between the cover and its place's edges.
+    /// It fills the page's top, whose shape needn't be square.
+    var toEdges = false
     let coverInsets: EdgeInsets
     static let cover: CGFloat = 72
 
@@ -293,18 +295,19 @@ struct QueueInside: View {
     /// Square, in the middle of its place.
     private func big(in place: CGRect) -> CGRect {
         let high = place.height - coverInsets.top - coverInsets.bottom
-        let side = max(1, min(place.width - coverInsets.leading - coverInsets.trailing, high))
+        let across = place.width - coverInsets.leading - coverInsets.trailing
+        let side = max(1, toEdges ? across : min(across, high))
         return CGRect(x: place.midX - side / 2, y: place.minY + coverInsets.top + (high - side) / 2, width: side, height: side)
     }
 
     /// Drawn once at its big size and shrunk: a new picture at every step stuttered.
     private func flying(from big: CGRect, room: CGRect) -> some View {
         let playing = model.audible || model.loading
-        let side = big.width * (playing ? 1 : 0.9), small = Self.cover / max(1, big.width)
+        let side = big.width * (playing || toEdges ? 1 : 0.9), small = Self.cover / max(1, big.width)
         let start = CGPoint(x: big.midX - side / 2, y: big.midY - side / 2)
-        return Cover(url: model.coverUrl, radius: on ? 8 / small : theme.coverRadius)
+        return Cover(url: model.coverUrl, radius: on ? 8 / small : toEdges ? 0 : theme.coverRadius)
             .frame(width: big.width, height: big.width)
-            .shadow(color: .black.opacity(on ? 0 : 0.35), radius: 14, y: 8)
+            .shadow(color: .black.opacity(on || toEdges ? 0 : 0.35), radius: 14, y: 8)
             .scaleEffect(on ? small : side / max(1, big.width), anchor: .topLeading)
             .offset(x: on ? 24 : start.x, y: on ? room.minY + 8 : start.y)
             .allowsHitTesting(false).accessibilityHidden(true)

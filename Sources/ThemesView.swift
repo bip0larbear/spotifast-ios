@@ -336,15 +336,19 @@ struct PagePicture: View {
                     }
                 }
             }
-        case .cards:
-            HStack(spacing: 6) {
+        case .bands:
+            VStack(spacing: 0) {
                 ForEach(0..<3, id: \.self) { n in
-                    RoundedRectangle(cornerRadius: min(7, look.tileRadius)).fill((n == 0 ? accent : look.dim).opacity(n == 0 ? 0.55 : 0.35)).frame(width: 46, height: 54)
-                        .overlay(alignment: .topLeading) { square(28).padding(6) }
-                        .overlay(alignment: .bottomTrailing) { Circle().fill(n == 0 ? accent : look.text.opacity(0.8)).frame(width: 11, height: 11).padding(5) }
+                    HStack(spacing: 6) {
+                        square(n == 0 ? 24 : 15)
+                        words(n == 0 ? 34 : 26, 3)
+                        Spacer(minLength: 0)
+                        Image(systemName: n == 0 ? "pause.circle.fill" : "play.fill").font(.system(size: n == 0 ? 11 : 6)).foregroundStyle(n == 0 ? accent : look.text)
+                    }
+                    .padding(.trailing, 6)
+                    .background(accent.opacity([0.5, 0.32, 0.18][n]))
                 }
             }
-            .fixedSize().frame(maxWidth: .infinity, alignment: .leading)
         case .covers:
             HStack(alignment: .top, spacing: 7) {
                 square(48, accent); square(48); square(48)
@@ -512,6 +516,9 @@ struct ThemePreview: View {
                         .modifier(CoverDress(theme: look))
                         .offset(x: place.minX, y: place.minY)
                 }
+            case .classic where look.coverEdges:
+                // Up to the picture's own edges.
+                art.aspectRatio(1.12, contentMode: .fit).padding(.horizontal, -10).padding(.top, -26)
             case .classic:
                 art.aspectRatio(1, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: min(look.coverRadius, 8), style: .continuous))
@@ -587,7 +594,9 @@ struct ThemePreview: View {
         .overlay { LayerArt(look: look, place: .overPlayer) }
         .background { LayerArt(look: look, place: .behindPlayer) }
         .background {
-            if look.calmPlayer && look.layout != .fullArt {
+            if look.calmPlayer && look.coverEdges {
+                Color(uiColor: CalmColours.plain(UIColor(look.switchOn)))
+            } else if look.calmPlayer && look.layout != .fullArt {
                 art.blur(radius: 30, opaque: true).saturation(0.6).overlay(LinearGradient(colors: [.black.opacity(0.3), .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
             } else if look.artBlur && look.layout != .fullArt {
                 art.blur(radius: 14, opaque: true).overlay(Color.black.opacity(0.28))

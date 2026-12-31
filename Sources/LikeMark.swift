@@ -68,14 +68,30 @@ enum CalmColours {
                 dark(c.hue, min(rich ? 0.72 : 0.55, c.strong * 1.25), 0.18 + 0.16 * c.bright))
     }
     /// Yellow and green look brighter than blue at the same setting: those go darker.
-    private static func dark(_ hue: CGFloat, _ strong: CGFloat, _ bright: CGFloat) -> UIColor {
+    private static func dark(_ hue: CGFloat, _ strong: CGFloat, _ bright: CGFloat, most: CGFloat = 0.16) -> UIColor {
         var bright = bright
         var colour = UIColor(hue: hue, saturation: strong, brightness: bright, alpha: 1)
-        while lightness(colour) > 0.16, bright > 0.1 {
+        while lightness(colour) > most, bright > 0.1 {
             bright -= 0.02
             colour = UIColor(hue: hue, saturation: strong, brightness: bright, alpha: 1)
         }
         return colour
+    }
+    /// One plain colour for a whole page or a band: deep enough for small words in `lit`.
+    static func plain(_ colour: UIColor) -> UIColor {
+        let c = parts(ground(colour, rich: true).top)
+        return dark(c.hue, c.strong, c.bright, most: 0.07)
+    }
+    /// Small words and lines in the cover's own colour, on `plain`.
+    static func lit(_ colour: UIColor) -> UIColor {
+        let c = parts(colour)
+        var strong = min(0.55, c.strong)
+        var lit = UIColor(hue: c.hue, saturation: strong, brightness: 0.96, alpha: 1)
+        while lightness(lit) < 0.54, strong > 0.02 {
+            strong -= 0.03
+            lit = UIColor(hue: c.hue, saturation: max(0, strong), brightness: 0.96, alpha: 1)
+        }
+        return lit
     }
     /// 0 for black to 1 for white, as the eye takes it.
     static func lightness(_ colour: UIColor) -> CGFloat {
@@ -95,7 +111,9 @@ struct CalmBackground: View {
     @ObservedObject private var cover = CoverTint.shared
     var body: some View {
         let c = CalmColours.ground(theme.ground(of: cover) ?? UIColor(theme.playerBase), rich: theme.playButton == .mark)
-        LinearGradient(colors: [Color(uiColor: c.top), Color(uiColor: c.foot)], startPoint: .init(x: 0.5, y: 0.25), endPoint: .bottom)
+        // Under a cover that goes to the edges the page is one plain colour.
+        let plain = theme.coverEdges ? CalmColours.plain(theme.ground(of: cover) ?? UIColor(theme.playerBase)) : nil
+        LinearGradient(colors: [Color(uiColor: plain ?? c.top), Color(uiColor: plain ?? c.foot)], startPoint: .init(x: 0.5, y: 0.25), endPoint: .bottom)
             .animation(.easeInOut(duration: 0.4), value: cover.color)
     }
 }

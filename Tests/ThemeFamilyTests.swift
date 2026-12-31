@@ -219,23 +219,26 @@ final class AlbumColourTests: XCTestCase {
         let spec = ThemeSpec(from: .cover, id: "own-t", name: "T")
         let back = try XCTUnwrap(ThemeFile.read(ThemeFile.text(for: spec)).get().spec.theme())
         XCTAssertEqual(back.playButton, .mark)
-        XCTAssertTrue(back.homeWash && back.calmPlayer && back.queueInside && back.markRow)
-        XCTAssertEqual(back.home, .cards)
+        XCTAssertTrue(back.coverEdges && back.calmPlayer && back.queueInside && back.markRow)
+        XCTAssertEqual(back.home, .bands)
         // The app's name is the PC app's too: no theme is called only that.
         XCTAssertFalse(Theme.builtIn.contains { $0.name == "Spotifast" })
         XCTAssertEqual(Set(Theme.builtIn.map(\.name)).count, Theme.builtIn.count, "two themes with one name")
         XCTAssertFalse(Theme.builtIn.contains { $0.markRow && $0.id != "cover" }, "the other themes keep their rows")
         XCTAssertEqual(back.coverRoles, Theme.cover.coverRoles)
         XCTAssertEqual(Theme.current("nothing-saved").id, "midnight", "the default changes only once its judges passed it")
-        XCTAssertFalse(Theme.builtIn.contains { $0.homeWash && $0.id != "cover" })
+        XCTAssertFalse(Theme.builtIn.contains { $0.coverEdges && $0.id != "cover" })
     }
 
-    /// The logo's glow: up fast with the beat, down slowly, never out of bounds.
-    func testTheGlowFollowsTheBeat() {
-        XCTAssertGreaterThan(MarkGlow.Pulse.next(0, towards: 1), 0.4)
-        XCTAssertGreaterThan(MarkGlow.Pulse.next(1, towards: 0), 0.85)
-        var level = 0.0
-        for n in 0..<200 { level = MarkGlow.Pulse.next(level, towards: n % 3 == 0 ? 4 : -1); XCTAssertTrue((0...1).contains(level)) }
+    /// The artist, the times and the bands' small words: the cover's own colour, always readable on its ground.
+    func testSmallWordsAreClearOnEveryCover() {
+        for hue in stride(from: CGFloat(0), to: 1, by: 0.05) {
+            for (s, b) in [(CGFloat(0), CGFloat(0)), (0, 1), (0.3, 1), (1, 1), (0.6, 0.4), (1, 0.4)] {
+                let cover = UIColor(hue: hue, saturation: s, brightness: b, alpha: 1)
+                let words = CalmColours.lightness(CalmColours.lit(cover)) + 0.05, ground = CalmColours.lightness(CalmColours.plain(cover)) + 0.05
+                XCTAssertGreaterThan(words / ground, 4.5, "hue \(hue), \(s), \(b)")
+            }
+        }
     }
 
     func testFixedColoursIgnoreTheCover() {

@@ -68,6 +68,8 @@ struct Theme: Identifiable, Equatable {
     var homeArt: Bool = false
     /// Home lies in the playing cover's colour at the top, its covers as round as the rest.
     var homeWash: Bool = false
+    /// The cover fills Now Playing's top from edge to edge, over one plain colour of its own.
+    var coverEdges: Bool = false
     /// The like button's picture; nil is the usual one (`mark`).
     var likeMark: LikeMark? = nil
     /// Now Playing's background is the cover itself, blurred and dimmed.
@@ -276,10 +278,10 @@ struct Theme: Identifiable, Equatable {
         .with { $0.fontDesign = .rounded; $0.seekBar = .wave; $0.playButton = .bigRound; $0.menus = .sheet }
     // Afterglow, the app's own: the cover is the star. The page takes its colour, the app's own
     // mark is the play button in its brightest one, and little else is in the way.
-    static let cover = make("cover", "Afterglow", "Every cover lights up the page, and the logo glows with the music", bg: 0x121214, tile: 0x242428, text: 0xFFFFFF,
+    static let cover = make("cover", "Afterglow", "Your covers from edge to edge, each in its own color, and our logo to play them", bg: 0x121214, tile: 0x242428, text: 0xFFFFFF,
                             dim: 0xB4B4BA, accent: 0x1ED760, cover: true, radius: 16, dark: true)
         .with { $0.playButton = .mark; $0.chrome = .handset; $0.calmPlayer = true; $0.queueInside = true; $0.likeMark = .plus
-                $0.titleSize = .large; $0.homeWash = true; $0.home = .cards; $0.visualizer = .ring; $0.coverRoles = [.background, .tile, .accent] }
+                $0.titleSize = .large; $0.coverEdges = true; $0.home = .bands; $0.visualizer = .ring; $0.coverRoles = [.background, .tile, .accent] }
     // Ember: a creator's upload page. Flat, square-ish, the waveform is the star.
     static let emberNight = make("ember-night", "Ember · Night", "Orange on black, tall mirrored waveform", bg: 0x111111, tile: 0x1E1E1E, text: 0xFFFFFF,
                                       dim: 0xA0A0A0, accent: 0xFF5500, cover: false, radius: 2, dark: true)
@@ -492,6 +494,7 @@ struct ThemeSpec: Codable, Equatable {
     /// Your photo or stickers on top of Home.
     var homeArt: Bool? = nil
     var homeWash: Bool? = nil
+    var coverEdges: Bool? = nil
     /// Goes with the queue in the player until it's picked by itself.
     var artistPage: Bool? {
         get { artistMiddle ?? queueInside }
@@ -644,6 +647,7 @@ struct ThemeSpec: Codable, Equatable {
                 t.artistMiddle = artistPage ?? false
                 t.homeArt = homeArt ?? false
                 t.homeWash = homeWash ?? false
+                t.coverEdges = coverEdges ?? false
                 t.likeMark = LikeMark(rawValue: likeMark ?? "")
                 t.menus = MenuStyle(rawValue: menus ?? "") ?? .native
                 t.chrome = PlayerChrome(rawValue: chrome ?? "") ?? .standard

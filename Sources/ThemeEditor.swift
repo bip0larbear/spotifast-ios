@@ -102,6 +102,7 @@ extension ThemeSpec {
         artistMiddle = look.artistMiddle
         homeArt = look.homeArt ? true : nil
         homeWash = look.homeWash ? true : nil
+        coverEdges = look.coverEdges ? true : nil
         likeMark = look.likeMark?.rawValue
         menus = look.menus.rawValue
         chrome = look.chrome.rawValue
@@ -961,6 +962,9 @@ struct ThemeEditor: View {
                         toggle("Light player", "Now Playing as light as your pages", "sun.max", id: "bg-light", \.lightPlayer, on: .nowPlaying)
                     }
                     if !spec.photoLeads {
+                    if (spec.layout ?? "classic") == "classic" {
+                        toggle("Cover to the edges", "Fills the top of the screen, over one color of its own", "rectangle.tophalf.inset.filled", id: "bg-edges", \.coverEdges, on: .nowPlaying)
+                    }
                     toggle("Blurred cover", "The album cover, big and out of focus", "drop.halffull", id: "bg-blur", \.artBlur, on: .nowPlaying)
                     toggle("Calm player", "Quiet cover colours, plain sliders, your headphones' name", "circle.lefthalf.filled", id: "bg-calm", \.calmPlayer, on: .nowPlaying)
                     }

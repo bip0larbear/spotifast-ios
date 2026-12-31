@@ -3348,8 +3348,8 @@ final class TouchTests: XCTestCase {
         snap("home")
         let small = app.buttons["miniPlay"]
         XCTAssertEqual(small.label, "Pause")
-        let card = app.buttons["cardPlay"].firstMatch
-        XCTAssertTrue(card.isHittable && card.label.hasPrefix("Play"), "no play button on a card")
+        let card = app.buttons["bandPlay"].firstMatch
+        XCTAssertTrue(card.isHittable && card.label.hasPrefix("Play"), "no play button on a band")
         small.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'miniPlay' AND label == 'Play'")).firstMatch.waitForExistence(timeout: 4), "the small mark doesn't pause")
         snap("home-paused")
@@ -3388,11 +3388,11 @@ final class TouchTests: XCTestCase {
         app.buttons["tab-Library"].tap()
         snap("library")
         app.buttons["tab-Home"].tap()
-        // A card plays right there, and its button follows.
+        // A band plays right there, and its button follows.
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         card.tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'cardPlay' AND label == 'Pause'")).firstMatch.waitForExistence(timeout: 8), "the card doesn't play its album")
-        snap("card-playing")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'bandPlay' AND label == 'Pause'")).firstMatch.waitForExistence(timeout: 8), "the band doesn't play its album")
+        snap("band-playing")
         app.buttons["settingsButton"].firstMatch.tap()
         app.buttons["themesRow"].tap()
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))

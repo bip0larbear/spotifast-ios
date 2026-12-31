@@ -113,6 +113,8 @@ struct MarkFace: View {
     let colour: Color
     var pause = false
     var waits = false
+    /// No shine: on a page that is plain colour too.
+    var flat = false
     private static let sign = Color(red: 0.047, green: 0.059, blue: 0.051)
 
     var body: some View {
@@ -120,7 +122,7 @@ struct MarkFace: View {
             let side = min(room.size.width, room.size.height), unit = side / 814
             ZStack {
                 Circle().fill(colour.under(.black, 0.3))
-                Circle().fill(LinearGradient(stops: [.init(color: colour.under(.white, 0.34), location: 0), .init(color: colour, location: 0.6)], startPoint: .top, endPoint: .bottom))
+                Circle().fill(LinearGradient(stops: [.init(color: colour.under(.white, flat ? 0 : 0.34), location: 0), .init(color: colour, location: 0.6)], startPoint: .top, endPoint: .bottom))
                     .padding(50 * unit)
                 if waits {
                     ProgressView().tint(Self.sign).scaleEffect(side > 60 ? 1.3 : 0.9)

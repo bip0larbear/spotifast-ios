@@ -1,0 +1,99 @@
+import SwiftUI
+import UIKit
+
+/// The colours of any cover, not only the one playing: found once, off the main thread.
+@MainActor enum CoverColours {
+    struct Pair: Equatable { let bright: UIColor, main: UIColor }
+    private static var found: [String: Pair] = [:]
+    /// Liked Songs has a drawn cover.
+    static let liked = Pair(bright: UIColor(red: 0.72, green: 0.75, blue: 0.98, alpha: 1), main: UIColor(red: 0.36, green: 0.27, blue: 0.85, alpha: 1))
+
+    static func known(_ item: MusicItem) -> Pair? { item.kind == .liked ? liked : item.cover.flatMap { found[$0] } }
+
+    static func of(_ item: MusicItem) async -> Pair? {
+        if let hit = known(item) { return hit }
+        guard let url = item.cover, let image = await CoverCache.image(url, pixels: 192) else { return nil }
+        let pair = await Task.detached(priority: .utility) {
+            image.coverColours.map { Pair(bright: $0.bright, main: $0.main ?? image.averageColor ?? .darkGray) }
+        }.value
+        if found.count > 300 { found.removeAll() }
+        found[url] = pair
+        return pair
+    }
+}
+
+/// What you played lately, stacked like records seen from the side
+/// (`HomeStyle.bands`): each a stripe in its own cover's colour from edge to
+/// edge, the first one tall, with a play button of its own.
+struct CoverBands: View {
+    let items: [MusicItem]
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { row, item in CoverBand(item: item, tall: row == 0) }
+        }
+    }
+}
+
+struct CoverBand: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.tabShown) private var shown
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var api: SpotifyAPI
+    @ScaledMetric(relativeTo: .headline) private var scale: CGFloat = 1
+    let item: MusicItem
+    let tall: Bool
+    @State private var colours: CoverColours.Pair?
+    @State private var starting = false
+
+    static func high(tall: Bool, scale: CGFloat) -> CGFloat { (tall ? 132 : 84) * min(1.5, max(1, scale)) }
+    private var here: Bool { model.hasTrack && model.playingSource?.id == item.id }
+
+    var body: some View {
+        let own = colours ?? CoverColours.known(item), high = Self.high(tall: tall, scale: scale)
+        let soft = own.map { Color(uiColor: CalmColours.lit($0.bright)) } ?? theme.dim
+        HStack(spacing: 0) {
+            NavigationLink(value: item) {
+                HStack(spacing: 16) {
+                    ItemCover(item: item, radius: 0).frame(width: high, height: high)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.name).font(tall ? .title2.weight(.bold) : .headline.weight(.bold)).foregroundStyle(.white)
+                            .lineLimit(tall ? 2 : 1).multilineTextAlignment(.leading)
+                        Text(item.subtitle.replacingOccurrences(of: "Album · ", with: "").replacingOccurrences(of: "Playlist · ", with: ""))
+                            .font(.subheadline).foregroundStyle(soft).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(CleanTapStyle()).itemMenu(item)
+            Button { play() } label: {
+                Group {
+                    if here || starting {
+                        MarkFace(colour: here ? theme.switchOn : soft, pause: here && model.audible, waits: starting, flat: true).frame(width: 46, height: 46)
+                            .background { if here, shown { VisualizerView(style: .ring, strength: 0.95).frame(width: 46 * VisualizerStyle.ringRoom, height: 46 * VisualizerStyle.ringRoom) } }
+                    } else {
+                        Image(systemName: "play.fill").font(.title3).foregroundStyle(soft)
+                    }
+                }
+                .frame(width: 76, height: high).contentShape(Rectangle())
+            }
+            .buttonStyle(CleanTapStyle(pressedOpacity: here ? 1 : 0.55))
+            .accessibilityLabel(here && model.audible ? "Pause" : "Play \(item.name)").accessibilityIdentifier("bandPlay")
+        }
+        .frame(height: high)
+        .background(Color(uiColor: CalmColours.plain(own?.main ?? UIColor(theme.tile))))
+        .task(id: item.cover) {
+            let new = await CoverColours.of(item)
+            guard new != colours else { return }
+            withAnimation(.easeInOut(duration: 0.3)) { colours = new }
+        }
+    }
+
+    private func play() {
+        if here { model.togglePause(); return }
+        guard !starting else { return }
+        Haptics.tick()
+        starting = true
+        Task { await ItemPlayer.play(item, shuffled: false, api: api, model: model); starting = false }
+    }
+}

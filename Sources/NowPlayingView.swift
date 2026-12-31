@@ -105,10 +105,19 @@ struct NowPlayingView: View {
     private var light: Bool { theme.lightPlaying && behind == nil }
     private var ink: Color { light ? theme.text : .white }
     /// The calm player: the cover's average colour, not over a Canvas.
-    private var calm: Bool { theme.calmPlayer && behind == nil && theme.layout != .fullArt }
+    private var calm: Bool { (theme.calmPlayer || theme.coverEdges) && behind == nil && theme.layout != .fullArt }
     @ObservedObject private var coverTint = CoverTint.shared
     /// The quieter words and lines.
-    private var softInk: Color { calm ? Color(uiColor: CalmColours.words(theme.ground(of: coverTint) ?? .white)) : ink }
+    private var softInk: Color {
+        guard calm else { return ink }
+        return Color(uiColor: theme.coverEdges ? CalmColours.lit(UIColor(theme.switchOn)) : CalmColours.words(theme.ground(of: coverTint) ?? .white))
+    }
+    /// The cover from edge to edge, up behind the clock. Not over a Canvas, nor beside the controls.
+    private var toEdges: Bool { theme.coverEdges && theme.layout == .classic && !theme.noCover && theme.coverPlace == nil && theme.titleSpot == .belowCover && video == nil && !wideNow }
+    @State private var pageTop: CGFloat = 0
+    @State private var pageWide: CGFloat = 390
+    /// The clock and the handle, which lie over it.
+    private var overCover: CGFloat { pageTop + (handset ? 36 : 48) }
     /// The title's: white over the cover and on the black strips.
     private var titleInk: Color {
         if theme.titleTags || theme.titleSpot == .onCover && !theme.noCover { return .white }
@@ -226,7 +235,8 @@ struct NowPlayingView: View {
                                           pulled: handset ? leave : nil,
                                           like: AnyView(likeButton), more: AnyView(nativeMenu), close: closeInside),
                         on: insideUp, flies: coverFlies,
-                        coverInsets: EdgeInsets(top: short ? 4 : 20, leading: 24, bottom: theme.reflection ? (short ? 18 : 30) : 0, trailing: 24))
+                        toEdges: toEdges,
+                        coverInsets: toEdges ? EdgeInsets(top: -overCover, leading: 0, bottom: 0, trailing: 0) : EdgeInsets(top: short ? 4 : 20, leading: 24, bottom: theme.reflection ? (short ? 18 : 30) : 0, trailing: 24))
         }
         .background { if video != nil { Color.black.opacity(insideUp ? 0.55 : 0).ignoresSafeArea().allowsHitTesting(false) } }
         .cleanTaps(ownMessages: true).environment(\.theme, darkTheme)
@@ -438,6 +448,8 @@ struct NowPlayingView: View {
                 .onChange(of: wide, initial: true) { wideNow = wide; if wide { bare = false } }
                 .onChange(of: side, initial: true) { _, now in sideNow = now; showBubble = false; if now { scrolledDown = false } }
                 .onChange(of: geo.size.height < 680, initial: true) { _, small in short = small }
+                .onChange(of: geo.safeAreaInsets.top, initial: true) { _, top in pageTop = top }
+                .onChange(of: geo.size.width, initial: true) { _, across in pageWide = across }
         }
     }
 
@@ -1033,6 +1045,27 @@ struct NowPlayingView: View {
             // A swipe beside it skips too.
             .contentShape(Rectangle())
             .gesture(swipe)
+        case .classic where toEdges:
+            GeometryReader { room in
+                Cover(url: model.coverUrl, radius: 0)
+                    .modifier(CoverDress(theme: theme))
+                    // The clock and the handle stay readable on a white cover.
+                    .overlay(alignment: .top) { LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom).frame(height: overCover + 24) }
+                    .editorPart(.cover, "canvas-cover")
+                    .neighborCover(drag: drag, gap: 0, radius: 0, fill: true)
+                    .frame(width: room.size.width, height: room.size.height + overCover)
+                    .contentShape(Rectangle())
+                    .accessibilityElement()
+                    .accessibilityLabel("Album cover")
+                    .accessibilityHint("Shows it full screen")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("nowPlayingCover")
+                    .offset(x: drag, y: -overCover)
+                    .onTapGesture { if !TouchWatch.shared.moved { showArt = true } }
+                    .gesture(swipe)
+            }
+            // Square where there's room; a small phone shows a little less of its foot and top.
+            .frame(maxHeight: max(140, pageWide - overCover))
         case .classic:
             Cover(url: model.coverUrl, radius: theme.coverRadius)
                 .aspectRatio(1, contentMode: .fit)
@@ -1116,8 +1149,6 @@ struct NowPlayingView: View {
         .font(.title3)
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         .modifier(ButtonSize(scale: theme.buttonScale))
-        // Behind all five: the mark is in the middle of them.
-        .background { if theme.markRow, calm, theme.buttonsSide == .middle { MarkGlow(colour: theme.switchOn) } }
         .padding(.horizontal, theme.markRow ? 18 : 24).padding(.top, 10)
     }
 
@@ -1126,7 +1157,7 @@ struct NowPlayingView: View {
     @ViewBuilder private var shuffleButton: some View {
         if !handset || theme.markRow {
             Button { model.toggleShuffle() } label: {
-                ModeIcon(symbol: "shuffle", on: model.shuffle, color: theme.switchOn, off: ink)
+                ModeIcon(symbol: "shuffle", on: model.shuffle, color: theme.switchOn, off: theme.coverEdges ? softInk : ink)
                     .frame(minWidth: theme.markRow ? 52 : nil)
             }
             .accessibilityIdentifier("shuffleButton")
@@ -1256,8 +1287,8 @@ struct NowPlayingView: View {
             RecordFace(label: theme.switchOn).frame(width: 84, height: 84)
                 .overlay { playSymbol(theme.switchOn.ink(preferring: .white), 19) }.contentShape(Circle()).accessibilityLabel(model.audible ? "Pause" : "Play")
         case .mark:
-            MarkFace(colour: theme.switchOn, pause: model.audible, waits: model.loading).frame(width: 92, height: 92)
-                .shadow(color: .black.opacity(0.25), radius: 10, y: 5).contentShape(Circle())
+            MarkFace(colour: theme.switchOn, pause: model.audible, waits: model.loading, flat: theme.coverEdges).frame(width: 92, height: 92)
+                .shadow(color: .black.opacity(theme.coverEdges ? 0 : 0.25), radius: 10, y: 5).contentShape(Circle())
                 .accessibilityElement().accessibilityLabel(model.audible ? "Pause" : "Play")
         default: plainPlayButton
         }
