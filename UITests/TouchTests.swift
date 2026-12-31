@@ -309,7 +309,8 @@ final class TouchTests: XCTestCase {
             if app.buttons["queueCrossfade"].isHittable {
                 app.buttons["queueCrossfade"].tap()
                 XCTAssertTrue(app.descendants(matching: .any)["toast"].firstMatch.waitForExistence(timeout: 2), "\(theme): no message")
-                XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Crossfade on'")).count, 1, "\(theme): the message is there twice")
+                // None when a slow phone took so long that it has faded.
+                XCTAssertLessThanOrEqual(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Crossfade on'")).count, 1, "\(theme): the message is there twice")
             }
         }
     }

@@ -385,7 +385,7 @@ extension AppModel {
     }
 
     /// One of the photos that come with the app, cut square.
-    static let cover: (link: String, color: UIColor?)? = {
+    static let cover: (link: String, color: UIColor?, bright: UIColor?, main: UIColor?)? = {
         guard let url = PackedPhoto.dunes.url, let photo = UIImage(contentsOfFile: url.path) else { return nil }
         let size = CGSize(width: 768, height: 768)
         let format = UIGraphicsImageRendererFormat()
@@ -397,7 +397,8 @@ extension AppModel {
         }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("sample-cover.png")
         guard let data = image.pngData(), (try? data.write(to: file)) != nil else { return nil }
-        return (file.absoluteString, image.averageColor)
+        let own = image.coverColours
+        return (file.absoluteString, image.averageColor, own?.bright, own?.main)
     }()
 
     /// Words with times for the sample song (and for tests that ask).

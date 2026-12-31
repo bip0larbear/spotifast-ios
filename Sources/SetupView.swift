@@ -63,28 +63,36 @@ private struct LookStep: View {
     @AppStorage("theme") private var themeId = Theme.midnight.id
     @ObservedObject private var tint = CoverTint.shared
     @EnvironmentObject private var model: AppModel
-    @State private var page = 0
+    @State private var spot: Int? = 0
+    private var page: Int { spot ?? 0 }
     @State private var strip: CGFloat = 0
 
     private var looks: [Theme] { Setup.looks.map { $0.theme.inCover(tint) } }
 
     var body: some View {
         let looks = looks
-        TabView(selection: $page) {
+        // Not a page TabView: on iOS 26 it turns without saying to which page.
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 0) {
             ForEach(Array(looks.enumerated()), id: \.offset) { at, look in
                 ZStack {
                     look.background
                     // The one you see and the ones beside it: four players at once are a lot for an older phone.
                     if abs(at - page) <= 1 { PhonePreview(look: look, foot: strip, sampleOnly: true) }
                 }
-                .ignoresSafeArea()
+                .containerRelativeFrame([.horizontal, .vertical])
                 .contentShape(Rectangle())
-                .tag(at)
+                .id(at)
             }
+            }
+            .scrollTargetLayout()
         }
-        .tabViewStyle(.page(indexDisplayMode: .never))
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $spot)
+        .scrollBounceBehavior(.basedOnSize, axes: .vertical)
         .ignoresSafeArea()
         .overlay(alignment: .bottom) { if looks.indices.contains(page) { foot(looks[page], of: looks) } }
+        .onAppear(perform: colour)
         .task { await play() }
         .onDisappear {
             AppModel.sample.playing = false
@@ -110,7 +118,8 @@ private struct LookStep: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Look").accessibilityValue("\(name), \(page + 1) of \(looks.count)")
             .accessibilityAdjustableAction { way in
-                page = min(looks.count - 1, max(0, page + (way == .increment ? 1 : -1)))
+                let next = min(looks.count - 1, max(0, page + (way == .increment ? 1 : -1)))
+                withAnimation(.easeInOut(duration: 0.3)) { spot = next }
             }
             .accessibilityIdentifier("setupLook")
             SetupButton("Use this look", fill: button) { pick() }.accessibilityIdentifier("setupUseLook")
@@ -141,18 +150,21 @@ private struct LookStep: View {
     }
 
     /// The sample moves as if it played, without a sound, and its cover colours the looks that follow one.
+    private func colour() {
+        guard let cover = Sample.cover, tint.color != cover.color else { return }
+        tint.bright = cover.bright
+        tint.main = cover.main
+        tint.color = cover.color
+    }
+
     private func play() async {
         let sample = AppModel.sample
         sample.playing = true
-        if let link = Sample.cover?.link, let image = await CoverCache.image(link, pixels: 768) {
-            let own = image.coverColours
-            tint.bright = own?.bright
-            tint.main = own?.main
-            tint.color = image.averageColor
-        }
         let start = Date(), from = sample.clock.ms
         while !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(500))
+            // The app starting up beside this clears them once.
+            colour()
             sample.clock.ms = (from + Date().timeIntervalSince(start) * 1000).truncatingRemainder(dividingBy: max(1, sample.durationMs))
         }
     }
