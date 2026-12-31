@@ -330,7 +330,7 @@ struct Theme: Identifiable, Equatable {
         .with { $0.layout = .disc; $0.seekBar = .arc; $0.playButton = .bigRound
                 $0.home = .covers; $0.library = .menu; $0.header = .centered; $0.bar = .floating }
 
-    static let builtIn: [Theme] = [midnight, cover, spotifast,
+    static let builtIn: [Theme] = [cover, midnight, spotifast,
                                    emberNight.with { $0.family = "ember" }, emberDay.with { $0.family = "ember" },
                                    studioNight.with { $0.family = "studio" }, studioDay.with { $0.family = "studio" },
                                    photocopy, redBlack, glassTheme, disc]
