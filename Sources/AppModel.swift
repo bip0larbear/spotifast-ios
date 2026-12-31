@@ -330,7 +330,7 @@ final class AppModel: ObservableObject {
             uri = now.uri; title = now.name; artist = now.artists; albumName = now.album
             durationMs = Double(now.durationMs)
             waveform = Demo.waveform
-            coverUrl = now.cover
+            setCover(now.cover)
             playingFrom = "Playlist 1"
             playingSource = Demo.playlists.first
             if ProcessInfo.processInfo.arguments.contains("-demoPlaysLiked") {
@@ -2223,7 +2223,13 @@ final class AppModel: ObservableObject {
     private func setCover(_ link: String?) {
         coverUrl = link
         artwork = nil
-        guard let link, URL(string: link) != nil else { tint = nil; return }
+        guard let link, URL(string: link) != nil else {
+            tint = nil
+            // Not the colours of the song before.
+            CoverTint.shared.bright = nil
+            CoverTint.shared.color = nil
+            return
+        }
         Task { [weak self] in
             // Shared with the covers on screen, so it is usually already there.
             // A weak signal: tried again, or the lock screen and the Dynamic

@@ -1994,13 +1994,16 @@ final class TouchTests: XCTestCase {
         let row = app.buttons["appIconRow"]
         app.scrollOn(to: row, pages: 4)
         row.tap()
+        XCTAssertTrue(app.buttons["icon-Green"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["icon-Green"].isSelected)
+        sleep(1)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "app-icons"; shot.lifetime = .keepAlways; add(shot)
         for name in ["Green", "LogoBlue", "LogoBlack", "Midnight", "Ember"] {
+            if name == "Midnight" { app.scrollOn(to: app.buttons["icon-Ember"], pages: 3) }
             XCTAssertTrue(app.buttons["icon-\(name)"].waitForExistence(timeout: 5), name)
         }
         XCTAssertEqual(app.switches["iconMatchesTheme"].value as? String, "0", "the icon changes by itself without being asked")
-        XCTAssertTrue(app.buttons["icon-Green"].isSelected)
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = "app-icons"; shot.lifetime = .keepAlways; add(shot)
         app.scrollOn(to: app.buttons["icon-Christmas"], pages: 7)
         XCTAssertTrue(app.buttons["icon-Christmas"].isHittable)
         let more = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
