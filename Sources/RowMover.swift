@@ -103,12 +103,7 @@ struct RowMover: UIViewRepresentable {
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
             guard let finger, touches.contains(finger) else { return }
             follow()
-            // The list makes room as it is next laid out. Let go at once after a
-            // quick throw, it still had the row where it was, and put it back.
-            if let list {
-                list.layoutIfNeeded()
-                DispatchQueue.main.async { list.endInteractiveMovement() }
-            }
+            list?.endInteractiveMovement()
             letGo()
             state = .ended
         }
