@@ -97,16 +97,18 @@ private struct LookStep: View {
         let own = look.coverEdges ? tint.main ?? tint.color : nil
         let ground = own.map { Color(uiColor: CalmColours.plain($0)).under(.black, 0.35) } ?? look.background.under(.black, 0.25)
         let button = own.map { Color(uiColor: CalmColours.lit(tint.bright ?? $0)) } ?? look.switchOn
+        // "Ember", not which of its two looks.
+        let name = look.name.components(separatedBy: " · ")[0]
         return VStack(spacing: 14) {
             HStack {
-                Text(look.familyName).font(.headline).foregroundStyle(.white)
+                Text(name).font(.headline).foregroundStyle(.white)
                 Spacer()
                 HStack(spacing: 8) {
                     ForEach(looks.indices, id: \.self) { Circle().fill(.white.opacity($0 == page ? 1 : 0.35)).frame(width: 7, height: 7) }
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Look").accessibilityValue("\(look.familyName), \(page + 1) of \(looks.count)")
+            .accessibilityLabel("Look").accessibilityValue("\(name), \(page + 1) of \(looks.count)")
             .accessibilityAdjustableAction { way in
                 page = min(looks.count - 1, max(0, page + (way == .increment ? 1 : -1)))
             }
@@ -114,13 +116,14 @@ private struct LookStep: View {
             SetupButton("Use this look", fill: button) { pick() }.accessibilityIdentifier("setupUseLook")
         }
         .frame(maxWidth: 520)
-        .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, max(16, PhoneShape.insets.bottom))
+        .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, PhoneShape.insets.bottom > 0 ? 8 : 16)
         .frame(maxWidth: .infinity)
-        .background(ground)
         .background(GeometryReader { room in
-            Color.clear.onAppear { strip = room.size.height }.onChange(of: room.size.height) { _, high in strip = high }
+            // Down to the phone's foot, the home bar's room and all.
+            let high = room.size.height + PhoneShape.insets.bottom
+            Color.clear.onAppear { strip = high }.onChange(of: high) { _, high in strip = high }
         })
-        .ignoresSafeArea(edges: .bottom)
+        .background(ground.ignoresSafeArea(edges: .bottom))
         .animation(.easeInOut(duration: 0.25), value: page)
     }
 
