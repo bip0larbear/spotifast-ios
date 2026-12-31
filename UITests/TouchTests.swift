@@ -234,6 +234,64 @@ final class TouchTests: XCTestCase {
         XCTAssertFalse(tip.exists, "the tip came back after it was dismissed")
     }
 
+    /// The three lines move a song at once, without holding it first, in the
+    /// queue's own page and inside Now Playing; and a message shows once.
+    func testSongsMoveByTheirHandles() {
+        executionTimeAllowance = 420
+        for theme in ["midnight", "moving-glass"] {
+            app.terminate()
+            app.launchArguments += ["-theme", theme]
+            app.launch()
+            openNowPlaying()
+            app.buttons["queueButton"].tap()
+            func song(_ n: Int) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Queue song \(n) ")).firstMatch }
+            func handle(_ n: Int) -> XCUICoordinate {
+                let y = song(n).frame.midY
+                let all = app.images.matching(identifier: "dragHandle").allElementsBoundByIndex
+                let mine = all.min { abs($0.frame.midY - y) < abs($1.frame.midY - y) }
+                return app.place(of: mine ?? all[0])
+            }
+            XCTAssertTrue(song(3).waitForExistence(timeout: 6), theme)
+            sleep(1)
+            keep("move-\(theme)-before")
+            let row = song(3).frame.midY - song(2).frame.midY
+            // What it looks like on the way.
+            DispatchQueue.global().asyncAfter(deadline: .now() + 1.6) {
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "move-\(theme)-moving"; shot.lifetime = .keepAlways
+                DispatchQueue.main.async { self.add(shot) }
+            }
+            let from = handle(2)
+            from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 0, dy: row * 1.1)), withVelocity: 60, thenHoldForDuration: 1)
+            keep("move-\(theme)-let-go")
+            sleep(1)
+            XCTAssertLessThan(song(3).frame.minY, song(2).frame.minY, "\(theme): the handle didn't move the song")
+            // Up again, quickly, among the songs of the playlist.
+            let four = song(4).frame.midY
+            let low = handle(5)
+            low.press(forDuration: 0.02, thenDragTo: low.withOffset(CGVector(dx: 0, dy: four - song(5).frame.midY - 6)), withVelocity: .default, thenHoldForDuration: 0.2)
+            sleep(1)
+            XCTAssertLessThan(song(5).frame.minY, song(4).frame.minY, "\(theme): not up again")
+            XCTAssertTrue(app.buttons["closeNowPlaying"].exists || app.navigationBars.buttons["Close"].exists, "\(theme): the drag closed the page")
+            keep("move-\(theme)-after")
+            // A tap on the lines isn't a tap on the song.
+            let playing = song(3).exists
+            handle(3).tap()
+            sleep(1)
+            XCTAssertEqual(song(3).exists, playing, "\(theme): the handle played the song")
+            // Beside the lines the list still scrolls.
+            let low3 = song(6).frame.minY
+            app.place(of: song(6)).press(forDuration: 0.05, thenDragTo: app.place(of: song(6)).withOffset(CGVector(dx: 0, dy: -90)))
+            sleep(1)
+            if song(6).exists { XCTAssertLessThan(song(6).frame.minY, low3 - 20, "\(theme): the list doesn't scroll") }
+            if app.buttons["queueCrossfade"].isHittable {
+                app.buttons["queueCrossfade"].tap()
+                XCTAssertTrue(app.descendants(matching: .any)["toast"].firstMatch.waitForExistence(timeout: 2), "\(theme): no message")
+                XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Crossfade on'")).count, 1, "\(theme): the message is there twice")
+            }
+        }
+    }
+
     /// An artist's name opens the artist: on an album page, the name under
     /// the title.
     func testAlbumHeaderArtistOpensTheArtist() {

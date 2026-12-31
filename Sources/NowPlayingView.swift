@@ -229,7 +229,7 @@ struct NowPlayingView: View {
                         coverInsets: EdgeInsets(top: short ? 4 : 20, leading: 24, bottom: theme.reflection ? (short ? 18 : 30) : 0, trailing: 24))
         }
         .background { if video != nil { Color.black.opacity(insideUp ? 0.55 : 0).ignoresSafeArea().allowsHitTesting(false) } }
-        .cleanTaps().environment(\.theme, darkTheme)
+        .cleanTaps(ownMessages: true).environment(\.theme, darkTheme)
     }
 
     /// The page over its background, following a pull down.
@@ -1877,7 +1877,7 @@ struct NowPlayingView: View {
             }
             .transition(.opacity)
         }
-        .cleanTaps().environment(\.theme, darkTheme)
+        .cleanTaps(ownMessages: true).environment(\.theme, darkTheme)
     }
 
     /// With a list open the song's own buttons come down here: pausing never

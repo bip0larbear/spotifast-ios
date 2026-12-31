@@ -480,7 +480,7 @@ struct InsideList: View {
 
     private func songs(high: CGFloat) -> some View {
         let first = model.index + 1, rest = first + model.userQueued
-        let all = Array(model.queue.enumerated()), s = sizes
+        let s = sizes
         let after = max(0, model.queue.count - rest)
         let below = s.now + s.modes + CGFloat((model.userQueued > 0 ? 1 : 0) + (after > 0 || model.userQueued == 0 ? 1 : 0)) * s.heading
             + CGFloat(model.userQueued + after) * s.row
@@ -500,7 +500,7 @@ struct InsideList: View {
                 QueueUnpinned(scroll: scroll, away: \.songs) { modesRow }
                 if model.userQueued > 0 {
                     QueueUnpinned(scroll: scroll, away: \.songs) { headingRow(second: false, first: true) }
-                    ForEach(all.filter { $0.offset >= first && $0.offset < rest }, id: \.offset) { coming($0.element, at: $0.offset, high: s.row) }
+                    ForEach(model.coming(yours: true)) { coming($0.track, at: $0.at, high: s.row) }
                         .onMove { from, to in model.moveQueue(from: IndexSet(from.map { $0 + first }), to: to + first) }
                         .onDelete { model.removeFromQueue(at: IndexSet($0.map { $0 + first })) }
                 }
@@ -508,7 +508,7 @@ struct InsideList: View {
                     let alone = model.userQueued == 0
                     QueueUnpinned(scroll: scroll, away: { $0.songs && ($0.second || alone) }) { headingRow(second: true, first: alone) }
                 }
-                ForEach(all.filter { $0.offset >= rest }, id: \.offset) { coming($0.element, at: $0.offset, high: s.row) }
+                ForEach(model.coming(yours: false)) { coming($0.track, at: $0.at, high: s.row) }
                     .onMove { from, to in model.moveQueue(from: IndexSet(from.map { $0 + rest }), to: to + rest) }
                     .onDelete { model.removeFromQueue(at: IndexSet($0.map { $0 + rest })) }
                 // So a short queue still opens with the song playing at the top,
@@ -532,7 +532,7 @@ struct InsideList: View {
     private func coming(_ track: Track, at place: Int, high: CGFloat) -> some View {
         HStack(spacing: 4) {
             Button { model.jump(to: place) } label: { song(track) }.buttonStyle(CleanTapStyle(pressedOpacity: 1))
-            DragHandle(color: parts.soft.opacity(0.6))
+            DragHandle(color: parts.soft.opacity(0.6)) { model.nudgeQueue(at: place, by: $0) }
         }
         .frame(height: high).padding(.horizontal, edge)
     }

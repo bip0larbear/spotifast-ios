@@ -1218,19 +1218,25 @@ extension Color {
 
 
 /// Three lines on the right of a row that can be moved, as Spotify and
-/// SoundCloud show them, so nobody has to guess the row can be dragged.
+/// SoundCloud show them: the row comes along as soon as they're dragged.
 /// Hidden in Edit mode, where the system shows its own.
 struct DragHandle: View {
     @Environment(\.editMode) private var editMode
     var color: Color = .secondary
+    /// One place up or down, for VoiceOver.
+    var nudge: ((Int) -> Void)?
     var body: some View {
         if editMode?.wrappedValue.isEditing != true {
             Image(systemName: "line.3.horizontal")
                 .font(.body.weight(.semibold))
                 .foregroundStyle(color)
                 .frame(width: 28, height: 28)
-                .accessibilityLabel("Touch and hold to move")
+                .accessibilityLabel("Move")
                 .accessibilityIdentifier("dragHandle")
+                .accessibilityAction(named: "Move up") { nudge?(-1) }
+                .accessibilityAction(named: "Move down") { nudge?(1) }
+                // More for a thumb than the lines themselves.
+                .overlay { RowMover().padding(.horizontal, -8).padding(.vertical, -10).accessibilityHidden(true) }
         }
     }
 }

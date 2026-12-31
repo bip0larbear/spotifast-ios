@@ -61,7 +61,7 @@ struct QueueView: View {
                         .foregroundStyle(theme.dim).listRowBackground(Color.clear)
                 } else {
                     if model.queue.count > model.index + 1 {
-                        GestureHint(key: "queue", text: "Touch and hold ≡ to move a song. Swipe left on a song to remove it.")
+                        GestureHint(key: "queue", text: "Drag ≡ to move a song. Swipe left on a song to remove it.")
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
                     }
@@ -76,8 +76,8 @@ struct QueueView: View {
                     let rest = yours + model.userQueued
                     if model.userQueued > 0 {
                         Section {
-                            ForEach(Array(model.queue.enumerated()).filter { $0.offset >= yours && $0.offset < rest }, id: \.offset) { pair in
-                                row(pair.element, at: pair.offset)
+                            ForEach(model.coming(yours: true)) { spot in
+                                row(spot.track, at: spot.at)
                             }
                             .onMove { from, to in
                                 model.moveQueue(from: IndexSet(from.map { $0 + yours }), to: to + yours)
@@ -88,8 +88,8 @@ struct QueueView: View {
                         } header: { header("Queued by you") }
                     }
                     Section {
-                        ForEach(Array(model.queue.enumerated()).filter { $0.offset >= rest }, id: \.offset) { pair in
-                            row(pair.element, at: pair.offset)
+                        ForEach(model.coming(yours: false)) { spot in
+                            row(spot.track, at: spot.at)
                         }
                         .onMove { from, to in
                             model.moveQueue(from: IndexSet(from.map { $0 + rest }), to: to + rest)
@@ -195,7 +195,7 @@ struct QueueView: View {
         HStack(spacing: 4) {
             Button { model.jump(to: offset) } label: { TrackRow(track: track, swipes: false) }
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-            if movable { DragHandle(color: theme.dim) }
+            if movable { DragHandle(color: theme.dim) { model.nudgeQueue(at: offset, by: $0) } }
         }
         .listRowBackground(theme.background)
     }

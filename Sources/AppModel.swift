@@ -85,7 +85,28 @@ final class AppModel: ObservableObject {
     @Published var tint: Color?
 
     // The queue
-    @Published var queue: [Track] = []
+    @Published var queue: [Track] = [] { didSet { spots = nil } }
+    private var spots: [QueueSpot]?
+    /// The queue for a list on the screen; worked out once for each queue.
+    var queueSpots: [QueueSpot] {
+        if let spots { return spots }
+        let new = QueueSpot.all(queue)
+        spots = new
+        return new
+    }
+    /// What you queued, or what the playlist plays after that.
+    func coming(yours: Bool) -> ArraySlice<QueueSpot> {
+        let after = queueSpots.dropFirst(index + 1)
+        return yours ? after.prefix(userQueued) : after.dropFirst(userQueued)
+    }
+    /// One place up or down, among its own.
+    func nudgeQueue(at: Int, by step: Int) {
+        let first = index + 1, split = min(queue.count, first + userQueued)
+        guard first <= split else { return }
+        let block = at < split ? first..<split : split..<queue.count
+        guard block.contains(at), block.contains(at + step) else { return }
+        moveQueue(from: IndexSet(integer: at), to: step > 0 ? at + step + 1 : at + step)
+    }
     @Published var index = 0
     /// How many songs right after the one playing were added by you (swipe,
     /// Add to queue, Play next, Siri). They play before the rest of the
@@ -822,8 +843,8 @@ final class AppModel: ObservableObject {
         // Only songs after the one playing move, so `index` stays put.
         queue.move(fromOffsets: from, toOffset: to)
         userQueued = min(userQueued, max(0, queue.count - index - 1))
-        Haptics.success()
-        say("Queue reordered", icon: "arrow.up.arrow.down")
+        // The list shows it: no message over the buttons.
+        Haptics.tick()
         saveSession()
         preloadNext()
     }
