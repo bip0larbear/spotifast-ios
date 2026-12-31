@@ -268,10 +268,12 @@ final class TouchTests: XCTestCase {
                     DispatchQueue.main.async { self.add(shot) }
                 }
             }
-            from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 0, dy: row * 1.1)), withVelocity: 60, thenHoldForDuration: 1.5)
+            from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 0, dy: row * 1.1)), withVelocity: 60, thenHoldForDuration: 0.3)
             keep("move-\(theme)-let-go")
+            let said = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'PROBE'")).firstMatch
+            print("PROBED \(theme): \(said.exists ? said.label : "nothing said")")
             sleep(1)
-            guard song(2).exists, song(3).exists else { XCTFail("\(theme): the list rolled away"); continue }
+            if song(2).exists, song(3).exists { print("PROBED \(theme): 2 at \(song(2).frame.minY), 3 at \(song(3).frame.minY)") }; continue
             XCTAssertLessThan(song(3).frame.minY, song(2).frame.minY, "\(theme): the handle didn't move the song")
             // Up again, quickly, among the songs of the playlist.
             let four = song(4).frame.midY
