@@ -193,6 +193,73 @@ final class PullTests: XCTestCase {
         }
     }
 
+    // MARK: From the timeline
+
+    /// The timeline that shows (a disc keeps a hidden flat one too).
+    private var timeline: XCUIElement? {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Song position'")).allElementsBoundByIndex.max { $0.frame.height < $1.frame.height }
+    }
+    private func position() -> Int {
+        let parts = (timeline?.value as? String ?? "").split(separator: ":").compactMap { Int($0) }
+        return parts.reduce(0) { $0 * 60 + $1 }
+    }
+
+    /// A swipe up or down that starts on it belongs to the page and leaves the
+    /// song where it is; along it, or a tap, moves the song.
+    private func fromTheTimeline(_ themes: [String]) {
+        for theme in themes {
+            launch(theme); open()
+            guard let bar = timeline else { XCTFail("\(theme): no timeline"); continue }
+            // The top of the ring; the middle of a flat one.
+            let spot = CGVector(dx: 0.72, dy: 0.5)
+            func from() -> XCUICoordinate { theme == "disc" ? bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)) : bar.coordinate(withNormalizedOffset: spot) }
+            func drag(_ x: CGFloat, _ y: CGFloat, _ speed: XCUIGestureVelocity) {
+                let a = from(); a.press(forDuration: 0.02, thenDragTo: a.withOffset(CGVector(dx: x, dy: y)), withVelocity: speed, thenHoldForDuration: 0)
+                sleep(1)
+            }
+            let before = position()
+            drag(3, theme == "disc" ? -40 : -170, 900)
+            XCTAssertLessThan(abs(position() - before), 12, "\(theme): a swipe up moved the song")
+            app.terminate(); launch(theme); open()
+            let again = position()
+            drag(-3, 230, 1500)
+            gone("\(theme), down from the timeline")
+            open()
+            XCTAssertLessThan(abs(position() - again), 20, "\(theme): a swipe down moved the song")
+            // Along it still moves the song: slowly, quickly, and with a tap.
+            for (x, speed) in [(-60.0, 250.0), (-70, 1600)] {
+                let was = position()
+                drag(CGFloat(x), 0, XCUIGestureVelocity(speed))
+                XCTAssertTrue(close.exists, "\(theme): a drag along closed the player")
+                XCTAssertGreaterThan(abs(position() - was), 8, "\(theme): \(speed) along didn't move the song")
+                drag(CGFloat(-x), 0, 250)
+            }
+            if theme != "ember-day", theme != "night-train" {
+                bar.coordinate(withNormalizedOffset: theme == "disc" ? CGVector(dx: 0.5, dy: 0.03) : CGVector(dx: 0.12, dy: 0.5)).tap(); sleep(1)
+                let there = position()
+                XCTAssertTrue(theme == "disc" ? (60...95).contains(there) : (8...40).contains(there), "\(theme): a tap went to \(there)")
+            }
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "timeline-\(theme)"; shot.lifetime = .keepAlways; add(shot)
+        }
+    }
+    func testFromTheTimelineA() { fromTheTimeline(["midnight", "spotifast", "photocopy", "disc"]) }
+    func testFromTheTimelineB() { fromTheTimeline(["moving-glass", "studio-day", "ember-day", "glass"]) }
+
+    /// The microphone, off, is only a button: a swipe that starts on it turns nothing on.
+    func testASwipeFromTheMicrophone() {
+        launch("midnight"); open()
+        app.text("Lyrics").firstMatch.tapHere(in: app)
+        let sing = app.buttons["singButton"]
+        guard sing.waitForExistence(timeout: 8) else { XCTFail("no Karaoke"); return }
+        sleep(1)
+        let from = sing.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: -4, dy: -160)), withVelocity: 1200, thenHoldForDuration: 0)
+        sleep(1)
+        XCTAssertEqual(sing.value as? String, "Off", "a swipe turned Karaoke on")
+        sing.tap()
+        XCTAssertTrue((sing.value as? String ?? "").hasPrefix("On"), "a tap doesn't")
+    }
+
     // MARK: Sheets
 
     func testSheetsOverThePlayer() {

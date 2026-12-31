@@ -119,6 +119,7 @@ struct NowPlayingView: View {
     private func axis(for value: DragGesture.Value) -> Axis? {
         if blocked == value.startLocation { return nil }
         if ControlDrag.active { blocked = value.startLocation; return nil }
+        if ControlDrag.asking { return nil }
         if let lock, lock.start == value.startLocation { return lock.axis }
         let picked: Axis = abs(value.translation.width) > abs(value.translation.height) ? .horizontal : .vertical
         lock = (value.startLocation, picked)
@@ -1960,10 +1961,27 @@ struct ScrubBar: View {
     @State private var dragging = false
     @State private var value: Double = 0
     @State private var startMs: Double = 0
+    @State private var aim = TouchAim.asking
+    @State private var since = Date()
+    @GestureState private var touching = false
     @ObservedObject private var lyrics = LyricsStore.shared
+
+    /// The finger left, or its touch turned out to be the page's.
+    private func letGo() {
+        if dragging { withAnimation(.easeOut(duration: 0.12)) { dragging = false } }
+        ControlDrag.asking = false
+        ControlDrag.active = false
+    }
 
     private func time(_ text: String) -> some View {
         Text(text).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(ink.opacity(0.8)).fixedSize()
+    }
+
+    /// Where in the song the finger is.
+    private func place(_ g: DragGesture.Value, own: SideLook?, style: SeekBarStyle, width: CGFloat, total: Double) -> Double {
+        // Drag the waveform itself: left moves on, right goes back.
+        if theme.waveScroll && style == .mirror { return ScrubBar.scrolledTo(from: startMs, drag: g.translation.width, width: width, total: total) }
+        return total * SideTrack.place(own, g.location, CGSize(width: width, height: high))
     }
 
     private var showsBubbles: Bool { theme.waveBubbles && theme.waveScroll && theme.seekBar == .mirror }
@@ -2004,24 +2022,28 @@ struct ScrubBar: View {
                 }
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0)
+                    .updating($touching) { _, on, _ in on = true }
                     .onChanged { g in
-                        ControlDrag.active = true
-                        if !dragging {
-                            startMs = clock.ms
-                            withAnimation(.easeOut(duration: 0.12)) { dragging = true }
+                        if aim == .asking {
+                            if !dragging {
+                                startMs = clock.ms; value = startMs; since = g.time
+                                ControlDrag.asking = true
+                                withAnimation(.easeOut(duration: 0.12)) { dragging = true }
+                            }
+                            aim = TouchAim.of(along: g.translation.width, across: g.translation.height, held: g.time.timeIntervalSince(since))
+                            if aim == .passing { letGo() }
+                            if aim == .ours { ControlDrag.asking = false; ControlDrag.active = true }
                         }
-                        if theme.waveScroll && style == .mirror {
-                            // Drag the waveform itself: left moves on, right goes back.
-                            value = ScrubBar.scrolledTo(from: startMs, drag: g.translation.width, width: width, total: total)
-                        } else {
-                            value = total * SideTrack.place(own, g.location, CGSize(width: width, height: high))
-                        }
+                        if aim == .ours { value = place(g, own: own, style: style, width: width, total: total) }
                     }
-                    .onEnded { _ in
-                        model.seek(toMs: value)
-                        withAnimation(.easeOut(duration: 0.12)) { dragging = false }
-                        ControlDrag.active = false
+                    .onEnded { g in
+                        // Never moved: a tap, there.
+                        if aim != .passing { model.seek(toMs: place(g, own: own, style: style, width: width, total: total)) }
+                        letGo()
+                        aim = .asking
                     })
+                // Also when iOS took the touch over: the time stood still for good.
+                .onChange(of: touching) { _, on in if !on { letGo(); aim = .asking } }
             }
             .frame(height: own != nil ? high : style == .mirror ? mirrorHeight : style == .arc ? 0 : 44)
             .opacity(style == .arc ? 0 : 1)

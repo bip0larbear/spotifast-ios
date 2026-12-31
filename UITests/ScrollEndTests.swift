@@ -32,9 +32,13 @@ final class ScrollEndTests: XCTestCase {
         return (over, furthest)
     }
 
-    private func check(_ screen: String, file: StaticString = #filePath, line: UInt = #line) {
+    private var place: String { app.descendants(matching: .any)["Song position"].firstMatch.value as? String ?? "" }
+
+    /// `fits`: a page that may have nothing below; then it stands still.
+    private func check(_ screen: String, fits: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
         let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+        let stood = fits?.frame
         // To its end first; then again and again before it can settle.
         for _ in 0..<4 { app.swipeUp(velocity: .fast) }
         for _ in 0..<4 { from.press(forDuration: 0.01, thenDragTo: to, withVelocity: XCUIGestureVelocity(1800), thenHoldForDuration: 0) }
@@ -43,7 +47,10 @@ final class ScrollEndTests: XCTestCase {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "end-\(screen)"; shot.lifetime = .keepAlways
         add(shot)
-        guard let read = meter() else { XCTFail("\(screen): nothing was scrolled", file: file, line: line); return }
+        guard let read = meter() else {
+            if let fits, fits.exists, let stood, abs(fits.frame.minY - stood.minY) <= 1 { return }
+            XCTFail("\(screen): nothing was scrolled", file: file, line: line); return
+        }
         print("SCROLLEND \(screen): furthest \(read.furthest), at rest \(read.over)")
         XCTAssertLessThanOrEqual(read.furthest, most, "\(screen) could be pushed \(read.furthest) points past its end (\(app.staticTexts["scrollMeter"].firstMatch.value as? String ?? ""))", file: file, line: line)
         XCTAssertLessThanOrEqual(read.over, 1, "\(screen) stayed \(read.over) points past its end", file: file, line: line)
@@ -118,7 +125,10 @@ final class ScrollEndTests: XCTestCase {
     /// In every kind of theme, and over a Canvas.
     func testNowPlayingInEveryTheme() {
         for theme in ["midnight", "spotifast", "ember-day", "studio-night", "photocopy", "redblack", "glass", "disc"] {
-            launch(["-theme", theme]); openNowPlaying(); check("player-\(theme)")
+            launch(["-theme", theme]); openNowPlaying()
+            let was = place
+            check("player-\(theme)", fits: app.descendants(matching: .any)["Song position"].firstMatch)
+            XCTAssertEqual(place, was, "\(theme): scrolling moved the song")
             XCTAssertTrue(app.buttons["closeNowPlaying"].exists, "\(theme): Now Playing closed")
         }
         for theme in ["midnight", "photocopy"] {

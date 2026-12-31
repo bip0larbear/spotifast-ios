@@ -9,6 +9,24 @@ import XCTest
         XCTAssertTrue(TouchWatch.isMove(from: from, to: CGPoint(x: 106, y: 234)))
     }
 
+    /// A swipe up or down that starts on the timeline is the page's.
+    func testWhoseATouchOnTheTimelineIs() {
+        func flat(_ x: CGFloat, _ y: CGFloat, _ held: TimeInterval = 0.05) -> TouchAim { TouchAim.of(along: x, across: y, held: held) }
+        XCTAssertEqual(flat(0, 0), .asking)
+        XCTAssertEqual(flat(3, -5), .asking, "a thumb always rolls a little")
+        XCTAssertEqual(flat(2, -9), .passing)
+        XCTAssertEqual(flat(-4, 30), .passing)
+        XCTAssertEqual(flat(-9, 2), .ours)
+        XCTAssertEqual(flat(20, 22), .ours, "a slanted drag")
+        XCTAssertEqual(flat(1, 9, 0.6), .ours, "held first")
+        // Round the disc: along the ring is up and down at its left, sideways at its top.
+        func ring(_ x: CGFloat, _ y: CGFloat, _ degrees: Double) -> TouchAim { TouchAim.of(CGSize(width: x, height: y), at: degrees, held: 0.05) }
+        XCTAssertEqual(ring(0, -20, 180), .ours)
+        XCTAssertEqual(ring(20, 0, 180), .passing)
+        XCTAssertEqual(ring(0, 20, 270), .passing)
+        XCTAssertEqual(ring(20, 0, 270), .ours)
+    }
+
     func testWhatClosesAPage() {
         for (pulled, thrown, closes) in [(150.0, 150.0, true), (60, 420, true), (300, 900, true), (200, 190, true),
                                          // Too short, too slow, or on its way back up.

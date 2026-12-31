@@ -228,6 +228,9 @@ struct DiscCover: View {
     let arc: Bool
     @ObservedObject var clock: PlaybackClock
     @State private var dragFraction: Double?
+    @State private var aim = TouchAim.asking
+    @State private var since = Date()
+    @GestureState private var touching = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var spin = DiscSpin()
     /// Stopped for good (paused a while): nothing to draw each frame.
@@ -238,6 +241,22 @@ struct DiscCover: View {
     var side = false
     private var start: Double { side ? 316 : 150 }
     private var sweep: Double { side ? 84 : 240 }
+
+    private func letGo() {
+        dragFraction = nil
+        ControlDrag.asking = false
+        ControlDrag.active = false
+    }
+
+    private static func degrees(_ spot: CGPoint, side: CGFloat) -> Double {
+        Double(atan2(spot.y - side / 2, spot.x - side / 2)) * 180 / .pi
+    }
+
+    private func place(_ spot: CGPoint, side: CGFloat) -> Double {
+        var deg = Self.degrees(spot, side: side)
+        if deg < start - 60 { deg += 360 }
+        return min(1, max(0, (deg - start) / sweep))
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -296,17 +315,22 @@ struct DiscCover: View {
                     Color.clear
                         .contentShape(Ring(width: ring * 2.2), eoFill: true)
                         .gesture(DragGesture(minimumDistance: 0)
+                            .updating($touching) { _, on, _ in on = true }
                             .onChanged { g in
-                                ControlDrag.active = true
-                                var deg = atan2(g.location.y - side / 2, g.location.x - side / 2) * 180 / .pi
-                                if deg < start - 60 { deg += 360 }
-                                dragFraction = min(1, max(0, (deg - start) / sweep))
+                                if aim == .asking {
+                                    if dragFraction == nil { dragFraction = fraction; since = g.time; ControlDrag.asking = true }
+                                    aim = TouchAim.of(g.translation, at: Self.degrees(g.startLocation, side: side), held: g.time.timeIntervalSince(since))
+                                    if aim == .passing { letGo() }
+                                    if aim == .ours { ControlDrag.asking = false; ControlDrag.active = true }
+                                }
+                                if aim == .ours { dragFraction = place(g.location, side: side) }
                             }
-                            .onEnded { _ in
-                                if let f = dragFraction { model.seek(toMs: f * total) }
-                                dragFraction = nil
-                                ControlDrag.active = false
+                            .onEnded { g in
+                                if aim != .passing { model.seek(toMs: place(g.location, side: side) * total) }
+                                letGo()
+                                aim = .asking
                             })
+                        .onChange(of: touching) { _, on in if !on { letGo(); aim = .asking } }
                         .accessibilityElement()
                         .accessibilityLabel("Song position")
                         .accessibilityValue(Int(fraction * total).clock)

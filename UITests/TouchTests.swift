@@ -3740,7 +3740,8 @@ final class ThemeEdgeTests: XCTestCase {
                 to = CGVector(dx: 0.5 + 0.47 * cos(230 * .pi / 180), dy: 0.5 + 0.47 * sin(230 * .pi / 180))
             } else {
                 from = CGVector(dx: 0.3, dy: 0.5)
-                to = CGVector(dx: 0.45, dy: 0.5 + 300 / max(1, f.height))
+                // Slanted: straight down from it is a pull (PullTests).
+                to = CGVector(dx: 0.3 + 150 / max(1, f.width), dy: 0.5 + 150 / max(1, f.height))
             }
             // A flat bar is only ever touched from the bar itself: a drag from the page
             // below it scrolls to the lyrics, as it should. The ring goes both ways.

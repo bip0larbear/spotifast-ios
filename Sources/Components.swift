@@ -393,7 +393,7 @@ private struct CleanSwitch: View {
 
     // A new touch starts clean.
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        if touch.phase == .began { panned = false; downAt = touch.location(in: nil); ControlDrag.active = false; lastTouch = Date(); finger = touch; ScrollEnds.touched(touch) }
+        if touch.phase == .began { panned = false; downAt = touch.location(in: nil); ControlDrag.active = false; ControlDrag.asking = false; lastTouch = Date(); finger = touch; ScrollEnds.touched(touch) }
         return true
     }
 
@@ -1276,6 +1276,8 @@ struct GestureHint: View {
 /// leave that touch alone. Cleared when the next touch starts.
 @MainActor enum ControlDrag {
     static var active = false { didSet { if state.on != active { state.on = active } } }
+    /// A finger is on a control and hasn't said yet what it wants (TouchAim).
+    static var asking = false
 
     /// The same for views: Now Playing holds its page still meanwhile, or a
     /// slanted drag on the seek bar scrolls the page and drops the seek.
@@ -1283,12 +1285,27 @@ struct GestureHint: View {
     static let state = State()
 }
 
-extension View {
-    /// Marks a drag on this view as working a control: Now Playing's pull
-    /// down and swipe to skip ignore that touch.
-    func claimsDrag() -> some View {
-        simultaneousGesture(DragGesture(minimumDistance: 0)
-            .onChanged { _ in ControlDrag.active = true }
-            .onEnded { _ in ControlDrag.active = false })
+/// Whose a touch on the timeline is, by its first clear movement: along it moves
+/// the song; across it is the page's, to scroll or to close the player. Before,
+/// every swipe that happened to start there made the song jump.
+enum TouchAim {
+    case asking, ours, passing
+
+    /// iPhone lists start to roll at 10 points: this has to know before.
+    static let clear: CGFloat = 6
+    /// Rested on it first: any way it goes then is meant for it.
+    static let rest: TimeInterval = 0.4
+
+    static func of(along: CGFloat, across: CGFloat, held: TimeInterval) -> TouchAim {
+        if held >= rest { return .ours }
+        guard max(abs(along), abs(across)) >= clear else { return .asking }
+        // A slanted drag still counts as along.
+        return abs(along) * 1.5 >= abs(across) ? .ours : .passing
+    }
+
+    /// The same on a ring, at `degrees` clockwise from 3 o'clock.
+    static func of(_ moved: CGSize, at degrees: Double, held: TimeInterval) -> TouchAim {
+        let a = degrees * .pi / 180, s = CGFloat(sin(a)), c = CGFloat(cos(a))
+        return of(along: moved.height * c - moved.width * s, across: moved.width * c + moved.height * s, held: held)
     }
 }

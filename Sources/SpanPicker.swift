@@ -203,6 +203,7 @@ struct SpanWave: View {
     let seek: (Double) -> Void
     @State private var window: ClosedRange<Double>?
     @State private var grabbed: Double?
+    @GestureState private var touching = false
 
     /// What of the song is shown: all of it, or for a small part a minute or
     /// more round it, never past the song.
@@ -281,7 +282,10 @@ struct SpanWave: View {
             .frame(width: 44, height: 84, alignment: first ? .trailing : .leading)
             .contentShape(Rectangle())
             .offset(x: first ? x - 44 : x)
+            // Also when iOS took the touch over: the next drag began from the old place.
+            .onChange(of: touching) { _, on in if !on { grabbed = nil } }
             .highPriorityGesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .updating($touching) { _, on, _ in on = true }
                 .onChanged { value in
                     let was = grabbed ?? ms
                     if grabbed == nil { grabbed = ms; Haptics.tick() }

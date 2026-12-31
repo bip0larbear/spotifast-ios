@@ -99,6 +99,7 @@ struct SingButton: View {
     @State private var held = false
     @State private var from: Double?
     @State private var moved = false
+    @GestureState private var touching = false
 
     var body: some View {
         // Another device plays the song: its sound isn't here to change.
@@ -122,10 +123,12 @@ struct SingButton: View {
         .padding(6)
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .updating($touching) { _, on, _ in on = true }
             .onChanged { touch in
-                if from == nil { from = sing.level; moved = false; ControlDrag.active = true; withAnimation(.spring(duration: 0.3, bounce: 0.25)) { held = true } }
+                // Off, it's only a button: a swipe that starts on it is the page's.
+                if from == nil { from = sing.level; moved = false; ControlDrag.active = sing.on; withAnimation(.spring(duration: 0.3, bounce: 0.25)) { held = true } }
+                if abs(touch.translation.height) > (sing.on ? 6 : 10) || !sing.on && abs(touch.translation.width) > 10 { moved = true }
                 guard sing.on, let from else { return }
-                if abs(touch.translation.height) > 6 { moved = true }
                 if moved { sing.set(from - touch.translation.height / 90) }
             }
             .onEnded { _ in
@@ -134,6 +137,13 @@ struct SingButton: View {
                 ControlDrag.active = false
                 withAnimation(.spring(duration: 0.35, bounce: 0.15)) { sing.keep(); held = false }
             })
+        // Also when iOS took the touch over: it stayed big, and the page held.
+        .onChange(of: touching) { _, on in
+            guard !on, from != nil else { return }
+            from = nil
+            ControlDrag.active = false
+            withAnimation(.spring(duration: 0.35, bounce: 0.15)) { sing.keep(); held = false }
+        }
         .accessibilityElement()
         .accessibilityLabel("Karaoke")
         .accessibilityValue(sing.on ? "On, voice at \(Int((sing.level * 100).rounded()))%" : "Off")
