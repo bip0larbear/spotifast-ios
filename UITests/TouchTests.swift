@@ -2495,15 +2495,15 @@ final class TouchTests: XCTestCase {
     func testProbe() {
         executionTimeAllowance = 600
         var all: [String] = []
-        for how in ["asis", "still", "bare", "nobox", "noclock"] {
+        for how in ["asis", "notint", "notask", "noanim", "nopages", "noscheme", "noclean", "allout"] {
             app.terminate()
-            app.launchArguments = ["-demo", "-demoFresh", "-demoSetup", "-demoSignedOut", "-probe-" + how]
+            app.launchArguments = ["-demo", "-demoFresh", "-demoSetup", "-demoSignedOut", "-probe-" + how] + (how == "allout" ? ["notint", "notask", "noanim", "nopages", "noscheme", "noclean"].map { "-probe-" + $0 } : [])
             app.launch()
             let look = app.descendants(matching: .any)["setupLook"], probe = app.staticTexts["probe"]
             _ = look.waitForExistence(timeout: 15)
             sleep(3)
             let before = probe.label
-            app.swipeLeft()
+            if how == "nopages" || how == "allout" { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } else { app.swipeLeft() }
             sleep(3)
             keep("probe-" + how)
             all.append("PROBE \(how) value=\(look.value ?? "") before=[\(before)] after=[\(probe.label)]")

@@ -42,6 +42,13 @@ import SwiftUI
     }
 }
 
+private struct MaybeAnim: ViewModifier {
+    let page: Int
+    func body(content: Content) -> some View {
+        if Probe.has("noanim") { content } else { content.animation(.easeInOut(duration: 0.25), value: page) }
+    }
+}
+
 struct SetupView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var auth: SpotifyAuth
@@ -57,7 +64,7 @@ struct SetupView: View {
             case .library: Boxed { KeyPage(later: { Setup.shared.finish() }, done: { Setup.shared.finish() }) }.transition(.opacity)
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(Probe.has("noscheme") ? nil : .dark)
     }
 
     private func go(_ next: Step) {
@@ -83,7 +90,9 @@ private struct LookStep: View {
     var body: some View {
         let looks = looks
         let _ = { Probe.drawn += 1; Probe.say("b\(spot ?? -1)/\(Int(strip))/\(tint.main == nil ? "-" : "c")") }()
+        ZStack {
         // Not a page TabView: on iOS 26 it turns without saying to which page.
+        if Probe.has("nopages") { Color.gray.onTapGesture { spot = page + 1 } } else {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 0) {
             ForEach(Array(looks.enumerated()), id: \.offset) { at, look in
@@ -103,9 +112,11 @@ private struct LookStep: View {
         .scrollPosition(id: $spot)
         .scrollBounceBehavior(.basedOnSize, axes: .vertical)
         .ignoresSafeArea()
+        }
+        }
         .overlay(alignment: .bottom) { if looks.indices.contains(page) { foot(looks[page], of: looks) } }
-        .onAppear(perform: colour)
-        .task { await play() }
+        .onAppear { if !Probe.has("notint") { colour() } }
+        .task { if !Probe.has("notask") { await play() } }
         .onDisappear {
             AppModel.sample.playing = false
             // Not the sample's colours on a Home with no song yet.
@@ -145,7 +156,7 @@ private struct LookStep: View {
             Color.clear.onAppear { Probe.say("s\(Int(high))"); strip = high }.onChange(of: high) { _, high in strip = high }
         })
         .background(ground.ignoresSafeArea(edges: .bottom))
-        .animation(.easeInOut(duration: 0.25), value: page)
+        .modifier(MaybeAnim(page: page))
     }
 
     private func pick() {
@@ -178,7 +189,7 @@ private struct LookStep: View {
         while !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(500))
             // The app starting up beside this clears them once.
-            colour()
+            if !Probe.has("notint") { colour() }
             if Probe.has("noclock") { continue }
             sample.clock.ms = (from + Date().timeIntervalSince(start) * 1000).truncatingRemainder(dividingBy: max(1, sample.durationMs))
         }

@@ -37,7 +37,7 @@ struct SpotifastApp: App {
             let theme = Theme.current(themeId, appearance: Theme.Appearance(rawValue: appearance) ?? .auto)
             // A theme saved under its old name moves to the new one.
             let _ = Theme.renamed[themeId].map { new in DispatchQueue.main.async { themeId = new } }
-            CoverThemed { if setup.showing { SetupView().cleanTaps() } else { RootView() } }
+            CoverThemed { if setup.showing { if Probe.has("noclean") { SetupView() } else { SetupView().cleanTaps() } } else { RootView() } }
                 // Buttons act only on a clean tap, never from a swipe that starts on them.
                 .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
                 .toggleStyle(CleanSwitchStyle())
