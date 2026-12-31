@@ -274,7 +274,7 @@ final class TouchTests: XCTestCase {
             from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 0, dy: row * 1.1)), withVelocity: 60, thenHoldForDuration: 1.5)
             keep("move-\(theme)-let-go")
             sleep(1)
-            guard song(2).exists, song(3).exists else { XCTFail("\(theme): the list rolled away"); continue }
+            guard song(2).exists, song(3).exists else { return XCTFail("\(theme): the list rolled away") }
             XCTAssertLessThan(song(3).frame.minY, song(2).frame.minY, "\(theme): the handle didn't move the song")
             // Every time, not now and then.
             for go in 1...4 {

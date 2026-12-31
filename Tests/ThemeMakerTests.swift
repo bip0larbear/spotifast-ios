@@ -183,7 +183,7 @@ final class ThemeMakerTests: XCTestCase {
 
     /// The name of the song wears the colour, only where it can be read.
     func testAColouredTitleIsForDarkPlayers() throws {
-        var spec = ThemeSpec(from: Theme.everything[0], id: "own-t", name: "T")
+        var spec = ThemeSpec(from: .midnight, id: "own-t", name: "T")
         spec.titleColoured = true
         for palette in Palette.all {
             palette.paint(&spec); spec.lightPlayer = !palette.dark
