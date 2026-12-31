@@ -18,8 +18,8 @@ struct ArtViewer: View {
             ZStack {
                 // Beside the cover a pull down closes it; on the cover it tilts.
                 Color.black.ignoresSafeArea()
-                    .gesture(DragGesture(minimumDistance: 20).onEnded {
-                        if $0.translation.height > abs($0.translation.width), PullDown.closes(pulled: $0.translation.height, thrown: $0.predictedEndTranslation.height) { dismiss() }
+                    .gesture(DragGesture(minimumDistance: 20, coordinateSpace: .global).onEnded {
+                        if $0.translation.height > abs($0.translation.width), PullDown.closes($0) { dismiss() }
                     })
                 Cover(url: url, radius: 6)
                     .frame(width: side, height: side)

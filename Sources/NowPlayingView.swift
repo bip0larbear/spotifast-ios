@@ -178,7 +178,7 @@ struct NowPlayingView: View {
     /// A pull that should close a growing player, and iOS isn't closing it.
     private func leftByIOS(_ value: DragGesture.Value) -> Bool {
         guard Growing.on(theme), !sideNow, !previewing, !scrolledDown, shown.beganAtTop(value.startLocation, now: false),
-              PullDown.closes(pulled: value.translation.height, thrown: value.predictedEndTranslation.height), !shown.moving else { return false }
+              PullDown.closes(value), !shown.moving else { return false }
         // Over a list only from its top, and never while its words are scrolled.
         return inside == nil || value.startLocation.y < insideScroll.top || inside == .queue && insideScroll.stretched > 16
     }
@@ -263,7 +263,7 @@ struct NowPlayingView: View {
                         withAnimation(.spring(duration: 0.3)) { pull = 0 }
                         return
                     }
-                    if PullDown.closes(pulled: pull, thrown: value.predictedEndTranslation.height) {
+                    if PullDown.closes(value, pulled: pull) {
                         closing = true
                         leave()
                     } else if leftByIOS(value) {

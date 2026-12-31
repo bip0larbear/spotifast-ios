@@ -305,7 +305,8 @@ struct Tile: View {
         }
         .frame(height: 56)
         .editorPart(.cover, "screen-tile")
-        .background(theme.tile)
+        // Over the cover's colour its own would sink into it.
+        .background(theme.homeWash ? theme.text.opacity(0.11) : theme.tile)
         .clipShape(RoundedRectangle(cornerRadius: theme.tileRadius, style: .continuous))
     }
 }

@@ -33,6 +33,11 @@ import XCTest
                                          (30, 900, false), (120, 160, false), (0, 0, false), (250, 60, false), (180, -200, false), (-90, -500, false)] {
             XCTAssertEqual(PullDown.closes(pulled: pulled, thrown: thrown), closes, "\(pulled), \(thrown)")
         }
+        // Low on the smallest phone there are only some 110 points left.
+        XCTAssertTrue(PullDown.closes(pulled: 90, thrown: 100, room: 112))
+        XCTAssertFalse(PullDown.closes(pulled: 45, thrown: 60, room: 112))
+        XCTAssertFalse(PullDown.closes(pulled: 90, thrown: 20, room: 112), "on its way back up")
+        XCTAssertFalse(PullDown.closes(pulled: 120, thrown: 160, room: 500))
     }
 
     /// Where a touch began is asked once: a page a long pull scrolled back up isn't closed by it.

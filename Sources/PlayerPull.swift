@@ -4,8 +4,14 @@ import UIKit
 /// When a pull down closes a page: far enough, or a flick, and not when the
 /// finger was on its way back up.
 enum PullDown {
-    nonisolated static func closes(pulled: CGFloat, thrown: CGFloat) -> Bool {
-        thrown > pulled * 0.5 && (pulled > 140 || pulled > 40 && thrown > 400)
+    /// `room`: how much screen there was under the finger where it began. Low
+    /// on a small phone a pull can't go far, so half of what there is will do.
+    nonisolated static func closes(pulled: CGFloat, thrown: CGFloat, room: CGFloat = .infinity) -> Bool {
+        thrown > pulled * 0.5 && (pulled > min(140, max(56, room * 0.5)) || pulled > 40 && thrown > 400)
+    }
+
+    @MainActor static func closes(_ value: DragGesture.Value, pulled: CGFloat? = nil) -> Bool {
+        closes(pulled: pulled ?? value.translation.height, thrown: value.predictedEndTranslation.height, room: UIScreen.main.bounds.height - value.startLocation.y)
     }
 }
 
