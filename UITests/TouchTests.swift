@@ -252,19 +252,26 @@ final class TouchTests: XCTestCase {
                 return app.place(of: mine ?? all[0])
             }
             XCTAssertTrue(song(3).waitForExistence(timeout: 6), theme)
+            if app.buttons["hintDismiss-queue"].exists { app.buttons["hintDismiss-queue"].tap() }
+            // Clear of the foot, where a held row makes the list roll.
+            let start = app.place(of: song(2))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -min(170, max(60, song(2).frame.minY - app.frame.height * 0.3)))), withVelocity: 200, thenHoldForDuration: 0.4)
             sleep(1)
             keep("move-\(theme)-before")
             let row = song(3).frame.midY - song(2).frame.midY
             // What it looks like on the way.
-            DispatchQueue.global().asyncAfter(deadline: .now() + 1.6) {
-                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-                shot.name = "move-\(theme)-moving"; shot.lifetime = .keepAlways
-                DispatchQueue.main.async { self.add(shot) }
-            }
             let from = handle(2)
-            from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 0, dy: row * 1.1)), withVelocity: 60, thenHoldForDuration: 1)
+            for time in 1...5 {
+                DispatchQueue.global().asyncAfter(deadline: .now() + Double(time) * 0.9) {
+                    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                    shot.name = "move-\(theme)-moving-\(time)"; shot.lifetime = .keepAlways
+                    DispatchQueue.main.async { self.add(shot) }
+                }
+            }
+            from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 0, dy: row * 1.1)), withVelocity: 60, thenHoldForDuration: 1.5)
             keep("move-\(theme)-let-go")
             sleep(1)
+            guard song(2).exists, song(3).exists else { XCTFail("\(theme): the list rolled away"); continue }
             XCTAssertLessThan(song(3).frame.minY, song(2).frame.minY, "\(theme): the handle didn't move the song")
             // Up again, quickly, among the songs of the playlist.
             let four = song(4).frame.midY
