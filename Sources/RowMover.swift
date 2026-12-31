@@ -98,6 +98,9 @@ struct RowMover: UIViewRepresentable {
             }
         }
 
-        private func letGo() { moving = false; ControlDrag.active = false }
+        private func letGo() {
+            moving = false; ControlDrag.active = false
+            for wait in 0...12 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(wait)) { AppModel.current?.say(Self.said) } }
+        }
     }
 }
