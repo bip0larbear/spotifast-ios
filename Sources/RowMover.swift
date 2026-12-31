@@ -35,6 +35,7 @@ struct RowMover: UIViewRepresentable {
         private var moving = false
         /// From the finger to the middle of the row, which moves up and down only.
         private var middle = CGPoint.zero
+        private var since = Date()
 
         init() {
             super.init(frame: .zero)
@@ -69,15 +70,20 @@ struct RowMover: UIViewRepresentable {
                 Self.steps = 0; Self.said = "PROBE began=\(moving) path=\(path) "
                 guard moving else { return DayLog.note("Queue", "the list wouldn't move a row by its handle") }
                 middle = CGPoint(x: cell.center.x, y: cell.center.y - finger.y)
-                ControlDrag.active = true
+                since = Date()
+                ControlDrag.asking = true
                 Haptics.thump()
                 list.updateInteractiveMovementTargetPosition(cell.center)
             case .changed:
                 guard moving else { return }
-                ControlDrag.active = true; Self.steps += 1
+                ControlDrag.asking = true; Self.steps += 1
                 list.updateInteractiveMovementTargetPosition(CGPoint(x: middle.x, y: finger.y + middle.y))
             case .ended:
-                Self.said += "ended after \(Self.steps)"; if moving { list.endInteractiveMovement() }
+                Self.said += "ended after \(Self.steps), \(Int(Date().timeIntervalSince(since) * 1000)) ms"; if moving {
+                    // Where it was let go: a busy phone hears of the way there and the end at once.
+                    list.updateInteractiveMovementTargetPosition(CGPoint(x: middle.x, y: finger.y + middle.y))
+                    list.endInteractiveMovement()
+                }
                 letGo()
             default:
                 Self.said += "CANCELLED state \(press.state.rawValue) after \(Self.steps)"; if moving { list.cancelInteractiveMovement() }
@@ -86,7 +92,7 @@ struct RowMover: UIViewRepresentable {
         }
 
         private func letGo() {
-            moving = false; ControlDrag.active = false
+            moving = false; ControlDrag.asking = false
             for wait in 0...3 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(wait)) { AppModel.current?.say(Self.said) } }
         }
     }
