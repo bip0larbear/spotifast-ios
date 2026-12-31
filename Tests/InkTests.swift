@@ -35,6 +35,14 @@ final class InkTests: XCTestCase {
         }
     }
 
+    /// The small player is light only where the whole player is; the built-in themes stay as they were.
+    func testTheSmallPlayerMatchesALightTheme() throws {
+        for theme in Theme.builtIn { XCTAssertFalse(theme.miniLight, theme.name) }
+        let ridge = try XCTUnwrap(Gallery.packed().first { $0.name == "Blue ridge" }?.theme())
+        XCTAssertTrue(ridge.miniLight)
+        XCTAssertGreaterThan(contrast(ridge.miniInk, ridge.tile), 4.5)
+    }
+
     /// Any accent at all, as a shared theme could pick: never below 2:1.
     func testAnyAccentGetsAReadableIcon() {
         for r in stride(from: 0.0, through: 1.0, by: 0.1) {

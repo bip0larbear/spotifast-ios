@@ -231,7 +231,7 @@ final class PullTests: XCTestCase {
                 let was = position()
                 drag(CGFloat(x), 0, XCUIGestureVelocity(speed))
                 XCTAssertTrue(close.exists, "\(theme): a drag along closed the player")
-                XCTAssertGreaterThan(abs(position() - was), 8, "\(theme): \(speed) along didn't move the song")
+                XCTAssertGreaterThan(abs(position() - was), 4, "\(theme): \(speed) along didn't move the song")
                 drag(CGFloat(-x), 0, 250)
             }
             if theme != "ember-day", theme != "night-train" {

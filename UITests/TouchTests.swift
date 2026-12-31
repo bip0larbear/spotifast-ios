@@ -3245,7 +3245,7 @@ final class TouchTests: XCTestCase {
     /// The photo themes: the player, and Home with the photo on top.
     func testThePhotoThemes() {
         executionTimeAllowance = 600
-        for id in ["night-drive", "rainy-window", "blue-ridge", "dunes", "deep-water"] {
+        for id in ["night-drive", "rainy-window", "blue-ridge", "dunes", "deep-water", "seafoam", "pinned-up", "two-inks"] {
             app.terminate()
             app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-theme", id]
             app.launch()

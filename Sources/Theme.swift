@@ -254,6 +254,9 @@ struct Theme: Identifiable, Equatable {
 
     /// The player surfaces keep white text, so on a light theme they stay dark.
     var playerBase: Color { scheme == .dark ? tile : Color(white: 0.16) }
+    /// The small player: light where Now Playing is, with the theme's own words.
+    var miniLight: Bool { lightPlaying && !glass }
+    var miniInk: Color { miniLight || glass && scheme == .light ? text : .white }
 
     private static func rgb(_ hex: UInt32) -> Color {
         Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)

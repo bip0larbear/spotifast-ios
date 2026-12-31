@@ -292,8 +292,7 @@ struct MiniPlayer: View {
     /// Drawn together with the tabs: the cover, the song and play. The rest
     /// comes back with the whole bar, so the title has room to be read.
     var small = false
-    /// White on the theme's own colors; light glass takes the theme's text color.
-    private var ink: Color { theme.glass && theme.scheme == .light ? theme.text : .white }
+    private var ink: Color { theme.miniInk }
     @State private var showSpeed = false
     @State private var showBubble = false
     @State private var showDevices = false
@@ -397,12 +396,12 @@ struct MiniPlayer: View {
         .foregroundStyle(ink)
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 8)
         .background { PlayerVisualizer(onMini: true).clipShape(shape) }
-        .surface(theme.glass, (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase,
+        .surface(theme.glass, theme.miniLight ? theme.tile : (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase,
                  in: shape)
         .overlay(alignment: .bottom) { if !pill { MiniProgress(clock: model.clock, ink: ink) } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("miniPlayer")
-        .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
+        .shadow(color: .black.opacity(theme.miniLight ? 0.2 : 0.45), radius: 10, y: 4)
         .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, theme.scheme == .dark ? theme : .midnight) }
         .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().presentationDetents([.medium, .large]) }
         .contentShape(Rectangle())

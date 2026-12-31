@@ -381,6 +381,8 @@ final class ThemeFileTests: XCTestCase {
                     XCTAssertGreaterThanOrEqual(contrast(look.dim, back), 4.5, "\(spec.name): small text")
                 }
                 XCTAssertGreaterThanOrEqual(contrast(look.accent, look.background), 3, "\(spec.name): buttons")
+                // The small player of a light theme is its tile.
+                if light(look.background) > 0.4 { XCTAssertGreaterThanOrEqual(contrast(look.accent, look.tile), 3, "\(spec.name): the small player") }
             }
         }
     }
