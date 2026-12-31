@@ -24,6 +24,9 @@ final class Turning: NSObject, UIApplicationDelegate {
         // Once what opens or closes is there to be asked.
         DispatchQueue.main.async { tell() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { tell() }
+        // A busy phone can still be opening the page then, and would leave it
+        // upright in a hand that already holds the phone on its side.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { if open == now { tell() } }
     }
 
     @MainActor private static func tell() {

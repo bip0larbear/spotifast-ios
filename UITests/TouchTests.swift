@@ -194,8 +194,9 @@ final class TouchTests: XCTestCase {
         openNowPlaying()
         app.openSpeed()
         let eq = app.buttons["Equalizer"].firstMatch
-        XCTAssertTrue(eq.waitForExistence(timeout: 5), "no Equalizer in the speed sheet")
-        app.scrollOn(to: eq, pages: 1)
+        // Under the presets: not listed until scrolled to.
+        app.scrollOn(to: eq, pages: 4)
+        XCTAssertTrue(eq.exists, "no Equalizer in the speed sheet")
         eq.tap()
         checkBandsHoldTheSheet("from Now Playing")
     }
@@ -2576,7 +2577,8 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(play.frame.midX, app.frame.midX, accuracy: 2, "play isn't in the middle")
         XCTAssertTrue(app.staticTexts["Top Songs"].exists)
         XCTAssertLessThan(latest.frame.maxY, app.staticTexts["Top Songs"].frame.minY, "the newest record isn't over the songs")
-        XCTAssertTrue(app.buttons["artistShare"].isHittable && app.buttons["itemMore"].isHittable)
+        // iOS says of its own menus' buttons that they can't be pressed.
+        XCTAssertTrue(app.buttons["artistShare"].isHittable && app.frame.contains(app.buttons["itemMore"].frame))
         follow.tap()
         XCTAssertTrue(app.buttons["Following"].waitForExistence(timeout: 3))
         app.scrollOn()
@@ -3494,7 +3496,10 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(row.turnsTo("1"), "the switch stayed off")
         for _ in 0..<12 where !app.buttons["newTheme"].isHittable { app.scrollBack() }
         app.buttons["newTheme"].tap()
-        XCTAssertTrue(app.buttons["tool-colours"].waitForExistence(timeout: 5), "the new editor didn't open")
+        // On the simple maker, with every tool one press away.
+        XCTAssertTrue(app.buttons["allTools"].waitForExistence(timeout: 5), "the new editor didn't open")
+        app.buttons["allTools"].tap()
+        XCTAssertTrue(app.buttons["tool-colours"].waitForExistence(timeout: 5), "no tools behind All tools")
     }
 
     /// Own themes can be renamed, copied and deleted from a long press and
@@ -3521,7 +3526,7 @@ final class TouchTests: XCTestCase {
         app.buttons["BackButton"].firstMatch.tapHere(in: app)
         let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-'")).firstMatch
         // Own themes are listed after the built-in ones: scroll down to them.
-        for _ in 0..<6 where !(mine.exists && mine.isHittable) { app.swipeUp(); sleep(1) }
+        app.scrollOn(to: mine, pages: 8)
         XCTAssertTrue(mine.waitForExistence(timeout: 5), "copy not listed")
         XCTAssertTrue(mine.label.hasPrefix("Ember copy, light and dark"), mine.label)
 
