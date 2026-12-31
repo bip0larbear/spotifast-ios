@@ -104,16 +104,21 @@ enum Demo {
     }
 
     /// A picture of our own on every song, with `-demoArt`: sun over hills.
-    static let art: String? = {
-        guard ProcessInfo.processInfo.arguments.contains("-demoArt") else { return nil }
+    static let art: String? = ProcessInfo.processInfo.arguments.contains("-demoArt") ? picture(UserDefaults.standard.string(forKey: "demoCover") ?? "") : nil
+
+    /// A different one for each album, with `-demoMix`.
+    private static let mix: [String]? = ProcessInfo.processInfo.arguments.contains("-demoMix") ? ["leaf", "", "sea", "pale", "ink"].compactMap(picture) : nil
+
+    private static func picture(_ name: String) -> String? {
         let size = CGSize(width: 600, height: 600)
         let data = UIGraphicsImageRenderer(size: size).pngData { context in
             let c = context.cgContext
             // Harder ones for the themes that take a cover's colours: `-demoCover sea`, `ink` or `pale`.
             let other: [String: [UIColor]] = ["sea": [UIColor(red: 0.06, green: 0.29, blue: 0.3, alpha: 1), UIColor(red: 0.94, green: 0.45, blue: 0.31, alpha: 1), UIColor(red: 0.97, green: 0.89, blue: 0.77, alpha: 1)],
                                               "ink": [UIColor(white: 0.08, alpha: 1), UIColor(white: 0.93, alpha: 1), UIColor(white: 0.5, alpha: 1)],
+                                              "leaf": [UIColor(red: 0.12, green: 0.3, blue: 0.17, alpha: 1), UIColor(red: 0.98, green: 0.8, blue: 0.3, alpha: 1), UIColor(red: 0.6, green: 0.8, blue: 0.42, alpha: 1)],
                                               "pale": [UIColor(red: 0.95, green: 0.92, blue: 0.86, alpha: 1), UIColor(red: 0.86, green: 0.62, blue: 0.62, alpha: 1), UIColor(red: 0.62, green: 0.71, blue: 0.79, alpha: 1)]]
-            if let paint = other[UserDefaults.standard.string(forKey: "demoCover") ?? ""] {
+            if let paint = other[name] {
                 paint[0].setFill(); c.fill(CGRect(origin: .zero, size: size))
                 paint[1].setFill(); c.fill(CGRect(x: 90, y: 90, width: 420, height: 210))
                 paint[2].setFill(); c.fillEllipse(in: CGRect(x: 90, y: 190, width: 420, height: 320))
@@ -131,16 +136,16 @@ enum Demo {
                 c.fillEllipse(in: CGRect(x: x, y: y, width: 640, height: 420))
             }
         }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-art.png")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-art\(name).png")
         try? data.write(to: url)
         return url.absoluteString
-    }()
+    }
 
     static func tracks(_ prefix: String, count: Int) -> [Track] {
         (1...count).map { n in
             Track(uri: "spotify:track:demo\(prefix)\(n)", name: "\(prefix) song \(n) with a fairly long title",
                   artists: n % 3 == 0 ? "Artist \(n % 7), Featured Artist" : "Artist \(n % 7)",
-                  album: "Album \(n % 5)", durationMs: 150_000 + n * 3_100, cover: art,
+                  album: "Album \(n % 5)", durationMs: 150_000 + n * 3_100, cover: mix?[n % 5] ?? art,
                   albumId: "demoalbum\(n % 5)", artistId: "demoartist\(n % 7)",
                   explicit: n % 4 == 1 ? true : nil, disc: prefix.hasPrefix("Album") ? (n > 8 ? 2 : 1) : nil)
         }

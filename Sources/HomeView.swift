@@ -28,6 +28,8 @@ struct HomeView: View {
     }
 
     private var everyList: [MusicItem] { [MusicItem.liked] + library.playlists }
+    /// The albums played lately; your lists until there are any.
+    private var cards: [MusicItem] { recentAlbums.isEmpty ? (waiting ? [] : Array(everyList.prefix(6))) : Array(recentAlbums.prefix(10)) }
     /// Nothing here yet, but on its way.
     private var waiting: Bool { library.playlists.isEmpty && library.loading }
 
@@ -186,6 +188,16 @@ struct HomeView: View {
                             albumShelf
                             songShelf
                             playlistShelf(shelf, 148)
+                        case .cards:
+                            pageTitle(greeting)
+                            if waiting || !cards.isEmpty {
+                                CoverCards(items: cards)
+                                    .overlay(alignment: .leading) {
+                                        if cards.isEmpty { theme.tile.frame(width: CoverCard.wide).clipShape(RoundedRectangle(cornerRadius: theme.tileRadius + 6, style: .continuous)).opacity(0.6).padding(.leading, 16) }
+                                    }
+                            }
+                            playlistShelf(recentAlbums.isEmpty ? Array(everyList.dropFirst(cards.count)) : everyList, 148)
+                            songShelf
                         case .covers:
                             pageTitle("Home")
                             playlistShelf(everyList, 230)
@@ -247,7 +259,8 @@ struct HomeView: View {
             .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) } }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                // Where Library has it, over a page that starts with big cards.
+                ToolbarItem(placement: theme.home == .cards ? .topBarTrailing : .topBarLeading) {
                     BarIcon(systemName: "gearshape", label: "Settings") { showSettings = true }
                         .accessibilityIdentifier("settingsButton")
                 }
@@ -259,8 +272,8 @@ struct HomeView: View {
     }
 }
 
-/// The playing cover's colour, from the top of Home down into the page.
-private struct HomeWash: View {
+/// The playing cover's colour, from the top of Home and Library down into the page.
+struct HomeWash: View {
     @Environment(\.theme) private var theme
     @ObservedObject private var tint = CoverTint.shared
     var body: some View {

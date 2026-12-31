@@ -336,6 +336,15 @@ struct PagePicture: View {
                     }
                 }
             }
+        case .cards:
+            HStack(spacing: 6) {
+                ForEach(0..<3, id: \.self) { n in
+                    RoundedRectangle(cornerRadius: min(7, look.tileRadius)).fill((n == 0 ? accent : look.dim).opacity(n == 0 ? 0.55 : 0.35)).frame(width: 46, height: 54)
+                        .overlay(alignment: .topLeading) { square(28).padding(6) }
+                        .overlay(alignment: .bottomTrailing) { Circle().fill(n == 0 ? accent : look.text.opacity(0.8)).frame(width: 11, height: 11).padding(5) }
+                }
+            }
+            .fixedSize().frame(maxWidth: .infinity, alignment: .leading)
         case .covers:
             HStack(alignment: .top, spacing: 7) {
                 square(48, accent); square(48); square(48)
@@ -555,7 +564,7 @@ struct ThemePreview: View {
                     Image(systemName: look.mark.symbol(false)); Spacer(); Image(systemName: "quote.bubble"); Spacer()
                     Image(systemName: "square.and.arrow.up"); Spacer(); Image(systemName: "list.bullet"); Spacer(); Image(systemName: "ellipsis")
                 } else {
-                if look.chrome != .handset { Image(systemName: "shuffle") }
+                if look.chrome != .handset || look.markRow { Image(systemName: "shuffle") }
                 Spacer()
                 if look.buttonsSide == .left { playButton; Spacer() }
                 Image(systemName: "backward.fill")
@@ -564,7 +573,7 @@ struct ThemePreview: View {
                 Image(systemName: "forward.fill")
                 Spacer()
                 if look.buttonsSide == .right { playButton; Spacer() }
-                if look.chrome != .handset { Image(systemName: "repeat") }
+                if look.markRow { Text("1×").fontWeight(.bold) } else if look.chrome != .handset { Image(systemName: "repeat") }
                 }
             }
             .font(.system(size: 8, weight: .semibold)).foregroundStyle(ink)

@@ -542,7 +542,10 @@ struct InsideList: View {
 
     private var modes: some View {
         HStack(spacing: parts.alone ? 6 : 12) {
-            mode("Shuffle", "shuffle", on: model.shuffle, value: model.shuffle ? "On" : "Off", id: "queueShuffle") { model.toggleShuffle() }
+            // On some themes it is beside the buttons under this list already.
+            if !theme.markRow || parts.alone {
+                mode("Shuffle", "shuffle", on: model.shuffle, value: model.shuffle ? "On" : "Off", id: "queueShuffle") { model.toggleShuffle() }
+            }
             mode("Repeat", model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, value: ["Off", "All", "One"][model.repeatMode], id: "queueRepeat") { model.cycleRepeat() }
             mode("Crossfade", "circle.lefthalf.filled.righthalf.striped.horizontal", on: crossfade != 0, value: Crossfade.name(crossfade), id: "queueCrossfade") {
                 if crossfade != 0 { lastFade = crossfade; crossfade = 0 } else { crossfade = max(2, lastFade) }

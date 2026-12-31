@@ -1101,8 +1101,9 @@ struct NowPlayingView: View {
     @ViewBuilder private var controlsParts: some View {
         // Bigger buttons take their room from the gaps: the page never gets wider.
         let grown = theme.buttonScale > 1.01
-        let gap = Spacer(minLength: grown ? 2 : nil)
-        HStack(spacing: grown ? 0 : nil) {
+        let tight = grown || theme.markRow
+        let gap = Spacer(minLength: tight ? 2 : nil)
+        HStack(spacing: tight ? 0 : nil) {
             switch theme.buttonsSide {
             case .middle:
                 shuffleButton; gap; previousButton; gap; mainButton; gap; nextButton; gap; repeatButton
@@ -1115,14 +1116,18 @@ struct NowPlayingView: View {
         .font(.title3)
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         .modifier(ButtonSize(scale: theme.buttonScale))
-        .padding(.horizontal, 24).padding(.top, 10)
+        // Behind all five: the mark is in the middle of them.
+        .background { if theme.markRow, calm, theme.buttonsSide == .middle { MarkGlow(colour: theme.switchOn) } }
+        .padding(.horizontal, theme.markRow ? 18 : 24).padding(.top, 10)
     }
 
-    // The phone-player frame has shuffle and repeat in the queue.
+    // The phone-player frame has shuffle and repeat in the queue; around the
+    // app's mark shuffle is on the left and the speed on the right.
     @ViewBuilder private var shuffleButton: some View {
-        if !handset {
+        if !handset || theme.markRow {
             Button { model.toggleShuffle() } label: {
                 ModeIcon(symbol: "shuffle", on: model.shuffle, color: theme.switchOn, off: ink)
+                    .frame(minWidth: theme.markRow ? 52 : nil)
             }
             .accessibilityIdentifier("shuffleButton")
             .accessibilityLabel("Shuffle")
@@ -1131,7 +1136,10 @@ struct NowPlayingView: View {
     }
 
     @ViewBuilder private var repeatButton: some View {
-        if !handset {
+        if theme.markRow {
+            // Its place is kept while another device plays: the mark stays in the middle.
+            if model.mirroring { Color.clear.frame(width: 52, height: 44) } else { wordSpeed.frame(width: 52) }
+        } else if !handset {
             Button { model.cycleRepeat() } label: {
                 ModeIcon(symbol: model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, color: theme.switchOn, off: ink)
             }
@@ -1204,7 +1212,7 @@ struct NowPlayingView: View {
     @ViewBuilder private var handsetRowParts: some View {
         HStack(spacing: 0) {
             Group {
-                if !model.mirroring, !smallSpeed { if theme.playButton == .mark { wordSpeed } else { roundSpeed } }
+                if !model.mirroring, !smallSpeed, !theme.markRow { roundSpeed }
                 Button { toggleLyrics() } label: { opener("quote.bubble", lit: insideUp && inside == .lyrics) }
                     .accessibilityLabel("Lyrics").accessibilityAddTraits(inside == .lyrics ? .isSelected : []).accessibilityIdentifier("lyricsButton")
                 RoutePicker(showDevices: $showDevices).frame(width: 44, height: 44)

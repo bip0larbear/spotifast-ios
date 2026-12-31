@@ -3276,10 +3276,10 @@ final class TouchTests: XCTestCase {
         }
     }
 
-    /// The Spotifast theme, page by page, and the logo's colors among the icons.
+    /// Afterglow, page by page.
     func testTheSpotifastTheme() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-demoLyrics", "-theme", "cover"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoMix", "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-demoLyrics", "-theme", "cover"]
         app.launch()
         func snap(_ name: String) {
             usleep(900_000)
@@ -3290,6 +3290,8 @@ final class TouchTests: XCTestCase {
         snap("home")
         let small = app.buttons["miniPlay"]
         XCTAssertEqual(small.label, "Pause")
+        let card = app.buttons["cardPlay"].firstMatch
+        XCTAssertTrue(card.isHittable && card.label.hasPrefix("Play"), "no play button on a card")
         small.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'miniPlay' AND label == 'Play'")).firstMatch.waitForExistence(timeout: 4), "the small mark doesn't pause")
         snap("home-paused")
@@ -3301,9 +3303,25 @@ final class TouchTests: XCTestCase {
         play.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'playPause' AND label == 'Pause'")).firstMatch.waitForExistence(timeout: 4), "the mark doesn't play")
         snap("playing")
-        for name in ["lyricsButton", "outputPicker", "queueButton", "likeButton", "previousButton", "nextButton"] { XCTAssertTrue(app.buttons[name].isHittable, name) }
+        let shuffle = app.buttons["shuffleButton"], speed = app.buttons["speedButton"]
+        for name in ["shuffleButton", "speedButton", "lyricsButton", "outputPicker", "queueButton", "likeButton", "previousButton", "nextButton"] { XCTAssertTrue(app.buttons[name].isHittable, name) }
+        // Either side of the logo, which is in the middle.
+        let row = [shuffle, app.buttons["previousButton"], play, app.buttons["nextButton"], speed].map(\.frame)
+        for (left, right) in zip(row, row.dropFirst()) { XCTAssertLessThanOrEqual(left.maxX, right.minX + 1, "two buttons lie over each other: \(row)") }
+        XCTAssertEqual(play.frame.midX, app.frame.midX, accuracy: 3, "the logo isn't in the middle")
+        XCTAssertGreaterThanOrEqual(row[0].minX, 0); XCTAssertLessThanOrEqual(row[4].maxX, app.frame.maxX)
+        XCTAssertEqual(shuffle.value as? String, "Off")
+        shuffle.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'shuffleButton' AND value == 'On'")).firstMatch.waitForExistence(timeout: 4), "shuffle didn't turn on")
+        shuffle.tap()
+        speed.tap()
+        XCTAssertTrue(app.buttons["speedMore"].waitForExistence(timeout: 5) || app.popovers.firstMatch.exists, "the speed bubble didn't open")
+        snap("speed")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap(); sleep(1)
         app.buttons["queueButton"].tap(); sleep(1)
         snap("queue")
+        XCTAssertFalse(app.buttons["queueShuffle"].exists, "shuffle is there twice")
+        XCTAssertTrue(app.buttons["queueRepeat"].isHittable, "no repeat in the queue")
         app.buttons["queueButton"].tap(); sleep(1)
         app.buttons["lyricsButton"].tap(); sleep(1)
         snap("lyrics")
@@ -3312,7 +3330,12 @@ final class TouchTests: XCTestCase {
         app.buttons["tab-Library"].tap()
         snap("library")
         app.buttons["tab-Home"].tap()
-        app.buttons["settingsButton"].tap()
+        // A card plays right there, and its button follows.
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'cardPlay' AND label == 'Pause'")).firstMatch.waitForExistence(timeout: 8), "the card doesn't play its album")
+        snap("card-playing")
+        app.buttons["settingsButton"].firstMatch.tap()
         app.buttons["themesRow"].tap()
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
         snap("picker")

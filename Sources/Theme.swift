@@ -274,12 +274,12 @@ struct Theme: Identifiable, Equatable {
     static let spotifast = make("spotifast", "Spotifast Green", "Green on charcoal, soft corners, live waveform", bg: 0x0E0F12, tile: 0x1A1C21, text: 0xF2F3F5,
                                 dim: 0x9AA0A6, accent: 0x1ED760, cover: true, radius: 12, dark: true)
         .with { $0.fontDesign = .rounded; $0.seekBar = .wave; $0.playButton = .bigRound; $0.menus = .sheet }
-    // Spotifast: the cover is the star. The page takes its colour, the app's own
+    // Afterglow, the app's own: the cover is the star. The page takes its colour, the app's own
     // mark is the play button in its brightest one, and little else is in the way.
-    static let cover = make("cover", "Spotifast", "Every song in its cover's colors, the logo for a play button", bg: 0x121214, tile: 0x242428, text: 0xFFFFFF,
+    static let cover = make("cover", "Afterglow", "Every cover lights up the page, and the logo glows with the music", bg: 0x121214, tile: 0x242428, text: 0xFFFFFF,
                             dim: 0xB4B4BA, accent: 0x1ED760, cover: true, radius: 16, dark: true)
         .with { $0.playButton = .mark; $0.chrome = .handset; $0.calmPlayer = true; $0.queueInside = true; $0.likeMark = .plus
-                $0.titleSize = .large; $0.homeWash = true; $0.coverRoles = [.background, .tile, .accent] }
+                $0.titleSize = .large; $0.homeWash = true; $0.home = .cards; $0.coverRoles = [.background, .tile, .accent] }
     // Ember: a creator's upload page. Flat, square-ish, the waveform is the star.
     static let emberNight = make("ember-night", "Ember · Night", "Orange on black, tall mirrored waveform", bg: 0x111111, tile: 0x1E1E1E, text: 0xFFFFFF,
                                       dim: 0xA0A0A0, accent: 0xFF5500, cover: false, radius: 2, dark: true)
@@ -818,7 +818,7 @@ enum PlayButtonStyle: String, CaseIterable, Identifiable {
         case .outline: "Ring"
         case .words: "Words"
         case .record: "Record"
-        case .mark: "Spotifast"
+        case .mark: "Our logo"
         case .white: "White circle"
         case .bigRound: "Big circle"
         case .bare: "Symbol only"
@@ -876,6 +876,10 @@ enum CoverRole: String, CaseIterable, Hashable {
 }
 
 extension Theme {
+    /// Shuffle and the speed stand either side of the app's mark, so neither
+    /// is in the bottom row, nor shuffle once more in the queue under it.
+    var markRow: Bool { playButton == .mark && chrome == .handset }
+
     /// This theme with its album colours made from the cover's colour:
     /// the accent bright, the background and tiles deep (or pale on a light
     /// theme), text that reads on them.

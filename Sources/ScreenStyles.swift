@@ -22,12 +22,14 @@ enum HomeStyle: String, ScreenChoice {
     case feed
     /// Everything in plain rows, like a desktop library.
     case list
+    /// What you played lately on big cards, each in its cover's colours.
+    case cards
 
     var name: String {
-        switch self { case .tiles: "Tiles"; case .covers: "Big covers"; case .feed: "Feed"; case .list: "List" }
+        switch self { case .tiles: "Tiles"; case .covers: "Big covers"; case .feed: "Feed"; case .list: "List"; case .cards: "Color cards" }
     }
     var symbol: String {
-        switch self { case .tiles: "square.grid.2x2"; case .covers: "rectangle.portrait"; case .feed: "rectangle.grid.1x2"; case .list: "list.bullet" }
+        switch self { case .tiles: "square.grid.2x2"; case .covers: "rectangle.portrait"; case .feed: "rectangle.grid.1x2"; case .list: "list.bullet"; case .cards: "rectangle.stack" }
     }
 }
 

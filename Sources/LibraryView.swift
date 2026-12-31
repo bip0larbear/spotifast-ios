@@ -40,6 +40,7 @@ struct LibraryView: View {
                 await library.load(api: api, force: true)
                 if section != "Playlists" { await library.loadSections(api: api, force: true) }
             }
+            .background(alignment: .top) { if theme.homeWash { HomeWash().ignoresSafeArea() } }
             .pageBackground()
             .navigationTitle("Your Library")
             .searchable(text: $find, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Find in your library")
