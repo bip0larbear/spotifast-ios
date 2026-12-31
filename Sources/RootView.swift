@@ -329,7 +329,8 @@ struct MiniPlayer: View {
                 } else if !small, let device = model.outputDevice {
                     // Like Spotify: the device in green instead of the artist.
                     Label(device.name, systemImage: device.icon)
-                        .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn).lineLimit(1)
+                        // On the cover's colour, small letters in its other one are hard to read.
+                        .font(.caption.weight(.semibold)).foregroundStyle(marked ? ink.opacity(0.85) : theme.switchOn).lineLimit(1)
                         .labelStyle(.titleAndIcon)
                         .accessibilityLabel("Playing on \(device.name)")
                 } else if theme.titleLaps {
@@ -399,7 +400,7 @@ struct MiniPlayer: View {
         .background { PlayerVisualizer(onMini: true).clipShape(shape) }
         .surface(theme.glass, theme.miniLight ? theme.tile : (theme.tintsFromCover ? markGround ?? model.tint : nil) ?? theme.playerBase,
                  in: shape)
-        .overlay(alignment: .bottom) { if !pill { MiniProgress(clock: model.clock, ink: ink) } }
+        .overlay(alignment: .bottom) { if !pill { MiniProgress(clock: model.clock, ink: marked ? theme.switchOn : ink) } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("miniPlayer")
         .shadow(color: .black.opacity(theme.miniLight ? 0.2 : 0.45), radius: 10, y: 4)

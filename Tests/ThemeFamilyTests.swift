@@ -186,8 +186,17 @@ final class AlbumColourTests: XCTestCase {
         XCTAssertNil(BrightColour.main([]))
         // Pale covers have a pale colour, not a white button.
         XCTAssertGreaterThan(hue(BrightColour.of(picture([(600, 242, 235, 219), (150, 219, 158, 158), (250, 158, 181, 201)]))).s, 0.12)
-        for hue in stride(from: CGFloat(0), to: 1, by: 0.05) {
-            let ground = CalmColours.ground(UIColor(hue: hue, saturation: 1, brightness: 1, alpha: 1), rich: true)
+        // ... and a page with a hue: the blue there is most of, not grey-brown.
+        let pale = hue(CalmColours.ground(try XCTUnwrap(BrightColour.main(picture([(600, 242, 235, 219), (150, 219, 158, 158), (250, 158, 181, 201)]))), rich: true).top)
+        XCTAssertEqual(pale.h, 0.58, accuracy: 0.05); XCTAssertGreaterThan(pale.s, 0.4)
+        // Plain cream is a deep sand; grey stays grey, and dark.
+        XCTAssertGreaterThan(hue(CalmColours.ground(UIColor(red: 0.95, green: 0.92, blue: 0.83, alpha: 1), rich: true).top).s, 0.4)
+        let grey = CalmColours.ground(UIColor(white: 0.6, alpha: 1), rich: true).top
+        XCTAssertLessThan(hue(grey).s, 0.02); XCTAssertLessThan(CalmColours.lightness(grey), 0.12)
+        // A black cover with a small red sign isn't a red page.
+        XCTAssertNil(BrightColour.main(picture([(850, 15, 15, 15), (150, 220, 30, 30)])))
+        for (hue, strong) in stride(from: CGFloat(0), to: 1, by: 0.05).flatMap({ [($0, CGFloat(1)), ($0, 0.12)] }) {
+            let ground = CalmColours.ground(UIColor(hue: hue, saturation: strong, brightness: 1, alpha: 1), rich: true)
             for colour in [ground.top, ground.foot] { XCTAssertGreaterThan(1.05 / (CalmColours.lightness(colour) + 0.05), 4.5, "hue \(hue)") }
         }
     }

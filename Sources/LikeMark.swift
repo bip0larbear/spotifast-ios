@@ -55,7 +55,15 @@ enum CalmColours {
     }
     /// Never so bright that white words on it are hard to read.
     static func ground(_ colour: UIColor, rich: Bool = false) -> (top: UIColor, foot: UIColor) {
-        let c = parts(colour)
+        var c = parts(colour)
+        if rich {
+            // Darkening a cream or a powder blue leaves a grey: its hue is
+            // brought out instead. What has next to none stays grey, and
+            // deeper, so the page doesn't look washed out beside the cover.
+            let hued = min(1, max(0, (c.strong - 0.05) / 0.07))
+            c.strong = max(c.strong, 0.46 * hued)
+            c.bright *= 0.3 + 0.7 * hued
+        }
         return (dark(c.hue, min(rich ? 0.66 : 0.5, c.strong * 1.1), 0.3 + 0.24 * c.bright),
                 dark(c.hue, min(rich ? 0.72 : 0.55, c.strong * 1.25), 0.18 + 0.16 * c.bright))
     }

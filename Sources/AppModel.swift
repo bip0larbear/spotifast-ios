@@ -2486,22 +2486,29 @@ enum BrightColour {
         return clearOnDark(best ?? UIColor(white: 0.92, alpha: 1))
     }
 
-    /// The hue on at least a quarter of it, its neighbours counted in; nil on
-    /// a cover that is mostly grey, cream or black.
+    /// The hue on at least a quarter of it, its neighbours counted in. A pale
+    /// cover's colours are fainter and smaller, and count from a tenth of it.
+    /// Nil on one that is mostly grey, plain cream or black.
     static func main(_ pixels: [UInt8]) -> UIColor? {
+        if let strong = most(pixels, faint: 0.22, share: 0.25) { return strong }
+        let light = stride(from: 0, to: pixels.count - 3, by: 4).filter { max(pixels[$0], pixels[$0 + 1], pixels[$0 + 2]) > 150 }.count
+        return light * 10 > pixels.count / 4 * 6 ? most(pixels, faint: 0.13, share: 0.1) : nil
+    }
+
+    private static func most(_ pixels: [UInt8], faint: CGFloat, share: CGFloat) -> UIColor? {
         let kinds = 18
         var count = [CGFloat](repeating: 0, count: kinds), red = count, green = count, blue = count
         for at in stride(from: 0, to: pixels.count - 3, by: 4) {
             let r = CGFloat(pixels[at]) / 255, g = CGFloat(pixels[at + 1]) / 255, b = CGFloat(pixels[at + 2]) / 255
             let most = max(r, g, b), spread = most - min(r, g, b)
-            guard most > 0.14, spread / most > 0.22 else { continue }
+            guard most > 0.14, spread / most > faint else { continue }
             let kind = min(kinds - 1, Int(hue(r, g, b, most, spread) * CGFloat(kinds)))
             count[kind] += 1; red[kind] += r; green[kind] += g; blue[kind] += b
         }
         func round(_ of: [CGFloat], _ at: Int) -> CGFloat { of[at] + of[(at + 1) % kinds] + of[(at + kinds - 1) % kinds] }
         guard let top = (0..<kinds).max(by: { round(count, $0) < round(count, $1) }) else { return nil }
         let n = round(count, top)
-        guard n > CGFloat(pixels.count / 4) * 0.25 else { return nil }
+        guard n > CGFloat(pixels.count / 4) * share else { return nil }
         return UIColor(red: round(red, top) / n, green: round(green, top) / n, blue: round(blue, top) / n, alpha: 1)
     }
 

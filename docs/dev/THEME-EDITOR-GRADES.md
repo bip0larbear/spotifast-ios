@@ -443,3 +443,20 @@ the top in white on black. Open: real textures (concrete, halftone, ink), an own
 font, pages with a layout of their own, earlier surprises in the maker, Neon's
 cover high in its rings, a mix that cuts the title's first letter, near twins
 among the letters.
+
+## 2026-12-31, the Spotifast theme, round 1
+
+As the look a new user starts with. Listener 8.30 (8.7, 7.9, 8.3, 8.0, 8.5, 8.4);
+artist 8.12 (8.5, 8.8, 7.9, 8.0, 8.1, 7.4); designer 8.08 (8.3, 8.6, 7.7, 7.9, 8.2,
+7.8). Not passed: it stays optional, and new users keep Midnight.
+
+All three: a pale cover gives a grey-brown page. Two or more: "1x" weighs as much
+as lyrics and queue, shuffle and repeat are hidden in the queue, its half-circle
+button is unclear, small tinted words and the times are faint, tiles start left of
+the headings, the small player's line is white, the gear changes sides between Home
+and Library, "1x" is tight on its side, the logo is only seen while paused, Home is
+a familiar layout.
+
+Changed after it, not graded yet: a pale cover's own hue on the page, a deeper page
+for grey covers, tiles in line with the headings, clearer times, the small player's
+device in light letters and its line in the cover's color.

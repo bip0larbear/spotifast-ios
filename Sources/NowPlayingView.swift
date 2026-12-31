@@ -2085,7 +2085,7 @@ struct ScrubBar: View {
                     // The song's length, as in Spotify, or what is left of it.
                     Text(theme.chrome == .handset ? "-" + Int(max(0, model.durationMs - shown)).clock : Int(model.durationMs).clock)
                 }
-                .font(.caption).foregroundStyle(ink.opacity(0.72)).monospacedDigit()
+                .font(theme.playButton == .mark ? .caption.weight(.medium) : .caption).foregroundStyle(ink.opacity(theme.playButton == .mark ? 0.88 : 0.72)).monospacedDigit()
                 .offset(y: style == .arc ? 0 : own != nil ? 2 : low - 8)
             } else {
                 // The times are drawn on this waveform.

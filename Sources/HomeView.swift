@@ -56,7 +56,7 @@ struct HomeView: View {
                 }
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, theme.homeWash ? 16 : 12)
     }
 
     private func sideways<Row: View>(@ViewBuilder _ row: () -> Row) -> some View {
