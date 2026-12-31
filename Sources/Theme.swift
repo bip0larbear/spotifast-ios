@@ -66,6 +66,8 @@ struct Theme: Identifiable, Equatable {
     var artistMiddle: Bool = false
     /// The photo, or the stickers, clear on top of Home (HomeTop.swift).
     var homeArt: Bool = false
+    /// Home lies in the playing cover's colour at the top, its covers as round as the rest.
+    var homeWash: Bool = false
     /// The like button's picture; nil is the usual one (`mark`).
     var likeMark: LikeMark? = nil
     /// Now Playing's background is the cover itself, blurred and dimmed.
@@ -269,9 +271,15 @@ struct Theme: Identifiable, Equatable {
               tileRadius: radius, coverRadius: radius, scheme: dark ? .dark : .light)
     }
 
-    static let spotifast = make("spotifast", "Spotifast", "Green on charcoal, soft corners, live waveform", bg: 0x0E0F12, tile: 0x1A1C21, text: 0xF2F3F5,
+    static let spotifast = make("spotifast", "Spotifast Green", "Green on charcoal, soft corners, live waveform", bg: 0x0E0F12, tile: 0x1A1C21, text: 0xF2F3F5,
                                 dim: 0x9AA0A6, accent: 0x1ED760, cover: true, radius: 12, dark: true)
         .with { $0.fontDesign = .rounded; $0.seekBar = .wave; $0.playButton = .bigRound; $0.menus = .sheet }
+    // Spotifast: the cover is the star. The page takes its colour, the app's own
+    // mark is the play button in its brightest one, and little else is in the way.
+    static let cover = make("cover", "Spotifast", "Every song in its cover's colors, the logo for a play button", bg: 0x121214, tile: 0x242428, text: 0xFFFFFF,
+                            dim: 0xB4B4BA, accent: 0x1ED760, cover: true, radius: 16, dark: true)
+        .with { $0.playButton = .mark; $0.chrome = .handset; $0.calmPlayer = true; $0.queueInside = true; $0.likeMark = .plus
+                $0.titleSize = .large; $0.homeWash = true; $0.coverRoles = [.background, .tile, .accent] }
     // Ember: a creator's upload page. Flat, square-ish, the waveform is the star.
     static let emberNight = make("ember-night", "Ember · Night", "Orange on black, tall mirrored waveform", bg: 0x111111, tile: 0x1E1E1E, text: 0xFFFFFF,
                                       dim: 0xA0A0A0, accent: 0xFF5500, cover: false, radius: 2, dark: true)
@@ -320,7 +328,7 @@ struct Theme: Identifiable, Equatable {
         .with { $0.layout = .disc; $0.seekBar = .arc; $0.playButton = .bigRound
                 $0.home = .covers; $0.library = .menu; $0.header = .centered; $0.bar = .floating }
 
-    static let builtIn: [Theme] = [midnight, spotifast,
+    static let builtIn: [Theme] = [midnight, cover, spotifast,
                                    emberNight.with { $0.family = "ember" }, emberDay.with { $0.family = "ember" },
                                    studioNight.with { $0.family = "studio" }, studioDay.with { $0.family = "studio" },
                                    photocopy, redBlack, glassTheme, disc]
@@ -483,6 +491,7 @@ struct ThemeSpec: Codable, Equatable {
     var artistMiddle: Bool? = nil
     /// Your photo or stickers on top of Home.
     var homeArt: Bool? = nil
+    var homeWash: Bool? = nil
     /// Goes with the queue in the player until it's picked by itself.
     var artistPage: Bool? {
         get { artistMiddle ?? queueInside }
@@ -579,7 +588,7 @@ struct ThemeSpec: Codable, Equatable {
         }
         guard let bg = pick(background, dark: "#121212", light: "#F2F2F2"), let tile = pick(tile, dark: "#2A2A2A", light: "#FFFFFF"),
               let text = pick(text, dark: "#FFFFFF", light: "#000000"), let dim = pick(dim, dark: "#A7A7A7", light: "#6A6A6A"),
-              let accent = pick(accent, dark: "#1DB954", light: "#1DB954") else { return nil }
+              let accent = pick(accent, dark: "#1DB954", light: "#12863B") else { return nil }
         var roles = Set<CoverRole>()
         if background == CoverRole.album { roles.insert(.background) }
         if self.tile == CoverRole.album { roles.insert(.tile) }
@@ -634,6 +643,7 @@ struct ThemeSpec: Codable, Equatable {
                 t.calmPlayer = calmPlayer == true && !photoLeads
                 t.artistMiddle = artistPage ?? false
                 t.homeArt = homeArt ?? false
+                t.homeWash = homeWash ?? false
                 t.likeMark = LikeMark(rawValue: likeMark ?? "")
                 t.menus = MenuStyle(rawValue: menus ?? "") ?? .native
                 t.chrome = PlayerChrome(rawValue: chrome ?? "") ?? .standard
@@ -797,6 +807,8 @@ enum PlayButtonStyle: String, CaseIterable, Identifiable {
     case words
     /// A small record, its label in the theme's colour.
     case record
+    /// The app's own mark: a ring, a round face and the soft triangle.
+    case mark
     /// What the older editor offers.
     static let first: [PlayButtonStyle] = [.white, .bigRound, .bare, .metal, .square]
 
@@ -806,6 +818,7 @@ enum PlayButtonStyle: String, CaseIterable, Identifiable {
         case .outline: "Ring"
         case .words: "Words"
         case .record: "Record"
+        case .mark: "Spotifast"
         case .white: "White circle"
         case .bigRound: "Big circle"
         case .bare: "Symbol only"
@@ -855,13 +868,17 @@ enum CoverRole: String, CaseIterable, Hashable {
 @MainActor final class CoverTint: ObservableObject {
     static let shared = CoverTint()
     @Published var color: UIColor?
+    /// Its brightest, clearest colour. Set before `color`, which tells of both.
+    var bright: UIColor?
 }
 
 extension Theme {
     /// This theme with its album colours made from the cover's colour:
     /// the accent bright, the background and tiles deep (or pale on a light
     /// theme), text that reads on them.
-    func followingCover(_ cover: UIColor?) -> Theme {
+    /// `bright` paints the app's mark: on the cover's average alone it would
+    /// hardly stand out.
+    func followingCover(_ cover: UIColor?, bright: UIColor? = nil) -> Theme {
         guard !coverRoles.isEmpty, let cover else { return self }
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         cover.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
@@ -869,7 +886,8 @@ extension Theme {
         func c(_ sat: CGFloat, _ bri: CGFloat) -> Color { Color(hue: Double(h), saturation: Double(sat), brightness: Double(bri)) }
         return with { t in
             if coverRoles.contains(.accent) {
-                let accent = c(max(s, 0.55), dark ? max(b, 0.85) : min(max(b, 0.55), 0.7))
+                let usual = c(max(s, 0.55), dark ? max(b, 0.85) : min(max(b, 0.55), 0.7))
+                let accent = playButton == .mark && dark ? bright.map { Color(uiColor: $0) } ?? usual : usual
                 t.switchOn = accent
                 t.link = accent
             }
@@ -895,6 +913,6 @@ struct CoverThemed<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        content.environment(\.theme, theme.followingCover(tint.color))
+        content.environment(\.theme, theme.followingCover(tint.color, bright: tint.bright))
     }
 }

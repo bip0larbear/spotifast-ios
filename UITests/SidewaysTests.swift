@@ -76,7 +76,7 @@ final class SidewaysTests: XCTestCase {
     }
 
     func testEveryKindOfThemeA() throws { try themes(["moving-glass", "midnight", "ember-day"]) }
-    func testEveryKindOfThemeB() throws { try themes(["spotifast", "glass", "pinned-up"]) }
+    func testEveryKindOfThemeB() throws { try themes(["cover", "spotifast", "glass", "pinned-up"]) }
 
     /// "…" really opens on every page, the app's sheet or iOS's menu.
     private func more(_ list: [String]) throws {

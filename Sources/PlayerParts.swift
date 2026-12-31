@@ -107,6 +107,51 @@ struct Reflected: ViewModifier {
     }
 }
 
+/// The app's own mark as a button (`PlayButtonStyle.mark`): the icon's ring,
+/// face and soft triangle, in any colour.
+struct MarkFace: View {
+    let colour: Color
+    var pause = false
+    var waits = false
+    private static let sign = Color(red: 0.047, green: 0.059, blue: 0.051)
+
+    var body: some View {
+        GeometryReader { room in
+            let side = min(room.size.width, room.size.height), unit = side / 814
+            ZStack {
+                Circle().fill(colour.under(.black, 0.3))
+                Circle().fill(LinearGradient(stops: [.init(color: colour.under(.white, 0.34), location: 0), .init(color: colour, location: 0.6)], startPoint: .top, endPoint: .bottom))
+                    .padding(50 * unit)
+                if waits {
+                    ProgressView().tint(Self.sign).scaleEffect(side > 60 ? 1.3 : 0.9)
+                } else if pause {
+                    HStack(spacing: 84 * unit) {
+                        ForEach(0..<2, id: \.self) { _ in RoundedRectangle(cornerRadius: 36 * unit, style: .continuous).fill(Self.sign).frame(width: 92 * unit, height: 306 * unit) }
+                    }
+                } else {
+                    MarkTriangle().fill(Self.sign)
+                    MarkTriangle().stroke(Self.sign, style: StrokeStyle(lineWidth: 64 * unit, lineJoin: .round))
+                }
+            }
+            .frame(width: side, height: side)
+            .position(x: room.size.width / 2, y: room.size.height / 2)
+        }
+    }
+}
+
+/// As in the icon's drawing (tools/icon_art.py), whose button is 814 wide.
+private struct MarkTriangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        let unit = rect.width / 814
+        var path = Path()
+        path.move(to: CGPoint(x: 309 * unit, y: 272 * unit))
+        path.addLine(to: CGPoint(x: 309 * unit, y: 542 * unit))
+        path.addLine(to: CGPoint(x: 553 * unit, y: 407 * unit))
+        path.closeSubpath()
+        return path
+    }
+}
+
 /// A small record with a coloured label, for the play button (`PlayButtonStyle.record`).
 struct RecordFace: View {
     let label: Color

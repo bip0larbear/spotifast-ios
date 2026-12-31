@@ -445,6 +445,7 @@ struct ThemePreview: View {
         case .words: Text("PLAY").font(small(12)).foregroundStyle(look.switchOn).fixedSize().frame(height: 30)
         case .outline: Image(systemName: "play.fill").font(.system(size: 10)).foregroundStyle(ink).frame(width: 28, height: 28).overlay(Circle().strokeBorder(ink, lineWidth: 1.5))
         case .record: RecordFace(label: look.switchOn).frame(width: 32, height: 32).overlay(Image(systemName: "play.fill").font(.system(size: 7)).foregroundStyle(look.switchOn.ink(preferring: .white)))
+        case .mark: MarkFace(colour: look.switchOn).frame(width: 34, height: 34)
         default: plainPlay
         }
     }
@@ -629,7 +630,7 @@ struct AddThemeView: View {
                     if let found, let look = found.spec.theme() {
                         HStack(alignment: .top, spacing: 14) {
                             // The real Now Playing in this theme, with your song.
-                            PhonePreview(look: look.followingCover(CoverTint.shared.color))
+                            PhonePreview(look: look.followingCover(CoverTint.shared.color, bright: CoverTint.shared.bright))
                                 .aspectRatio(PhoneShape.size.width / PhoneShape.size.height, contentMode: .fit)
                                 .frame(width: 170)
                                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))

@@ -650,7 +650,7 @@ struct NowPlayingView: View {
     private var spread: Bool { calm && handset && !theme.tapsArt && !wideNow }
     /// There the speed stands small between the times, not as a button of its own.
     private var smallSpeed: Bool {
-        spread && !theme.noSeek && !theme.display && ![SeekBarStyle.mirror, .arc].contains(theme.seekBar) && !model.mirroring && model.part?.uri != model.uri
+        spread && theme.playButton != .mark && !theme.noSeek && !theme.display && ![SeekBarStyle.mirror, .arc].contains(theme.seekBar) && !model.mirroring && model.part?.uri != model.uri
     }
 
     /// The phone-player frame.
@@ -945,6 +945,17 @@ struct NowPlayingView: View {
     /// The card look keeps "…" in its lower row, so it can't do without it.
     private var quiet: Bool { theme.quiet && theme.chrome == .standard }
 
+    /// Only the number, as quiet as the symbols beside it; lit when it isn't the usual speed.
+    private var wordSpeed: some View {
+        let off = abs(model.speed - 1) > 0.001
+        let text = String(format: "%.2f", model.speed).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
+        return SpeedOpener(open: $showBubble, more: { showSpeed = true }) {
+            Text(text + "×").font(.body.weight(.bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                .foregroundStyle(off ? theme.switchOn : ink)
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+    }
+
     private var roundSpeed: some View {
         let off = abs(model.speed - 1) > 0.001
         let text = String(format: "%.2f", model.speed).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
@@ -1193,7 +1204,7 @@ struct NowPlayingView: View {
     @ViewBuilder private var handsetRowParts: some View {
         HStack(spacing: 0) {
             Group {
-                if !model.mirroring, !smallSpeed { roundSpeed }
+                if !model.mirroring, !smallSpeed { if theme.playButton == .mark { wordSpeed } else { roundSpeed } }
                 Button { toggleLyrics() } label: { opener("quote.bubble", lit: insideUp && inside == .lyrics) }
                     .accessibilityLabel("Lyrics").accessibilityAddTraits(inside == .lyrics ? .isSelected : []).accessibilityIdentifier("lyricsButton")
                 RoutePicker(showDevices: $showDevices).frame(width: 44, height: 44)
@@ -1227,6 +1238,10 @@ struct NowPlayingView: View {
         case .record:
             RecordFace(label: theme.switchOn).frame(width: 84, height: 84)
                 .overlay { playSymbol(theme.switchOn.ink(preferring: .white), 19) }.contentShape(Circle()).accessibilityLabel(model.audible ? "Pause" : "Play")
+        case .mark:
+            MarkFace(colour: theme.switchOn, pause: model.audible, waits: model.loading).frame(width: 92, height: 92)
+                .shadow(color: .black.opacity(0.25), radius: 10, y: 5).contentShape(Circle())
+                .accessibilityElement().accessibilityLabel(model.audible ? "Pause" : "Play")
         default: plainPlayButton
         }
     }
@@ -1798,7 +1813,7 @@ struct NowPlayingView: View {
     private var sideScale: CGFloat {
         switch theme.playButton {
         case .bare: 1
-        case .bigRound, .record: 0.72
+        case .bigRound, .record, .mark: 0.72
         case .square, .outline, .metal: 0.8
         default: 0.85
         }
@@ -2015,7 +2030,7 @@ struct ScrubBar: View {
                 } else {
                 SeekTrack(style: style, fraction: min(1, max(0, shown / total)), width: width,
                           dragging: dragging, loading: model.loading, bars: model.waveform, accent: theme.switchOn,
-                          label: "\(Int(shown).clock) \(theme.waveScroll ? "|" : "/") \(Int(total).clock)", scroll: theme.waveScroll, plain: theme.chrome == .handset,
+                          label: "\(Int(shown).clock) \(theme.waveScroll ? "|" : "/") \(Int(total).clock)", scroll: theme.waveScroll, plain: theme.chrome == .handset, tinted: theme.playButton == .mark,
                           bubbles: bubbleLines(total: total))
                     .frame(height: style == .mirror ? mirrorHeight : 44)
                 }

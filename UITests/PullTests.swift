@@ -62,7 +62,7 @@ final class PullTests: XCTestCase {
             open(); pull(0.5, theme == "disc" ? 0.33 : 0.2); gone("\(theme), a pull")
         }
     }
-    func testEveryThemeA() { everyTheme(["midnight", "spotifast", "ember-night", "ember-day", "studio-night", "studio-day", "photocopy", "redblack", "glass", "disc"]) }
+    func testEveryThemeA() { everyTheme(["midnight", "cover", "spotifast", "ember-night", "ember-day", "studio-night", "studio-day", "photocopy", "redblack", "glass", "disc"]) }
     func testEveryThemeB() { everyTheme(["moving-glass", "sunday-paper", "night-train", "record-club", "arcade", "seafoam", "just-words", "rose-garden", "concrete"]) }
     func testEveryThemeC() { everyTheme(["tape-deck", "pinned-up", "still-water", "one-hand", "ticket-stub", "notebook", "two-inks", "departures", "blueprint"]) }
     func testAPlayerThatGrows() { for theme in ["midnight", "glass", "disc"] { launch(theme, ["-demoGrow"]); open(); flick(); gone("\(theme) grown, a flick"); open(); pull(0.5, theme == "disc" ? 0.33 : 0.2); gone("\(theme) grown, a pull") } }
@@ -222,7 +222,8 @@ final class PullTests: XCTestCase {
             XCTAssertLessThan(abs(position() - before), 12, "\(theme): a swipe up moved the song")
             app.terminate(); launch(theme); open()
             let again = position()
-            drag(-3, 230, 1500)
+            // A low timeline has less than that under it: a finger stops at the edge.
+            drag(-3, min(230, app.windows.firstMatch.frame.maxY - from().screenPoint.y - 14), 1500)
             gone("\(theme), down from the timeline")
             open()
             XCTAssertLessThan(abs(position() - again), 20, "\(theme): a swipe down moved the song")
@@ -242,7 +243,7 @@ final class PullTests: XCTestCase {
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "timeline-\(theme)"; shot.lifetime = .keepAlways; add(shot)
         }
     }
-    func testFromTheTimelineA() { fromTheTimeline(["midnight", "spotifast", "photocopy", "disc"]) }
+    func testFromTheTimelineA() { fromTheTimeline(["midnight", "cover", "spotifast", "photocopy", "disc"]) }
     func testFromTheTimelineB() { fromTheTimeline(["moving-glass", "studio-day", "ember-day", "glass"]) }
 
     /// The microphone, off, is only a button: a swipe that starts on it turns nothing on.

@@ -2,9 +2,11 @@ import SwiftUI
 
 /// The app's icons: its own mark, the round button with the triangle, made of
 /// something else for each theme, and more. Drawn by `tools/make-icons.py`;
-/// a new one must pass `tools/judge-icons.py` first.
+/// a new one must pass `tools/judge-icons.py` first (the logo's own colors are the main icon itself).
 enum AppIcon: String, CaseIterable, Identifiable {
     case green = "Green"
+    case logoTeal = "LogoTeal", logoBlue = "LogoBlue", logoPurple = "LogoPurple", logoPink = "LogoPink", logoRed = "LogoRed"
+    case logoOrange = "LogoOrange", logoYellow = "LogoYellow", logoWhite = "LogoWhite", logoBlack = "LogoBlack"
     case midnight = "Midnight", ember = "Ember", studio = "Studio", photocopy = "Photocopy", velvet = "Velvet", glass = "Glass", disc = "Disc"
     case gold = "Gold", diamond = "Diamond", wood = "Wood", neon = "Neon"
     case vinyl = "Vinyl", mirrorBall = "MirrorBall", pixel = "Pixel", pokerChip = "PokerChip", basketball = "Basketball"
@@ -20,7 +22,8 @@ enum AppIcon: String, CaseIterable, Identifiable {
     }
 
     static let groups = [
-        Group(name: "Themes", icons: [.green, .midnight, .ember, .studio, .photocopy, .velvet, .glass, .disc]),
+        Group(name: "Logo colors", icons: [.green, .logoTeal, .logoBlue, .logoPurple, .logoPink, .logoRed, .logoOrange, .logoYellow, .logoWhite, .logoBlack]),
+        Group(name: "Themes", icons: [.midnight, .ember, .studio, .photocopy, .velvet, .glass, .disc]),
         Group(name: "Materials", icons: [.gold, .diamond, .wood, .neon]),
         Group(name: "Play", icons: [.vinyl, .mirrorBall, .pixel, .pokerChip, .basketball]),
         Group(name: "Sky", icons: [.sunset, .eclipse, .earth, .galaxy, .rainbow]),
@@ -31,6 +34,15 @@ enum AppIcon: String, CaseIterable, Identifiable {
     var name: String {
         switch self {
         case .green: "Original"
+        case .logoTeal: "Teal"
+        case .logoBlue: "Blue"
+        case .logoPurple: "Purple"
+        case .logoPink: "Pink"
+        case .logoRed: "Red"
+        case .logoOrange: "Orange"
+        case .logoYellow: "Yellow"
+        case .logoWhite: "White"
+        case .logoBlack: "Black"
         case .midnight: "Moon"
         case .studio: "Silver"
         case .photocopy: "Ink"
@@ -58,7 +70,7 @@ enum AppIcon: String, CaseIterable, Identifiable {
     static func matching(_ theme: Theme) -> AppIcon? {
         switch theme.family ?? theme.id {
         case "midnight": .midnight
-        case "spotifast": .green
+        case "spotifast", "cover": .green
         case "ember": .ember
         case "studio": .studio
         case "photocopy": .photocopy

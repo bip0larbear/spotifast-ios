@@ -162,6 +162,46 @@ final class AlbumColourTests: XCTestCase {
         XCTAssertEqual(red.background, theme!.background, "only the album colours change")
     }
 
+    private func picture(_ parts: [(share: Int, r: UInt8, g: UInt8, b: UInt8)]) -> [UInt8] { parts.flatMap { p in (0..<p.share).flatMap { _ in [p.r, p.g, p.b, 255] } } }
+    private func hue(_ colour: UIColor) -> (h: CGFloat, s: CGFloat) {
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        colour.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        return (h, s)
+    }
+
+    /// The small clear thing on a cover, not the most of it.
+    func testTheBrightColourStandsOut() {
+        let sun = hue(BrightColour.of(picture([(500, 70, 40, 140), (300, 200, 90, 130), (100, 255, 217, 122)])))
+        XCTAssertEqual(sun.h, 0.12, accuracy: 0.05, "the yellow sun over purple hills")
+        XCTAssertLessThan(hue(BrightColour.of(picture([(500, 30, 30, 30), (500, 240, 240, 240)]))).s, 0.1, "a grey cover got a colour")
+        XCTAssertLessThan(hue(BrightColour.of([])).s, 0.1)
+        XCTAssertLessThan(hue(BrightColour.of(picture([(995, 120, 120, 120), (5, 255, 0, 0)]))).s, 0.1, "a speck is no colour of the cover")
+    }
+
+    /// Whatever the cover: the mark's dark triangle, and the mark on the page.
+    func testTheMarkIsClearOnEveryCover() {
+        for hue in stride(from: CGFloat(0), to: 1, by: 0.05) {
+            for (s, b) in [(CGFloat(0), CGFloat(0)), (0.3, 1), (1, 1), (0.6, 0.4), (1, 0.4)] {
+                let cover = UIColor(hue: hue, saturation: s, brightness: b, alpha: 1)
+                let look = Theme.cover.followingCover(cover, bright: BrightColour.clearOnDark(cover))
+                XCTAssertGreaterThan(look.switchOn.contrast(with: Color(red: 0.047, green: 0.059, blue: 0.051)), 5, "hue \(hue), \(s), \(b)")
+                XCTAssertGreaterThan(CalmColours.lightness(UIColor(look.switchOn)) + 0.05, 1.7 * (CalmColours.lightness(CalmColours.ground(cover).foot) + 0.05), "hue \(hue), \(s), \(b)")
+                XCTAssertGreaterThan(look.text.contrast(with: look.tile), 7)
+                XCTAssertGreaterThan(look.dim.contrast(with: look.background), 4.5)
+            }
+        }
+    }
+
+    func testTheSpotifastThemeCanBeCopiedAndShared() throws {
+        let spec = ThemeSpec(from: .cover, id: "own-t", name: "T")
+        let back = try XCTUnwrap(ThemeFile.read(ThemeFile.text(for: spec)).get().spec.theme())
+        XCTAssertEqual(back.playButton, .mark)
+        XCTAssertTrue(back.homeWash && back.calmPlayer && back.queueInside)
+        XCTAssertEqual(back.coverRoles, Theme.cover.coverRoles)
+        XCTAssertEqual(Theme.current("nothing-saved").id, "midnight", "the default changes only once its judges passed it")
+        XCTAssertFalse(Theme.builtIn.contains { $0.homeWash && $0.id != "cover" })
+    }
+
     func testFixedColoursIgnoreTheCover() {
         let theme = spec().theme()!
         XCTAssertTrue(theme.coverRoles.isEmpty)

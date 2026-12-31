@@ -124,7 +124,7 @@ final class ScrollEndTests: XCTestCase {
 
     /// In every kind of theme, and over a Canvas.
     func testNowPlayingInEveryTheme() {
-        for theme in ["midnight", "spotifast", "ember-day", "studio-night", "photocopy", "redblack", "glass", "disc"] {
+        for theme in ["midnight", "cover", "spotifast", "ember-day", "studio-night", "photocopy", "redblack", "glass", "disc"] {
             launch(["-theme", theme]); openNowPlaying()
             let was = place
             check("player-\(theme)", fits: app.descendants(matching: .any)["Song position"].firstMatch)

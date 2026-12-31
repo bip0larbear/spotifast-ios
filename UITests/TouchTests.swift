@@ -1994,14 +1994,14 @@ final class TouchTests: XCTestCase {
         let row = app.buttons["appIconRow"]
         app.scrollOn(to: row, pages: 4)
         row.tap()
-        for name in ["Green", "Midnight", "Ember", "Disc", "Gold"] {
+        for name in ["Green", "LogoBlue", "LogoBlack", "Midnight", "Ember"] {
             XCTAssertTrue(app.buttons["icon-\(name)"].waitForExistence(timeout: 5), name)
         }
         XCTAssertEqual(app.switches["iconMatchesTheme"].value as? String, "0", "the icon changes by itself without being asked")
         XCTAssertTrue(app.buttons["icon-Green"].isSelected)
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "app-icons"; shot.lifetime = .keepAlways; add(shot)
-        app.scrollOn(to: app.buttons["icon-Christmas"], pages: 5)
+        app.scrollOn(to: app.buttons["icon-Christmas"], pages: 7)
         XCTAssertTrue(app.buttons["icon-Christmas"].isHittable)
         let more = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         more.name = "app-icons-more"; more.lifetime = .keepAlways; add(more)
@@ -3261,6 +3261,48 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8), "\(id): Now Playing didn't open")
             snap("player")
         }
+    }
+
+    /// The Spotifast theme, page by page, and the logo's colors among the icons.
+    func testTheSpotifastTheme() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-demoLyrics", "-theme", "cover"]
+        app.launch()
+        func snap(_ name: String) {
+            usleep(900_000)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "spotifast-\(name)"; shot.lifetime = .keepAlways; add(shot)
+        }
+        XCTAssertTrue(app.buttons["settingsButton"].firstMatch.waitForExistence(timeout: 10))
+        snap("home")
+        let small = app.buttons["miniPlay"]
+        XCTAssertEqual(small.label, "Pause")
+        small.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'miniPlay' AND label == 'Play'")).firstMatch.waitForExistence(timeout: 4), "the small mark doesn't pause")
+        snap("home-paused")
+        app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+        XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8), "Now Playing didn't open")
+        snap("paused")
+        let play = app.buttons["playPause"]
+        XCTAssertEqual(play.label, "Play")
+        play.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'playPause' AND label == 'Pause'")).firstMatch.waitForExistence(timeout: 4), "the mark doesn't play")
+        snap("playing")
+        for name in ["lyricsButton", "outputPicker", "queueButton", "likeButton", "previousButton", "nextButton"] { XCTAssertTrue(app.buttons[name].isHittable, name) }
+        app.buttons["queueButton"].tap(); sleep(1)
+        snap("queue")
+        app.buttons["queueButton"].tap(); sleep(1)
+        app.buttons["lyricsButton"].tap(); sleep(1)
+        snap("lyrics")
+        app.buttons["lyricsButton"].tap(); sleep(1)
+        app.buttons["closeNowPlaying"].tap()
+        app.buttons["tab-Library"].tap()
+        snap("library")
+        app.buttons["tab-Home"].tap()
+        app.buttons["settingsButton"].tap()
+        app.buttons["themesRow"].tap()
+        XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5))
+        snap("picker")
     }
 
     func testIdeasInATrayAndABentTitle() {

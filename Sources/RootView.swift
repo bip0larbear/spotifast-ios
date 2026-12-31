@@ -310,11 +310,11 @@ struct MiniPlayer: View {
     var body: some View {
         // `pillMini`: a pill with the play button in a ring of progress, and
         // no cover. Otherwise a card with the cover and a line under it.
-        let pill = theme.pillMini, skips = theme.chrome == .handset
-        let shape = RoundedRectangle(cornerRadius: theme.oneShape && !pill ? theme.coverRadius : pill || theme.bar == .floating ? 30 : theme.glass ? 16 : theme.bar == .words ? 0 : 8, style: .continuous)
+        let pill = theme.pillMini, marked = theme.playButton == .mark, skips = theme.chrome == .handset && !marked
+        let shape = RoundedRectangle(cornerRadius: theme.oneShape && !pill ? theme.coverRadius : pill || theme.bar == .floating ? 30 : theme.glass || marked ? 16 : theme.bar == .words ? 0 : 8, style: .continuous)
         HStack(spacing: 10) {
             if pill { ringPlay } else {
-            Cover(url: peeked?.cover ?? model.coverUrl, radius: 4).frame(width: 40, height: 40)
+            Cover(url: peeked?.cover ?? model.coverUrl, radius: marked ? 9 : 4).frame(width: marked ? 44 : 40, height: marked ? 44 : 40)
                 .offset(x: peek * 0.25)
                 .accessibilityIdentifier(peeked == nil ? "miniCover" : "miniPeekCover")
             }
@@ -354,7 +354,7 @@ struct MiniPlayer: View {
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
                 .accessibilityLabel("Choose where to play").accessibilityIdentifier("miniDevices")
             }
-            if auth.connected, !small {
+            if auth.connected, !small, !marked {
                 // As Spotify's mini player: saves to Liked Songs and opens
                 // "Save in", where the song's playlists are ticked.
                 Button { Task { await save() } } label: {
@@ -368,7 +368,7 @@ struct MiniPlayer: View {
                 .accessibilityIdentifier("miniSave")
             }
             // On the pill and beside Next only when it isn't the usual speed: there is less room.
-            if !small, (!model.mirroring && !(pill || skips)) || offSpeed || showBubble { SpeedOpener(open: $showBubble, id: "miniSpeed", more: { showSpeed = true }) {
+            if !small, (!model.mirroring && !(pill || skips || marked)) || offSpeed || showBubble { SpeedOpener(open: $showBubble, id: "miniSpeed", more: { showSpeed = true }) {
                 Text(String(format: "%.2f", model.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×")
                     .font(.caption.weight(.bold)).monospacedDigit()
                     .lineLimit(1).fixedSize()
@@ -379,7 +379,8 @@ struct MiniPlayer: View {
             } }
             if !pill { Button { model.togglePause() } label: {
                 Group {
-                    if model.loading { ProgressView().tint(ink) } else { Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title3) }
+                    if marked { MarkFace(colour: theme.switchOn, pause: model.audible, waits: model.loading) }
+                    else if model.loading { ProgressView().tint(ink) } else { Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title3) }
                 }
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())

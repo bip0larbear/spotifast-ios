@@ -428,6 +428,7 @@ struct MoodPicture: View {
                     case .square: RoundedRectangle(cornerRadius: 3).fill(look.switchOn)
                     case .outline: Circle().strokeBorder(look.text, lineWidth: 1.5)
                     case .record: RecordFace(label: look.switchOn)
+                    case .mark: MarkFace(colour: look.switchOn)
                     case .words: Text("PLAY").font(.system(size: 8, weight: .black)).foregroundStyle(look.switchOn).fixedSize()
                     case .bare: Image(systemName: "play.fill").font(.system(size: 12)).foregroundStyle(look.text)
                     default: Circle().fill(look.playButton == .bigRound ? look.switchOn : look.text)

@@ -306,12 +306,31 @@ def lantern():
             full("url(#bg)") + f'<g transform="translate(512 490) scale(.84) translate(-512 -512)">' + circle(OUTER, "#ff4a2a", extra='filter="url(#glow)" opacity=".5"') + tail + circle(OUTER, "url(#paper)") + ribs + caps + mark("#ffe08a") + "</g>")
 
 
+def logo(light, face, low, rim, foot, sign="#0b0e0c", ground=("#121413", "#0a0b0a")):
+    """The main icon itself in another color: face from top to bottom, then rim."""
+    def draw():
+        defs, body = button([(0, rim), (1, foot)], [(0, light), (.55, face), (1, low)], seen=.35)
+        return defs + grad("bg", (0, ground[0]), (1, ground[1])), full("url(#bg)") + body + mark(sign, 'filter="url(#soft)"')
+    return draw
+
+
+LOGOS = {"LogoTeal": logo("#6ff0e2", "#1fd0be", "#17b3a4", "#17a899", "#0c7d72"),
+         "LogoBlue": logo("#7cc0ff", "#2f8fff", "#1f78ea", "#1f6fd6", "#154fa3", ground=("#10141c", "#080a0f")),
+         "LogoPurple": logo("#c9a6ff", "#9a63ff", "#8449ee", "#7a45d8", "#562ca6", ground=("#15111d", "#0a080f")),
+         "LogoPink": logo("#ffa6d2", "#ff5fac", "#ee4397", "#dc3f8b", "#a62765", ground=("#1b1016", "#0e080b")),
+         "LogoRed": logo("#ff8c82", "#f8443c", "#e02c28", "#c92a26", "#941917", ground=("#1a1010", "#0d0808")),
+         "LogoOrange": logo("#ffbf7d", "#ff8f24", "#f27a0c", "#d9700f", "#a35008", ground=("#1a130d", "#0d0906")),
+         "LogoYellow": logo("#ffeb8f", "#ffd12e", "#f2bd12", "#d9a713", "#a67c08", ground=("#181509", "#0c0a05")),
+         "LogoWhite": logo("#ffffff", "#f1f3f2", "#dfe3e1", "#c3c8c5", "#9ba19e"),
+         "LogoBlack": logo("#4a4d4c", "#2b2d2c", "#202221", "#181a19", "#0e0f0f", sign="#ffffff", ground=("#fbfbfa", "#dfe1e0"))}
+
+
 ART = {"Midnight": midnight, "Ember": ember, "Studio": studio, "Photocopy": photocopy, "Velvet": velvet, "Glass": glass, "Disc": disc,
        "Neon": neon, "Christmas": christmas,
        "Vinyl": vinyl, "Gold": gold, "Eclipse": eclipse, "Sunset": sunset, "Earth": earth, "MirrorBall": mirrorball, "Wood": wood, "Diamond": diamond,
        "Pixel": pixel, "Pumpkin": pumpkin, "Watermelon": watermelon,
        "Donut": donut, "Citrus": citrus, "Galaxy": galaxy, "Rainbow": rainbow, "Cookie": cookie,
-       "Basketball": basketball, "PokerChip": pokerchip, "Kiwi": kiwi, "Lantern": lantern}
+       "Basketball": basketball, "PokerChip": pokerchip, "Kiwi": kiwi, "Lantern": lantern, **LOGOS}
 
 
 def page(name):

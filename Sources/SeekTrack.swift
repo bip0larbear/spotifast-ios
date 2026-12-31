@@ -19,6 +19,8 @@ struct SeekTrack: View {
     var scroll = false
     /// The line without its dot, thicker under the finger (a phone's own player).
     var plain = false
+    /// The played part in the main colour, not in the words'.
+    var tinted = false
     /// Lyric lines for the lane over the sliding waveform: where each starts
     /// and ends (song fractions) and its words.
     var bubbles: [LyricSpan] = []
@@ -34,7 +36,7 @@ struct SeekTrack: View {
                 let thick: CGFloat = plain ? (dragging ? 13 : 7) : (dragging ? 6 : 4)
                 // The played part is cut to the same rounded ends.
                 Capsule().fill(ink.opacity(0.25))
-                    .overlay(alignment: .leading) { ink.opacity(plain && !dragging ? 0.8 : 1).frame(width: x) }
+                    .overlay(alignment: .leading) { (tinted ? accent : ink.opacity(plain && !dragging ? 0.8 : 1)).frame(width: x) }
                     .overlay { LoadingSweep(active: loading) }
                     .clipShape(Capsule())
                     .frame(height: thick)

@@ -13,8 +13,10 @@ struct HomeView: View {
 
     /// Played here and anywhere else: Spotify itself isn't told what plays in this app.
     private var recent: [Track] { model.heard.mixed(with: library.recent, at: library.recentAt) }
-    private var tiles: [MusicItem] { [MusicItem.liked] + library.playlists.prefix(7) }
-    private var shelf: [MusicItem] { Array(library.playlists.dropFirst(7)) }
+    /// Two rows of two under the cover's colour: the covers below have room.
+    private var tileCount: Int { theme.homeWash ? 4 : 8 }
+    private var tiles: [MusicItem] { [MusicItem.liked] + library.playlists.prefix(tileCount - 1) }
+    private var shelf: [MusicItem] { Array(library.playlists.dropFirst(tileCount - 1)) }
 
     /// Albums of the songs you played lately, newest first, once each.
     private var recentAlbums: [MusicItem] {
@@ -44,7 +46,7 @@ struct HomeView: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 8)], spacing: 8) {
             if waiting {
                 // Grey placeholders while your playlists arrive.
-                ForEach(0..<8, id: \.self) { _ in
+                ForEach(0..<tileCount, id: \.self) { _ in
                     theme.tile.frame(height: 56).clipShape(RoundedRectangle(cornerRadius: theme.tileRadius, style: .continuous))
                         .opacity(0.6)
                 }
@@ -225,7 +227,7 @@ struct HomeView: View {
                 GeometryReader { page in Color.clear.onChange(of: page.safeAreaInsets.top, initial: true) { _, now in topRoom = now } }
             }
             // The picture is on top, clear: not once more behind the lists.
-            .background { PageBackground(plain: pictured).ignoresSafeArea() }
+            .background { PageBackground(plain: pictured).overlay(alignment: .top) { if theme.homeWash, !pictured { HomeWash() } }.ignoresSafeArea() }
             .coordinateSpace(name: HomeTop.space)
             .onPreferenceChange(HomeTopFoot.self) { foot in
                 let past = foot < 8
@@ -253,6 +255,17 @@ struct HomeView: View {
             .hiddenWhenTabAway()
             .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
             .navigationDestination(for: TopMusicLink.self) { _ in TopMusicView().cleanBack() }
+        }
+    }
+}
+
+/// The playing cover's colour, from the top of Home down into the page.
+private struct HomeWash: View {
+    @ObservedObject private var tint = CoverTint.shared
+    var body: some View {
+        if let colour = tint.color {
+            LinearGradient(colors: [Color(uiColor: CalmColours.ground(colour).top), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: 380).allowsHitTesting(false).accessibilityHidden(true)
         }
     }
 }
@@ -318,7 +331,7 @@ struct ShelfCard: View {
         let isPlaying = item != nil && model.playingSource?.id == item?.id && model.hasTrack
         VStack(alignment: .leading, spacing: 6) {
             Group {
-                if let item { ItemCover(item: item, radius: min(theme.tileRadius, 10)) } else { Cover(url: cover, radius: 4) }
+                if let item { ItemCover(item: item, radius: min(theme.tileRadius, theme.homeWash ? 14 : 10)) } else { Cover(url: cover, radius: theme.homeWash ? min(theme.tileRadius, 14) : 4) }
             }
             .frame(width: side, height: side).editorPart(.cover, "screen-tile")
             Text(title).font(.footnote.weight(.semibold)).lineLimit(1).foregroundStyle(isPlaying ? theme.switchOn : theme.text)

@@ -36,7 +36,7 @@ final class WaveScrollTests: XCTestCase {
             let studio = theme.id.hasPrefix("studio"), glass = theme.id == "glass"
             XCTAssertEqual([theme.stripes, theme.reflection, theme.display, theme.playButton == .metal], Array(repeating: studio, count: 4), theme.name)
             XCTAssertEqual(theme.volumeBar, studio || glass, theme.name)
-            XCTAssertEqual(theme.chrome == .handset, glass, theme.name)
+            XCTAssertEqual(theme.chrome == .handset, glass || theme.id == "cover", theme.name)
             XCTAssertEqual(theme.coverBars, ember || glass, theme.name)
             // Making a theme from it keeps all of that.
             let copy = ThemeSpec(from: theme, id: "x", name: "Mine").theme()

@@ -2242,6 +2242,7 @@ final class AppModel: ObservableObject {
             withAnimation(.easeInOut(duration: 0.6)) {
                 self.tint = color
                 // Album colours in a theme follow the cover.
+                CoverTint.shared.bright = image.brightColour
                 CoverTint.shared.color = image.averageColor
             }
             self.updateLockScreen()
@@ -2427,6 +2428,70 @@ extension UIImage {
         context.interpolationQuality = .medium
         context.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         return UIColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1)
+    }
+}
+
+extension UIImage {
+    /// The colour of a cover that catches the eye: a yellow sun over purple hills.
+    var brightColour: UIColor? {
+        guard let cg = cgImage else { return nil }
+        let side = 32
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let context = CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .medium
+        context.draw(cg, in: CGRect(x: 0, y: 0, width: side, height: side))
+        return BrightColour.of(pixels)
+    }
+}
+
+/// Picks the clearest colour out of small pictures.
+enum BrightColour {
+    /// `pixels`: red, green, blue and a fourth byte each.
+    static func of(_ pixels: [UInt8]) -> UIColor {
+        let kinds = 18
+        var count = [CGFloat](repeating: 0, count: kinds), red = count, green = count, blue = count
+        var all: CGFloat = 0, east: CGFloat = 0, north: CGFloat = 0
+        for at in stride(from: 0, to: pixels.count - 3, by: 4) {
+            let r = CGFloat(pixels[at]) / 255, g = CGFloat(pixels[at + 1]) / 255, b = CGFloat(pixels[at + 2]) / 255
+            let most = max(r, g, b), spread = most - min(r, g, b)
+            all += 1
+            guard most > 0.35, spread / most > 0.28 else { continue }
+            let hue = Self.hue(r, g, b, most, spread)
+            east += cos(hue * 2 * .pi) * spread; north += sin(hue * 2 * .pi) * spread
+            let kind = min(kinds - 1, Int(hue * CGFloat(kinds)))
+            count[kind] += 1; red[kind] += r; green[kind] += g; blue[kind] += b
+        }
+        // The hue there is most of: another one stands out against it.
+        let usual = atan2(north, east) / (2 * .pi)
+        var best: UIColor?, score: CGFloat = 0
+        for kind in 0..<kinds where count[kind] > all * 0.02 {
+            let r = red[kind] / count[kind], g = green[kind] / count[kind], b = blue[kind] / count[kind]
+            let away = abs((CGFloat(kind) + 0.5) / CGFloat(kinds) - usual).truncatingRemainder(dividingBy: 1)
+            let light = 0.3 * r + 0.59 * g + 0.11 * b, clear = max(r, g, b) - min(r, g, b)
+            let mark = (count[kind] / all).squareRoot() * clear * (0.4 + light) * (1 + 2 * min(away, 1 - away))
+            if mark > score { score = mark; best = UIColor(red: r, green: g, blue: b, alpha: 1) }
+        }
+        // A black and white cover has a black and white button.
+        return clearOnDark(best ?? UIColor(white: 0.92, alpha: 1))
+    }
+
+    private static func hue(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ most: CGFloat, _ spread: CGFloat) -> CGFloat {
+        let six = most == r ? (g - b) / spread : most == g ? 2 + (b - r) / spread : 4 + (r - g) / spread
+        return (six < 0 ? six + 6 : six) / 6
+    }
+
+    /// Light enough to carry a dark triangle and to be seen on a dark page.
+    static func clearOnDark(_ colour: UIColor) -> UIColor {
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        colour.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        b = max(b, 0.9)
+        var out = UIColor(hue: h, saturation: s, brightness: b, alpha: 1)
+        while CalmColours.lightness(out) < 0.32, s > 0.1 || b < 1 {
+            s = max(0.1, s - 0.04); b = min(1, b + 0.02)
+            out = UIColor(hue: h, saturation: s, brightness: b, alpha: 1)
+        }
+        return out
     }
 }
 

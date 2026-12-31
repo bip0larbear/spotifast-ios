@@ -101,6 +101,7 @@ extension ThemeSpec {
         calmPlayer = look.calmPlayer
         artistMiddle = look.artistMiddle
         homeArt = look.homeArt ? true : nil
+        homeWash = look.homeWash ? true : nil
         likeMark = look.likeMark?.rawValue
         menus = look.menus.rawValue
         chrome = look.chrome.rawValue
@@ -340,7 +341,7 @@ struct ThemeEditor: View {
         isNew = edit.isNew
     }
 
-    private var look: Theme { (spec.theme() ?? theme).followingCover(model.hasTrack ? cover.color : Sample.cover?.color) }
+    private var look: Theme { (spec.theme() ?? theme).followingCover(model.hasTrack ? cover.color : Sample.cover?.color, bright: model.hasTrack ? cover.bright : nil) }
 
     /// The simple maker first; the full set of tools for those who ask, and then
     /// it opens on those. A theme touched before keeps its look: no first step.
@@ -896,6 +897,9 @@ struct ThemeEditor: View {
                     switches("On top of Home") {
                         toggle(spec.picture != nil ? "Your photo" : "Your stickers", "Clear, with the lists under it", "photo.on.rectangle", id: "home-art", \.homeArt, on: .home)
                     }
+                }
+                switches("Home's color") {
+                    toggle("From the cover", "The top of Home in the color of the song playing", "paintpalette", id: "home-wash", \.homeWash, on: .home)
                 }
                 choices("Library", LibraryStyle.self, \.library, "library", on: .library)
                 choices("Playlist and album pages", HeaderStyle.self, \.header, "header", on: .album)
@@ -2317,6 +2321,8 @@ struct PlayPicture: View {
             Text("PLAY").font(.system(size: 14, weight: .black)).foregroundStyle(accent)
         case .record:
             RecordFace(label: accent).frame(width: 36, height: 36)
+        case .mark:
+            MarkFace(colour: accent).frame(width: 34, height: 34)
         case .square:
             Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(accent.ink(preferring: .white))
                 .frame(width: 32, height: 32).background(accent, in: RoundedRectangle(cornerRadius: min(radius / 2, 10), style: .continuous))
