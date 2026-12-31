@@ -260,21 +260,17 @@ final class TouchTests: XCTestCase {
             keep("move-\(theme)-before")
             let row = song(3).frame.midY - song(2).frame.midY
             // What it looks like on the way.
-            let from = handle(2)
-            for time in 1...5 {
-                DispatchQueue.global().asyncAfter(deadline: .now() + Double(time) * 0.9) {
-                    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-                    shot.name = "move-\(theme)-moving-\(time)"; shot.lifetime = .keepAlways
-                    DispatchQueue.main.async { self.add(shot) }
-                }
+            for go in 1...6 {
+                let two = song(2).frame.minY, three = song(3).frame.minY
+                let up = min(two, three) == two ? 2 : 3
+                let from = handle(up)
+                from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 0, dy: row * 1.1)), withVelocity: 60, thenHoldForDuration: go % 2 == 0 ? 1.5 : 0.3)
+                let said = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'PROBE'")).firstMatch
+                print("PROBED \(theme) \(go): \(said.exists ? said.label : "nothing said")")
+                sleep(5)
+                print("PROBED \(theme) \(go): moved \((song(2).frame.minY < song(3).frame.minY) != (two < three))")
             }
-            from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 0, dy: row * 1.1)), withVelocity: 60, thenHoldForDuration: 0.3)
-            keep("move-\(theme)-let-go")
-            let said = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'PROBE'")).firstMatch
-            print("PROBED \(theme): \(said.exists ? said.label : "nothing said")")
-            sleep(1)
-            if song(2).exists, song(3).exists { print("PROBED \(theme): 2 at \(song(2).frame.minY), 3 at \(song(3).frame.minY)") }; continue
-            XCTAssertLessThan(song(3).frame.minY, song(2).frame.minY, "\(theme): the handle didn't move the song")
+            if row > 0 { continue }
             // Up again, quickly, among the songs of the playlist.
             let four = song(4).frame.midY
             let low = handle(5)

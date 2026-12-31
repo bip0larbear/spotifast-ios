@@ -31,7 +31,7 @@ struct RowMover: UIViewRepresentable {
 
     final class Grip: UIView, UIGestureRecognizerDelegate {
         private weak var list: UICollectionView?
-        static var said = ""
+        static var said = "", steps = 0
         private var moving = false
         /// From the finger to the middle of the row, which moves up and down only.
         private var middle = CGPoint.zero
@@ -65,21 +65,8 @@ struct RowMover: UIViewRepresentable {
             case .began:
                 let row = convert(CGPoint(x: bounds.midX, y: bounds.midY), to: list)
                 guard let path = list.indexPathForItem(at: row), let cell = list.cellForItem(at: path) else { return }
-                var said = "PROBE "
-                let source = list.dataSource
-                said += "src=\(source.map { String(describing: type(of: $0)) } ?? "nil") "
-                said += "del=\(list.delegate.map { String(describing: type(of: $0)) } ?? "nil") "
-                said += "path=\(path) editing=\(list.isEditing) dragOn=\(list.dragInteractionEnabled) dd=\(list.dragDelegate != nil) "
-                said += "can=\(source?.collectionView?(list, canMoveItemAt: path).description ?? "none") hasMove=\(source?.responds(to: #selector(UICollectionViewDataSource.collectionView(_:moveItemAt:to:))) ?? false) "
-                said += "hasTarget=\(list.delegate?.responds(to: #selector(UICollectionViewDelegate.collectionView(_:targetIndexPathForMoveOfItemFromOriginalIndexPath:atCurrentIndexPath:toProposedIndexPath:))) ?? false) "
-                list.isEditing = true
-                said += "canEditing=\(source?.collectionView?(list, canMoveItemAt: path).description ?? "none") "
-                list.isEditing = false
                 moving = list.beginInteractiveMovementForItem(at: path)
-                said += "began=\(moving) cell=\(type(of: cell)) layout=\(type(of: list.collectionViewLayout))"
-                Self.said = said
-                UserDefaults.standard.set(said, forKey: "probe")
-                AppModel.current?.say(said)
+                Self.steps = 0; Self.said = "PROBE began=\(moving) path=\(path) "
                 guard moving else { return DayLog.note("Queue", "the list wouldn't move a row by its handle") }
                 middle = CGPoint(x: cell.center.x, y: cell.center.y - finger.y)
                 ControlDrag.active = true
@@ -87,20 +74,20 @@ struct RowMover: UIViewRepresentable {
                 list.updateInteractiveMovementTargetPosition(cell.center)
             case .changed:
                 guard moving else { return }
-                ControlDrag.active = true
+                ControlDrag.active = true; Self.steps += 1
                 list.updateInteractiveMovementTargetPosition(CGPoint(x: middle.x, y: finger.y + middle.y))
             case .ended:
-                if moving { list.endInteractiveMovement() }
+                Self.said += "ended after \(Self.steps)"; if moving { list.endInteractiveMovement() }
                 letGo()
             default:
-                if moving { list.cancelInteractiveMovement() }
+                Self.said += "CANCELLED state \(press.state.rawValue) after \(Self.steps)"; if moving { list.cancelInteractiveMovement() }
                 letGo()
             }
         }
 
         private func letGo() {
             moving = false; ControlDrag.active = false
-            for wait in 0...12 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(wait)) { AppModel.current?.say(Self.said) } }
+            for wait in 0...3 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(wait)) { AppModel.current?.say(Self.said) } }
         }
     }
 }
