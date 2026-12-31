@@ -109,6 +109,17 @@ enum Demo {
         let size = CGSize(width: 600, height: 600)
         let data = UIGraphicsImageRenderer(size: size).pngData { context in
             let c = context.cgContext
+            // Harder ones for the themes that take a cover's colours: `-demoCover sea`, `ink` or `pale`.
+            let other: [String: [UIColor]] = ["sea": [UIColor(red: 0.06, green: 0.29, blue: 0.3, alpha: 1), UIColor(red: 0.94, green: 0.45, blue: 0.31, alpha: 1), UIColor(red: 0.97, green: 0.89, blue: 0.77, alpha: 1)],
+                                              "ink": [UIColor(white: 0.08, alpha: 1), UIColor(white: 0.93, alpha: 1), UIColor(white: 0.5, alpha: 1)],
+                                              "pale": [UIColor(red: 0.95, green: 0.92, blue: 0.86, alpha: 1), UIColor(red: 0.86, green: 0.62, blue: 0.62, alpha: 1), UIColor(red: 0.62, green: 0.71, blue: 0.79, alpha: 1)]]
+            if let paint = other[UserDefaults.standard.string(forKey: "demoCover") ?? ""] {
+                paint[0].setFill(); c.fill(CGRect(origin: .zero, size: size))
+                paint[1].setFill(); c.fill(CGRect(x: 90, y: 90, width: 420, height: 210))
+                paint[2].setFill(); c.fillEllipse(in: CGRect(x: 90, y: 190, width: 420, height: 320))
+                paint[0].setFill(); c.fillEllipse(in: CGRect(x: 230, y: 280, width: 140, height: 140))
+                return
+            }
             let sky = [UIColor(red: 0.16, green: 0.1, blue: 0.4, alpha: 1).cgColor, UIColor(red: 0.95, green: 0.4, blue: 0.5, alpha: 1).cgColor]
             if let fade = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: sky as CFArray, locations: [0, 1]) {
                 c.drawLinearGradient(fade, start: .zero, end: CGPoint(x: 0, y: 420), options: .drawsAfterEndLocation)

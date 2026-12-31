@@ -407,11 +407,25 @@ struct PagePicture: View {
 /// seek bar and play button, drawn by the same options as the real screen.
 struct ThemePreview: View {
     let look: Theme
+    private static let hills = UIColor(red: 0.42, green: 0.24, blue: 0.5, alpha: 1), sun = UIColor(red: 1, green: 0.85, blue: 0.48, alpha: 1)
+
+    /// One whose point is the cover's colours is shown with a cover that has some.
+    init(look: Theme) { self.look = look.playButton == .mark ? look.followingCover(Self.hills, bright: Self.sun) : look }
+
     private var ink: Color { look.lightPlaying ? look.text : .white }
     private var titleInk: Color { look.titleTags ? .white : look.colouredTitle ? look.text : ink }
 
     /// A stand-in cover: the theme's own colours, so every tile differs.
-    private var art: some View {
+    @ViewBuilder private var art: some View {
+        if look.playButton == .mark {
+            LinearGradient(colors: [Color(red: 0.2, green: 0.13, blue: 0.45), Color(red: 0.9, green: 0.38, blue: 0.5)], startPoint: .top, endPoint: .bottom)
+                .overlay { GeometryReader { room in Circle().fill(Color(uiColor: Self.sun)).frame(width: room.size.width * 0.36).position(x: room.size.width / 2, y: room.size.height * 0.46) } }
+                .overlay { GeometryReader { room in Ellipse().fill(Color(red: 0.24, green: 0.14, blue: 0.42)).frame(width: room.size.width * 1.5, height: room.size.height * 0.8).position(x: room.size.width * 0.35, y: room.size.height * 1.02) } }
+                .clipped()
+        } else { plainArt }
+    }
+
+    private var plainArt: some View {
         LinearGradient(colors: [look.switchOn.opacity(0.9), look.tile, look.background],
                        startPoint: .topLeading, endPoint: .bottomTrailing)
             .overlay(Image(systemName: "music.note").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white.opacity(0.35)))

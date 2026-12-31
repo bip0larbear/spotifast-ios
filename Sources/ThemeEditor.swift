@@ -2347,7 +2347,7 @@ struct SeekPreview: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(ink.opacity(0.25)).frame(height: 3)
                 GeometryReader { geo in
-                    Capsule().fill(ink).frame(width: geo.size.width * 0.4, height: 3)
+                    Capsule().fill(look.playButton == .mark ? look.switchOn : ink).frame(width: geo.size.width * 0.4, height: 3)
                 }
                 .frame(height: 3)
             }

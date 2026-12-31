@@ -3308,6 +3308,29 @@ final class TouchTests: XCTestCase {
         snap("picker")
     }
 
+    /// Covers of every kind, and the phone on its side.
+    func testTheSpotifastThemeOnOtherCovers() {
+        for cover in ["sea", "ink", "pale"] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-demoCover", cover, "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-theme", "cover"]
+            app.launch()
+            func snap(_ name: String) {
+                usleep(900_000)
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "cover-\(cover)-\(name)"; shot.lifetime = .keepAlways; add(shot)
+            }
+            XCTAssertTrue(app.buttons["settingsButton"].firstMatch.waitForExistence(timeout: 10))
+            snap("home")
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+            XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8), "\(cover): Now Playing didn't open")
+            snap("player")
+            guard cover == "sea" else { continue }
+            XCUIDevice.shared.orientation = .landscapeLeft; sleep(2)
+            snap("side")
+            XCUIDevice.shared.orientation = .portrait; sleep(1)
+        }
+    }
+
     func testIdeasInATrayAndABentTitle() {
         app.terminate()
         app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO"]
