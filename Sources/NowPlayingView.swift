@@ -108,7 +108,7 @@ struct NowPlayingView: View {
     private var calm: Bool { theme.calmPlayer && behind == nil && theme.layout != .fullArt }
     @ObservedObject private var coverTint = CoverTint.shared
     /// The quieter words and lines.
-    private var softInk: Color { calm ? Color(uiColor: CalmColours.words(coverTint.color ?? .white)) : ink }
+    private var softInk: Color { calm ? Color(uiColor: CalmColours.words(theme.ground(of: coverTint) ?? .white)) : ink }
     /// The title's: white over the cover and on the black strips.
     private var titleInk: Color {
         if theme.titleTags || theme.titleSpot == .onCover && !theme.noCover { return .white }

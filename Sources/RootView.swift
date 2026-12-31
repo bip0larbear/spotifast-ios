@@ -397,7 +397,7 @@ struct MiniPlayer: View {
         .foregroundStyle(ink)
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 8)
         .background { PlayerVisualizer(onMini: true).clipShape(shape) }
-        .surface(theme.glass, theme.miniLight ? theme.tile : (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase,
+        .surface(theme.glass, theme.miniLight ? theme.tile : (theme.tintsFromCover ? markGround ?? model.tint : nil) ?? theme.playerBase,
                  in: shape)
         .overlay(alignment: .bottom) { if !pill { MiniProgress(clock: model.clock, ink: ink) } }
         .accessibilityElement(children: .contain)
@@ -430,6 +430,12 @@ struct MiniPlayer: View {
         )
         // iOS took the touch over.
         .onChange(of: touched) { _, on in if !on, !slide.busy { slide.letGo(); withAnimation(.spring(duration: 0.25)) { peek = 0 } } }
+    }
+
+    /// The same colour the player opens in.
+    private var markGround: Color? {
+        guard theme.playButton == .mark, let colour = theme.ground(of: .shared) else { return nil }
+        return Color(uiColor: CalmColours.ground(colour, rich: true).top)
     }
 
     private var ringPlay: some View {

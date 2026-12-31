@@ -2227,6 +2227,7 @@ final class AppModel: ObservableObject {
             tint = nil
             // Not the colours of the song before.
             CoverTint.shared.bright = nil
+            CoverTint.shared.main = nil
             CoverTint.shared.color = nil
             return
         }
@@ -2248,7 +2249,9 @@ final class AppModel: ObservableObject {
             withAnimation(.easeInOut(duration: 0.6)) {
                 self.tint = color
                 // Album colours in a theme follow the cover.
-                CoverTint.shared.bright = image.brightColour
+                let own = image.coverColours
+                CoverTint.shared.bright = own?.bright
+                CoverTint.shared.main = own?.main
                 CoverTint.shared.color = image.averageColor
             }
             self.updateLockScreen()
@@ -2438,8 +2441,9 @@ extension UIImage {
 }
 
 extension UIImage {
-    /// The colour of a cover that catches the eye: a yellow sun over purple hills.
-    var brightColour: UIColor? {
+    /// The colour that catches the eye, a yellow sun over purple hills, and
+    /// the one there is most of, when there is one.
+    var coverColours: (bright: UIColor, main: UIColor?)? {
         guard let cg = cgImage else { return nil }
         let side = 32
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
@@ -2447,7 +2451,7 @@ extension UIImage {
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.interpolationQuality = .medium
         context.draw(cg, in: CGRect(x: 0, y: 0, width: side, height: side))
-        return BrightColour.of(pixels)
+        return (BrightColour.of(pixels), BrightColour.main(pixels))
     }
 }
 
@@ -2462,7 +2466,7 @@ enum BrightColour {
             let r = CGFloat(pixels[at]) / 255, g = CGFloat(pixels[at + 1]) / 255, b = CGFloat(pixels[at + 2]) / 255
             let most = max(r, g, b), spread = most - min(r, g, b)
             all += 1
-            guard most > 0.35, spread / most > 0.28 else { continue }
+            guard most > 0.35, spread / most > 0.13 else { continue }
             let hue = Self.hue(r, g, b, most, spread)
             east += cos(hue * 2 * .pi) * spread; north += sin(hue * 2 * .pi) * spread
             let kind = min(kinds - 1, Int(hue * CGFloat(kinds)))
@@ -2480,6 +2484,25 @@ enum BrightColour {
         }
         // A black and white cover has a black and white button.
         return clearOnDark(best ?? UIColor(white: 0.92, alpha: 1))
+    }
+
+    /// The hue on at least a quarter of it, its neighbours counted in; nil on
+    /// a cover that is mostly grey, cream or black.
+    static func main(_ pixels: [UInt8]) -> UIColor? {
+        let kinds = 18
+        var count = [CGFloat](repeating: 0, count: kinds), red = count, green = count, blue = count
+        for at in stride(from: 0, to: pixels.count - 3, by: 4) {
+            let r = CGFloat(pixels[at]) / 255, g = CGFloat(pixels[at + 1]) / 255, b = CGFloat(pixels[at + 2]) / 255
+            let most = max(r, g, b), spread = most - min(r, g, b)
+            guard most > 0.14, spread / most > 0.22 else { continue }
+            let kind = min(kinds - 1, Int(hue(r, g, b, most, spread) * CGFloat(kinds)))
+            count[kind] += 1; red[kind] += r; green[kind] += g; blue[kind] += b
+        }
+        func round(_ of: [CGFloat], _ at: Int) -> CGFloat { of[at] + of[(at + 1) % kinds] + of[(at + kinds - 1) % kinds] }
+        guard let top = (0..<kinds).max(by: { round(count, $0) < round(count, $1) }) else { return nil }
+        let n = round(count, top)
+        guard n > CGFloat(pixels.count / 4) * 0.25 else { return nil }
+        return UIColor(red: round(red, top) / n, green: round(green, top) / n, blue: round(blue, top) / n, alpha: 1)
     }
 
     private static func hue(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ most: CGFloat, _ spread: CGFloat) -> CGFloat {

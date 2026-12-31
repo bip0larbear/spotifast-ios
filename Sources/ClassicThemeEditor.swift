@@ -36,7 +36,7 @@ struct ClassicThemeEditor: View {
         isNew = edit.isNew
     }
 
-    private var look: Theme { (spec.theme() ?? theme).followingCover(model.hasTrack ? cover.color : Sample.cover?.color, bright: model.hasTrack ? cover.bright : nil) }
+    private var look: Theme { (spec.theme() ?? theme).inCover(model.hasTrack ? cover : nil, sample: Sample.cover?.color) }
 
     var body: some View {
         VStack(spacing: 0) {

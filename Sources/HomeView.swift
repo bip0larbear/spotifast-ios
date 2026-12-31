@@ -261,10 +261,11 @@ struct HomeView: View {
 
 /// The playing cover's colour, from the top of Home down into the page.
 private struct HomeWash: View {
+    @Environment(\.theme) private var theme
     @ObservedObject private var tint = CoverTint.shared
     var body: some View {
-        if let colour = tint.color {
-            LinearGradient(colors: [Color(uiColor: CalmColours.ground(colour).top), .clear], startPoint: .top, endPoint: .bottom)
+        if let colour = theme.ground(of: tint) {
+            LinearGradient(colors: [Color(uiColor: CalmColours.ground(colour, rich: theme.playButton == .mark).top), .clear], startPoint: .top, endPoint: .bottom)
                 .frame(height: 380).allowsHitTesting(false).accessibilityHidden(true)
         }
     }

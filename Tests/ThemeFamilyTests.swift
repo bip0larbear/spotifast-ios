@@ -178,6 +178,20 @@ final class AlbumColourTests: XCTestCase {
         XCTAssertLessThan(hue(BrightColour.of(picture([(995, 120, 120, 120), (5, 255, 0, 0)]))).s, 0.1, "a speck is no colour of the cover")
     }
 
+    /// A teal cover with an orange shape is teal, not the grey of the two mixed.
+    func testThePageTakesTheCoversMainColour() throws {
+        let sea = hue(try XCTUnwrap(BrightColour.main(picture([(550, 15, 74, 77), (200, 240, 115, 79), (250, 247, 227, 196)]))))
+        XCTAssertEqual(sea.h, 0.51, accuracy: 0.04); XCTAssertGreaterThan(sea.s, 0.6)
+        XCTAssertNil(BrightColour.main(picture([(500, 20, 20, 20), (500, 240, 240, 240)])))
+        XCTAssertNil(BrightColour.main([]))
+        // Pale covers have a pale colour, not a white button.
+        XCTAssertGreaterThan(hue(BrightColour.of(picture([(600, 242, 235, 219), (150, 219, 158, 158), (250, 158, 181, 201)]))).s, 0.12)
+        for hue in stride(from: CGFloat(0), to: 1, by: 0.05) {
+            let ground = CalmColours.ground(UIColor(hue: hue, saturation: 1, brightness: 1, alpha: 1), rich: true)
+            for colour in [ground.top, ground.foot] { XCTAssertGreaterThan(1.05 / (CalmColours.lightness(colour) + 0.05), 4.5, "hue \(hue)") }
+        }
+    }
+
     /// Whatever the cover: the mark's dark triangle, and the mark on the page.
     func testTheMarkIsClearOnEveryCover() {
         for hue in stride(from: CGFloat(0), to: 1, by: 0.05) {

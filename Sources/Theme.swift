@@ -870,6 +870,9 @@ enum CoverRole: String, CaseIterable, Hashable {
     @Published var color: UIColor?
     /// Its brightest, clearest colour. Set before `color`, which tells of both.
     var bright: UIColor?
+    /// The colour there is most of on it, where the average of a teal cover
+    /// with an orange shape is a grey. Set before `color` too.
+    var main: UIColor?
 }
 
 extension Theme {
@@ -878,6 +881,11 @@ extension Theme {
     /// theme), text that reads on them.
     /// `bright` paints the app's mark: on the cover's average alone it would
     /// hardly stand out.
+    @MainActor func ground(of tint: CoverTint) -> UIColor? { playButton == .mark ? tint.main ?? tint.color : tint.color }
+    @MainActor func inCover(_ tint: CoverTint?, sample: UIColor? = nil) -> Theme {
+        guard let tint else { return followingCover(sample) }
+        return followingCover(ground(of: tint), bright: tint.bright)
+    }
     func followingCover(_ cover: UIColor?, bright: UIColor? = nil) -> Theme {
         guard !coverRoles.isEmpty, let cover else { return self }
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
@@ -913,6 +921,6 @@ struct CoverThemed<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        content.environment(\.theme, theme.followingCover(tint.color, bright: tint.bright))
+        content.environment(\.theme, theme.inCover(tint))
     }
 }

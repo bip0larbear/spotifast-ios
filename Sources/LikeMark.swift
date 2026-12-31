@@ -54,10 +54,10 @@ enum CalmColours {
         return (h, s, b)
     }
     /// Never so bright that white words on it are hard to read.
-    static func ground(_ colour: UIColor) -> (top: UIColor, foot: UIColor) {
+    static func ground(_ colour: UIColor, rich: Bool = false) -> (top: UIColor, foot: UIColor) {
         let c = parts(colour)
-        return (dark(c.hue, min(0.5, c.strong * 1.1), 0.3 + 0.24 * c.bright),
-                dark(c.hue, min(0.55, c.strong * 1.25), 0.18 + 0.16 * c.bright))
+        return (dark(c.hue, min(rich ? 0.66 : 0.5, c.strong * 1.1), 0.3 + 0.24 * c.bright),
+                dark(c.hue, min(rich ? 0.72 : 0.55, c.strong * 1.25), 0.18 + 0.16 * c.bright))
     }
     /// Yellow and green look brighter than blue at the same setting: those go darker.
     private static func dark(_ hue: CGFloat, _ strong: CGFloat, _ bright: CGFloat) -> UIColor {
@@ -86,7 +86,7 @@ struct CalmBackground: View {
     @Environment(\.theme) private var theme
     @ObservedObject private var cover = CoverTint.shared
     var body: some View {
-        let c = CalmColours.ground(cover.color ?? UIColor(theme.playerBase))
+        let c = CalmColours.ground(theme.ground(of: cover) ?? UIColor(theme.playerBase), rich: theme.playButton == .mark)
         LinearGradient(colors: [Color(uiColor: c.top), Color(uiColor: c.foot)], startPoint: .init(x: 0.5, y: 0.25), endPoint: .bottom)
             .animation(.easeInOut(duration: 0.4), value: cover.color)
     }

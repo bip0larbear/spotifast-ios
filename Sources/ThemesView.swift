@@ -417,7 +417,7 @@ struct ThemePreview: View {
 
     /// A stand-in cover: the theme's own colours, so every tile differs.
     @ViewBuilder private var art: some View {
-        if look.playButton == .mark {
+        if look.playButton == .mark, !look.coverRoles.isEmpty {
             LinearGradient(colors: [Color(red: 0.2, green: 0.13, blue: 0.45), Color(red: 0.9, green: 0.38, blue: 0.5)], startPoint: .top, endPoint: .bottom)
                 .overlay { GeometryReader { room in Circle().fill(Color(uiColor: Self.sun)).frame(width: room.size.width * 0.36).position(x: room.size.width / 2, y: room.size.height * 0.46) } }
                 .overlay { GeometryReader { room in Ellipse().fill(Color(red: 0.24, green: 0.14, blue: 0.42)).frame(width: room.size.width * 1.5, height: room.size.height * 0.8).position(x: room.size.width * 0.35, y: room.size.height * 1.02) } }
@@ -644,7 +644,7 @@ struct AddThemeView: View {
                     if let found, let look = found.spec.theme() {
                         HStack(alignment: .top, spacing: 14) {
                             // The real Now Playing in this theme, with your song.
-                            PhonePreview(look: look.followingCover(CoverTint.shared.color, bright: CoverTint.shared.bright))
+                            PhonePreview(look: look.inCover(CoverTint.shared))
                                 .aspectRatio(PhoneShape.size.width / PhoneShape.size.height, contentMode: .fit)
                                 .frame(width: 170)
                                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
