@@ -976,7 +976,8 @@ final class TouchTests: XCTestCase {
             app.swipeUp()
             sleep(1)
             keep("showing-\(theme)-scrolled")
-            if theme == "moving-glass" {
+            // An iPad shows nearly all of Home at once: nothing to scroll away from.
+            if theme == "moving-glass", UIDevice.current.userInterfaceIdiom != .pad {
                 XCTAssertTrue(app.buttons["foldedTab"].exists, "the bar stayed whole")
                 XCTAssertFalse(app.buttons["miniNext"].exists, "no room left for the title")
             }
@@ -1058,7 +1059,8 @@ final class TouchTests: XCTestCase {
     }
 
     /// The small player's long title goes round, also after Now Playing covered it.
-    func testALongTitleKeepsGoingRound() {
+    func testALongTitleKeepsGoingRound() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "it fits on an iPad")
         app.terminate()
         app.launchArguments += ["-theme", "moving-glass", "-demoArt", "-demoPlaying"]
         app.launch()
@@ -2161,7 +2163,13 @@ final class TouchTests: XCTestCase {
         }
         print("Car display number: \(number.exists), \(app.steppers.count) steppers, text \(app.text("24 characters").firstMatch.exists)")
         XCTAssertTrue(app.text("24 characters").firstMatch.waitForExistence(timeout: 5), "no number to set")
-        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'decrement'")).firstMatch.tap()
+        // One that only peeks in at the foot is under iOS's home bar.
+        let less = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'decrement'")).firstMatch
+        for _ in 0..<3 where less.frame.maxY > app.frame.maxY - 60 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+            sleep(1)
+        }
+        less.tap()
         XCTAssertTrue(app.text("23 characters").firstMatch.waitForExistence(timeout: 5), "the number doesn't change")
         let width = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         width.name = "car-display"; width.lifetime = .keepAlways; add(width)

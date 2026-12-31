@@ -88,7 +88,8 @@ final class ScreensTests: XCTestCase {
         sleep(1)
         shot("speed-sheet")
         let eq = app.buttons["Equalizer"].firstMatch
-        app.scrollOn(to: eq, pages: 1)
+        // Under the presets.
+        app.scrollOn(to: eq, pages: 4)
         tap(eq, "Equalizer row")
         sleep(1)
         shot("equalizer")
