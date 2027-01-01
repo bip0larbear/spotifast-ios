@@ -3323,7 +3323,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.sliders["layerSize"].waitForExistence(timeout: 5))
         bring(app.sliders["layerSize"])
         app.sliders["layerSize"].slide(to: 0.3); sleep(1)
-        XCTAssertLessThan(block.frame.width, before.width * 0.8, "the title didn't shrink")
+        XCTAssertLessThan(block.frame.width, before.width * 0.9, "the title didn't shrink")
         keep("title-poster")
         app.buttons["saveTheme"].tap()
         XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 8))

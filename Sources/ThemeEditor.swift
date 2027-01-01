@@ -1589,7 +1589,7 @@ struct ThemeEditor: View {
         case .size:
             slider(layer.kind == .frame ? "Thickness" : "Size, exactly", "Small", "Big", id: "layerSize", ThemeLayer.sizes, get: layer.size) { v, s in s.layer(at) { $0.size = v } }
             if ThemeLayer.stretched.contains(layer.kind) {
-                slider("Height", "Flat", "Tall", id: "layerTall", ThemeLayer.heights, get: Double(layer.tallness)) { v, s in s.layer(at) { $0.tall = v } }
+                slider("Height", "Short", "Tall", id: "layerTall", ThemeLayer.heights, get: Double(layer.tallness)) { v, s in s.layer(at) { $0.tall = v } }
             }
             if layer.kind != .frame {
                 slider("Turn", "Left", "Right", id: "layerTurn", ThemeLayer.turns, get: layer.turn) { v, s in
