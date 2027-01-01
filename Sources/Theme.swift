@@ -957,8 +957,9 @@ struct OwnColours: ViewModifier {
 
 extension View {
     /// A sheet over the dark player: the theme's dark colours, and iOS's own
-    /// titles, buttons and bars dark with them, or they're black on black.
-    func overPlayer(_ theme: Theme) -> some View { environment(\.theme, theme.onDark).preferredColorScheme(.dark) }
+    /// titles, buttons and bars dark with them, or they're black on black. The
+    /// app's own tint is a light theme's dark text: buttons and menus take it.
+    func overPlayer(_ theme: Theme) -> some View { environment(\.theme, theme.onDark).tint(theme.onDark.text).preferredColorScheme(.dark) }
 }
 
 /// Puts the cover's colours into the theme for everything inside, when the
