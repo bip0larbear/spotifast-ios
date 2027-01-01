@@ -268,6 +268,7 @@ struct HomeView: View {
             // As on an artist's page: clear over the picture, coloured under it.
             .clearTopEdge(pictured)
             .toolbarBackground(pictured ? .hidden : .automatic, for: .navigationBar)
+            .darkBar(theme)
             .overlay(alignment: .top) {
                 if pictured {
                     theme.background.ignoresSafeArea(edges: .top).frame(height: 0).opacity(pastTop ? 1 : 0)

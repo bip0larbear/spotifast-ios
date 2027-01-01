@@ -55,8 +55,16 @@ final class RoomLightTests: XCTestCase {
         }
         // The top of the cover lights the top of the page.
         let two = seen(try XCTUnwrap(RoomLight.make(cover([.red, .blue]))))
-        XCTAssertGreaterThan(two[16 * side + side / 2].0, two[16 * side + side / 2].2)
-        XCTAssertGreaterThan(two[32 * side + side / 2].2, two[32 * side + side / 2].0)
+        XCTAssertGreaterThan(two[side / 3 * side + side / 2].0, two[side / 3 * side + side / 2].2)
+        XCTAssertGreaterThan(two[side * 2 / 3 * side + side / 2].2, two[side * 2 / 3 * side + side / 2].0)
+    }
+
+    /// A share of the page like 212.22 points never came to rest, and the app stood still.
+    func testHomesCoverIsAWholeNumberOfPoints() {
+        for width in [288, 343, 361, 361.5, 370, 398, 408, 700.25] as [CGFloat] {
+            let side = CoverBeside.side(width)
+            XCTAssertEqual(side, side.rounded()); XCTAssertLessThan(side, width * 0.6)
+        }
     }
 
     func testTheRulerGoesWithTheFinger() {

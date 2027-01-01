@@ -3,10 +3,10 @@ import UIKit
 
 /// The light a cover throws on a dark page (`Theme.litRoom`): the cover itself,
 /// far out of focus, fading into the page on every side. Made once for each
-/// cover, very small, so the phone never blurs anything while the page moves.
+/// cover, quite small, so the phone never blurs anything while the page moves.
 enum RoomLight {
     /// Points across the picture, and how many of them the cover takes in its middle.
-    static let side = 48, cover = 32
+    static let side = 192, cover = 128
     /// White words on it always stay readable: no spot is lighter than this (0 to 1, as the eye takes it).
     static let most: Float = 0.115
 
@@ -38,7 +38,7 @@ enum RoomLight {
             return true
         }
         guard drawn else { return nil }
-        var light = glow(bytes.map { Float($0) / 255 }).map { UInt8(min(255, max(0, $0 * 255 + 0.5))) }
+        var light = grained(glow(bytes.map { Float($0) / 255 }))
         return light.withUnsafeMutableBytes { room in
             CGContext(data: room.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info)?.makeImage()
@@ -62,28 +62,54 @@ enum RoomLight {
         return now
     }
 
+    /// In whole steps of 255, each point a hair up or down: on a page this dark
+    /// even steps showed as rings.
+    nonisolated static func grained(_ points: [Float]) -> [UInt8] {
+        var out = [UInt8](repeating: 0, count: points.count), seed: UInt32 = 2_463_534_242
+        for at in stride(from: 0, to: points.count, by: 4) {
+            seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5
+            let hair = Float(seed & 1023) / 1024
+            let solid = min(255, points[at + 3] * 255 + hair)
+            for c in 0..<3 { out[at + c] = UInt8(max(0, min(solid, points[at + c] * 255 + hair))) }
+            out[at + 3] = UInt8(max(0, solid))
+        }
+        return out
+    }
+
     nonisolated static func lightness(_ r: Float, _ g: Float, _ b: Float) -> Float {
         func line(_ v: Float) -> Float { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
         return 0.2126 * line(r) + 0.7152 * line(g) + 0.0722 * line(b)
     }
 
-    /// Each point the mean of the seven round it, along a row or down a column.
+    /// Each point the mean of those round it, along a row or down a column. One
+    /// comes in and one leaves at every step, so its reach costs nothing.
     private nonisolated static func smear(_ points: [Float], step: Int) -> [Float] {
-        let reach = 3, full = Float(reach * 2 + 1)
+        let reach = side / 16, full = Float(reach * 2 + 1)
         var out = points
-        for line in 0..<side {
-            for at in 0..<side {
-                let here = step == 1 ? line * side + at : at * side + line
-                var sum: (Float, Float, Float, Float) = (0, 0, 0, 0)
-                for off in -reach...reach where at + off >= 0 && at + off < side {
-                    let p = (here + off * step) * 4
-                    sum.0 += points[p]; sum.1 += points[p + 1]; sum.2 += points[p + 2]; sum.3 += points[p + 3]
+        points.withUnsafeBufferPointer { from in
+            for line in 0..<side {
+                let first = step == 1 ? line * side : line
+                for c in 0..<4 {
+                    var sum: Float = 0
+                    for at in 0...reach { sum += from[(first + at * step) * 4 + c] }
+                    for at in 0..<side {
+                        out[(first + at * step) * 4 + c] = max(0, sum / full)
+                        if at + reach + 1 < side { sum += from[(first + (at + reach + 1) * step) * 4 + c] }
+                        if at - reach >= 0 { sum -= from[(first + (at - reach) * step) * 4 + c] }
+                    }
                 }
-                let p = here * 4
-                out[p] = sum.0 / full; out[p + 1] = sum.1 / full; out[p + 2] = sum.2 / full; out[p + 3] = sum.3 / full
             }
         }
         return out
+    }
+}
+
+extension View {
+    /// The bar over a lit page, once something has rolled under it: the room's own dark, not iOS's grey.
+    @ViewBuilder func darkBar(_ theme: Theme) -> some View {
+        if theme.litRoom {
+            toolbarBackground(LinearGradient(colors: [theme.background.opacity(0.96), theme.background.opacity(0.8)], startPoint: .top, endPoint: .bottom), for: .navigationBar)
+        } else { self }
     }
 }
 
@@ -205,7 +231,7 @@ struct SpeedLine: View {
                 .contentShape(Rectangle())
                 .gesture(drag(geo.size.width))
             }
-            .frame(height: low ? 38 : 46)
+            .frame(height: low ? 38 : 42)
             // iOS took the touch over.
             .onChange(of: touching) { _, on in if !on { letGo() } }
             .accessibilityElement()
@@ -225,7 +251,7 @@ struct SpeedLine: View {
                 }
                 .fixedSize()
             }
-            .frame(height: low ? 24 : 30)
+            .frame(height: low ? 24 : 28)
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }

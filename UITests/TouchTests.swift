@@ -3582,7 +3582,7 @@ final class TouchTests: XCTestCase {
         XCTAssertLessThanOrEqual(app.buttons["lyricsButton"].frame.maxY, app.frame.maxY)
         if app.frame.height > 800, UIDevice.current.userInterfaceIdiom != .pad {
             XCTAssertGreaterThanOrEqual(cover.frame.minY, 59, "behind the Dynamic Island")
-            XCTAssertGreaterThan(cover.frame.width, app.frame.width * 0.8, "the cover is small")
+            XCTAssertEqual(cover.frame.minX, app.buttons["shuffleButton"].exists ? 24 : 0, accuracy: 3, "the cover isn't in line with the words under it")
         }
         // Drag to the right: faster. A pull down from it closes the player and leaves the speed alone.
         XCTAssertEqual(ruler.value as? String, "1×")

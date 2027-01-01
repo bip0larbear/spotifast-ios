@@ -665,7 +665,7 @@ struct NowPlayingView: View {
         .overlay(alignment: .bottomTrailing) { if wideTitle || middleTitle { HStack(spacing: 4) { titleButtons }.offset(x: 10, y: 11) } }
         .foregroundStyle(titleInk)
         .editorPart(.title, "canvas-title")
-        .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : short ? 10 : 18)
+        .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : short ? 10 : theme.ruledRow ? 14 : 18)
         // Room for the device button under the round close button.
         .padding(.trailing, theme.chrome == .uploadPage ? 44 : 0)
     }
@@ -1185,7 +1185,7 @@ struct NowPlayingView: View {
         .font(.title3)
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         .modifier(ButtonSize(scale: theme.buttonScale))
-        .padding(.horizontal, theme.markRow ? 18 : 24).padding(.top, 10)
+        .padding(.horizontal, theme.markRow ? 18 : 24).padding(.top, theme.ruledRow ? 2 : 10)
     }
 
     // The phone-player frame has shuffle and repeat in the queue; around the
@@ -1308,7 +1308,7 @@ struct NowPlayingView: View {
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         // The headphones' name hangs under it.
         // The setup's shorter picture has the cover give way, not the ring and the devices.
-        .padding(.horizontal, 24).padding(.top, theme.coverEdges ? (short ? 16 : 24) : short && (underClock || !toEdges) ? 4 : 12).padding(.bottom, calm ? 14 : 6)
+        .padding(.horizontal, 24).padding(.top, theme.coverEdges ? (short ? 16 : 24) : theme.ruledRow || short && (underClock || !toEdges) ? 4 : 12).padding(.bottom, calm ? 14 : 6)
     }
 
     /// The play button in the theme's style.
@@ -1476,7 +1476,7 @@ struct NowPlayingView: View {
                 if theme.ruled, !model.mirroring {
                     SpeedLine(open: $showBubble, low: short) { showSpeed = true }
                         .environment(\.playerInk, ink)
-                        .padding(.horizontal, 24).padding(.top, short ? 2 : 6)
+                        .padding(.horizontal, 24).padding(.top, 2)
                     if air { Spacer(minLength: 0) }
                 }
                 // Another device's volume has its own slider below.
