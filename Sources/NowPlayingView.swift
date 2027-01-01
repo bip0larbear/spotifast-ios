@@ -2283,11 +2283,12 @@ struct RoutePicker: View {
     var body: some View {
         let device = model.outputDevice
         Button { Haptics.tick(); showDevices = true } label: {
-            let layout = under ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
+            let layout = under ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 6))
             layout {
                 Image(systemName: away ? "desktopcomputer" : device?.icon ?? ThisDevice.icon)
-                    .font(.system(size: name == nil ? 17 : 15, weight: .semibold))
-                if let name { Text(name).font((under ? Font.caption2 : .caption).weight(.semibold)).lineLimit(under ? 2 : 1).multilineTextAlignment(.center) }
+                    // Small enough under it for two lines of name in a row's height.
+                    .font(.system(size: name == nil ? 17 : under ? 13 : 15, weight: .semibold))
+                if let name { Text(name).font((under ? Font.caption2 : .caption).weight(.semibold)).lineLimit(under ? 2 : 1).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
             }
                 .foregroundStyle(name == nil && device == nil || theme.calmPlayer && !theme.markRow ? ink : theme.switchOn)
                 .contentTransition(.symbolEffect(.replace))
