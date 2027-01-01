@@ -178,7 +178,7 @@ struct StorageSection: View {
                 .disabled(working || cleared != nil)
                 .accessibilityIdentifier("clearCache")
         } footer: {
-            Text("Songs you've played, covers, lyrics and Canvas videos stay on this \(ThisDevice.name) so they start at once and use less data. When it's full, the songs you haven't played for longest go first. Clearing keeps your sign-in, themes and settings.")
+            Text("What’s kept on this \(ThisDevice.name) starts at once and uses less data. When it’s full, songs you haven’t played for longest go first. Clearing keeps your sign-in, themes and settings.")
         }
     }
 

@@ -36,7 +36,7 @@ struct SettingsView: View {
                     .accessibilityIdentifier("themesRow")
                     // Another theme picked here would be set for real, unseen.
                     .disabled(testing)
-                    SettingsRow(title: "App icon", icon: "app") { showIcons = true }
+                    SettingsRow(title: "App icon", icon: "app.badge") { showIcons = true }
                         .accessibilityIdentifier("appIconRow")
                     row(.nowPlaying)
                 } footer: {
@@ -124,18 +124,16 @@ struct SettingsPageView: View {
     var body: some View {
         List {
             switch page {
-            case .nowPlaying: CanvasSection(); VisualizerSection()
+            case .nowPlaying: VisualizerPeek(); VisualizerSection(); CanvasSection()
             case .sound: SoundQualitySection()
             case .playback: playback
-            case .lyrics: LyricsOutsideSection()
-            case .car: CarDisplaySection()
+            case .lyrics: PlayerPeek(); LyricsOutsideSection()
+            case .car: CarPeek(); CarDisplaySection()
             case .devices: devices
             case .siri: siri
             case .storage: StorageSection()
             }
         }
-        // "Canvas", not "CANVAS".
-        .textCase(nil)
         .navigationTitle(page.title)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -165,7 +163,7 @@ struct SettingsPageView: View {
                                                                 set: { model.setShowOnOtherDevices($0) }))
                 .accessibilityIdentifier("connectPresence")
         } footer: {
-            Text("“\(AppModel.connectName)” shows up in Spotify’s device list on your PC: pick your PC there and the song carries on from this spot; pick \(AppModel.connectName) and this \(ThisDevice.word) takes it over. Uses a little extra data while playing. Speed, reverb and EQ only work while Spotifast plays.")
+            Text("Pick \(AppModel.connectName) in Spotify on your PC and this \(ThisDevice.word) takes the song over. Pick your PC here and it carries on there. Speed, reverb and EQ only work while Spotifast plays.")
         }
     }
 
@@ -173,10 +171,102 @@ struct SettingsPageView: View {
         Section {
             ForEach(["next song", "pause", "like this song", "nightcore", "play <song>"], id: \.self) { Text("“\(appName) \($0)”") }
         } header: {
-            Text("Things to say")
+            Text("Things to say").textCase(nil)
         } footer: {
             Text("Siri answers without opening the app, even while driving.")
         }
+    }
+}
+
+/// Apple's player as the switches under it leave it: changes as you change them.
+struct PlayerPeek: View {
+    @AppStorage(PlayerLine.key) private var inPlayer = false
+    @AppStorage(PlayerLine.nextKey) private var nextLine = false
+
+    var body: some View {
+        Section {
+            VStack(spacing: 14) {
+                HStack(spacing: 12) {
+                    SampleCover().frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(inPlayer ? "The line being sung" : "Song name").font(.headline)
+                        Text(inPlayer && nextLine ? "The line after it" : "Artist").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .contentTransition(.opacity)
+                    Spacer(minLength: 0)
+                }
+                Capsule().fill(.primary.opacity(0.18)).frame(height: 5)
+                    .overlay(alignment: .leading) { Capsule().fill(.primary.opacity(0.7)).frame(width: 96, height: 5) }
+                HStack(spacing: 44) { Image(systemName: "backward.fill"); Image(systemName: "pause.fill").font(.title); Image(systemName: "forward.fill") }.font(.title3)
+            }
+            .padding(.vertical, 8)
+            .animation(.easeInOut(duration: 0.25), value: [inPlayer, nextLine])
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Apple’s player shows " + (inPlayer ? "the line being sung" + (nextLine ? " and the line after it" : " and the artist") : "the song’s name and the artist"))
+            .accessibilityIdentifier("playerPeek")
+        }
+    }
+}
+
+/// A long name on a car's screen, cut as the setting under it says.
+struct CarPeek: View {
+    @AppStorage(CarText.key) private var width = CarText.standard
+    private static let long = "A song with a really long name that goes on and on, live"
+
+    var body: some View {
+        Section {
+            HStack(spacing: 14) {
+                SampleCover().frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(width == 0 ? Self.long : CarText.cut(Self.long, width)).font(.headline).lineLimit(1)
+                    Text("Artist").font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.white)
+            .padding(.vertical, 10)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("On the car’s screen: " + (width == 0 ? Self.long : CarText.cut(Self.long, width)))
+            .accessibilityIdentifier("carPeek")
+        }
+        .listRowBackground(Color.black)
+    }
+}
+
+/// The chosen visualizer, in the theme's own colours.
+struct VisualizerPeek: View {
+    @Environment(\.theme) private var theme
+    @AppStorage(VisualizerStyle.key) private var choice: String?
+
+    var body: some View {
+        let style = VisualizerStyle.chosen(choice, theme: theme)
+        Section {
+            ZStack {
+                if style != .none {
+                    VisualizerView(style: style, strength: 0.9).environment(\.previewing, true)
+                        .frame(width: style == .ring ? 64 * VisualizerStyle.ringRoom : nil, height: style == .ring ? 64 * VisualizerStyle.ringRoom : 110)
+                }
+                HStack(spacing: 40) {
+                    Image(systemName: "backward.fill").font(.title2)
+                    Image(systemName: "pause.fill").font(.title2).foregroundStyle(theme.switchOn.ink(preferring: .black))
+                        .frame(width: 64, height: 64).background(theme.switchOn, in: Circle())
+                    Image(systemName: "forward.fill").font(.title2)
+                }
+                .foregroundStyle(theme.text)
+            }
+            .frame(maxWidth: .infinity).frame(height: 116)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(style == .none ? "No visualizer" : "\(style.name) visualizer")
+            .accessibilityIdentifier("visualizerPeek")
+        }
+        .listRowInsets(EdgeInsets())
+    }
+}
+
+/// The app's own photo, as on the setup's sample song.
+private struct SampleCover: View {
+    var body: some View {
+        if let link = Sample.cover?.link { Cover(url: link, radius: 0) } else { Color.secondary.opacity(0.3) }
     }
 }
 
@@ -220,8 +310,8 @@ struct LyricsOutsideSection: View {
                     .accessibilityIdentifier("lyricsActivity")
             }
         } footer: {
-            Text("In Apple’s player, the line being sung takes the place of the song’s name, on the Lock Screen, in Control Center and in the Dynamic Island when you hold it. A long line comes in pieces that fit. When nobody sings, in a long break or a song without lyrics, the song’s name stands there, or what you pick; never in the car. CarPlay keeps the song’s name unless you switch it on for passengers. It has room for a third line, where the album goes: the song’s name goes there when a lyric has taken its place on the second."
-                 + (LyricsActivity.built ? "\n\nThe card sits beside Apple’s player and takes room from other apps’ timers. iOS often stops it while another app is open; the line then moves to Apple’s player until you’re back." : ""))
+            Text("The line being sung takes the place of the song’s name on the Lock Screen, in Control Center and in the Dynamic Island when you hold it. CarPlay keeps the song’s name unless you switch it on for passengers."
+                 + (LyricsActivity.built ? "\n\nThe card sits beside Apple’s player. iOS often stops it while another app is open; the line then moves to Apple’s player." : ""))
         }
     }
 }
@@ -262,8 +352,10 @@ struct AccountView: View {
             Section {
                 if let user = model.signedInAs { HiddenValue(title: "Account", value: user) }
                 else { Text(Redact.text(model.signInStatus)) }
-                Button("Sign in with Spotify on this \(ThisDevice.word)") { showPhoneSignIn = true }
+                Button(model.signedInAs == nil ? "Sign in with Spotify on this \(ThisDevice.word)" : "Sign in again") { showPhoneSignIn = true }
                     .accessibilityIdentifier("phoneSignInAgain")
+            }
+            Section {
                 // The link holds the computer's address and a key: never shown,
                 // and gone from the field as soon as it's used.
                 SecureField("Set-up link", text: $pairLink)
@@ -276,9 +368,9 @@ struct AccountView: View {
                 }
                 .disabled(model.busy || pairLink.isEmpty)
             } header: {
-                Text("Playback sign-in")
+                Text("With your computer").textCase(nil)
             } footer: {
-                Text("No computer needed: “Sign in with Spotify on this \(ThisDevice.word)” gives you a code to approve on Spotify’s page.\n\nOr, at the computer: on the Spotifast page tap “Set up iPhone app”, then paste the link here within 2 minutes.\n\nNever share this link or show it on screen. It holds your computer's address and a one-time key: for those 2 minutes, anyone with it could sign in to Spotify as you.")
+                Text("On the Spotifast page on your computer, “Set up iPhone app” makes this link. It works for 2 minutes. Never share it or show it on screen: with it, anyone could sign in to Spotify as you.")
             }
             Section {
                 if auth.connected {
@@ -289,12 +381,11 @@ struct AccountView: View {
                 }
                 if !auth.message.isEmpty { Text(Redact.text(auth.message)).font(.footnote).foregroundStyle(.secondary) }
             } header: {
-                Text("Library")
+                Text("Library").textCase(nil)
             } footer: {
                 Text("Your playlists, liked songs and search need a key from Spotify. It’s free, and you only do it once.")
             }
         }
-        .textCase(nil)
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
         .privacyCover()

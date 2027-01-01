@@ -427,8 +427,8 @@ struct VisualizerSection: View {
             if let choice, ![VisualizerStyle.none, .ring].map(\.rawValue).contains(choice) {
                 Toggle("On the mini player too", isOn: $mini).accessibilityIdentifier("visualizerMini")
             }
-        } header: { Text("Visualizer") } footer: {
-            Text("Moves with the music on Now Playing, behind the buttons or around the play button, on any theme. A Canvas video takes its place. It uses some battery while it’s on screen and none otherwise.")
+        } footer: {
+            Text("Moves with the music on Now Playing. A Canvas video takes its place. It uses some battery while it’s on screen.")
         }
     }
 }

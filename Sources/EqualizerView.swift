@@ -1,5 +1,37 @@
 import SwiftUI
 
+/// Held down, the sound as it is without what's set here; let go, with it.
+struct HoldToCompare: View {
+    @Environment(\.theme) private var theme
+    let hear: (Bool) -> Void
+    /// Also let go when iOS takes the touch over, which `onEnded` never hears.
+    @GestureState private var held = false
+    @State private var without = false
+
+    var body: some View {
+        Text(without ? "Without" : "Hold to compare").font(.subheadline.weight(.semibold))
+            .foregroundStyle(without ? theme.background : theme.text)
+            .padding(.horizontal, 14).frame(height: 34)
+            .background(without ? theme.text : theme.tile, in: Capsule())
+            .hitTarget()
+            .gesture(DragGesture(minimumDistance: 0).updating($held) { _, on, _ in on = true })
+            .onChange(of: held) { _, on in set(on) }
+            .onDisappear { if without { set(false) } }
+            .accessibilityElement().accessibilityLabel("Compare without the equalizer")
+            .accessibilityValue(without ? "Without" : "With").accessibilityAddTraits(.isButton)
+            // A finger can't be held down with VoiceOver: there it switches.
+            .accessibilityAction { set(!without) }
+            .accessibilityIdentifier("holdToCompare")
+    }
+
+    private func set(_ on: Bool) {
+        guard on != without else { return }
+        without = on
+        Haptics.tick()
+        hear(on)
+    }
+}
+
 /// Ten bands on top; under them the sounds you saved and the ready ones, all
 /// one tap away, so you hear and see each as you try it.
 struct EqualizerView: View {
@@ -104,6 +136,7 @@ struct EqualizerView: View {
             Text(own?.name ?? ready?.name ?? "Your own sound").font(.headline).foregroundStyle(theme.text).lineLimit(1)
                 .accessibilityIdentifier("soundNow")
             Spacer(minLength: 8)
+            if model.eqGains.contains(where: { $0 != 0 }) { HoldToCompare(hear: model.hearWithoutEQ) }
             // Nothing new to keep while a sound that's here already plays.
             if own == nil, ready == nil {
                 Chip(title: "Save…", on: true) {

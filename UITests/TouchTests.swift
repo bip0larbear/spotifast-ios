@@ -210,6 +210,36 @@ final class TouchTests: XCTestCase {
         checkBandsHoldTheSheet("from Settings")
     }
 
+    /// Held down it's the song as it is; let go, the equalizer is back, and nothing set was lost.
+    func testHoldToCompareTheEqualizer() {
+        app.buttons["settingsButton"].firstMatch.tap()
+        let eq = app.buttons["Equalizer"].firstMatch
+        XCTAssertTrue(eq.waitForExistence(timeout: 5), "no Equalizer in Settings")
+        app.scrollOn(to: eq, pages: 1)
+        eq.tap()
+        let hold = app.buttons["holdToCompare"], name = app.staticTexts["soundNow"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        app.buttons["Bass boost"].firstMatch.tap()
+        XCTAssertTrue(hold.waitForExistence(timeout: 4), "nothing to compare with")
+        let before = name.label
+        hold.press(forDuration: 1.5)
+        XCTAssertEqual(hold.value as? String, "With", "the sound stayed without the equalizer")
+        XCTAssertEqual(name.label, before)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "hold-to-compare"; shot.lifetime = .keepAlways; add(shot)
+        // Flat: nothing to compare.
+        app.buttons["Flat"].firstMatch.tap()
+        XCTAssertTrue(hold.waitForNonExistence(timeout: 4), "a button that does nothing")
+    }
+
+    /// The car's text and what a long name looks like with it.
+    func testTheCarPageShowsALongName() {
+        app.openSettings("car")
+        let peek = app.descendants(matching: .any)["carPeek"].firstMatch
+        XCTAssertTrue(peek.waitForExistence(timeout: 5), "no preview of the car's screen")
+        XCTAssertTrue(peek.label.hasSuffix("…"), "the long name isn't cut: \(peek.label)")
+    }
+
     func testNowPlayingChevronCloses() {
         openNowPlaying()
         app.buttons["closeNowPlaying"].tap()
@@ -2256,6 +2286,8 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(inPlayer.value as? String, "0", "words in Apple's player without being asked for")
         inPlayer.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertTrue(inPlayer.turnsTo("1"), "the switch stayed off")
+        let peek = app.descendants(matching: .any)["playerPeek"].firstMatch
+        XCTAssertTrue(peek.exists && peek.label.contains("the line being sung"), "the preview doesn't follow the switch")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "lyrics-outside"; shot.lifetime = .keepAlways; add(shot)
         // The switches that come with it can lie below the screen's foot.
@@ -2425,6 +2457,9 @@ final class TouchTests: XCTestCase {
         let choice = app.buttons["Neon wave"]
         XCTAssertTrue(choice.waitForExistence(timeout: 5))
         choice.tap()
+        let peek = app.descendants(matching: .any)["visualizerPeek"].firstMatch
+        XCTAssertTrue(peek.waitForExistence(timeout: 5), "no preview of the visualizer")
+        XCTAssertEqual(peek.label, "Neon wave visualizer")
         let mini = app.switches["visualizerMini"]
         // It comes in under the picker, which may be the last row on the screen.
         if !mini.waitForExistence(timeout: 3) { app.scrollOn(to: mini, pages: 2) }

@@ -2660,6 +2660,9 @@ extension AppModel {
         settle("eq") { UserDefaults.standard.set(gains, forKey: "eqGains") }
     }
 
+    /// The song without the equalizer, for as long as a finger is held down. Nothing is changed or saved.
+    func hearWithoutEQ(_ on: Bool) { audio.setEQ(on ? Array(repeating: 0, count: 10) : eqGains) }
+
     func loadEQ() {
         if let saved = UserDefaults.standard.array(forKey: "eqGains") as? [Double], saved.count == 10 {
             eqGains = saved

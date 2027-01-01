@@ -252,8 +252,8 @@ struct CanvasSection: View {
                 }
                 .accessibilityIdentifier("canvasIdleAfter")
             }
-        } header: { Text("Canvas") } footer: {
-            Text("Some songs have a short looping video behind Now Playing. Tap the small cover by the title for the album cover instead. Left alone, the buttons make room for it and the line being sung stays; tap the video to do either yourself. Each video is a few MB the first time, then it's kept on this device."
+        } header: { Text("Canvas").textCase(nil) } footer: {
+            Text("A short looping video some songs have. Tap the small cover by the title to see the album cover instead. Each is a few MB, then it’s kept on this device."
                  + (LockCanvas.can ? "\n\nOn the Lock Screen it plays in place of the cover. iOS keeps it still in Low Power Mode, with Reduce Motion, or with Auto-Play Animated Images off." : ""))
         }
     }
