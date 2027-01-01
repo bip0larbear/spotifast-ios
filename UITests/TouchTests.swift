@@ -3631,6 +3631,20 @@ final class TouchTests: XCTestCase {
             app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
             XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8), "\(cover): Now Playing didn't open")
             snap("player")
+            if cover == "pale" {
+                // On the cover's own paper everything that opens in the player is dark on light too.
+                for (id, name) in [("lyricsButton", "lyrics"), ("queueButton", "queue")] {
+                    app.buttons[id].firstMatch.tapHere(in: app); snap(name)
+                    app.buttons[id].firstMatch.tapHere(in: app); usleep(700_000)
+                }
+                app.buttons["speedButton"].firstMatch.tapHere(in: app); snap("speed")
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap(); usleep(700_000)
+                app.buttons["outputPicker"].firstMatch.tapHere(in: app); snap("devices")
+                app.buttons["Done"].firstMatch.tapHere(in: app); usleep(700_000)
+                XCUIDevice.shared.orientation = .landscapeLeft; sleep(2)
+                snap("side")
+                XCUIDevice.shared.orientation = .portrait; sleep(1)
+            }
             guard cover == "sea" else { continue }
             XCUIDevice.shared.orientation = .landscapeLeft; sleep(2)
             snap("side")

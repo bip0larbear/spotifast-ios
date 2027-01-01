@@ -1258,7 +1258,8 @@ struct NowPlayingView: View {
         Image(systemName: symbol).font(.title3)
             .foregroundStyle(lit ? Color.black.opacity(0.75) : ink)
             .frame(width: 36, height: 36)
-            .background(softInk.opacity(lit ? 0.85 : 0), in: Circle())
+            // As bright as the play button it stands under.
+            .background(lit ? theme.coverEdges ? theme.switchOn : softInk.opacity(0.85) : .clear, in: Circle())
             .hitTarget()
     }
 
