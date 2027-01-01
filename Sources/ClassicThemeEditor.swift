@@ -51,7 +51,7 @@ struct ClassicThemeEditor: View {
                 icon("arrow.up.left.and.arrow.down.right", "See it at full size", id: "editorFullSize", enabled: true) { showFull = true }
                 Button { test.start() } label: {
                     Text("Try it").font(.subheadline.weight(.bold)).fixedSize()
-                        .padding(.horizontal, 14).frame(height: 40)
+                        .padding(.horizontal, 11).frame(height: 40)
                         .background(look.switchOn, in: Capsule())
                         .foregroundStyle(look.switchOn.ink(preferring: .white))
                 }
@@ -160,6 +160,11 @@ struct ClassicThemeEditor: View {
         }
     }
 
+    /// Slides when it's wider than the phone; a plain row would push the whole page off both edges.
+    private func sliding<Row: View>(@ViewBuilder _ row: () -> Row) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { row() } }
+    }
+
     private func extras<Row: View>(_ title: String, @ViewBuilder _ row: () -> Row) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(theme.dim).padding(.horizontal, 16)
@@ -264,7 +269,7 @@ struct ClassicThemeEditor: View {
         case .background:
             VStack(alignment: .leading, spacing: 10) {
                 ClassicSwatches(label: "Background", hex: binding(\.background))
-                HStack(spacing: 10) {
+                sliding {
                     ClassicChip(on: spec.coverTint == true, label: "Color from cover", id: "bg-cover") {
                         Image(systemName: "photo.fill").font(.title3)
                     } action: { change { $0.coverTint = !($0.coverTint ?? false) } }
@@ -302,7 +307,7 @@ struct ClassicThemeEditor: View {
             .padding(16)
         case .cover:
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
+                sliding {
                     ForEach(PlayerLayout.allCases) { layout in
                         ClassicChip(on: (spec.layout ?? "classic") == layout.rawValue, label: layout.name, id: "layout-\(layout.rawValue)") {
                             LayoutPicture(layout: layout, accent: look.switchOn)
@@ -338,7 +343,7 @@ struct ClassicThemeEditor: View {
             .padding(16)
         case .title:
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
+                sliding {
                     ForEach([("default", Font.Design.default), ("rounded", .rounded), ("serif", .serif), ("monospaced", .monospaced)], id: \.0) { key, design in
                         ClassicChip(on: (spec.font ?? "default") == key, label: key.capitalized, id: "font-\(key)") {
                             Text("Aa").font(.system(size: 22, weight: .bold, design: design))
@@ -348,7 +353,7 @@ struct ClassicThemeEditor: View {
                         Image(systemName: "arrow.up.to.line").font(.title3)
                     } action: { change { $0.titleSpot = $0.titleSpot == TitleSpot.top.rawValue ? TitleSpot.belowCover.rawValue : TitleSpot.top.rawValue } }
                 }
-                HStack(spacing: 8) {
+                sliding {
                     toggle("Live lyric", "quote.bubble", id: "title-lyric", \.liveLyric)
                     toggle("Tags", "tag", id: "title-tags", \.titleTags)
                     toggle("Display", "rectangle.inset.filled", id: "title-display", \.display)
@@ -406,20 +411,18 @@ struct ClassicThemeEditor: View {
             .padding(16)
         case .buttons:
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
+                sliding {
                     ForEach(PlayButtonStyle.first) { style in
                         ClassicChip(on: (spec.playButton ?? "white") == style.rawValue, label: style.name, id: "play-\(style.rawValue)") {
                             PlayPicture(style: style, accent: look.switchOn)
                         } action: { change { $0.playButton = style.rawValue } }
                     }
+                }
+                sliding {
+                    toggle("Volume", "speaker.wave.2", id: "buttons-volume", \.volumeBar)
                     ClassicChip(on: spec.menus == MenuStyle.sheet.rawValue, label: "Big menus", id: "buttons-sheet") {
                         Image(systemName: "rectangle.bottomhalf.inset.filled").font(.title3)
                     } action: { change { $0.menus = $0.menus == MenuStyle.sheet.rawValue ? MenuStyle.native.rawValue : MenuStyle.sheet.rawValue } }
-                }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        toggle("Volume", "speaker.wave.2", id: "buttons-volume", \.volumeBar)
-                    }
                 }
                 ClassicSwatches(label: "Dim text and icons", hex: binding(\.dim))
             }

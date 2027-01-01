@@ -2992,6 +2992,7 @@ final class TouchTests: XCTestCase {
             sleep(1)
             shoot("editor-\(i + 1)-\(tool)")
             if tool == "colours" { app.buttons["colours-ready"].tap(); sleep(1); shoot("editor-\(i + 1)-colours-ready") }
+            insideThePage(tool)
             // What lies further down the tray.
             if tool != "start", tool != "colours" {
                 for page in 1...(tool == "pages" ? 4 : tool == "title" ? 3 : 2) {
@@ -3831,6 +3832,15 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'edit-custom-'")).firstMatch.exists, "a theme with two looks can't be edited")
     }
 
+    /// A row too wide for the phone pushes the whole editor off both edges.
+    private func insideThePage(_ tool: String) {
+        for id in ["saveTheme", "testTheme", "tool-start"] {
+            let frame = app.buttons[id].firstMatch.frame
+            XCTAssertGreaterThanOrEqual(frame.minX, 0, "\(tool): \(id) is off the left edge")
+            XCTAssertLessThanOrEqual(frame.maxX, app.frame.width, "\(tool): \(id) is off the right edge")
+        }
+    }
+
     func testTheUsualEditorIsTheDefault() {
         app.buttons["settingsButton"].tap()
         XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 5))
@@ -3846,6 +3856,7 @@ final class TouchTests: XCTestCase {
             let shot = XCTAttachment(screenshot: app.screenshot())
             shot.name = "usual-editor-\(tool)"; shot.lifetime = .keepAlways
             add(shot)
+            insideThePage(tool)
         }
         app.buttons["template-ember-night"].tap()
         name.tap()
