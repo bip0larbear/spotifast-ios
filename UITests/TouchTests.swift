@@ -3619,7 +3619,7 @@ final class TouchTests: XCTestCase {
     func testTheSpotifastThemeOnOtherCovers() {
         for cover in ["sea", "ink", "pale"] {
             app.terminate()
-            app.launchArguments = ["-demo", "-demoArt", "-demoCover", cover, "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-theme", "cover"]
+            app.launchArguments = ["-demo", "-demoArt", "-demoCover", cover, "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-demoLyrics", "-theme", "cover"]
             app.launch()
             func snap(_ name: String) {
                 usleep(900_000)
@@ -3635,6 +3635,10 @@ final class TouchTests: XCTestCase {
                 // On the cover's own paper everything that opens in the player is dark on light too.
                 for (id, name) in [("lyricsButton", "lyrics"), ("queueButton", "queue")] {
                     app.buttons[id].firstMatch.tapHere(in: app); snap(name)
+                    if name == "lyrics" {
+                        app.descendants(matching: .any)["singButton"].firstMatch.tapHere(in: app); snap("karaoke")
+                        app.descendants(matching: .any)["singButton"].firstMatch.tapHere(in: app)
+                    }
                     app.buttons[id].firstMatch.tapHere(in: app); usleep(700_000)
                 }
                 app.buttons["speedButton"].firstMatch.tapHere(in: app); snap("speed")

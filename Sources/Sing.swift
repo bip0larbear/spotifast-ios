@@ -94,6 +94,8 @@ struct SingWord: View {
 /// The microphone in the corner of the lyrics. A tap turns Sing on and off;
 /// on, it's a small upright slider for the voice that grows under the finger.
 struct SingButton: View {
+    /// The words' colour: dark on a light page, where white couldn't be seen.
+    var ink: Color = .white
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var sing = Sing.shared
     @State private var held = false
@@ -110,11 +112,11 @@ struct SingButton: View {
         let big = held && sing.on
         let width: CGFloat = big ? 72 : 38, height: CGFloat = sing.on ? (big ? 152 : 78) : 38
         return ZStack(alignment: .bottom) {
-            Rectangle().fill(.white.opacity(big ? 0.34 : 0.2))
+            Rectangle().fill(ink.opacity(big ? 0.34 : ink == .white ? 0.2 : 0.12))
             // Never lower than the microphone, which stands on it.
-            Rectangle().fill(.white.opacity(big ? 1 : 0.78)).frame(height: sing.on ? width + (height - width) * sing.level : 0)
+            Rectangle().fill(ink.opacity(big ? 1 : 0.78)).frame(height: sing.on ? width + (height - width) * sing.level : 0)
             SingMic(twinkles: sing.on && model.audible)
-                .foregroundStyle(sing.on ? Color.black.opacity(0.75) : Color.white.opacity(0.9))
+                .foregroundStyle(sing.on ? (ink == .white ? Color.black.opacity(0.75) : .white) : ink.opacity(0.9))
                 .frame(width: width, height: width)
         }
         .frame(width: width, height: height)

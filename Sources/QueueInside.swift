@@ -428,7 +428,7 @@ struct InsideLyrics: View {
                 }
                 .contentShape(Rectangle())
                 .overlay(alignment: .bottomTrailing) {
-                    SingButton().padding(.trailing, parts.alone ? -6 : 18).padding(.bottom, 4).modifier(GivesWay(away: scroll.reading))
+                    SingButton(ink: parts.ink).padding(.trailing, parts.alone ? -6 : 18).padding(.bottom, 4).modifier(GivesWay(away: scroll.reading))
                 }
             // Whose words these are.
             if !lyrics.source.isEmpty, !lyrics.lines.isEmpty {
@@ -579,7 +579,7 @@ struct InsideList: View {
                 if named { Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7) }
             }
                 .padding(.horizontal, named ? 8 : 0)
-                .foregroundStyle(on ? Color.black.opacity(0.75) : parts.ink)
+                .foregroundStyle(on ? (parts.ink == .white ? Color.black.opacity(0.75) : .white) : parts.ink)
                 .frame(maxWidth: .infinity).frame(height: 38)
                 .background(on ? parts.soft.opacity(0.85) : parts.ink.opacity(0.12), in: Capsule())
                 .frame(height: 44).contentShape(Rectangle())
