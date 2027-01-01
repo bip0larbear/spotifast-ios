@@ -3634,6 +3634,14 @@ final class TouchTests: XCTestCase {
             guard cover == "sea" else { continue }
             XCUIDevice.shared.orientation = .landscapeLeft; sleep(2)
             snap("side")
+            // Shuffle and the speed stand on both sides of the buttons, as upright.
+            let row = ["shuffleButton", "previousButton", "playPause", "nextButton", "speedButton"].map { app.buttons[$0].firstMatch }
+            for (left, right) in zip(row, row.dropFirst()) {
+                XCTAssertTrue(left.exists && right.exists, "a button is missing sideways")
+                XCTAssertLessThan(left.frame.midX + 20, right.frame.midX, "\(left.identifier) isn't left of \(right.identifier)")
+                XCTAssertLessThan(abs(left.frame.midY - right.frame.midY), 12, "not in one row")
+            }
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(row[4].frame), "the speed is cut off")
             XCUIDevice.shared.orientation = .portrait; sleep(1)
         }
     }

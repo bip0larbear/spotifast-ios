@@ -1299,7 +1299,7 @@ struct NowPlayingView: View {
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         // The headphones' name hangs under it.
         // The setup's shorter picture has the cover give way, not the ring and the devices.
-        .padding(.horizontal, 24).padding(.top, short && (underClock || !toEdges) ? 4 : 12).padding(.bottom, calm ? 14 : 6)
+        .padding(.horizontal, 24).padding(.top, theme.coverEdges ? 16 : short && (underClock || !toEdges) ? 4 : 12).padding(.bottom, calm ? 14 : 6)
     }
 
     /// The play button in the theme's style.
@@ -1915,7 +1915,8 @@ struct NowPlayingView: View {
     private var sideControls: some View { Boxed { sideControlsParts } }
     @ViewBuilder private var sideControlsParts: some View {
         // The speed stands small between the times; a part being repeated has that place.
-        let speed = !model.mirroring && model.part?.uri != model.uri
+        // Around the app's mark it stands right, with shuffle on the left, as upright.
+        let row = theme.markRow, speed = !row && !model.mirroring && model.part?.uri != model.uri
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             ScrubBar(clock: model.clock, sings: !speed)
@@ -1925,12 +1926,14 @@ struct NowPlayingView: View {
                 })
                 .overlay(alignment: .bottom) { if speed { speedBadge.offset(y: 2) } }
             HStack(spacing: 0) {
+                if row { shuffleButton.font(.title3) }
                 previousButton.accessibilityIdentifier("previousButton").frame(maxWidth: .infinity)
                 mainButton.modifier(ButtonSize(scale: sideScale)).frame(maxWidth: .infinity)
                 nextButton.accessibilityIdentifier("nextButton").frame(maxWidth: .infinity)
+                if row { repeatButton }
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-            .padding(.horizontal, 30)
+            .padding(.horizontal, row ? -14 : 30)
             .frame(minHeight: 48, maxHeight: theme.playButton == .mark ? 62 : 70)
             // Clear of the speed over it.
             .padding(.top, theme.playButton == .mark ? 8 : 0)
