@@ -458,7 +458,12 @@ struct ItemView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     pageTitle(theme.title(.title2, .title2, .bold), lines: 3).minimumScaleFactor(0.6)
                     ownerRow
-                    Text(kindLine).font(.footnote).foregroundStyle(bandInk).editorPart(.colours, "screen-albumInfo").monospacedDigit()
+                    // A line each: beside the cover they'd break after a dot.
+                    VStack(alignment: .leading, spacing: 2) {
+                        if item.kind == .album { Text(info.year.map { "Album · \($0)" } ?? "Album") }
+                        if !meta.isEmpty { Text(meta).lineLimit(1).minimumScaleFactor(0.85) }
+                    }
+                    .font(.footnote).foregroundStyle(bandInk).editorPart(.colours, "screen-albumInfo").monospacedDigit()
                 }
                 Spacer(minLength: 0)
             }
@@ -468,7 +473,7 @@ struct ItemView: View {
                     .animation(.easeInOut(duration: 0.3), value: own)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
-            actionRow.padding(.horizontal, 16).padding(.vertical, 8)
+            actionRow.padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
         }
         .onPreferenceChange(TitleBottom.self) { titleInBar = $0 < 10 }
     }

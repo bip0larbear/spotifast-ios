@@ -43,6 +43,8 @@ struct LibraryView: View {
             .background(alignment: .top) { if theme.homeWash { HomeWash().ignoresSafeArea() } }
             .pageBackground()
             .navigationTitle("Your Library")
+            // On the gear's own line where Home's is: a whole row more of records.
+            .toolbarTitleDisplayMode(theme.home == .bands ? .inlineLarge : .automatic)
             .searchable(text: $find, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Find in your library")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

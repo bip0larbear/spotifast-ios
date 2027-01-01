@@ -52,6 +52,7 @@ struct CoverBand: View {
     var body: some View {
         let own = colours ?? CoverColours.known(item), high = Self.high(tall: tall, scale: scale)
         let soft = own.map { Color(uiColor: CalmColours.lit($0.bright)) } ?? theme.dim
+        let ground = own?.edge ?? CalmColours.plain(own?.main ?? UIColor(theme.tile))
         HStack(spacing: 0) {
             NavigationLink(value: item) {
                 HStack(spacing: 16) {
@@ -75,7 +76,7 @@ struct CoverBand: View {
                     // One round button on the page, the small player's: here only its bars.
                     if starting { ProgressView().tint(soft) } else if here {
                         Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title3).foregroundStyle(soft).frame(width: 42, height: 42)
-                            .background { if here, shown { VisualizerView(style: .ring, strength: 0.95).environment(\.theme, theme.with { $0.switchOn = soft }).frame(width: 42 * VisualizerStyle.ringRoom, height: 42 * VisualizerStyle.ringRoom) } }
+                            .background { if here, shown { VisualizerView(style: .ring, strength: 0.95).environment(\.theme, theme.with { $0.switchOn = soft }).frame(width: 34 * VisualizerStyle.ringRoom, height: 34 * VisualizerStyle.ringRoom) } }
                     } else {
                         Image(systemName: "play.fill").font(.title3).foregroundStyle(soft)
                     }
@@ -86,9 +87,13 @@ struct CoverBand: View {
             .accessibilityLabel(here && model.audible ? "Pause" : "Play \(item.name)").accessibilityIdentifier("bandPlay")
         }
         .frame(height: high)
-        .background(Color(uiColor: own?.edge ?? CalmColours.plain(own?.main ?? UIColor(theme.tile))))
+        .background(Color(uiColor: ground))
         // Two covers of one colour, or two without any, stay two.
-        .overlay(alignment: .bottom) { theme.background.frame(height: 1).allowsHitTesting(false) }
+        .overlay(alignment: .bottom) {
+            // Dark on dark it takes a lighter line to see where one ends.
+            let dim = CalmColours.lightness(ground) < 0.012
+            (dim ? Color.white.opacity(0.16) : theme.background).frame(height: 1).allowsHitTesting(false)
+        }
         .task(id: item.cover) {
             let new = await CoverColours.of(item)
             guard new != colours else { return }

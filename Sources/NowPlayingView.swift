@@ -2270,7 +2270,7 @@ struct RoutePicker: View {
         Button { Haptics.tick(); showDevices = true } label: {
             Image(systemName: device?.icon ?? ThisDevice.icon)
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(device == nil || theme.calmPlayer ? ink : theme.switchOn)
+                .foregroundStyle(device == nil || theme.calmPlayer && !theme.markRow ? ink : theme.switchOn)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())

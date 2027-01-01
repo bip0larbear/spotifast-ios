@@ -2512,7 +2512,7 @@ enum BrightColour {
         return clearOnDark(best ?? UIColor(white: 0.92, alpha: 1))
     }
 
-    /// The one plain dark colour all round its edge, if it has one: a page in
+    /// The one plain colour all round its edge, if it has one, deep enough for a page: a page in
     /// exactly that colour and the cover are one surface, where a colour close
     /// to it looks like a mistake.
     static func edge(_ pixels: [UInt8], side: Int) -> UIColor? {
@@ -2526,8 +2526,16 @@ enum BrightColour {
         let middle = all.map { $0.sorted()[$0.count / 2] }
         let same = all[0].indices.filter { at in (0..<3).allSatisfy { abs(all[$0][at] - middle[$0]) < 0.05 } }.count
         let colour = UIColor(red: middle[0], green: middle[1], blue: middle[2], alpha: 1)
+        guard same * 100 >= all[0].count * 94 else { return nil }
         // As dark as `CalmColours.plain` makes any other, for the small words on it.
-        return same * 100 >= all[0].count * 94 && CalmColours.lightness(colour) <= 0.07 ? colour : nil
+        if CalmColours.lightness(colour) <= 0.07 { return colour }
+        // Cream or any other paper: the page is that paper's own colour, deep.
+        // White and grey have none, and leave it to the picture.
+        let c = CalmColours.parts(colour)
+        guard c.strong >= 0.06 else { return nil }
+        // Deep yellow is olive; towards orange it stays warm.
+        let hue = c.hue > 0.08 && c.hue < 0.18 ? 0.055 + (c.hue - 0.08) * 0.3 : c.hue
+        return CalmColours.plain(UIColor(hue: hue, saturation: max(c.strong, 0.12), brightness: c.bright, alpha: 1))
     }
 
     /// The colours along one line across it: its top or its foot.

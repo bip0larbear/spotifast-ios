@@ -907,7 +907,7 @@ extension Theme {
     /// theme), text that reads on them.
     /// `bright` paints the app's mark: on the cover's average alone it would
     /// hardly stand out.
-    @MainActor func ground(of tint: CoverTint) -> UIColor? { playButton == .mark ? tint.main ?? tint.color : tint.color }
+    @MainActor func ground(of tint: CoverTint) -> UIColor? { playButton == .mark ? tint.edge ?? tint.main ?? tint.color : tint.color }
     /// The plain colour under a cover that goes to the edges.
     @MainActor func edgePage(_ cover: CoverTint) -> UIColor { cover.edge ?? CalmColours.plain(ground(of: cover) ?? UIColor(playerBase)) }
     @MainActor func inCover(_ tint: CoverTint?, sample: UIColor? = nil) -> Theme {
@@ -950,7 +950,7 @@ struct OwnColours: ViewModifier {
 
     func body(content: Content) -> some View {
         let now = theme.home == .bands ? own ?? CoverColours.known(item) : nil
-        content.environment(\.theme, now.map { theme.followingCover($0.main, bright: $0.bright) } ?? theme)
+        content.environment(\.theme, now.map { theme.followingCover($0.edge ?? $0.main, bright: $0.bright) } ?? theme)
             .task(id: item.cover) { if theme.home == .bands { own = await CoverColours.of(item) } }
     }
 }
