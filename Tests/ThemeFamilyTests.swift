@@ -225,6 +225,9 @@ final class AlbumColourTests: XCTestCase {
         XCTAssertFalse(BrightColour.sinks(Array(repeating: hills, count: 24) + Array(repeating: cream, count: 8), into: purple), "a light corner was smeared")
         XCTAssertFalse(BrightColour.sinks([], into: purple))
         XCTAssertEqual(CoverSinks.stops(top: false, foot: false).map(\.location), [0, 1])
+        let both = CoverSinks.stops(top: true, foot: true).map(\.location)
+        XCTAssertEqual(both, both.sorted())
+        for (up, down) in zip(both, both.reversed()) { XCTAssertEqual(up, 1 - down, accuracy: 0.001, "one end is harder than the other") }
         let pixels: [UInt8] = (0..<16).flatMap { at -> [UInt8] in at < 4 ? [255, 0, 0, 255] : [0, 0, 255, 255] }
         XCTAssertEqual(BrightColour.row(0, pixels, side: 4), Array(repeating: c(255, 0, 0), count: 4))
         XCTAssertEqual(BrightColour.row(3, pixels, side: 4), Array(repeating: c(0, 0, 255), count: 4))

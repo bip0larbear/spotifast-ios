@@ -2041,8 +2041,9 @@ struct CoverSinks: ViewModifier {
     @Environment(\.theme) private var theme
     @ObservedObject private var cover = CoverTint.shared
 
+    /// As soft above as below: a shorter one showed as a seam.
     nonisolated static func stops(top: Bool, foot: Bool) -> [Gradient.Stop] {
-        let head: [Gradient.Stop] = top ? [.init(color: .clear, location: 0), .init(color: .black.opacity(0.7), location: 0.04), .init(color: .black, location: 0.09)]
+        let head: [Gradient.Stop] = top ? [.init(color: .clear, location: 0), .init(color: .black.opacity(0.72), location: 0.08), .init(color: .black, location: 0.16)]
             : [.init(color: .black, location: 0)]
         return head + (foot ? [.init(color: .black, location: 0.84), .init(color: .black.opacity(0.72), location: 0.92), .init(color: .clear, location: 1)]
             : [.init(color: .black, location: 1)])
