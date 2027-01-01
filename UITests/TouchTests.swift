@@ -3520,9 +3520,11 @@ final class TouchTests: XCTestCase {
             guard app.frame.height > 700 else { XCTAssertFalse(line.exists, "no room for it here"); continue }
             XCTAssertGreaterThanOrEqual(cover.frame.minY, 59, "the cover is behind the Dynamic Island")
             XCTAssertTrue(handle.isHittable, "the handle can't be reached")
-            XCTAssertGreaterThanOrEqual(cover.frame.height, cover.frame.width * 0.94, "the cover is cut: \(cover.frame)")
+            XCTAssertGreaterThanOrEqual(cover.frame.height, cover.frame.width - 1, "the cover is cut: \(cover.frame)")
+            // Only the largest phones have room for a line more without cutting the cover.
+            guard app.frame.height > 920 else { XCTAssertFalse(line.exists, "no room for it here"); continue }
             XCTAssertTrue(line.waitForExistence(timeout: 5), "nothing in the free room")
-            XCTAssertGreaterThanOrEqual(line.frame.minY, app.buttons["playPause"].frame.maxY, "it lies over the play button")
+            XCTAssertGreaterThanOrEqual(line.frame.minY, app.buttons["playPause"].frame.maxY - 1, "it lies over the play button")
             XCTAssertLessThanOrEqual(line.frame.maxY, app.buttons["lyricsButton"].frame.minY + 4, "it lies over the bottom row")
             line.tap()
             let opened = app.buttons[words ? "lyricsButton" : "queueButton"]

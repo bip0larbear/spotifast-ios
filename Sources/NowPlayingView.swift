@@ -116,6 +116,8 @@ struct NowPlayingView: View {
     private var toEdges: Bool { theme.coverEdges && theme.layout == .classic && !theme.noCover && theme.coverPlace == nil && theme.titleSpot == .belowCover && video == nil && !wideNow }
     @State private var pageTop: CGFloat = 0
     @State private var pageWide: CGFloat = 390
+    /// Under a whole cover there's room for a line more: on the largest phones.
+    @State private var roomy = false
     /// The clock and the handle lie over it only on a small phone, which has no
     /// Dynamic Island and no room to spare; elsewhere it starts under them.
     private var overCover: CGFloat { short ? pageTop + (handset ? 36 : 48) : 0 }
@@ -451,6 +453,8 @@ struct NowPlayingView: View {
                 .onChange(of: geo.size.height < 680, initial: true) { _, small in short = small }
                 .onChange(of: geo.safeAreaInsets.top, initial: true) { _, top in pageTop = top }
                 .onChange(of: geo.size.width, initial: true) { _, across in pageWide = across }
+                // The handle's 26, and 327 for the title, the timeline and both rows.
+                .onChange(of: geo.size.height - geo.size.width >= 26 + 327 + 60, initial: true) { _, now in roomy = now }
         }
     }
 
@@ -1447,7 +1451,7 @@ struct NowPlayingView: View {
                 if theme.volumeBar, !model.mirroring { SystemVolume().padding(.horizontal, 28).padding(.top, short ? 4 : 14) }
                 if seekLow { seekRow(wide: wide) }
                 if air { Spacer(minLength: 0) }
-                if toEdges, !short, !theme.liveLyric, !wide, !model.mirroring {
+                if toEdges, roomy, !theme.liveLyric, !wide, !model.mirroring {
                     // What the cover leaves free, rather than an empty strip.
                     SideWords(clock: model.clock, ink: ink, room: 42, words: toggleLyrics, queue: toggleQueue, centred: true)
                         .frame(height: 42).padding(.horizontal, 32)
