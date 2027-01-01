@@ -87,6 +87,8 @@ final class RotationTests: XCTestCase {
             sleep(1)
             picture("rotate-\(tab)-landscape")
             XCUIDevice.shared.orientation = .portrait
+            // The tabs move while it turns back: a tap meanwhile finds nothing.
+            sleep(2)
         }
     }
 

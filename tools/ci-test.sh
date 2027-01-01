@@ -199,7 +199,7 @@ case "$SHARD" in
     group ipad-2 ipad 75 $(touch_part 2 3) ;;
   ipad-b)
     group ipad-3 ipad 50 $(touch_part 3 3)
-    group ipad-scroll ipad 38 ScrollFromButtonTests ScrollEndTests RotationTests
+    group ipad-scroll ipad 65 ScrollFromButtonTests ScrollEndTests RotationTests
     group fold-1 fold 30 ScreensTests $(touch_part 1 2)
     group fold-2 fold 25 $(touch_part 2 2)
     group fold-scroll fold 38 ScrollFromButtonTests ScrollEndTests RotationTests ;;
