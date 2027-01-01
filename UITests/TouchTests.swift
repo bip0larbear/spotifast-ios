@@ -395,12 +395,11 @@ final class TouchTests: XCTestCase {
     func testOutputButtonListsPhoneAndSpotifyDevices() {
         openNowPlaying()
         // The device's name is there whole, not as "…".
-        // On its button, or under it where there's no room beside the speed.
-        let button = app.buttons["outputPicker"], under = app.staticTexts["outputDevice"]
+        // On its button: beside the picture, or under it where there's no room.
+        let button = app.buttons["outputPicker"]
         XCTAssertTrue(button.waitForExistence(timeout: 5), "no output button")
         XCTAssertEqual(app.buttons.matching(identifier: "outputPicker").count, 1, "the device is there twice")
-        if under.exists { XCTAssertGreaterThan(under.frame.width, 105, "the device's name is cut off") }
-        else { XCTAssertGreaterThan(button.frame.width, 125, "the device's name is cut off") }
+        XCTAssertGreaterThan(button.frame.width, 84, "the device's name is cut off")
         button.tap()
         XCTAssertTrue(app.descendants(matching: .any)["phoneOutputs"].waitForExistence(timeout: 5), "no Bluetooth/AirPlay choice for this iPhone")
         let pc = app.buttons["device-demopc"]

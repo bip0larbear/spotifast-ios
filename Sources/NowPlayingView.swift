@@ -1367,33 +1367,12 @@ struct NowPlayingView: View {
         theme.chrome == .standard ? (model.mirroring ? model.elsewhere?.device : nil) ?? model.outputDevice?.name : nil
     }
 
-    /// Like Spotify: its name, in the theme's accent. The picture is on the button.
-    @ViewBuilder private var deviceName: some View {
-        if let name = deviceNamed {
-            Text(name)
-                .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn)
-                .lineLimit(1).truncationMode(.tail)
-                .accessibilityIdentifier("outputDevice")
-        }
-    }
+    /// One row that stays as it is: the speed's number grows and shrinks while its
+    /// bubble is open, and a row that changed places then took the bubble with it.
+    private var footer: some View { Boxed { footerRow.buttonStyle(CleanTapStyle(pressedOpacity: 1)).padding(.horizontal, 24).padding(.top, short ? 8 : 18) } }
 
-    /// The device's button has its name beside the speed when it fits whole, else on a
-    /// line of its own: "…" says nothing.
-    private var footer: some View { Boxed { footerParts } }
-    @ViewBuilder private var footerParts: some View {
-        ViewThatFits(in: .horizontal) {
-            footerRow(named: true)
-            VStack(alignment: .leading, spacing: 4) {
-                footerRow(named: false)
-                deviceName
-            }
-        }
-        .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        .padding(.horizontal, 24).padding(.top, short ? 8 : 18)
-    }
-
-    private func footerRow(named: Bool) -> some View { Boxed { footerRowParts(named: named) } }
-    @ViewBuilder private func footerRowParts(named: Bool) -> some View {
+    private var footerRow: some View { Boxed { footerRowParts } }
+    @ViewBuilder private var footerRowParts: some View {
         HStack {
             if !model.mirroring { SpeedOpener(open: $showBubble, more: { showSpeed = true }) {
                 HStack(spacing: 6) {
@@ -1406,12 +1385,18 @@ struct NowPlayingView: View {
                 .foregroundStyle(abs(model.speed - 1) > 0.001 ? theme.switchOn.ink(preferring: .black) : ink)
                 .hitTarget()
             } }
-            if named, let name = deviceNamed {
-                RoutePicker(showDevices: $showDevices, name: name, away: model.mirroring).fixedSize().padding(.leading, 6)
+            // Where the sound goes, by name: beside its picture, else under it. "…" says nothing.
+            if let name = deviceNamed {
+                ViewThatFits(in: .horizontal) {
+                    RoutePicker(showDevices: $showDevices, name: name, away: model.mirroring).fixedSize()
+                    RoutePicker(showDevices: $showDevices, name: name, under: true, away: model.mirroring).fixedSize()
+                    RoutePicker(showDevices: $showDevices, name: name, under: true, away: model.mirroring)
+                }
+                .padding(.leading, 6).layoutPriority(1)
             }
             Spacer(minLength: 8)
             // Where the sound goes: AirPlay, Bluetooth, the phone.
-            if theme.chrome == .standard, !named || deviceNamed == nil { RoutePicker(showDevices: $showDevices).frame(width: 44, height: 44).padding(.trailing, 6) }
+            if theme.chrome == .standard, deviceNamed == nil { RoutePicker(showDevices: $showDevices).frame(width: 44, height: 44).padding(.trailing, 6) }
             if let track = currentTrack, let id = track.uri.split(separator: ":").last, let url = URL(string: "https://open.spotify.com/track/" + id) {
                 ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.title3).hitTarget() }
                     .padding(.trailing, 6)
@@ -2286,8 +2271,9 @@ struct RoutePicker: View {
     @EnvironmentObject private var model: AppModel
     /// Kept by the page: a button that moves would take an open sheet with it.
     @Binding var showDevices: Bool
-    /// Beside the picture, where there's room for it.
+    /// Beside the picture, or under it.
     var name: String?
+    var under = false
     /// It's the other device that plays.
     var away = false
     @Environment(\.playerInk) private var ink
@@ -2295,10 +2281,11 @@ struct RoutePicker: View {
     var body: some View {
         let device = model.outputDevice
         Button { Haptics.tick(); showDevices = true } label: {
-            HStack(spacing: 6) {
+            let layout = under ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
+            layout {
                 Image(systemName: away ? "desktopcomputer" : device?.icon ?? ThisDevice.icon)
                     .font(.system(size: name == nil ? 17 : 15, weight: .semibold))
-                if let name { Text(name).font(.caption.weight(.semibold)).lineLimit(1) }
+                if let name { Text(name).font((under ? Font.caption2 : .caption).weight(.semibold)).lineLimit(under ? 2 : 1).multilineTextAlignment(.center) }
             }
                 .foregroundStyle(name == nil && device == nil || theme.calmPlayer && !theme.markRow ? ink : theme.switchOn)
                 .contentTransition(.symbolEffect(.replace))
