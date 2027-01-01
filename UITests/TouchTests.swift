@@ -4149,7 +4149,7 @@ final class ThemeEdgeTests: XCTestCase {
     /// Ten themes one after another: over the usual 4 minutes on a slow Mac.
     override func setUp() { executionTimeAllowance = 540 }
 
-    private let themes = ["midnight", "spotifast", "ember-night", "ember-day",
+    private let themes = ["cover", "midnight", "spotifast", "ember-night", "ember-day",
                           "studio-night", "studio-day", "photocopy", "redblack", "glass", "disc"]
 
     /// Dragging a seek bar, the disc's ring included, never pulls Now
