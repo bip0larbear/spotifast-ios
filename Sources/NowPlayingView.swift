@@ -609,7 +609,7 @@ struct NowPlayingView: View {
                     if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } }
                 } label: {
                     HStack(spacing: 6) {
-                        if currentTrack?.explicit == true, !markFollows { ExplicitMark(ink: titleInk.opacity(0.72), ground: titleInk == .white ? .black : theme.background) }
+                        if currentTrack?.explicit == true, !markFollows { ExplicitMark(ink: theme.coverEdges ? softInk : titleInk.opacity(0.72), ground: titleInk == .white ? .black : theme.background) }
                         SongLine(model.artist, font: theme.titleTags ? theme.artist(.subheadline, .subheadline) : theme.artist(.body, .body)).artistNamed(theme)
                             .foregroundStyle(calm && theme.titleSpot != .onCover ? softInk : titleInk.opacity(theme.titleTags ? 0.85 : 0.72))
                     }
@@ -663,9 +663,10 @@ struct NowPlayingView: View {
             .modifier(Faded(on: $bare))
     }
 
-    /// The calm player has it behind the title, in the cover's colour.
+    /// The calm player has it behind the title, in the cover's colour. With the
+    /// cover from edge to edge it stands before the artist: a long title needs the width.
     private var markFollows: Bool {
-        calm && currentTrack?.explicit == true && theme.titleSpot == .belowCover && theme.titleSide == .left && !theme.titleWraps && !theme.titleTags
+        calm && !theme.coverEdges && currentTrack?.explicit == true && theme.titleSpot == .belowCover && theme.titleSide == .left && !theme.titleWraps && !theme.titleTags
     }
     /// The calm player's rows share the room under the cover between them.
     private var spread: Bool { calm && handset && !theme.tapsArt && !wideNow }

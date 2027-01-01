@@ -181,11 +181,13 @@ private struct LibraryList: View {
                 if tabs, !section.isEmpty {
                     // A wide font or large text: the chips scroll rather than push the row off the edge.
                     ViewThatFits(in: .horizontal) {
+                        // All of them before the order's name, which has its icon too.
                         chips
                         ScrollView(.horizontal, showsIndicators: false) { chips.padding(.trailing, 18) }
                             // Fading, not cut off: there's more that way.
                             .mask { HStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 18) } }
                     }
+                    .layoutPriority(1)
                 }
                 Spacer(minLength: 0)
                 Menu {

@@ -153,7 +153,7 @@ enum Demo {
 
     static var playlists: [MusicItem] {
         var list = (1...30).map { n in
-            MusicItem(id: "demolist\(n)", kind: .playlist, name: "Playlist \(n)", subtitle: "Playlist · Demo user", cover: nil,
+            MusicItem(id: "demolist\(n)", kind: .playlist, name: "Playlist \(n)", subtitle: "Playlist · Demo user", cover: mix?[n * 3 % 5],
                       ownerId: "demo", collaborative: false, count: n * 7)
         }
         // The last row: screenshots check it can be scrolled clear and tapped.

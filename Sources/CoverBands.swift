@@ -86,6 +86,8 @@ struct CoverBand: View {
         }
         .frame(height: high)
         .background(Color(uiColor: own?.edge ?? CalmColours.plain(own?.main ?? UIColor(theme.tile))))
+        // Without a cover they are all one colour: a line keeps them apart.
+        .overlay(alignment: .bottom) { if own == nil { theme.background.frame(height: 1) } }
         .task(id: item.cover) {
             let new = await CoverColours.of(item)
             guard new != colours else { return }

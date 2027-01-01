@@ -314,6 +314,13 @@ struct MiniPlayer: View {
                         .labelStyle(.titleAndIcon)
                         .accessibilityLabel("Playing on \(e.device)")
                         .accessibilityIdentifier("miniElsewhere")
+                } else if !small, theme.coverEdges, let device = model.outputDevice {
+                    // Who sings stays; where it plays is the picture before it.
+                    HStack(spacing: 5) {
+                        Image(systemName: device.icon).accessibilityLabel("Playing on \(device.name)")
+                        Text(model.artist)
+                    }
+                    .font(.caption).foregroundStyle(ink.opacity(0.85)).lineLimit(1)
                 } else if !small, let device = model.outputDevice {
                     // Like Spotify: the device in green instead of the artist.
                     Label(device.name, systemImage: device.icon)

@@ -314,6 +314,7 @@ struct ThemesView: View {
 /// Home and the bottom bar in one theme, very small: how its pages are laid out.
 struct PagePicture: View {
     let look: Theme
+    init(look: Theme) { self.look = look.playButton == .mark ? look.followingCover(ThemePreview.hills, bright: ThemePreview.sun) : look }
 
     private var accent: Color { look.switchOn.opacity(0.85) }
     private func words(_ width: CGFloat, _ height: CGFloat = 4, dim: Bool = false) -> some View {
@@ -424,7 +425,7 @@ struct PagePicture: View {
 /// seek bar and play button, drawn by the same options as the real screen.
 struct ThemePreview: View {
     let look: Theme
-    private static let hills = UIColor(red: 0.42, green: 0.24, blue: 0.5, alpha: 1), sun = UIColor(red: 1, green: 0.85, blue: 0.48, alpha: 1)
+    static let hills = UIColor(red: 0.42, green: 0.24, blue: 0.5, alpha: 1), sun = UIColor(red: 1, green: 0.85, blue: 0.48, alpha: 1)
 
     /// One whose point is the cover's colours is shown with a cover that has some.
     init(look: Theme) { self.look = look.playButton == .mark ? look.followingCover(Self.hills, bright: Self.sun) : look }
