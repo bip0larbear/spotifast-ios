@@ -150,7 +150,8 @@ struct RootBars: View {
                 MiniPlayer(open: { open() }, small: small)
                     .growsInto(growing)
                     .editorPart(.background, PreviewPart.miniId)
-                    .padding(.horizontal, small ? 0 : 8).padding(.bottom, 6)
+                    // Of colour from edge to edge, as the lists over it.
+                    .padding(.horizontal, small || theme.coverEdges ? 0 : 8).padding(.bottom, theme.coverEdges && !small ? 0 : 6)
             }
             if small, tab != .search { FoldedTab(tab: .search) { tab = .search }.padding(.bottom, 6).transition(.scale(scale: 0.6).combined(with: .opacity)) }
             if model.offline {
@@ -298,8 +299,8 @@ struct MiniPlayer: View {
     var body: some View {
         // `pillMini`: a pill with the play button in a ring of progress, and
         // no cover. Otherwise a card with the cover and a line under it.
-        let pill = theme.pillMini, marked = theme.playButton == .mark, skips = theme.chrome == .handset && !marked
-        let shape = RoundedRectangle(cornerRadius: theme.oneShape && !pill ? theme.coverRadius : pill || theme.bar == .floating ? 30 : theme.glass || marked ? 16 : theme.bar == .words ? 0 : 8, style: .continuous)
+        let band = theme.coverEdges && !small, pill = theme.pillMini, marked = theme.playButton == .mark, skips = theme.chrome == .handset && !marked
+        let shape = RoundedRectangle(cornerRadius: theme.oneShape && !pill ? theme.coverRadius : pill || theme.bar == .floating ? 30 : band ? 0 : theme.glass || marked ? 16 : theme.bar == .words ? 0 : 8, style: .continuous)
         HStack(spacing: 10) {
             if pill { ringPlay } else {
             Cover(url: peeked?.cover ?? model.coverUrl, radius: marked ? 9 : 4).frame(width: marked ? 44 : 40, height: marked ? 44 : 40)
@@ -395,10 +396,10 @@ struct MiniPlayer: View {
         .background { PlayerVisualizer(onMini: true).clipShape(shape) }
         .surface(theme.glass, theme.miniLight ? theme.tile : (theme.tintsFromCover ? markGround ?? model.tint : nil) ?? theme.playerBase,
                  in: shape)
-        .overlay(alignment: .bottom) { if !pill { MiniProgress(clock: model.clock, ink: marked ? theme.switchOn : ink, inset: marked ? 16 : 8) } }
+        .overlay(alignment: band ? .top : .bottom) { if !pill { MiniProgress(clock: model.clock, ink: marked ? theme.switchOn : ink, inset: band ? 0 : marked ? 16 : 8) } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("miniPlayer")
-        .shadow(color: .black.opacity(theme.miniLight ? 0.2 : 0.45), radius: 10, y: 4)
+        .shadow(color: .black.opacity(band ? 0 : theme.miniLight ? 0.2 : 0.45), radius: 10, y: 4)
         .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, theme.scheme == .dark ? theme : .midnight) }
         .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().presentationDetents([.medium, .large]) }
         .contentShape(Rectangle())

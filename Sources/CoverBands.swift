@@ -46,7 +46,7 @@ struct CoverBand: View {
     @State private var colours: CoverColours.Pair?
     @State private var starting = false
 
-    static func high(tall: Bool, scale: CGFloat) -> CGFloat { (tall ? 132 : 84) * min(1.5, max(1, scale)) }
+    static func high(tall: Bool, scale: CGFloat) -> CGFloat { (tall ? 124 : 68) * min(1.5, max(1, scale)) }
     private var here: Bool { model.hasTrack && model.playingSource?.id == item.id }
 
     var body: some View {
@@ -73,8 +73,8 @@ struct CoverBand: View {
             Button { play() } label: {
                 Group {
                     if here || starting {
-                        MarkFace(colour: here ? theme.switchOn : soft, pause: here && model.audible, waits: starting, flat: true).frame(width: 46, height: 46)
-                            .background { if here, shown { VisualizerView(style: .ring, strength: 0.95).frame(width: 46 * VisualizerStyle.ringRoom, height: 46 * VisualizerStyle.ringRoom) } }
+                        MarkFace(colour: soft, pause: here && model.audible, waits: starting, flat: true).frame(width: 42, height: 42)
+                            .background { if here, shown { VisualizerView(style: .ring, strength: 0.95).environment(\.theme, theme.with { $0.switchOn = soft }).frame(width: 42 * VisualizerStyle.ringRoom, height: 42 * VisualizerStyle.ringRoom) } }
                     } else {
                         Image(systemName: "play.fill").font(.title3).foregroundStyle(soft)
                     }
@@ -86,8 +86,8 @@ struct CoverBand: View {
         }
         .frame(height: high)
         .background(Color(uiColor: own?.edge ?? CalmColours.plain(own?.main ?? UIColor(theme.tile))))
-        // Without a cover they are all one colour: a line keeps them apart.
-        .overlay(alignment: .bottom) { if own == nil { theme.background.frame(height: 1) } }
+        // Two covers of one colour, or two without any, stay two.
+        .overlay(alignment: .bottom) { theme.background.frame(height: 1).allowsHitTesting(false) }
         .task(id: item.cover) {
             let new = await CoverColours.of(item)
             guard new != colours else { return }

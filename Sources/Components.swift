@@ -688,7 +688,8 @@ struct TrackRow: View {
                 }
                 if theme.songLengths, theme.rows != .compact { Text(track.durationMs.clock).font(.caption).monospacedDigit().foregroundStyle(theme.dim) }
             }
-            Spacer(minLength: 0)
+            // No spacer: its own spacing took room from a long title.
+            .frame(maxWidth: .infinity, alignment: .leading)
             if model.loading, model.currentUri == track.uri { ProgressView().tint(theme.switchOn) }
             // Compact rows have it in a column of its own, as a desktop list.
             if theme.songLengths, theme.rows == .compact { Text(track.durationMs.clock).font(.caption).monospacedDigit().foregroundStyle(theme.dim) }

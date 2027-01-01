@@ -1228,7 +1228,8 @@ struct NowPlayingView: View {
             Image(systemName: symbol).font(.title3)
                 .frame(width: 52, height: 52).background(ink.opacity(0.14), in: theme.block(52)).hitTarget(56)
         } else {
-            Image(systemName: symbol).font(handset ? .largeTitle : .title).hitTarget(56)
+            // Clear of the bars around the button.
+            Image(systemName: symbol).font(handset && !theme.coverEdges ? .largeTitle : .title).hitTarget(56)
         }
     }
 

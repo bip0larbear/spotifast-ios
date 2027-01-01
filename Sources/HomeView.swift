@@ -189,7 +189,8 @@ struct HomeView: View {
                             songShelf
                             playlistShelf(shelf, 148)
                         case .bands:
-                            pageTitle(recentAlbums.isEmpty ? "Home" : "Lately")
+                            // On the gear's own line: the records begin a whole line higher.
+                            pageTitle(recentAlbums.isEmpty ? "Home" : "Recently played").padding(.top, pictured || model.needsSignIn ? 0 : -46)
                             if bands.isEmpty {
                                 theme.tile.frame(height: CoverBand.high(tall: true, scale: 1)).opacity(0.6)
                             } else {

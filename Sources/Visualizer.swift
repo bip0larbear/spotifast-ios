@@ -265,7 +265,9 @@ enum VisualizerInk {
             let outer = min(w, h) / 2, inner = outer * 0.73, thick = max(1.5, inner * 0.055)
             let half = resampled(meter.levels, w < 60 ? 9 : 24)
             var rays = Path()
-            for (i, level) in half.enumerated() where level > 0.02 {
+            for (i, heard) in half.enumerated() {
+                // Short when it is silent, never gone: it is part of the button.
+                let level = max(heard, 0.12)
                 let turn = (CGFloat(i) + 0.5) / CGFloat(half.count) * .pi
                 // Shorter at the sides, where the other buttons are.
                 let long = CGFloat(level) * (outer - inner - thick / 2) * (0.6 + 0.4 * abs(cos(turn)))
@@ -373,7 +375,7 @@ struct VisualizerView: View {
         }
         .mask { foot }
         // Gone once the music has stopped: at rest it's a line across the buttons.
-        .opacity(resting ? 0 : strength)
+        .opacity(resting && style != .ring ? 0 : strength)
         .animation(.easeOut(duration: 0.5), value: resting)
         .allowsHitTesting(false)
         .accessibilityHidden(true)

@@ -366,6 +366,7 @@ struct GivesWay: ViewModifier {
 
 /// The song playing, small: a tap brings the cover back.
 struct InsideNow: View {
+    @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
     let parts: QueueParts
 
@@ -377,12 +378,17 @@ struct InsideNow: View {
                         .opacity(parts.coverComes ? 0 : 1)
                     LapsTogether { VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            SongLine(model.title, font: .headline).foregroundStyle(parts.ink)
-                            if model.nowTrack?.explicit == true { ExplicitMark(ink: parts.soft, ground: .black.opacity(0.75)) }
+                            // As on the page it came from: there a long title rolls by, and the E stands before the artist.
+                            if theme.coverEdges { Marquee(text: model.title, font: .headline).foregroundStyle(parts.ink) }
+                            else { SongLine(model.title, font: .headline).foregroundStyle(parts.ink) }
+                            if !theme.coverEdges { explicitMark }
                         }
-                        SongLine(model.artist, font: .subheadline).foregroundStyle(parts.soft.opacity(0.85))
+                        HStack(spacing: 5) {
+                            if theme.coverEdges { explicitMark }
+                            SongLine(model.artist, font: .subheadline).foregroundStyle(parts.soft.opacity(0.85))
+                        }
                     } }
-                    Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .contentShape(Rectangle())
             }
@@ -392,6 +398,10 @@ struct InsideNow: View {
             parts.like
             parts.more
         }
+    }
+
+    @ViewBuilder private var explicitMark: some View {
+        if model.nowTrack?.explicit == true { ExplicitMark(ink: parts.soft, ground: .black.opacity(0.75)) }
     }
 }
 

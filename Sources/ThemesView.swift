@@ -425,7 +425,7 @@ struct PagePicture: View {
 /// seek bar and play button, drawn by the same options as the real screen.
 struct ThemePreview: View {
     let look: Theme
-    static let hills = UIColor(red: 0.42, green: 0.24, blue: 0.5, alpha: 1), sun = UIColor(red: 1, green: 0.85, blue: 0.48, alpha: 1)
+    static let hills = UIColor(red: 0.3, green: 0.17, blue: 0.5, alpha: 1), sun = UIColor(red: 1, green: 0.85, blue: 0.48, alpha: 1)
 
     /// One whose point is the cover's colours is shown with a cover that has some.
     init(look: Theme) { self.look = look.playButton == .mark ? look.followingCover(Self.hills, bright: Self.sun) : look }
@@ -590,7 +590,8 @@ struct ThemePreview: View {
                 }
             }
             .font(.system(size: 8, weight: .semibold)).foregroundStyle(ink)
-            .padding(.bottom, 10)
+            // The bars around the button need more.
+            .padding(.bottom, look.visualizer == .ring ? 16 : 10)
         }
         .padding(.horizontal, 10)
         .frame(height: 220)
