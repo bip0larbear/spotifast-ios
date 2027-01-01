@@ -255,6 +255,8 @@ struct NowPlayingView: View {
         // Now Playing is dark like Spotify's (white text, light status bar),
         // whatever the phone's setting; light only on a theme that asks for it.
         .preferredColorScheme(previewing ? nil : light ? .light : .dark)
+        // The "…" menu's icons are in it: a light theme's dark text on a dark menu.
+        .tint(light ? theme.text : darkTheme.text)
         // The rounded corners while pulling down; the mask reaches the top edge so
         // the background stays behind the status bar and Dynamic Island.
         .mask { RoundedRectangle(cornerRadius: pull > 0 ? 28 : 0, style: .continuous).ignoresSafeArea() }
