@@ -3634,7 +3634,8 @@ final class TouchTests: XCTestCase {
             let whole = UIDevice.current.userInterfaceIdiom == .pad ? cover.frame.width * 0.93 : cover.frame.width - 1
             XCTAssertGreaterThanOrEqual(cover.frame.height, whole, "the cover is cut: \(cover.frame)")
             // Only the largest phones have room for a line more without cutting the cover.
-            guard app.frame.height > 920 else { XCTAssertFalse(line.exists, "no room for it here"); continue }
+            // On an iPad the cover takes it all.
+            guard app.frame.height > 920, UIDevice.current.userInterfaceIdiom != .pad else { XCTAssertFalse(line.exists, "no room for it here"); continue }
             XCTAssertTrue(line.waitForExistence(timeout: 5), "nothing in the free room")
             XCTAssertGreaterThanOrEqual(line.frame.minY, app.buttons["playPause"].frame.maxY - 1, "it lies over the play button")
             XCTAssertLessThanOrEqual(line.frame.maxY, app.buttons["lyricsButton"].frame.minY + 4, "it lies over the bottom row")
