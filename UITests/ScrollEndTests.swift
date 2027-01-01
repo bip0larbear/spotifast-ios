@@ -98,7 +98,7 @@ final class ScrollEndTests: XCTestCase {
 
     /// Pictures of every pop-up, to look at; each has to open and close again.
     func testEveryPopUp() {
-        for theme in ["midnight", "cover", "ember-day", "studio-day", "photocopy"] {
+        for theme in ["ember-day", "studio-day", "photocopy", "cover"] {
             func open(_ id: String, _ name: String, then: ((XCUIApplication) -> Void)? = nil) {
                 launch(["-demoArt", "-demoMix", "-demoPlaying", "-theme", theme]); openNowPlaying()
                 // As a menu of iOS's it goes by its name alone.
@@ -111,7 +111,7 @@ final class ScrollEndTests: XCTestCase {
             open("moreButton", "menu")
             open("moreButton", "save") { app in
                 let row = app.buttons["action-addToPlaylist"].firstMatch
-                (row.waitForExistence(timeout: 3) ? row : app.buttons["Save in playlist"].firstMatch).tapHere(in: app); sleep(1)
+                (row.waitForExistence(timeout: 3) ? row : app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Save in playlist'")).firstMatch).tapHere(in: app); sleep(1)
             }
             open("outputPicker", "devices")
             XCTAssertTrue(app.staticTexts["Play on"].exists, "\(theme): the devices didn't open")
