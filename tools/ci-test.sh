@@ -184,8 +184,9 @@ case "$SHARD" in
     xcrun simctl list runtimes | grep -i ios
     group new-ios-touch-1 small 75 $(touch_part 1 3) ;;
   touch-b-new-ios)
-    group new-ios-touch-2 small 50 $(touch_part 2 3)
-    group new-ios-touch-3 small 50 $(touch_part 3 3) ;;
+    group new-ios-touch-2 small 75 $(touch_part 2 3) ;;
+  touch-c-new-ios)
+    group new-ios-touch-3 small 75 $(touch_part 3 3) ;;
   swipe-c)
     group small-resources small 28 SpeedTests ResourceTests ThemesOpenTests
     group small-swipe-c small 20 SwipeSafetyTests/testPlaylist SwipeSafetyTests/testSpeedSheet SwipeSafetyTests/testThemes SwipeSafetyTests/testNowPlaying

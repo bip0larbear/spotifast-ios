@@ -147,6 +147,11 @@ extension XCUIElement {
             usleep(700_000)
             if abs(normalizedSliderPosition - spot) < 0.08 { return }
         }
+        // iOS 26 can miss XCTest's own quick flick of the knob: drag it as a thumb does.
+        let now = coordinate(withNormalizedOffset: CGVector(dx: normalizedSliderPosition, dy: 0.5))
+        now.press(forDuration: 0.2, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: spot, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        print("SLIDE by hand to \(spot): now \(normalizedSliderPosition)")
+        usleep(500_000)
     }
 
     /// Tap where it is, as a thumb would, when it's on screen (iOS's own
