@@ -317,6 +317,8 @@ struct VisualizerView: View {
     var strength = 0.42
     /// Dimmer towards its foot, where small words stand on it.
     var footed = true
+    /// The speed's ruler in its place, moved by the same sound.
+    var ticks: SpeedTicks?
     @EnvironmentObject private var model: AppModel
     @Environment(\.theme) private var theme
     @Environment(\.scenePhase) private var phase
@@ -353,7 +355,10 @@ struct VisualizerView: View {
     private func picture(at now: Date, _ colours: [Color]) -> some View {
         Canvas { context, size in
             // The editor shows it even with nothing playing.
-            if previewing, !moves {
+            if let ticks {
+                if !previewing || moves { step(to: now) }
+                ticks.draw(previewing && !moves ? VisualizerMeter.still.levels : meter.levels, in: &context, size: size)
+            } else if previewing, !moves {
                 VisualizerInk.draw(style, .still, in: &context, size: size, colours: colours)
             } else {
                 step(to: now)

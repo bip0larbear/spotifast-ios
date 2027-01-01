@@ -44,7 +44,7 @@ struct LibraryView: View {
             .pageBackground()
             .navigationTitle("Your Library")
             // On the gear's own line where Home's is: a whole row more of records.
-            .toolbarTitleDisplayMode(theme.home == .bands ? .inlineLarge : .automatic)
+            .toolbarTitleDisplayMode(theme.home == .bands || theme.home == .now ? .inlineLarge : .automatic)
             .searchable(text: $find, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Find in your library")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

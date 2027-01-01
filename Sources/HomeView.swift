@@ -98,6 +98,20 @@ struct HomeView: View {
         }
     }
 
+    /// The albums played lately, under the song on now.
+    private var nowShelf: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ShelfTitle("Recently played")
+            sideways {
+                ForEach(recentAlbums) { item in
+                    NavigationLink(value: item) { ShelfCard(cover: item.cover, title: item.name, subtitle: item.by, side: 124) }
+                        .buttonStyle(CleanTapStyle())
+                        .itemMenu(item)
+                }
+            }
+        }
+    }
+
     /// The same songs, three to a page.
     @ViewBuilder private var songPages: some View {
         if !recent.isEmpty {
@@ -198,6 +212,12 @@ struct HomeView: View {
                             }
                             playlistShelf(recentAlbums.isEmpty ? Array(everyList.dropFirst(bands.count)) : everyList, 148)
                             songShelf
+                        case .now:
+                            pageTitle(greeting).padding(.top, pictured || model.needsSignIn ? 0 : -46)
+                            if model.hasTrack { HomeNow().padding(.top, 2) }
+                            if recentAlbums.isEmpty { songShelf } else { nowShelf }
+                            ShelfTitle("Your playlists")
+                            if waiting { ProgressView().frame(maxWidth: .infinity).padding(20) } else { itemRows(Array(everyList.prefix(12))) }
                         case .covers:
                             pageTitle("Home")
                             playlistShelf(everyList, 230)
@@ -260,7 +280,7 @@ struct HomeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // Where Library has it, over a page that starts with a big title.
-                ToolbarItem(placement: theme.home == .bands ? .topBarTrailing : .topBarLeading) {
+                ToolbarItem(placement: theme.home == .bands || theme.home == .now ? .topBarTrailing : .topBarLeading) {
                     BarIcon(systemName: "gearshape", label: "Settings") { showSettings = true }
                         .accessibilityIdentifier("settingsButton")
                 }
@@ -275,9 +295,12 @@ struct HomeView: View {
 /// The playing cover's colour, from the top of Home and Library down into the page.
 struct HomeWash: View {
     @Environment(\.theme) private var theme
+    @EnvironmentObject private var model: AppModel
     @ObservedObject private var tint = CoverTint.shared
     var body: some View {
-        if let colour = theme.ground(of: tint) {
+        if theme.litRoom {
+            CoverLight(url: model.hasTrack ? model.coverUrl : nil, place: .top).frame(height: 620)
+        } else if let colour = theme.ground(of: tint) {
             LinearGradient(colors: [Color(uiColor: CalmColours.ground(colour, rich: theme.playButton == .mark).top), .clear], startPoint: .top, endPoint: .bottom)
                 .frame(height: 380).allowsHitTesting(false).accessibilityHidden(true)
         }

@@ -116,7 +116,7 @@ private struct LookStep: View {
     }
 
     private func foot(_ look: Theme, of looks: [Theme]) -> some View {
-        let own = look.coverEdges ? tint.main ?? tint.color : nil
+        let own = look.coverEdges || look.litRoom ? tint.main ?? tint.color : nil
         let ground = own.map { Color(uiColor: CalmColours.plain($0)).under(.black, 0.35) } ?? look.background.under(.black, 0.25)
         let button = own.map { Color(uiColor: CalmColours.lit(tint.bright ?? $0)) } ?? look.switchOn
         // "Ember", not which of its two looks.

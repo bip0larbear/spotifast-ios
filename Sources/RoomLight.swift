@@ -1,0 +1,298 @@
+import SwiftUI
+import UIKit
+
+/// The light a cover throws on a dark page (`Theme.litRoom`): the cover itself,
+/// far out of focus, fading into the page on every side. Made once for each
+/// cover, very small, so the phone never blurs anything while the page moves.
+enum RoomLight {
+    /// Points across the picture, and how many of them the cover takes in its middle.
+    static let side = 48, cover = 32
+    /// White words on it always stay readable: no spot is lighter than this (0 to 1, as the eye takes it).
+    static let most: Float = 0.115
+
+    @MainActor private static let made: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 24
+        return cache
+    }()
+    @MainActor static func known(_ url: String?) -> UIImage? { url.flatMap { made.object(forKey: $0 as NSString) } }
+
+    @MainActor static func image(_ url: String) async -> UIImage? {
+        if let hit = known(url) { return hit }
+        guard let art = await CoverCache.image(url, pixels: 192)?.cgImage else { return nil }
+        guard let light = await Task.detached(priority: .utility, operation: { make(art) }).value else { return nil }
+        let image = UIImage(cgImage: light)
+        made.setObject(image, forKey: url as NSString)
+        return image
+    }
+
+    nonisolated static func make(_ art: CGImage) -> CGImage? {
+        var bytes = [UInt8](repeating: 0, count: side * side * 4)
+        let info = CGImageAlphaInfo.premultipliedLast.rawValue
+        let drawn = bytes.withUnsafeMutableBytes { room -> Bool in
+            guard let context = CGContext(data: room.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info) else { return false }
+            context.interpolationQuality = .high
+            let edge = CGFloat(side - cover) / 2
+            context.draw(art, in: CGRect(x: edge, y: edge, width: CGFloat(cover), height: CGFloat(cover)))
+            return true
+        }
+        guard drawn else { return nil }
+        var light = glow(bytes.map { Float($0) / 255 }).map { UInt8(min(255, max(0, $0 * 255 + 0.5))) }
+        return light.withUnsafeMutableBytes { room in
+            CGContext(data: room.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info)?.makeImage()
+        }
+    }
+
+    /// Red, green, blue and how solid, for each point: out of focus, a little
+    /// richer, and no lighter than white words allow.
+    nonisolated static func glow(_ points: [Float]) -> [Float] {
+        var now = points
+        for _ in 0..<3 { now = smear(smear(now, step: 1), step: side) }
+        var peak: Float = 0
+        for at in stride(from: 0, to: now.count, by: 4) {
+            let grey = 0.3 * now[at] + 0.59 * now[at + 1] + 0.11 * now[at + 2]
+            for c in 0..<3 { now[at + c] = min(now[at + 3], max(0, grey + (now[at + c] - grey) * 1.3)) }
+            peak = max(peak, lightness(now[at], now[at + 1], now[at + 2]))
+        }
+        // A dark cover keeps its dark room.
+        let down = min(0.78, pow(most / max(peak, 0.0001), 1 / 2.4))
+        for at in stride(from: 0, to: now.count, by: 4) { for c in 0..<3 { now[at + c] *= down } }
+        return now
+    }
+
+    nonisolated static func lightness(_ r: Float, _ g: Float, _ b: Float) -> Float {
+        func line(_ v: Float) -> Float { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * line(r) + 0.7152 * line(g) + 0.0722 * line(b)
+    }
+
+    /// Each point the mean of the seven round it, along a row or down a column.
+    private nonisolated static func smear(_ points: [Float], step: Int) -> [Float] {
+        let reach = 3, full = Float(reach * 2 + 1)
+        var out = points
+        for line in 0..<side {
+            for at in 0..<side {
+                let here = step == 1 ? line * side + at : at * side + line
+                var sum: (Float, Float, Float, Float) = (0, 0, 0, 0)
+                for off in -reach...reach where at + off >= 0 && at + off < side {
+                    let p = (here + off * step) * 4
+                    sum.0 += points[p]; sum.1 += points[p + 1]; sum.2 += points[p + 2]; sum.3 += points[p + 3]
+                }
+                let p = here * 4
+                out[p] = sum.0 / full; out[p + 1] = sum.1 / full; out[p + 2] = sum.2 / full; out[p + 3] = sum.3 / full
+            }
+        }
+        return out
+    }
+}
+
+/// That light, placed for the page it falls on.
+struct CoverLight: View {
+    enum Place { case player, top, bar }
+    let url: String?
+    var place = Place.player
+    @State private var made: (url: String, image: UIImage)?
+
+    /// The cover's own part is about one and a half times as wide as the page.
+    private static func wide(_ room: CGSize) -> CGFloat { min(room.width, room.height * 1.1) * 1.5 * CGFloat(RoomLight.side) / CGFloat(RoomLight.cover) }
+    private func middle(_ room: CGSize) -> CGFloat {
+        switch place { case .player: room.height * 0.62; case .top: room.height * 0.3; case .bar: room.height / 2 }
+    }
+
+    var body: some View {
+        // The last one stays until the next is ready.
+        let known = RoomLight.known(url).flatMap { image in url.map { (url: $0, image: image) } } ?? made
+        GeometryReader { geo in
+            let side = place == .bar ? geo.size.width * 1.7 : Self.wide(geo.size)
+            ZStack {
+                if let known {
+                    Image(uiImage: known.image).resizable().interpolation(.high)
+                        .frame(width: side, height: side)
+                        .position(x: geo.size.width / 2, y: middle(geo.size))
+                        .id(known.url)
+                        .transition(.opacity)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .animation(.easeInOut(duration: 0.5), value: known?.url)
+        }
+        .clipped()
+        .allowsHitTesting(false).accessibilityHidden(true)
+        .task(id: url) {
+            guard let url, let image = await RoomLight.image(url), !Task.isCancelled else { return }
+            made = (url, image)
+        }
+    }
+}
+
+/// Now Playing's page in a theme lit by its cover.
+struct LitRoom: View {
+    @Environment(\.theme) private var theme
+    @EnvironmentObject private var model: AppModel
+    var body: some View {
+        theme.background
+            .overlay { CoverLight(url: model.coverUrl) }
+            // Darker where the small buttons are.
+            .overlay { LinearGradient(stops: [.init(color: theme.background.opacity(0), location: 0.5), .init(color: theme.background.opacity(0.75), location: 1)], startPoint: .top, endPoint: .bottom) }
+    }
+}
+
+/// The ruler's lines: as high as the music is now, from the speed outwards.
+struct SpeedTicks {
+    /// Where the speed stands, 0 to 1.
+    let at: CGFloat
+    let ink: Color
+    /// Two for every step of the speed.
+    static let count = 71
+
+    static func place(_ speed: Double) -> CGFloat {
+        CGFloat((min(SpeedChoice.most, max(SpeedChoice.least, speed)) - SpeedChoice.least) / (SpeedChoice.most - SpeedChoice.least))
+    }
+    /// The speed after a drag `along` a ruler this wide: on a line, and never past its ends.
+    static func dragged(from speed: Double, along: CGFloat, width: CGFloat) -> Double {
+        SpeedChoice.nearest(speed + Double(along / max(1, width)) * (SpeedChoice.most - SpeedChoice.least))
+    }
+
+    func draw(_ levels: [Float], in context: inout GraphicsContext, size: CGSize) {
+        let gap = (size.width - 2) / CGFloat(Self.count - 1), middle = at * CGFloat(Self.count - 1)
+        for line in 0..<Self.count {
+            let off = abs(CGFloat(line) - middle)
+            let heard = CGFloat(levels[min(levels.count - 1, Int(off * 0.68))])
+            // 0.25, 0.5, 0.75 and so on stand out, as on any ruler.
+            let rest: CGFloat = line % 10 == 0 ? 0.42 : 0.2
+            let high = size.height * max(rest, heard * (1 - off / 110))
+            let clear = max(0.24, 0.7 - Double(off) * 0.016)
+            let box = CGRect(x: CGFloat(line) * gap, y: size.height - high, width: 2, height: high)
+            context.fill(Path(roundedRect: box, cornerRadius: 1), with: .color(ink.opacity(clear)))
+        }
+    }
+}
+
+/// The speed, always there under the buttons (`Theme.speedLine`): drag along the
+/// lines to change it, tap the number for your presets.
+struct SpeedLine: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.theme) private var theme
+    @Environment(\.playerInk) private var ink
+    @Environment(\.previewing) private var previewing
+    @AppStorage(VisualizerStyle.key) private var choice: String?
+    @Binding var open: Bool
+    var low = false
+    let more: () -> Void
+    @State private var from: Double?
+    @State private var aim = TouchAim.asking
+    @State private var since = Date()
+    @GestureState private var touching = false
+
+    private var moves: Bool { previewing || choice != VisualizerStyle.none.rawValue }
+
+    var body: some View {
+        let ticks = SpeedTicks(at: SpeedTicks.place(model.speed), ink: ink)
+        VStack(spacing: 0) {
+            GeometryReader { geo in
+                ZStack(alignment: .topLeading) {
+                    Group {
+                        if moves { VisualizerView(style: .ring, strength: 1, ticks: ticks) } else {
+                            Canvas { context, size in ticks.draw([0], in: &context, size: size) }
+                        }
+                    }
+                    .padding(.top, 8)
+                    Capsule().fill(theme.switchOn).frame(width: 4).padding(.vertical, 2)
+                        .offset(x: ticks.at * (geo.size.width - 2) - 1)
+                        .animation(.snappy(duration: 0.2), value: ticks.at)
+                }
+                .contentShape(Rectangle())
+                .gesture(drag(geo.size.width))
+            }
+            .frame(height: low ? 38 : 46)
+            // iOS took the touch over.
+            .onChange(of: touching) { _, on in if !on { letGo() } }
+            .accessibilityElement()
+            .accessibilityLabel("Playback speed").accessibilityValue(SpeedChoice.text(model.speed) + "×")
+            .accessibilityAdjustableAction { way in model.setSpeed(SpeedChoice.nearest(model.speed + (way == .increment ? SpeedChoice.step : -SpeedChoice.step))) }
+            .accessibilityIdentifier("speedLine")
+            HStack {
+                Text(SpeedChoice.text(SpeedChoice.least)).accessibilityHidden(true)
+                Spacer()
+                Text(SpeedChoice.text(SpeedChoice.most)).accessibilityHidden(true)
+            }
+            .font(.caption).monospacedDigit().foregroundStyle(ink.opacity(0.72))
+            .overlay {
+                SpeedOpener(open: $open, more: more) {
+                    Text(SpeedChoice.text(model.speed) + "×").font(.title3.weight(.bold)).monospacedDigit().foregroundStyle(ink)
+                        .frame(minWidth: 92, minHeight: 44).contentShape(Rectangle())
+                }
+                .fixedSize()
+            }
+            .frame(height: low ? 24 : 30)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    private func drag(_ width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .updating($touching) { _, on, _ in on = true }
+            .onChanged { touch in
+                if from == nil { from = model.speed; since = touch.time; aim = .asking; ControlDrag.asking = true }
+                if aim == .asking {
+                    // Along it is the speed; down is the page's, to close it.
+                    aim = TouchAim.of(along: touch.translation.width, across: touch.translation.height, held: touch.time.timeIntervalSince(since))
+                    if aim != .asking { ControlDrag.asking = false }
+                    if aim == .ours { ControlDrag.active = true }
+                }
+                guard aim == .ours, let from else { return }
+                let now = SpeedTicks.dragged(from: from, along: touch.translation.width, width: width)
+                if !SpeedChoice.same(now, model.speed) { Haptics.tick(); model.setSpeed(now) }
+            }
+            .onEnded { _ in letGo() }
+    }
+
+    private func letGo() {
+        guard from != nil else { return }
+        from = nil
+        ControlDrag.asking = false
+        ControlDrag.active = false
+    }
+}
+
+private struct OpenPlayerKey: EnvironmentKey { static let defaultValue: () -> Void = {} }
+extension EnvironmentValues {
+    /// Opens Now Playing from a page under it.
+    var openPlayer: () -> Void {
+        get { self[OpenPlayerKey.self] }
+        set { self[OpenPlayerKey.self] = newValue }
+    }
+}
+
+/// The song on now, big, at the top of Home (`HomeStyle.now`).
+struct HomeNow: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.openPlayer) private var open
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        Button(action: open) {
+            HStack(alignment: .bottom, spacing: 16) {
+                Cover(url: model.coverUrl, radius: theme.coverRadius)
+                    .aspectRatio(1, contentMode: .fit)
+                    .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.54, 280) }
+                    .shadow(color: .black.opacity(0.4), radius: 16, y: 10)
+                    .editorPart(.cover, "screen-tile")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.title).font(theme.title(.title3, .title3)).foregroundStyle(theme.text).lineLimit(4).minimumScaleFactor(0.85)
+                    Text(model.artist).font(.subheadline).foregroundStyle(theme.dim).lineLimit(2)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CleanTapStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("\(model.title), \(model.artist)").accessibilityHint("Opens Now Playing")
+        .accessibilityIdentifier("homeNow")
+    }
+}

@@ -39,7 +39,7 @@ struct RootView: View {
             ForEach(RootTab.allCases, id: \.self) { item in
                 Group {
                     switch item {
-                    case .home: HomeView(showSettings: $showSettings)
+                    case .home: HomeView(showSettings: $showSettings).environment(\.openPlayer) { showNow = true }
                     case .search: SearchView()
                     case .library: LibraryView(showSettings: $showSettings)
                     }
@@ -301,7 +301,7 @@ struct MiniPlayer: View {
     var body: some View {
         // `pillMini`: a pill with the play button in a ring of progress, and
         // no cover. Otherwise a card with the cover and a line under it.
-        let band = theme.coverEdges && !small, pill = theme.pillMini, marked = theme.playButton == .mark, skips = theme.chrome == .handset && !marked
+        let band = theme.coverEdges && !small, pill = theme.pillMini, lit = theme.litRoom, marked = theme.playButton == .mark || lit, skips = theme.chrome == .handset && !marked
         let shape = RoundedRectangle(cornerRadius: theme.oneShape && !pill ? theme.coverRadius : pill || theme.bar == .floating ? 30 : band ? 0 : theme.glass || marked ? 16 : theme.bar == .words ? 0 : 8, style: .continuous)
         HStack(spacing: 10) {
             if pill { ringPlay } else {
@@ -317,7 +317,7 @@ struct MiniPlayer: View {
                         .labelStyle(.titleAndIcon)
                         .accessibilityLabel("Playing on \(e.device)")
                         .accessibilityIdentifier("miniElsewhere")
-                } else if !small, theme.coverEdges, let device = model.outputDevice {
+                } else if !small, theme.coverEdges || lit, let device = model.outputDevice {
                     // Who sings stays; where it plays is the picture before it.
                     HStack(spacing: 5) {
                         Image(systemName: device.icon).accessibilityLabel("Playing on \(device.name)")
@@ -378,7 +378,7 @@ struct MiniPlayer: View {
             } }
             if !pill { Button { model.togglePause() } label: {
                 Group {
-                    if marked { MarkFace(colour: theme.switchOn, pause: model.audible, waits: model.loading, flat: theme.coverEdges) }
+                    if marked, !lit { MarkFace(colour: theme.switchOn, pause: model.audible, waits: model.loading, flat: theme.coverEdges) }
                     else if model.loading { ProgressView().tint(ink) } else { Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title3) }
                 }
                 .frame(width: 44, height: 44)
@@ -396,9 +396,10 @@ struct MiniPlayer: View {
         .foregroundStyle(ink)
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 8)
         .background { PlayerVisualizer(onMini: true).clipShape(shape) }
-        .surface(theme.glass, theme.miniLight ? (theme.coverEdges ? theme.background : theme.tile) : (theme.tintsFromCover ? markGround ?? model.tint : nil) ?? theme.playerBase,
+        .background { if lit, !theme.glass { CoverLight(url: model.coverUrl, place: .bar).clipShape(shape) } }
+        .surface(theme.glass, theme.miniLight ? (theme.coverEdges ? theme.background : theme.tile) : (theme.tintsFromCover && !lit ? markGround ?? model.tint : nil) ?? theme.playerBase,
                  in: shape)
-        .overlay(alignment: band ? .top : .bottom) { if !pill { MiniProgress(clock: model.clock, ink: marked ? theme.switchOn : ink, inset: band ? 0 : marked ? 16 : 8) } }
+        .overlay(alignment: band ? .top : .bottom) { if !pill { MiniProgress(clock: model.clock, ink: marked && !lit ? theme.switchOn : ink, inset: band ? 0 : marked ? 16 : 8) } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("miniPlayer")
         .shadow(color: .black.opacity(band ? 0 : theme.miniLight ? 0.2 : 0.45), radius: 10, y: 4)

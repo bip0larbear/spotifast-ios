@@ -135,7 +135,7 @@ final class EditorCoversEveryOptionTests: XCTestCase {
             XCTAssertEqual(back.artDrift, t.artDrift, t.id)
             XCTAssertEqual(back.waveBubbles, t.waveBubbles, t.id)
             XCTAssertEqual(back.visualizer, t.visualizer, t.id)
-            XCTAssertEqual(t.visualizer, t.id == "cover" ? .ring : .none, "\(t.id): only by choice")
+            XCTAssertEqual(t.visualizer, .none, "\(t.id): only by choice")
             XCTAssertEqual(back.fontDesign, t.fontDesign, t.id)
             XCTAssertEqual(back.tintsFromCover, t.tintsFromCover, t.id)
         }
@@ -271,7 +271,10 @@ final class AlbumColourTests: XCTestCase {
         for hue in stride(from: CGFloat(0), to: 1, by: 0.05) {
             for (s, b) in [(CGFloat(0), CGFloat(0)), (0.3, 1), (1, 1), (0.6, 0.4), (1, 0.4)] {
                 let cover = UIColor(hue: hue, saturation: s, brightness: b, alpha: 1)
-                let look = Theme.cover.followingCover(cover, bright: BrightColour.clearOnDark(cover))
+                let look = Theme.stripes.followingCover(cover, bright: BrightColour.clearOnDark(cover))
+                let lit = Theme.cover.followingCover(cover, bright: BrightColour.clearOnDark(cover))
+                XCTAssertEqual(lit.background, Theme.cover.background, "the room stays dark")
+                XCTAssertGreaterThan(lit.switchOn.contrast(with: lit.background), 5, "the speed's mark: hue \(hue), \(s), \(b)")
                 XCTAssertGreaterThan(look.switchOn.contrast(with: Color(red: 0.047, green: 0.059, blue: 0.051)), 5, "hue \(hue), \(s), \(b)")
                 XCTAssertGreaterThan(CalmColours.lightness(UIColor(look.switchOn)) + 0.05, 1.7 * (CalmColours.lightness(CalmColours.ground(cover).foot) + 0.05), "hue \(hue), \(s), \(b)")
                 XCTAssertGreaterThan(look.text.contrast(with: look.tile), 7)
@@ -281,7 +284,7 @@ final class AlbumColourTests: XCTestCase {
     }
 
     func testTheSpotifastThemeCanBeCopiedAndShared() throws {
-        let spec = ThemeSpec(from: .cover, id: "own-t", name: "T")
+        let spec = ThemeSpec(from: .stripes, id: "own-t", name: "T")
         let back = try XCTUnwrap(ThemeFile.read(ThemeFile.text(for: spec)).get().spec.theme())
         XCTAssertEqual(back.playButton, .mark)
         XCTAssertTrue(back.coverEdges && back.calmPlayer && back.queueInside && back.markRow)
@@ -289,10 +292,17 @@ final class AlbumColourTests: XCTestCase {
         // The app's name is the PC app's too: no theme is called only that.
         XCTAssertFalse(Theme.builtIn.contains { $0.name == "Spotifast" })
         XCTAssertEqual(Set(Theme.builtIn.map(\.name)).count, Theme.builtIn.count, "two themes with one name")
-        XCTAssertFalse(Theme.builtIn.contains { $0.markRow && $0.id != "cover" }, "the other themes keep their rows")
-        XCTAssertEqual(back.coverRoles, Theme.cover.coverRoles)
+        XCTAssertFalse(Theme.builtIn.contains { $0.markRow }, "the other themes keep their rows")
+        XCTAssertEqual(back.coverRoles, [.background, .tile, .accent])
+        let glow = try XCTUnwrap(ThemeFile.read(ThemeFile.text(for: ThemeSpec(from: .cover, id: "own-g", name: "G"))).get().spec.theme())
+        XCTAssertTrue(glow.litRoom && glow.ruledRow && glow.calmPlayer && glow.queueInside && glow.homeWash)
+        XCTAssertEqual(glow.home, .now); XCTAssertEqual(glow.playButton, .bare); XCTAssertEqual(glow.coverRoles, [.accent])
+        XCTAssertFalse(Theme.builtIn.contains { ($0.litRoom || $0.speedLine) && $0.id != "cover" })
+        // White words on a pale page that is lit from behind couldn't be read.
+        var pale = ThemeSpec(from: .studioDay, id: "own-p", name: "P"); pale.litRoom = true
+        XCTAssertEqual(pale.theme()?.litRoom, false)
         XCTAssertEqual(Theme.current("nothing-saved").id, "midnight", "the default changes only once its judges passed it")
-        XCTAssertFalse(Theme.builtIn.contains { $0.coverEdges && $0.id != "cover" })
+        XCTAssertFalse(Theme.builtIn.contains { $0.coverEdges })
     }
 
     /// The artist, the times and the bands' small words: the cover's own colour, always readable on its ground.

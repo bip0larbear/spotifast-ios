@@ -139,6 +139,8 @@ struct ItemView: View {
             BarSpacer()
         }
         .modifier(PullToReload(on: shared) { await load(again: true) })
+        // The page's own cover lights it, as the player's does.
+        .background(alignment: .top) { if theme.litRoom { CoverLight(url: headerItem.cover, place: .top).frame(height: 620).ignoresSafeArea() } }
         .pageBackground()
         .coordinateSpace(name: "page")
         // The artist's picture runs up under the bar, as in Spotify.

@@ -106,7 +106,7 @@ struct NowPlayingView: View {
     private var light: Bool { theme.lightPlaying && behind == nil }
     private var ink: Color { light ? theme.text : .white }
     /// The calm player: the cover's average colour, not over a Canvas.
-    private var calm: Bool { (theme.calmPlayer || theme.coverEdges) && behind == nil && theme.layout != .fullArt }
+    private var calm: Bool { (theme.calmPlayer || theme.coverEdges || theme.litRoom) && behind == nil && theme.layout != .fullArt }
     @ObservedObject private var coverTint = CoverTint.shared
     /// The quieter words and lines.
     private var softInk: Color {
@@ -696,7 +696,7 @@ struct NowPlayingView: View {
     private var spread: Bool { calm && handset && !theme.tapsArt && !wideNow }
     /// There the speed stands small between the times, not as a button of its own.
     private var smallSpeed: Bool {
-        spread && theme.playButton != .mark && !theme.noSeek && !theme.display && ![SeekBarStyle.mirror, .arc].contains(theme.seekBar) && !model.mirroring && model.part?.uri != model.uri
+        spread && theme.playButton != .mark && !theme.ruled && !theme.noSeek && !theme.display && ![SeekBarStyle.mirror, .arc].contains(theme.seekBar) && !model.mirroring && model.part?.uri != model.uri
     }
 
     /// The phone-player frame.
@@ -1191,7 +1191,7 @@ struct NowPlayingView: View {
     // The phone-player frame has shuffle and repeat in the queue; around the
     // app's mark shuffle is on the left and the speed on the right.
     @ViewBuilder private var shuffleButton: some View {
-        if !handset || theme.markRow {
+        if !handset || theme.markRow || theme.ruled {
             Button { model.toggleShuffle() } label: {
                 ModeIcon(symbol: "shuffle", on: model.shuffle, color: theme.switchOn, off: ink)
                     .frame(minWidth: theme.markRow ? 52 : nil)
@@ -1203,10 +1203,10 @@ struct NowPlayingView: View {
     }
 
     @ViewBuilder private var repeatButton: some View {
-        if theme.markRow {
+        if theme.markRow, !theme.ruled {
             // Its place is kept while another device plays: the mark stays in the middle.
             if model.mirroring { Color.clear.frame(width: 52, height: 44) } else { wordSpeed.frame(width: 52) }
-        } else if !handset {
+        } else if !handset || theme.ruled {
             Button { model.cycleRepeat() } label: {
                 ModeIcon(symbol: model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, color: theme.switchOn, off: ink)
             }
@@ -1290,7 +1290,7 @@ struct NowPlayingView: View {
     @ViewBuilder private var handsetRowParts: some View {
         HStack(spacing: 0) {
             Group {
-                if !model.mirroring, !smallSpeed, !theme.markRow { roundSpeed }
+                if !model.mirroring, !smallSpeed, !theme.markRow, !theme.ruled { roundSpeed }
                 Button { toggleLyrics() } label: { opener("quote.bubble", lit: insideUp && inside == .lyrics) }
                     .accessibilityLabel("Lyrics").accessibilityAddTraits(inside == .lyrics ? .isSelected : []).accessibilityIdentifier("lyricsButton")
                 RoutePicker(showDevices: $showDevices).frame(width: 44, height: 44)
@@ -1374,7 +1374,7 @@ struct NowPlayingView: View {
     private var footerRow: some View { Boxed { footerRowParts } }
     @ViewBuilder private var footerRowParts: some View {
         HStack {
-            if !model.mirroring { SpeedOpener(open: $showBubble, more: { showSpeed = true }) {
+            if !model.mirroring, !theme.ruled { SpeedOpener(open: $showBubble, more: { showSpeed = true }) {
                 HStack(spacing: 6) {
                     Image(systemName: "speedometer").accessibilityHidden(true)
                     Text(speedText).monospacedDigit().lineLimit(1).fixedSize()
@@ -1472,6 +1472,13 @@ struct NowPlayingView: View {
                 if air { Spacer(minLength: 0) }
                 if !low { buttonsRow(wide: wide) }
                 if air { Spacer(minLength: 0) }
+                // Another device's speed isn't this app's to change.
+                if theme.ruled, !model.mirroring {
+                    SpeedLine(open: $showBubble, low: short) { showSpeed = true }
+                        .environment(\.playerInk, ink)
+                        .padding(.horizontal, 24).padding(.top, short ? 2 : 6)
+                    if air { Spacer(minLength: 0) }
+                }
                 // Another device's volume has its own slider below.
                 if theme.volumeBar, !model.mirroring { SystemVolume().padding(.horizontal, 28).padding(.top, short ? 4 : 14) }
                 if seekLow { seekRow(wide: wide) }
@@ -1918,7 +1925,7 @@ struct NowPlayingView: View {
     @ViewBuilder private var sideControlsParts: some View {
         // The speed stands small between the times; a part being repeated has that place.
         // Around the app's mark it stands right, with shuffle on the left, as upright.
-        let row = theme.markRow, speed = !row && !model.mirroring && model.part?.uri != model.uri
+        let row = theme.markRow || theme.ruledRow, speed = !(theme.markRow && !theme.ruled) && !model.mirroring && model.part?.uri != model.uri
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             ScrubBar(clock: model.clock, sings: !speed)

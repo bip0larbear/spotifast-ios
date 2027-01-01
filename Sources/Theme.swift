@@ -70,6 +70,10 @@ struct Theme: Identifiable, Equatable {
     var homeWash: Bool = false
     /// The cover fills Now Playing's top from edge to edge, over one plain colour of its own.
     var coverEdges: Bool = false
+    /// Near black, lit by the cover's own colours out of focus (RoomLight.swift). Dark themes only.
+    var litRoom: Bool = false
+    /// The speed on a ruler under the buttons, always there.
+    var speedLine: Bool = false
     /// The like button's picture; nil is the usual one (`mark`).
     var likeMark: LikeMark? = nil
     /// Now Playing's background is the cover itself, blurred and dimmed.
@@ -288,12 +292,13 @@ struct Theme: Identifiable, Equatable {
     static let spotifast = make("spotifast", "Spotifast Green", "Green on charcoal, soft corners, live waveform", bg: 0x0E0F12, tile: 0x1A1C21, text: 0xF2F3F5,
                                 dim: 0x9AA0A6, accent: 0x1ED760, cover: true, radius: 12, dark: true)
         .with { $0.fontDesign = .rounded; $0.seekBar = .wave; $0.playButton = .bigRound; $0.menus = .sheet }
-    // Afterglow, the app's own: the cover is the star. The page takes its colour, the app's own
-    // mark is the play button in its brightest one, and little else is in the way.
-    static let cover = make("cover", "Afterglow", "Your covers, edge to edge, each in its own color", bg: 0x121214, tile: 0x242428, text: 0xFFFFFF,
-                            dim: 0xB4B4BA, accent: 0x1ED760, cover: true, radius: 16, dark: true)
-        .with { $0.playButton = .mark; $0.chrome = .handset; $0.calmPlayer = true; $0.queueInside = true; $0.likeMark = .plus
-                $0.titleSize = .large; $0.coverEdges = true; $0.home = .bands; $0.visualizer = .ring; $0.coverRoles = [.background, .tile, .accent] }
+    // Afterglow, the app's own: a dark room that the cover lights. What this app does best, the
+    // speed, has a ruler of its own that moves with the music; the words are huge.
+    static let cover = make("cover", "Afterglow", "Your cover lights the room, and the speed is always at hand", bg: 0x0B0B0C, tile: 0x1D1D20, text: 0xFFFFFF,
+                            dim: 0xB4B4BA, accent: 0x1ED760, cover: true, radius: 12, dark: true)
+        .with { $0.playButton = .bare; $0.chrome = .handset; $0.calmPlayer = true; $0.queueInside = true; $0.likeMark = .plus
+                $0.titleSize = .large; $0.litRoom = true; $0.speedLine = true; $0.home = .now; $0.homeWash = true; $0.header = .centered
+                $0.coverRoles = [.accent] }
     // Ember: a creator's upload page. Flat, square-ish, the waveform is the star.
     static let emberNight = make("ember-night", "Ember · Night", "Orange on black, tall mirrored waveform", bg: 0x111111, tile: 0x1E1E1E, text: 0xFFFFFF,
                                       dim: 0xA0A0A0, accent: 0xFF5500, cover: false, radius: 2, dark: true)
@@ -507,6 +512,8 @@ struct ThemeSpec: Codable, Equatable {
     var homeArt: Bool? = nil
     var homeWash: Bool? = nil
     var coverEdges: Bool? = nil
+    var litRoom: Bool? = nil
+    var speedLine: Bool? = nil
     /// Goes with the queue in the player until it's picked by itself.
     var artistPage: Bool? {
         get { artistMiddle ?? queueInside }
@@ -660,6 +667,8 @@ struct ThemeSpec: Codable, Equatable {
                 t.homeArt = homeArt ?? false
                 t.homeWash = homeWash ?? false
                 t.coverEdges = coverEdges ?? false
+                t.litRoom = litRoom == true && isDark && !photoLeads
+                t.speedLine = speedLine ?? false
                 t.likeMark = LikeMark(rawValue: likeMark ?? "")
                 t.menus = MenuStyle(rawValue: menus ?? "") ?? .native
                 t.chrome = PlayerChrome(rawValue: chrome ?? "") ?? .standard
@@ -901,6 +910,12 @@ extension Theme {
     /// Shuffle and the speed stand either side of the app's mark, so neither
     /// is in the bottom row, nor shuffle once more in the queue under it.
     var markRow: Bool { playButton == .mark && chrome == .handset }
+    /// The ruler is on the player; then no other button there has the speed too.
+    var ruled: Bool { speedLine && !tapsArt }
+    /// Shuffle and repeat at the ends of the buttons' row, and so not in the list under it.
+    var ruledRow: Bool { ruled && chrome == .handset }
+    /// Takes the cover's own colours, not their average.
+    var clearCover: Bool { playButton == .mark || litRoom }
     /// A round play button that bars can go around.
     var takesRing: Bool { !tapsArt && ![.words, .square].contains(playButton) && !(oneShape && playButton == .bigRound) }
 
@@ -909,7 +924,7 @@ extension Theme {
     /// theme), text that reads on them.
     /// `bright` paints the app's mark: on the cover's average alone it would
     /// hardly stand out.
-    @MainActor func ground(of tint: CoverTint) -> UIColor? { playButton == .mark ? tint.edge ?? tint.main ?? tint.color : tint.color }
+    @MainActor func ground(of tint: CoverTint) -> UIColor? { clearCover ? tint.edge ?? tint.main ?? tint.color : tint.color }
     /// The plain colour under a cover that goes to the edges.
     @MainActor func edgePage(_ cover: CoverTint) -> UIColor { lightPlaying ? UIColor(background) : cover.edge ?? CalmColours.plain(ground(of: cover) ?? UIColor(playerBase)) }
     @MainActor func inCover(_ tint: CoverTint?, sample: UIColor? = nil) -> Theme {
@@ -925,7 +940,7 @@ extension Theme {
         return with { t in
             if coverRoles.contains(.accent) {
                 let usual = c(max(s, 0.55), dark ? max(b, 0.85) : min(max(b, 0.55), 0.7))
-                let accent = playButton == .mark && dark ? bright.map { Color(uiColor: $0) } ?? usual : usual
+                let accent = clearCover && dark ? bright.map { Color(uiColor: $0) } ?? usual : usual
                 t.switchOn = accent
                 t.link = accent
             }
@@ -993,9 +1008,9 @@ struct OwnColours: ViewModifier {
     @State private var own: CoverColours.Pair?
 
     func body(content: Content) -> some View {
-        let now = theme.home == .bands ? own ?? CoverColours.known(item) : nil
+        let now = theme.home == .bands || theme.litRoom ? own ?? CoverColours.known(item) : nil
         content.environment(\.theme, now.map { theme.followingCover($0.edge ?? $0.main, bright: $0.bright) } ?? theme)
-            .task(id: item.cover) { if theme.home == .bands { own = await CoverColours.of(item) } }
+            .task(id: item.cover) { if theme.home == .bands || theme.litRoom { own = await CoverColours.of(item) } }
     }
 }
 

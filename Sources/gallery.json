@@ -152,6 +152,12 @@
       "background": "#03211F", "tile": "#0D3F3A", "text": "#E8FFFA", "dim": "#A5D6CD", "accent": "#66E6D2",
       "photo": "deep-water", "photoFade": 0.8, "photoLit": true, "homeArt": true, "coverTint": false, "titleWraps": true, "dark": true, "noCover": true, "font": "rounded", "radius": 24,
       "titleSize": "huge", "playButton": "bigRound", "seekBar": "wave", "pillMini": true, "home": "feed", "header": "banner"
+    },
+    {
+      "id": "color-stripes", "name": "Color stripes", "detail": "Covers edge to edge, each on one color of its own",
+      "background": "album", "tile": "album", "text": "#FFFFFF", "dim": "#B4B4BA", "accent": "album",
+      "dark": true, "coverTint": true, "radius": 16, "titleSize": "large", "playButton": "mark", "chrome": "handset", "calmPlayer": true, "queueInside": true,
+      "likeMark": "plus", "coverEdges": true, "home": "bands", "visualizer": "ring"
     }
   ]
 }

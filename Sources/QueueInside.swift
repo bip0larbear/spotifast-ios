@@ -407,6 +407,7 @@ struct InsideNow: View {
 
 /// The words in the cover's place, with the same small cover over them.
 struct InsideLyrics: View {
+    @Environment(\.theme) private var theme
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var lyrics = LyricsStore.shared
     let parts: QueueParts
@@ -414,10 +415,13 @@ struct InsideLyrics: View {
     /// The controls' room under it.
     let below: CGFloat
 
+    /// In a lit room the line being sung is the page.
+    private var big: Bool { theme.litRoom && !parts.alone }
+
     var body: some View {
         VStack(spacing: 0) {
             if !parts.alone { InsideNow(parts: parts).frame(height: QueueSizes().now).padding(.horizontal, 24) }
-            LyricsBody(lyrics: lyrics, clock: model.clock, soft: true, rest: parts.alone ? 56 : 42, size: parts.alone ? 26 : 30, edges: parts.alone ? (0, 50) : (24, 24)) { scroll.reading = $0 }
+            LyricsBody(lyrics: lyrics, clock: model.clock, soft: true, rest: parts.alone ? 56 : 42, size: parts.alone ? 26 : big ? (PhoneShape.size.width < 380 ? 35 : 41) : 30, grows: big, edges: parts.alone ? (0, 50) : (24, 24)) { scroll.reading = $0 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
                 .mask {
@@ -555,21 +559,23 @@ struct InsideList: View {
     }
 
     /// Two have room for their names; three don't.
-    private var named: Bool { theme.markRow && !parts.alone }
+    private var named: Bool { (theme.markRow || theme.ruledRow) && !parts.alone }
 
     private var modes: some View {
         HStack(spacing: parts.alone ? 6 : 12) {
             // On some themes it is beside the buttons under this list already.
-            if !theme.markRow || parts.alone {
+            if !(theme.markRow || theme.ruledRow) || parts.alone {
                 mode("Shuffle", "shuffle", on: model.shuffle, value: model.shuffle ? "On" : "Off", id: "queueShuffle") { model.toggleShuffle() }
             }
-            mode("Repeat", model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, value: ["Off", "All", "One"][model.repeatMode], id: "queueRepeat") { model.cycleRepeat() }
+            if !theme.ruledRow || parts.alone { mode("Repeat", model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, value: ["Off", "All", "One"][model.repeatMode], id: "queueRepeat") { model.cycleRepeat() } }
             mode("Crossfade", "circle.lefthalf.filled.righthalf.striped.horizontal", on: crossfade != 0, value: Crossfade.name(crossfade), id: "queueCrossfade") {
                 if crossfade != 0 { lastFade = crossfade; crossfade = 0 } else { crossfade = max(2, lastFade) }
                 // The one of the three whose picture not everyone knows, where it has no name.
                 if !named { model.say(crossfade == 0 ? "Crossfade off" : "Crossfade on · \(Crossfade.name(crossfade))") }
             }
         }
+        // Alone it is a button, not a bar across the page.
+        .frame(maxWidth: theme.ruledRow && !parts.alone ? 190 : .infinity)
     }
 
     private func mode(_ title: String, _ symbol: String, on: Bool, value: String, id: String, _ action: @escaping () -> Void) -> some View {

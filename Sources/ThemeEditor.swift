@@ -103,6 +103,8 @@ extension ThemeSpec {
         homeArt = look.homeArt ? true : nil
         homeWash = look.homeWash ? true : nil
         coverEdges = look.coverEdges ? true : nil
+        litRoom = look.litRoom ? true : nil
+        speedLine = look.speedLine ? true : nil
         likeMark = look.likeMark?.rawValue
         menus = look.menus.rawValue
         chrome = look.chrome.rawValue
@@ -965,6 +967,9 @@ struct ThemeEditor: View {
                     if (spec.layout ?? "classic") == "classic" {
                         toggle("Cover to the edges", "Fills the top of the screen, over one color of its own", "rectangle.tophalf.inset.filled", id: "bg-edges", \.coverEdges, on: .nowPlaying)
                     }
+                    if spec.dark != false {
+                        toggle("Lit by the cover", "A dark page in the cover's own light, and big lyrics", "light.max", id: "bg-lit", \.litRoom, on: .nowPlaying)
+                    }
                     toggle("Blurred cover", "The album cover, big and out of focus", "drop.halffull", id: "bg-blur", \.artBlur, on: .nowPlaying)
                     toggle("Calm player", "Quiet cover colors, plain sliders, your headphones' name", "circle.lefthalf.filled", id: "bg-calm", \.calmPlayer, on: .nowPlaying)
                     }
@@ -1191,6 +1196,7 @@ struct ThemeEditor: View {
                 }
                 slider("Size of the buttons", "Small", "Big", id: "buttonSize", 0...1, get: spec.buttonSize ?? Theme.usualButtons) { v, s in s.buttonSize = v }
                 switches("Under them") {
+                    toggle("Speed ruler", "Drag it to change the speed; it moves with the music", "ruler", id: "buttons-speed", \.speedLine, on: .nowPlaying)
                     toggle("Only small icons", "Speed, words, device and queue in one row, nothing below", "ellipsis.rectangle", id: "buttons-quiet", \.quiet, on: .nowPlaying)
                 }
                 rare("Volume slider, big menus", on: [spec.volumeBar == true]) {

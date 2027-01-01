@@ -24,12 +24,14 @@ enum HomeStyle: String, ScreenChoice {
     case list
     /// What you played lately on big bands, each in its cover's colours.
     case bands
+    /// The song on now with its big cover, then shelves and your playlists in rows.
+    case now
 
     var name: String {
-        switch self { case .tiles: "Tiles"; case .covers: "Big covers"; case .feed: "Feed"; case .list: "List"; case .bands: "Color bands" }
+        switch self { case .tiles: "Tiles"; case .covers: "Big covers"; case .feed: "Feed"; case .list: "List"; case .bands: "Color bands"; case .now: "Playing now" }
     }
     var symbol: String {
-        switch self { case .tiles: "square.grid.2x2"; case .covers: "rectangle.portrait"; case .feed: "rectangle.grid.1x2"; case .list: "list.bullet"; case .bands: "rectangle.split.1x2" }
+        switch self { case .tiles: "square.grid.2x2"; case .covers: "rectangle.portrait"; case .feed: "rectangle.grid.1x2"; case .list: "list.bullet"; case .bands: "rectangle.split.1x2"; case .now: "play.square" }
     }
 }
 

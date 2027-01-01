@@ -1511,7 +1511,7 @@ final class TouchTests: XCTestCase {
     /// Home and Now Playing with real covers and a song on, in the themes that come with the app and in the gallery's.
     func testLooksOfTheBuiltInThemes() { looks(["midnight", "spotifast", "ember-night", "ember-day", "studio-night", "studio-day", "photocopy", "redblack", "glass", "disc"]) }
     func testLooksOfTheGalleryA() { looks(["moving-glass", "sunday-paper", "night-train", "record-club", "arcade", "seafoam", "just-words", "rose-garden", "concrete", "tape-deck", "pinned-up"]) }
-    func testLooksOfTheGalleryB() { looks(["still-water", "one-hand", "ticket-stub", "notebook", "two-inks", "departures", "blueprint", "night-drive", "rainy-window", "blue-ridge", "dunes", "deep-water"]) }
+    func testLooksOfTheGalleryB() { looks(["still-water", "one-hand", "ticket-stub", "notebook", "two-inks", "departures", "blueprint", "night-drive", "rainy-window", "blue-ridge", "dunes", "deep-water", "color-stripes"]) }
 
     /// The round play button with its glow and without, for the judges.
     func testThePlayButtonWithAndWithoutItsGlow() {
@@ -3550,10 +3550,99 @@ final class TouchTests: XCTestCase {
         }
     }
 
-    /// Afterglow, page by page.
-    func testTheSpotifastTheme() {
+    /// Afterglow: the cover lights the page, the speed has a ruler, the words are big.
+    func testAfterglow() {
+        continueAfterFailure = true
         app.terminate()
         app.launchArguments = ["-demo", "-demoArt", "-demoMix", "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-demoLyrics", "-theme", "cover"]
+        app.launch()
+        func snap(_ name: String) {
+            usleep(900_000)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "glow-\(name)"; shot.lifetime = .keepAlways; add(shot)
+        }
+        let now = app.buttons["homeNow"].firstMatch
+        XCTAssertTrue(now.waitForExistence(timeout: 12), "the song on now isn't on Home")
+        snap("home")
+        app.swipeUp(); snap("home-down"); app.swipeDown(); sleep(1)
+        now.tap()
+        let close = app.buttons["closeNowPlaying"]
+        XCTAssertTrue(close.waitForExistence(timeout: 8), "the big cover doesn't open Now Playing")
+        sleep(1); snap("player")
+        let play = app.buttons["playPause"], number = app.buttons["speedButton"].firstMatch
+        let ruler = app.descendants(matching: .any)["speedLine"].firstMatch
+        let cover = app.descendants(matching: .any)["nowPlayingCover"].firstMatch
+        for name in ["shuffleButton", "previousButton", "playPause", "nextButton", "repeatButton", "speedButton", "lyricsButton", "outputPicker", "queueButton", "likeButton"] { XCTAssertTrue(app.buttons[name].firstMatch.isHittable, name) }
+        XCTAssertEqual(app.buttons.matching(identifier: "speedButton").count, 1, "the speed is there twice")
+        let row = ["shuffleButton", "previousButton", "playPause", "nextButton", "repeatButton"].map { app.buttons[$0].firstMatch.frame }
+        for (left, right) in zip(row, row.dropFirst()) { XCTAssertLessThanOrEqual(left.maxX, right.minX + 1, "two buttons lie over each other: \(row)") }
+        XCTAssertEqual(play.frame.midX, app.frame.midX, accuracy: 3)
+        // From top to foot, nothing over anything else, and all of it on the screen.
+        XCTAssertLessThanOrEqual(play.frame.maxY, ruler.frame.minY + 8); XCTAssertLessThanOrEqual(ruler.frame.maxY, app.buttons["lyricsButton"].frame.minY)
+        XCTAssertLessThanOrEqual(app.buttons["lyricsButton"].frame.maxY, app.frame.maxY)
+        if app.frame.height > 800, UIDevice.current.userInterfaceIdiom != .pad {
+            XCTAssertGreaterThanOrEqual(cover.frame.minY, 59, "behind the Dynamic Island")
+            XCTAssertGreaterThan(cover.frame.width, app.frame.width * 0.8, "the cover is small")
+        }
+        // Drag to the right: faster. A pull down from it closes the player and leaves the speed alone.
+        XCTAssertEqual(ruler.value as? String, "1×")
+        func at(_ x: CGFloat) -> XCUICoordinate { ruler.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)) }
+        at(0.43).press(forDuration: 0.05, thenDragTo: at(0.7))
+        let fast = Double((ruler.value as? String ?? "").dropLast()) ?? 0
+        XCTAssertGreaterThan(fast, 1.2, "the ruler doesn't follow the finger"); XCTAssertLessThan(fast, 1.8)
+        snap("faster")
+        number.tap()
+        XCTAssertTrue(app.buttons["speedMore"].waitForExistence(timeout: 5), "the number doesn't open your presets")
+        snap("bubble")
+        app.buttons["speed-1"].firstMatch.tap(); usleep(500_000)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap(); sleep(1)
+        XCTAssertEqual(ruler.value as? String, "1×", "a preset doesn't move the ruler")
+        app.buttons["lyricsButton"].tap(); sleep(1); snap("lyrics")
+        XCTAssertTrue(ruler.exists, "the ruler went away with the cover")
+        app.buttons["lyricsButton"].tap(); sleep(1)
+        app.buttons["queueButton"].tap(); sleep(1); snap("queue")
+        XCTAssertFalse(app.buttons["queueShuffle"].exists || app.buttons["queueRepeat"].exists, "shuffle or repeat is there twice")
+        app.buttons["queueButton"].tap(); sleep(1)
+        play.tap(); snap("paused"); play.tap()
+        ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(forDuration: 0.03, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.99)), withVelocity: .fast, thenHoldForDuration: 0)
+        if !close.waitForNonExistence(timeout: 4) { XCTAssertEqual(ruler.value as? String, "1×", "a pull down changed the speed"); close.tap(); XCTAssertTrue(close.waitForNonExistence(timeout: 5)) }
+        app.buttons["tab-Library"].tapHere(in: app); snap("library")
+        app.buttons["tab-Search"].tapHere(in: app); snap("search")
+        app.buttons["tab-Home"].tapHere(in: app); sleep(1)
+        let album = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Album 1'")).firstMatch
+        if album.waitForExistence(timeout: 4) { album.tapHere(in: app); sleep(1); snap("album") }
+    }
+
+    /// Pale, dark and colored covers, the picker's picture, and the phone on its side.
+    func testAfterglowOnOtherCovers() {
+        continueAfterFailure = true
+        for cover in ["pale", "ink", "sea", "leaf"] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-demoCover", cover, "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-demoLyrics", "-theme", "cover"]
+            app.launch()
+            func snap(_ name: String) {
+                usleep(900_000)
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "glow-\(cover)-\(name)"; shot.lifetime = .keepAlways; add(shot)
+            }
+            XCTAssertTrue(app.buttons["homeNow"].firstMatch.waitForExistence(timeout: 12)); snap("home")
+            app.buttons["homeNow"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8)); sleep(1); snap("player")
+            app.buttons["lyricsButton"].tap(); sleep(1); snap("lyrics"); app.buttons["lyricsButton"].tap(); sleep(1)
+            guard cover == "sea" else { continue }
+            XCUIDevice.shared.orientation = .landscapeLeft; sleep(2); snap("side")
+            for name in ["shuffleButton", "playPause", "repeatButton", "speedButton"] { XCTAssertTrue(app.buttons[name].firstMatch.exists, "\(name) is missing sideways") }
+            XCUIDevice.shared.orientation = .portrait; sleep(2)
+            app.buttons["closeNowPlaying"].tap(); sleep(1)
+            app.buttons["settingsButton"].firstMatch.tap(); app.buttons["themesRow"].tap()
+            XCTAssertTrue(app.buttons["newTheme"].waitForExistence(timeout: 5)); snap("picker")
+        }
+    }
+
+    /// Color stripes, page by page.
+    func testTheSpotifastTheme() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoMix", "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-demoLyrics", "-theme", "color-stripes"]
         app.launch()
         func snap(_ name: String) {
             usleep(900_000)
@@ -3622,7 +3711,7 @@ final class TouchTests: XCTestCase {
     func testTheCoverClearOfTheIsland() {
         for words in [true, false] {
             app.terminate()
-            app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-theme", "cover"] + (words ? ["-demoLyrics"] : [])
+            app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-theme", "color-stripes"] + (words ? ["-demoLyrics"] : [])
             app.launch()
             func snap(_ name: String) {
                 usleep(900_000)
@@ -3666,7 +3755,7 @@ final class TouchTests: XCTestCase {
     func testTheSpotifastThemeOnOtherCovers() {
         for cover in ["sea", "ink", "pale"] {
             app.terminate()
-            app.launchArguments = ["-demo", "-demoArt", "-demoCover", cover, "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-demoLyrics", "-theme", "cover"]
+            app.launchArguments = ["-demo", "-demoArt", "-demoCover", cover, "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-demoLyrics", "-theme", "color-stripes"]
             app.launch()
             func snap(_ name: String) {
                 usleep(900_000)
@@ -3712,9 +3801,9 @@ final class TouchTests: XCTestCase {
     }
 
     /// An album's or a playlist's page opens as its stripe on Home: the cover from the edge, one plain colour, songs in sight.
-    func testAfterglowsAlbumAndPlaylistPages() {
+    func testTheStripesAlbumAndPlaylistPages() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoMix", "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-theme", "cover"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoMix", "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-theme", "color-stripes"]
         app.launch()
         func page(_ name: String) {
             let cover = app.descendants(matching: .any)["pageCover"].firstMatch, play = app.buttons["itemPlayButton"]

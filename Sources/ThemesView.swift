@@ -314,7 +314,7 @@ struct ThemesView: View {
 /// Home and the bottom bar in one theme, very small: how its pages are laid out.
 struct PagePicture: View {
     let look: Theme
-    init(look: Theme) { self.look = look.playButton == .mark ? look.followingCover(ThemePreview.hills, bright: ThemePreview.sun) : look }
+    init(look: Theme) { self.look = look.clearCover ? look.followingCover(ThemePreview.hills, bright: ThemePreview.sun) : look }
 
     private var accent: Color { look.switchOn.opacity(0.85) }
     private func words(_ width: CGFloat, _ height: CGFloat = 4, dim: Bool = false) -> some View {
@@ -357,6 +357,16 @@ struct PagePicture: View {
                     .background(Self.bands[n])
                 }
             }
+        case .now:
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .bottom, spacing: 6) {
+                    LinearGradient(colors: [Self.discs[1], Self.discs[0].opacity(0.5)], startPoint: .top, endPoint: .bottom)
+                        .frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: min(3, look.coverRadius), style: .continuous))
+                    VStack(alignment: .leading, spacing: 3) { words(34); words(22, 3, dim: true) }
+                }
+                HStack(spacing: 5) { ForEach(0..<5, id: \.self) { _ in square(18) } }
+            }
+            .fixedSize().frame(maxWidth: .infinity, alignment: .leading)
         case .covers:
             HStack(alignment: .top, spacing: 7) {
                 square(48, accent); square(48); square(48)
@@ -431,14 +441,14 @@ struct ThemePreview: View {
     static let hills = UIColor(red: 0.3, green: 0.17, blue: 0.5, alpha: 1), sun = UIColor(red: 1, green: 0.85, blue: 0.48, alpha: 1)
 
     /// One whose point is the cover's colours is shown with a cover that has some.
-    init(look: Theme) { self.look = look.playButton == .mark ? look.followingCover(Self.hills, bright: Self.sun) : look }
+    init(look: Theme) { self.look = look.clearCover ? look.followingCover(Self.hills, bright: Self.sun) : look }
 
     private var ink: Color { look.lightPlaying ? look.text : .white }
     private var titleInk: Color { look.titleTags ? .white : look.colouredTitle ? look.text : ink }
 
     /// A stand-in cover: the theme's own colours, so every tile differs.
     @ViewBuilder private var art: some View {
-        if look.playButton == .mark, !look.coverRoles.isEmpty {
+        if look.clearCover, !look.coverRoles.isEmpty {
             LinearGradient(colors: [Color(red: 0.2, green: 0.13, blue: 0.45), Color(red: 0.9, green: 0.38, blue: 0.5)], startPoint: .top, endPoint: .bottom)
                 .overlay { GeometryReader { room in Circle().fill(Color(uiColor: Self.sun)).frame(width: room.size.width * 0.36).position(x: room.size.width / 2, y: room.size.height * 0.46) } }
                 .overlay { GeometryReader { room in Ellipse().fill(Color(red: 0.24, green: 0.14, blue: 0.42)).frame(width: room.size.width * 1.5, height: room.size.height * 0.8).position(x: room.size.width * 0.35, y: room.size.height * 1.02) } }
@@ -580,7 +590,7 @@ struct ThemePreview: View {
                     Image(systemName: look.mark.symbol(false)); Spacer(); Image(systemName: "quote.bubble"); Spacer()
                     Image(systemName: "square.and.arrow.up"); Spacer(); Image(systemName: "list.bullet"); Spacer(); Image(systemName: "ellipsis")
                 } else {
-                if look.chrome != .handset || look.markRow { Image(systemName: "shuffle") }
+                if look.chrome != .handset || look.markRow || look.ruled { Image(systemName: "shuffle") }
                 Spacer()
                 if look.buttonsSide == .left { playButton; Spacer() }
                 Image(systemName: "backward.fill")
@@ -589,12 +599,18 @@ struct ThemePreview: View {
                 Image(systemName: "forward.fill")
                 Spacer()
                 if look.buttonsSide == .right { playButton; Spacer() }
-                if look.markRow { Text("1×").fontWeight(.bold) } else if look.chrome != .handset { Image(systemName: "repeat") }
+                if look.markRow, !look.ruled { Text("1×").fontWeight(.bold) } else if look.chrome != .handset || look.ruled { Image(systemName: "repeat") }
                 }
             }
             .font(.system(size: 8, weight: .semibold)).foregroundStyle(ink)
             // The bars around the button need more.
-            .padding(.bottom, look.visualizer == .ring ? 16 : 10)
+            .padding(.bottom, look.visualizer == .ring ? 16 : look.ruled ? 2 : 10)
+            if look.ruled {
+                Canvas { context, size in SpeedTicks(at: SpeedTicks.place(1), ink: ink).draw(VisualizerMeter.still.levels, in: &context, size: size) }
+                    .frame(height: 12)
+                    .overlay(alignment: .leading) { GeometryReader { room in Capsule().fill(look.switchOn).frame(width: 2).offset(x: room.size.width * SpeedTicks.place(1)) } }
+                    .padding(.bottom, 9)
+            }
         }
         .padding(.horizontal, 10)
         .frame(height: 220)
@@ -603,7 +619,9 @@ struct ThemePreview: View {
         .overlay { LayerArt(look: look, place: .overPlayer) }
         .background { LayerArt(look: look, place: .behindPlayer) }
         .background {
-            if look.calmPlayer && look.coverEdges {
+            if look.litRoom && look.layout != .fullArt {
+                look.background.overlay { art.frame(width: 190, height: 190).blur(radius: 34).opacity(0.5).offset(y: 24) }
+            } else if look.calmPlayer && look.coverEdges {
                 Color(uiColor: CalmColours.plain(look.playButton == .mark ? Self.hills : UIColor(look.switchOn)))
             } else if look.calmPlayer && look.layout != .fullArt {
                 art.blur(radius: 30, opaque: true).saturation(0.6).overlay(LinearGradient(colors: [.black.opacity(0.3), .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))

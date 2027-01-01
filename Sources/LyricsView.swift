@@ -309,6 +309,9 @@ struct GlideLyrics: View {
     /// The other lines out of focus until you look around in them, and no
     /// button to come back: it does that by itself.
     var soft = false
+    /// The other lines at this share of its size, which the page is measured without.
+    var grows = false
+    static let others: CGFloat = 0.72
     /// Told while you look around.
     var browsing: ((Bool) -> Void)? = nil
     /// Where the sung line rests, in points, in place of `anchor`.
@@ -344,6 +347,7 @@ struct GlideLyrics: View {
                         .font(.system(size: fontSize, weight: .bold))
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .scaleEffect(grows && line.id != shownTop ? Self.others : 1, anchor: .topLeading)
                         .opacity(line.id == shownTop ? 1 : 0.4)
                         // Only those on the screen: a blur costs.
                         .blur(radius: !soft || looking || abs(line.id - shownTop) > 7 ? 0 : Self.blur(line.id - shownTop, clear: theme.coverEdges))
@@ -492,6 +496,8 @@ struct LyricsBody: View {
     var soft = false
     var rest: CGFloat? = nil
     var size: CGFloat = 30
+    /// The line being sung stands bigger than the rest.
+    var grows = false
     /// Beside the words, left and right.
     var edges: (CGFloat, CGFloat) = (24, 24)
     var browsing: ((Bool) -> Void)? = nil
@@ -512,7 +518,7 @@ struct LyricsBody: View {
             Text("No lyrics found for this song.").padding(40)
             Spacer()
         } else if lyrics.synced {
-            GlideLyrics(lyrics: lyrics, clock: clock, fontSize: size, spacing: size * 0.8, anchor: anchor, soft: soft, browsing: browsing, rest: rest, edges: edges) { line in
+            GlideLyrics(lyrics: lyrics, clock: clock, fontSize: size, spacing: size * (grows ? 0.45 : 0.8), anchor: anchor, soft: soft, grows: grows, browsing: browsing, rest: rest, edges: edges) { line in
                 if let ms = line.ms { model.seek(toMs: ms) }
             }
             .id(lyrics.turn)

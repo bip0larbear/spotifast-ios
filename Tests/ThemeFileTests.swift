@@ -271,7 +271,8 @@ final class ThemeFileTests: XCTestCase {
     func testPalettesAreRealColoursAndReadable() {
         XCTAssertEqual(Set(Palette.all.map(\.id)).count, Palette.all.count)
         func light(_ hex: String) -> Double {
-            let v = UInt32(hex.dropFirst(), radix: 16)!
+            // One from the cover is checked with every cover (ThemeFamilyTests).
+            let v = UInt32((hex == CoverRole.album ? "#121212" : hex).dropFirst(), radix: 16)!
             let c = [16, 8, 0].map { s -> Double in
                 let x = Double(v >> UInt32(s) & 255) / 255
                 return x <= 0.03928 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4)
@@ -357,7 +358,8 @@ final class ThemeFileTests: XCTestCase {
         XCTAssertEqual(specs.count, raw.count, "a theme of the gallery was refused")
         XCTAssertEqual(Set(specs.map(\.name)).count, specs.count, "two with one name")
         func light(_ hex: String) -> Double {
-            let v = UInt32(hex.dropFirst(), radix: 16)!
+            // One from the cover is checked with every cover (ThemeFamilyTests).
+            let v = UInt32((hex == CoverRole.album ? "#121212" : hex).dropFirst(), radix: 16)!
             let c = [16, 8, 0].map { s -> Double in
                 let x = Double(v >> UInt32(s) & 255) / 255
                 return x <= 0.03928 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4)
@@ -380,7 +382,7 @@ final class ThemeFileTests: XCTestCase {
                     XCTAssertGreaterThanOrEqual(contrast(look.text, back), 4.5, "\(spec.name): text")
                     XCTAssertGreaterThanOrEqual(contrast(look.dim, back), 4.5, "\(spec.name): small text")
                 }
-                XCTAssertGreaterThanOrEqual(contrast(look.accent, look.background), 3, "\(spec.name): buttons")
+                if look.accent != CoverRole.album { XCTAssertGreaterThanOrEqual(contrast(look.accent, look.background), 3, "\(spec.name): buttons") }
                 // The small player of a light theme is its tile.
                 if light(look.background) > 0.4 { XCTAssertGreaterThanOrEqual(contrast(look.accent, look.tile), 3, "\(spec.name): the small player") }
             }
