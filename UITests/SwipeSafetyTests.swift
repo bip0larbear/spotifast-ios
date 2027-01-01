@@ -82,7 +82,7 @@ final class SwipeSafetyTests: XCTestCase {
         app.openSpeed()
         sleep(1)
         let eq = app.buttons["Equalizer"].firstMatch
-        app.scrollOn(to: eq, pages: 1)
+        app.scrollOn(to: eq, pages: 4)
         eq.tap()
         sleep(1)
         walk("Equalizer")
@@ -276,8 +276,17 @@ final class SwipeSafetyTests: XCTestCase {
                 start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: dx, dy: dy)),
                             withVelocity: 300, thenHoldForDuration: 0.2)
                 usleep(350_000)
-                let after = state()
-                let diff = changed(before, after)
+                var after = state()
+                // iOS opens its own menus on touch-down, a swipe's too. Close it: nothing may be picked.
+                if changed(before, after) == ["bars"], after["bars"] == "" {
+                    origin.withOffset(CGVector(dx: app.frame.midX, dy: 40)).tap()
+                    sleep(1)
+                    after = state()
+                    let now = lastAll.first { ($0.identifier.isEmpty ? $0.label : $0.identifier) == name }
+                    if let now, "\(now.value ?? "") \(now.label)" != "\(e.value ?? "") \(e.label)" { after["picked"] = "yes" }
+                }
+                var diff = changed(before, after)
+                if after["picked"] != nil { diff.append("the menu's choice") }
                 if !diff.isEmpty {
                     let shot = XCTAttachment(screenshot: app.screenshot())
                     shot.name = "swipe-fired-\(screen)-\(name)"

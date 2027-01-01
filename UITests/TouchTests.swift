@@ -205,7 +205,7 @@ final class TouchTests: XCTestCase {
         app.buttons["settingsButton"].firstMatch.tap()
         let eq = app.buttons["Equalizer"].firstMatch
         XCTAssertTrue(eq.waitForExistence(timeout: 5), "no Equalizer in Settings")
-        app.scrollOn(to: eq, pages: 1)
+        app.scrollOn(to: eq, pages: 4)
         eq.tap()
         checkBandsHoldTheSheet("from Settings")
     }
@@ -215,7 +215,7 @@ final class TouchTests: XCTestCase {
         app.buttons["settingsButton"].firstMatch.tap()
         let eq = app.buttons["Equalizer"].firstMatch
         XCTAssertTrue(eq.waitForExistence(timeout: 5), "no Equalizer in Settings")
-        app.scrollOn(to: eq, pages: 1)
+        app.scrollOn(to: eq, pages: 4)
         eq.tap()
         let hold = app.buttons["holdToCompare"], name = app.staticTexts["soundNow"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
@@ -1294,7 +1294,10 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["itemPlayButton"].waitForExistence(timeout: 5))
         // Demo songs 1, 5, 9… are explicit.
         app.buttons["itemPlayButton"].tap()
-        XCTAssertTrue(app.text("Skipped explicit songs").waitForExistence(timeout: 5), "played an explicit song")
+        // By the song that plays: the message is up for less time than a slow Mac takes to look.
+        let second = app.descendants(matching: .any)["miniPlayer"].firstMatch.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Playlist 2 song 2'")).firstMatch
+        XCTAssertTrue(second.waitForExistence(timeout: 10), "played an explicit song")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "explicit-off"; shot.lifetime = .keepAlways; add(shot)
     }

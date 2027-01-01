@@ -157,7 +157,7 @@ final class ResourceTests: XCTestCase {
         app.openSpeed()
         sleep(1)
         let eq = app.buttons["Equalizer"].firstMatch
-        app.scrollOn(to: eq, pages: 1)
+        app.scrollOn(to: eq, pages: 4)
         eq.tap()
         sleep(1)
         let bands = app.otherElements["eqBands"].sliders
