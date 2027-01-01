@@ -42,6 +42,15 @@ import SwiftUI
     }
 }
 
+private struct PlainStep: View {
+    @State private var n = 0
+    var body: some View {
+        let _ = { Probe.drawn += 1; Probe.say("p\(n)") }()
+        Text("\(n)").foregroundStyle(.white).accessibilityIdentifier("setupLook")
+            .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { Probe.say("later"); n += 1 } }
+    }
+}
+
 private struct MaybeAnim: ViewModifier {
     let page: Int
     func body(content: Content) -> some View {
@@ -58,6 +67,7 @@ struct SetupView: View {
     var body: some View {
         ZStack {
             switch step {
+            case .look where Probe.has("plain"): PlainStep()
             case .look where Probe.has("nobox"): LookStep { }
             case .look: Boxed { LookStep { go(model.signedInAs != nil && !Demo.on ? .library : .code) } }.transition(.opacity)
             case .code: Boxed { CodePage(later: { Setup.shared.finish() }) { go(.library) } }.transition(.opacity)
@@ -114,8 +124,8 @@ private struct LookStep: View {
         .ignoresSafeArea()
         }
         }
-        .overlay(alignment: .bottom) { if looks.indices.contains(page) { foot(looks[page], of: looks) } }
-        .onAppear { if !Probe.has("notint") { colour() } }
+        .overlay(alignment: .bottom) { if !Probe.has("nofoot"), looks.indices.contains(page) { foot(looks[page], of: looks) } }
+        .onAppear { if !Probe.has("notint") { colour() }; DispatchQueue.main.asyncAfter(deadline: .now() + 1) { Probe.say("later"); strip += 1 } }
         .task { if !Probe.has("notask") { await play() } }
         .onDisappear {
             AppModel.sample.playing = false
@@ -148,11 +158,11 @@ private struct LookStep: View {
             SetupButton("Use this look", fill: button) { pick() }.accessibilityIdentifier("setupUseLook")
         }
         .frame(maxWidth: 520)
-        .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, PhoneShape.insets.bottom > 0 ? 8 : 16)
+        .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, Probe.has("noshape") ? 8 : PhoneShape.insets.bottom > 0 ? 8 : 16)
         .frame(maxWidth: .infinity)
         .background(GeometryReader { room in
             // Down to the phone's foot, the home bar's room and all.
-            let high = room.size.height + PhoneShape.insets.bottom
+            let high = room.size.height + (Probe.has("noshape") ? 34 : PhoneShape.insets.bottom)
             Color.clear.onAppear { Probe.say("s\(Int(high))"); strip = high }.onChange(of: high) { _, high in strip = high }
         })
         .background(ground.ignoresSafeArea(edges: .bottom))

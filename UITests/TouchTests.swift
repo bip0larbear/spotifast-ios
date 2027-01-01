@@ -2495,7 +2495,7 @@ final class TouchTests: XCTestCase {
     func testProbe() {
         executionTimeAllowance = 600
         var all: [String] = []
-        for how in ["asis", "notint", "notask", "noanim", "nopages", "noscheme", "noclean", "allout"] {
+        for how in ["asis", "noshape", "nofoot", "plain"] {
             app.terminate()
             app.launchArguments = ["-demo", "-demoFresh", "-demoSetup", "-demoSignedOut", "-probe-" + how] + (how == "allout" ? ["notint", "notask", "noanim", "nopages", "noscheme", "noclean"].map { "-probe-" + $0 } : [])
             app.launch()
