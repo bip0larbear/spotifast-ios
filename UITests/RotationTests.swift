@@ -95,6 +95,9 @@ final class RotationTests: XCTestCase {
     func testGridsFitTheWidth() {
         launch()
         app.buttons["settingsButton"].tap()
+        // The very first tap after a slow start can be lost.
+        if !app.buttons["themesRow"].waitForExistence(timeout: 8) { app.buttons["settingsButton"].tap() }
+        XCTAssertTrue(app.buttons["themesRow"].waitForExistence(timeout: 8), "Settings didn't open")
         app.buttons["themesRow"].tap()
         sleep(1)
         func columns() -> Int {

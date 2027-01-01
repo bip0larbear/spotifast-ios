@@ -4316,7 +4316,10 @@ final class ThemeEdgeTests: XCTestCase {
             let mini = app.text("Queue song 1 with a fairly long title").firstMatch
             guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
             let miniSave = app.buttons["miniSave"]
-            if miniSave.waitForExistence(timeout: 3) {
+            // Afterglow's small player has the song and play, and nothing else.
+            if theme == "cover" {
+                XCTAssertFalse(miniSave.exists, "Afterglow's small player got a button more")
+            } else if miniSave.waitForExistence(timeout: 3) {
                 miniSave.tap()
                 XCTAssertTrue(app.buttons["saveIn-liked"].waitForExistence(timeout: 5), "\(theme): the mini player's save button didn't open Save in")
                 XCTAssertTrue(app.buttons["saveIn-liked"].isSelected, "\(theme): Liked Songs isn't ticked")
@@ -4346,7 +4349,7 @@ final class ThemeEdgeTests: XCTestCase {
             guard mini.waitForExistence(timeout: 10) else { XCTFail("\(theme): no mini player"); continue }
             // Long enough for the check with Spotify to have answered too.
             sleep(1)
-            XCTAssertEqual(app.buttons["miniSave"].label, "Saved. Change where it's saved", "\(theme): the mini player shows it as not saved")
+            if theme != "cover" { XCTAssertEqual(app.buttons["miniSave"].label, "Saved. Change where it's saved", "\(theme): the mini player shows it as not saved") }
             mini.tapMini(in: app)
             let like = app.buttons["likeButton"]
             guard like.waitForExistence(timeout: 5) else { XCTFail("\(theme): no save button on Now Playing"); continue }
