@@ -147,7 +147,7 @@ struct RootBars: View {
             // Another device playing shows here too (`mirroring`), with
             // the device's name in place of the artist, like Spotify.
             if model.hasTrack {
-                MiniPlayer(open: { open() }, small: small)
+                MiniPlayer(open: { open() }, small: small).modifier(OnPaper())
                     .growsInto(growing)
                     .editorPart(.background, PreviewPart.miniId)
                     // Of colour from edge to edge, as the lists over it.
@@ -282,6 +282,8 @@ struct MiniPlayer: View {
     /// comes back with the whole bar, so the title has room to be read.
     var small = false
     private var ink: Color { theme.miniInk }
+    /// The theme itself while the small player is on a pale cover's paper.
+    @Environment(\.themeBelow) private var below
     @State private var showSpeed = false
     @State private var showBubble = false
     @State private var showDevices = false
@@ -394,14 +396,14 @@ struct MiniPlayer: View {
         .foregroundStyle(ink)
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 8)
         .background { PlayerVisualizer(onMini: true).clipShape(shape) }
-        .surface(theme.glass, theme.miniLight ? theme.tile : (theme.tintsFromCover ? markGround ?? model.tint : nil) ?? theme.playerBase,
+        .surface(theme.glass, theme.miniLight ? (theme.coverEdges ? theme.background : theme.tile) : (theme.tintsFromCover ? markGround ?? model.tint : nil) ?? theme.playerBase,
                  in: shape)
         .overlay(alignment: band ? .top : .bottom) { if !pill { MiniProgress(clock: model.clock, ink: marked ? theme.switchOn : ink, inset: band ? 0 : marked ? 16 : 8) } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("miniPlayer")
         .shadow(color: .black.opacity(band ? 0 : theme.miniLight ? 0.2 : 0.45), radius: 10, y: 4)
-        .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().overPlayer(theme) }
-        .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().presentationDetents([.medium, .large]) }
+        .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().overPlayer(below ?? theme) }
+        .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().environment(\.theme, below ?? theme).presentationDetents([.medium, .large]) }
         .contentShape(Rectangle())
         // A tap only if the finger didn't move: a short sideways swipe (too
         // short to skip) used to open Now Playing.

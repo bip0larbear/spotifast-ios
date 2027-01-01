@@ -3,7 +3,7 @@ import UIKit
 
 /// The colours of any cover, not only the one playing: found once, off the main thread.
 @MainActor enum CoverColours {
-    struct Pair: Equatable { let bright: UIColor, main: UIColor; var edge: UIColor? }
+    struct Pair: Equatable { let bright: UIColor, main: UIColor; var edge: UIColor?; var paper: UIColor? }
     private static var found: [String: Pair] = [:]
     /// Liked Songs has a drawn cover.
     static let liked = Pair(bright: UIColor(red: 0.72, green: 0.75, blue: 0.98, alpha: 1), main: UIColor(red: 0.36, green: 0.27, blue: 0.85, alpha: 1))
@@ -14,7 +14,7 @@ import UIKit
         if let hit = known(item) { return hit }
         guard let url = item.cover, let image = await CoverCache.image(url, pixels: 192) else { return nil }
         let pair = await Task.detached(priority: .utility) {
-            image.coverColours.map { Pair(bright: $0.bright, main: $0.main ?? image.averageColor ?? .darkGray, edge: $0.edge) }
+            image.coverColours.map { Pair(bright: $0.bright, main: $0.main ?? image.averageColor ?? .darkGray, edge: $0.edge, paper: $0.paper) }
         }.value
         if found.count > 300 { found.removeAll() }
         found[url] = pair
@@ -43,6 +43,8 @@ struct CoverBand: View {
     @ScaledMetric(relativeTo: .headline) private var scale: CGFloat = 1
     let item: MusicItem
     let tall: Bool
+    /// In a long list only the one playing has its full colour: all of them shouted.
+    var quiet = false
     @State private var colours: CoverColours.Pair?
     @State private var starting = false
 
@@ -51,14 +53,18 @@ struct CoverBand: View {
 
     var body: some View {
         let own = colours ?? CoverColours.known(item), high = Self.high(tall: tall, scale: scale)
-        let soft = own.map { Color(uiColor: CalmColours.lit($0.bright)) } ?? theme.dim
-        let ground = own?.edge ?? CalmColours.plain(own?.main ?? UIColor(theme.tile))
+        // A pale cover's stripe is its own paper, as its player is, with dark words.
+        let full = !quiet || here, paper = full ? own?.paper : nil
+        let words = paper == nil ? Color.white : Color(white: 0.09)
+        let soft = paper.map { page in own.map { CalmColours.soft($0.bright, on: page) } ?? words } ?? own.map { Color(uiColor: CalmColours.lit($0.bright)) } ?? theme.dim
+        let deep = own?.edge ?? CalmColours.plain(own?.main ?? UIColor(theme.tile))
+        let ground = paper ?? (full ? deep : UIColor(Color(uiColor: deep).under(theme.background, 0.6)))
         HStack(spacing: 0) {
             NavigationLink(value: item) {
                 HStack(spacing: 16) {
                     ItemCover(item: item, radius: 0).frame(width: high, height: high)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(item.name).font(tall ? .title2.weight(.bold) : .headline.weight(.bold)).foregroundStyle(.white)
+                        Text(item.name).font(tall ? .title2.weight(.bold) : .headline.weight(.bold)).foregroundStyle(words)
                             .lineLimit(tall ? 2 : 1).multilineTextAlignment(.leading)
                         HStack(spacing: 5) {
                             if pins.has(item) { PinMark() }
@@ -78,7 +84,7 @@ struct CoverBand: View {
                         Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title3).foregroundStyle(soft).frame(width: 42, height: 42)
                             .background { if here, shown { VisualizerView(style: .ring, strength: 0.95).environment(\.theme, theme.with { $0.switchOn = soft }).frame(width: 34 * VisualizerStyle.ringRoom, height: 34 * VisualizerStyle.ringRoom) } }
                     } else {
-                        Image(systemName: "play.fill").font(.title3).foregroundStyle(soft)
+                        Image(systemName: "play.fill").font(quiet ? .body : .title3).foregroundStyle(soft.opacity(quiet ? 0.75 : 1))
                     }
                 }
                 .frame(width: 76, height: high).contentShape(Rectangle())

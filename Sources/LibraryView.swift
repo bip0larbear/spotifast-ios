@@ -250,7 +250,7 @@ private struct LibraryList: View {
                 .padding(.horizontal, 16).padding(.top, 4)
             } else if theme.home == .bands {
                 // As on Home: every one in its own cover's colour.
-                ForEach(items) { CoverBand(item: $0, tall: false) }
+                ForEach(items) { CoverBand(item: $0, tall: false, quiet: true) }
             } else { ForEach(Array(items.enumerated()), id: \.element.id) { row, item in
                     NavigationLink(value: item) { ItemRow(item: item, row: row, known: true) }
                 .buttonStyle(CleanTapStyle())

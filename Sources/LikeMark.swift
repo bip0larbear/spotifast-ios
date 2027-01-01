@@ -93,6 +93,11 @@ enum CalmColours {
         }
         return colour
     }
+    /// Small words in the cover's own colour on a pale page.
+    static func soft(_ colour: UIColor, on page: UIColor) -> Color {
+        let c = parts(colour)
+        return Color(uiColor: deep(c.hue, c.strong < 0.06 ? c.strong : max(0.5, c.strong), on: page, clear: 4.8))
+    }
     /// Small words and lines in the cover's own colour, on `plain`.
     static func lit(_ colour: UIColor) -> UIColor {
         let c = parts(colour)
