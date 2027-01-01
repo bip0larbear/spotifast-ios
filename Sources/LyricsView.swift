@@ -290,6 +290,14 @@ struct LineHeightKey: PreferenceKey {
 /// fixed spot. The scroll never goes backward unless the song was sought back.
 /// Drag to look around; it returns by itself.
 struct GlideLyrics: View {
+    /// How far out of focus a line is, so many after the sung one. `clear`:
+    /// the next one can be read in time to sing it.
+    nonisolated static func blur(_ away: Int, clear: Bool) -> CGFloat {
+        let steps = CGFloat(abs(away))
+        if away == 0 { return 0 }
+        return min(4, clear ? (away == 1 ? 0.25 : steps * 0.7) : 1.5 + steps * 0.7)
+    }
+
     @ObservedObject var lyrics: LyricsStore
     @ObservedObject var clock: PlaybackClock
     @Environment(\.theme) private var theme
@@ -338,7 +346,7 @@ struct GlideLyrics: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .opacity(line.id == shownTop ? 1 : 0.4)
                         // Only those on the screen: a blur costs.
-                        .blur(radius: !soft || looking || line.id == shownTop || abs(line.id - shownTop) > 7 ? 0 : min(4, CGFloat(abs(line.id - shownTop)) * 0.7 + (theme.coverEdges ? 0.1 : 1.5)))
+                        .blur(radius: !soft || looking || abs(line.id - shownTop) > 7 ? 0 : Self.blur(line.id - shownTop, clear: theme.coverEdges))
                         .background(
                             GeometryReader { proxy in
                                 Color.clear.preference(key: LineHeightKey.self, value: [line.id: proxy.size.height])

@@ -197,6 +197,14 @@ final class AlbumColourTests: XCTestCase {
         XCTAssertEqual(Theme.midnight.onDark, Theme.midnight)
     }
 
+    func testTheNextLineCanBeReadAhead() {
+        XCTAssertEqual(GlideLyrics.blur(0, clear: false), 0)
+        XCTAssertEqual(GlideLyrics.blur(1, clear: false), 2.2, accuracy: 0.01)
+        XCTAssertLessThan(GlideLyrics.blur(1, clear: true), 0.5)
+        XCTAssertGreaterThan(GlideLyrics.blur(2, clear: true), 1)
+        XCTAssertEqual(GlideLyrics.blur(-7, clear: true), 4)
+    }
+
     /// A cream cover ends in a clean line; one as dark as its page sinks into it.
     func testACoverSinksOnlyIntoItsOwnColour() {
         func c(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> UIColor { UIColor(red: r / 255, green: g / 255, blue: b / 255, alpha: 1) }
