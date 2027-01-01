@@ -3499,6 +3499,42 @@ final class TouchTests: XCTestCase {
         snap("picker")
     }
 
+    /// The cover starts under the clock and the Dynamic Island, whole, and what it
+    /// leaves free says what's sung, or what's next.
+    func testTheCoverClearOfTheIsland() {
+        for words in [true, false] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-theme", "cover"] + (words ? ["-demoLyrics"] : [])
+            app.launch()
+            func snap(_ name: String) {
+                usleep(900_000)
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "island-\(words ? "words" : "next")-\(name)"; shot.lifetime = .keepAlways; add(shot)
+            }
+            app.text("Queue song 1 with a fairly long title").firstMatch.tapMini(in: app)
+            XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8), "Now Playing didn't open")
+            snap("player")
+            let cover = app.descendants(matching: .any)["nowPlayingCover"].firstMatch, handle = app.buttons["closeNowPlaying"]
+            let line = app.buttons["sideWords"].firstMatch
+            // A small phone has no Island and no room to spare.
+            guard app.frame.height > 700 else { XCTAssertFalse(line.exists, "no room for it here"); continue }
+            XCTAssertGreaterThanOrEqual(cover.frame.minY, 59, "the cover is behind the Dynamic Island")
+            XCTAssertTrue(handle.isHittable, "the handle can't be reached")
+            XCTAssertGreaterThanOrEqual(cover.frame.height, cover.frame.width * 0.94, "the cover is cut: \(cover.frame)")
+            XCTAssertTrue(line.waitForExistence(timeout: 5), "nothing in the free room")
+            XCTAssertGreaterThanOrEqual(line.frame.minY, app.buttons["playPause"].frame.maxY, "it lies over the play button")
+            XCTAssertLessThanOrEqual(line.frame.maxY, app.buttons["lyricsButton"].frame.minY + 4, "it lies over the bottom row")
+            line.tap()
+            let opened = app.buttons[words ? "lyricsButton" : "queueButton"]
+            XCTAssertTrue(opened.turnsSelected(), "it doesn't open the \(words ? "lyrics" : "queue")")
+            snap("open")
+            XCTAssertFalse(line.isHittable, "it's there twice")
+            opened.tap(); sleep(1)
+            handle.tap()
+            XCTAssertTrue(handle.waitForNonExistence(timeout: 5), "the handle doesn't close it")
+        }
+    }
+
     /// Covers of every kind, and the phone on its side.
     func testTheSpotifastThemeOnOtherCovers() {
         for cover in ["sea", "ink", "pale"] {

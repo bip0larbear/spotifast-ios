@@ -154,6 +154,8 @@ struct SideWords: View {
     let ink: Color
     let room: CGFloat
     let words: () -> Void, queue: () -> Void
+    /// Upright it stands in the middle, under the play button.
+    var centred = false
     @ObservedObject private var lyrics = LyricsStore.shared
     /// The words take their time: tell what comes next meanwhile.
     @State private var late = false
@@ -169,13 +171,13 @@ struct SideWords: View {
     var body: some View {
         let sung = lyrics.synced ? Self.line(lyrics.lines, current: lyrics.current(at: clock.ms)) : nil
         // Never quite empty: with nothing in it, it wouldn't look the next song's words up.
-        ZStack(alignment: .topLeading) {
+        ZStack(alignment: centred ? .center : .topLeading) {
             Color.clear.accessibilityHidden(true)
             if let sung {
                 Button(action: words) {
-                    Text(sung.text).font(.title3.weight(.bold)).lineLimit(room > 48 ? 2 : 1).minimumScaleFactor(0.75)
-                        .multilineTextAlignment(.leading).opacity(sung.now ? 1 : 0.45)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(Rectangle())
+                    Text(sung.text).font(centred ? .headline : .title3.weight(.bold)).lineLimit(centred || room > 48 ? 2 : 1).minimumScaleFactor(0.75)
+                        .multilineTextAlignment(centred ? .center : .leading).opacity(sung.now ? 1 : centred ? 0.65 : 0.45)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: centred ? .center : .topLeading).contentShape(Rectangle())
                 }
                 .id(sung.text)
                 .accessibilityHint("Opens the lyrics").accessibilityIdentifier("sideWords")
@@ -186,7 +188,7 @@ struct SideWords: View {
                         Text(next.name).fontWeight(.semibold).lineLimit(1).opacity(0.85)
                     }
                     .font(.subheadline)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(Rectangle())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: centred ? .center : .topLeading).contentShape(Rectangle())
                 }
                 .id(next.uri)
                 .accessibilityHint("Opens the queue").accessibilityIdentifier("sideWords")

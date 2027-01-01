@@ -12,7 +12,7 @@ failed=0
 # A small and a large iPhone, an iPad mini (or the nearest iPad) and a
 # foldable iPhone if this Mac's Xcode has one, from what this Mac has.
 xcrun simctl list devices available -j > sims.json
-read -r SMALL LARGE IPAD FOLD < <(python3 - <<'PY'
+read -r SMALL LARGE IPAD FOLD USUAL < <(python3 - <<'PY'
 import json
 devices = [d for runtime, list_ in json.load(open("sims.json"))["devices"].items()
            if "iOS" in runtime for d in list_]
@@ -28,10 +28,11 @@ folds = [d for d in phones if "fold" in d["name"].lower()]
 print(find(["iPhone SE (3rd generation)", "iPhone 16e", "iPhone 13 mini", "iPhone 16", "iPhone 15"], phones),
       find(["iPhone 16 Pro Max", "iPhone 17 Pro Max", "iPhone 15 Pro Max", "iPhone 16 Plus"], phones),
       find(["iPad mini*", "iPad (*", "iPad Air*", "iPad*"], ipads, fallback=False),
-      folds[0]["udid"] if folds else "-")
+      folds[0]["udid"] if folds else "-",
+      find(["iPhone 16", "iPhone 17", "iPhone 16 Pro", "iPhone 15"], phones, fallback=False))
 PY
 )
-echo "small=$SMALL large=$LARGE ipad=$IPAD fold=$FOLD"
+echo "small=$SMALL usual=$USUAL large=$LARGE ipad=$IPAD fold=$FOLD"
 [ "$FOLD" = "-" ] && echo "No foldable iPhone simulator on this Mac's Xcode yet."
 
 # The app busy for 6 seconds on end is stuck: what it's doing then is written
@@ -93,11 +94,12 @@ settle() {
   echo "The phone settled in $((SECONDS - from)) s (idle ${load:-?}%, $(uptime | sed 's/.*load/load/'))"
 }
 
-# group NAME PHONE(small|large|light) MINUTES TEST...
+# group NAME PHONE(small|usual|large|light) MINUTES TEST...
 group() {
   local name=$1 phone=$2 minutes=$3; shift 3
   local udid=$SMALL theme=""
   [ "$phone" = large ] && udid=$LARGE
+  [ "$phone" = usual ] && udid=$USUAL
   [ "$phone" = ipad ] && udid=$IPAD
   [ "$phone" = fold ] && udid=$FOLD
   if [ "$udid" = "-" ]; then echo "No $phone simulator here: skipping $name"; return; fi

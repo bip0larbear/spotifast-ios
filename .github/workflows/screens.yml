@@ -17,7 +17,7 @@ on:
         required: false
         default: ""
       phone:
-        description: "small, large or light (for only)"
+        description: "small, usual, large, light or ipad (for only)"
         required: false
         default: small
       phonelike:

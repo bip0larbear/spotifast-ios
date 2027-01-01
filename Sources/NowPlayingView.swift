@@ -116,8 +116,9 @@ struct NowPlayingView: View {
     private var toEdges: Bool { theme.coverEdges && theme.layout == .classic && !theme.noCover && theme.coverPlace == nil && theme.titleSpot == .belowCover && video == nil && !wideNow }
     @State private var pageTop: CGFloat = 0
     @State private var pageWide: CGFloat = 390
-    /// The clock and the handle, which lie over it.
-    private var overCover: CGFloat { pageTop + (handset ? 36 : 48) }
+    /// The clock and the handle lie over it only on a small phone, which has no
+    /// Dynamic Island and no room to spare; elsewhere it starts under them.
+    private var overCover: CGFloat { short ? pageTop + (handset ? 36 : 48) : 0 }
     /// The title's: white over the cover and on the black strips.
     private var titleInk: Color {
         if theme.titleTags || theme.titleSpot == .onCover && !theme.noCover { return .white }
@@ -538,7 +539,9 @@ struct NowPlayingView: View {
             // A handle: pull it down, or tap it.
             Button { leave() } label: {
                 Capsule().fill(ink.opacity(0.45)).frame(width: 40, height: 5)
-                    .frame(maxWidth: .infinity).frame(height: 36).contentShape(Rectangle())
+                    .frame(maxWidth: .infinity).frame(height: toEdges && !short ? 26 : 36)
+                    // As easy to hit as where it has more room.
+                    .contentShape(Rectangle().inset(by: -6))
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 1))
             .accessibilityLabel("Close").accessibilityIdentifier("closeNowPlaying")
@@ -1050,7 +1053,7 @@ struct NowPlayingView: View {
                 Cover(url: model.coverUrl, radius: 0)
                     .modifier(CoverDress(theme: theme))
                     // The clock and the handle stay readable on a white cover.
-                    .overlay(alignment: .top) { LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom).frame(height: overCover + 24) }
+                    .overlay(alignment: .top) { if overCover > 0 { LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom).frame(height: overCover + 24) } }
                     .editorPart(.cover, "canvas-cover")
                     .neighborCover(drag: drag, gap: 0, radius: 0, fill: true)
                     .frame(width: room.size.width, height: room.size.height + overCover)
@@ -1444,6 +1447,14 @@ struct NowPlayingView: View {
                 if theme.volumeBar, !model.mirroring { SystemVolume().padding(.horizontal, 28).padding(.top, short ? 4 : 14) }
                 if seekLow { seekRow(wide: wide) }
                 if air { Spacer(minLength: 0) }
+                if toEdges, !short, !theme.liveLyric, !wide, !model.mirroring {
+                    // What the cover leaves free, rather than an empty strip.
+                    SideWords(clock: model.clock, ink: ink, room: 42, words: toggleLyrics, queue: toggleQueue, centred: true)
+                        .frame(height: 42).padding(.horizontal, 32)
+                        .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
+                        .modifier(GivesWay(away: insideUp))
+                    Spacer(minLength: 0)
+                }
                 if handset || quiet { handsetRow.editorPart(.buttons, "canvas-footer") } else { footer.editorPart(.buttons, "canvas-footer") }
                 if low { buttonsRow(wide: wide).padding(.bottom, short ? 4 : 12) }
             }
