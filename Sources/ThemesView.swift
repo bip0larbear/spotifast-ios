@@ -328,6 +328,8 @@ struct PagePicture: View {
     private static let bands: [Color] = [UIColor(red: 0.24, green: 0.14, blue: 0.42, alpha: 1), UIColor(red: 0.06, green: 0.29, blue: 0.29, alpha: 1), UIColor(red: 0.62, green: 0.71, blue: 0.79, alpha: 1)]
         .map { Color(uiColor: CalmColours.plain($0)) }
 
+    private static let discs: [Color] = [Color(red: 1, green: 0.62, blue: 0.5), Color(red: 0.94, green: 0.45, blue: 0.31), Color(red: 0.95, green: 0.9, blue: 0.82)]
+
     @ViewBuilder private var page: some View {
         switch look.home {
         case .tiles:
@@ -345,7 +347,8 @@ struct PagePicture: View {
             VStack(spacing: 0) {
                 ForEach(0..<3, id: \.self) { n in
                     HStack(spacing: 6) {
-                        square(n == 0 ? 24 : 15)
+                        LinearGradient(colors: [Self.discs[n], Self.discs[n].opacity(0.35)], startPoint: .top, endPoint: .bottom)
+                            .frame(width: n == 0 ? 24 : 15, height: n == 0 ? 24 : 15)
                         words(n == 0 ? 34 : 26, 3)
                         Spacer(minLength: 0)
                         Image(systemName: n == 0 ? "pause.circle.fill" : "play.fill").font(.system(size: n == 0 ? 11 : 6)).foregroundStyle(n == 0 ? accent : look.text)
@@ -477,7 +480,7 @@ struct ThemePreview: View {
         case .words: Text("PLAY").font(small(12)).foregroundStyle(look.switchOn).fixedSize().frame(height: 30)
         case .outline: Image(systemName: "play.fill").font(.system(size: 10)).foregroundStyle(ink).frame(width: 28, height: 28).overlay(Circle().strokeBorder(ink, lineWidth: 1.5))
         case .record: RecordFace(label: look.switchOn).frame(width: 32, height: 32).overlay(Image(systemName: "play.fill").font(.system(size: 7)).foregroundStyle(look.switchOn.ink(preferring: .white)))
-        case .mark: MarkFace(colour: look.switchOn).frame(width: 34, height: 34)
+        case .mark: MarkFace(colour: look.switchOn, flat: look.coverEdges).frame(width: 34, height: 34)
             .background { if look.visualizer == .ring { VisualizerPicture(style: .ring, look: look, side: 34 * VisualizerStyle.ringRoom) } }
         default: plainPlay
         }

@@ -303,7 +303,7 @@ struct MiniPlayer: View {
         let shape = RoundedRectangle(cornerRadius: theme.oneShape && !pill ? theme.coverRadius : pill || theme.bar == .floating ? 30 : band ? 0 : theme.glass || marked ? 16 : theme.bar == .words ? 0 : 8, style: .continuous)
         HStack(spacing: 10) {
             if pill { ringPlay } else {
-            Cover(url: peeked?.cover ?? model.coverUrl, radius: marked ? 9 : 4).frame(width: marked ? 44 : 40, height: marked ? 44 : 40)
+            Cover(url: peeked?.cover ?? model.coverUrl, radius: band ? 0 : marked ? 9 : 4).frame(width: marked ? 44 : 40, height: marked ? 44 : 40)
                 .offset(x: peek * 0.25)
                 .accessibilityIdentifier(peeked == nil ? "miniCover" : "miniPeekCover")
             }

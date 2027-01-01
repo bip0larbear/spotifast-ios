@@ -585,7 +585,7 @@ struct NowPlayingView: View {
     @ViewBuilder private var titleRowParts: some View {
         HStack(alignment: .center) {
             if video != nil, theme.layout != .disc { canvasSwitch.padding(.trailing, 4) }
-            VStack(alignment: theme.titleSide.stack, spacing: theme.titleTags ? 4 : 2) {
+            VStack(alignment: theme.titleSide.stack, spacing: theme.titleTags ? 4 : wideTitle ? 8 : 2) {
                 Group {
                     // Set big somewhere else on the page; over a Canvas there are no layers.
                     if theme.noTitle, video == nil {
@@ -617,6 +617,7 @@ struct NowPlayingView: View {
                     .fixedSize(horizontal: theme.titleTags, vertical: false)
                 }
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
+                .padding(.trailing, wideTitle ? (canvasFile != nil && video == nil ? 148 : 104) : 0)
                 if theme.tapsArt, !model.playingFrom.isEmpty {
                     // Where the music comes from; the top bar has no room for it.
                     Button { if let source = model.playingSource, source.kind != .liked { showGo { model.openItem = source } } } label: {
@@ -637,22 +638,31 @@ struct NowPlayingView: View {
             .modifier(SlidingNames(slide: slide, side: theme.titleSide.frame) { track in
                 if !theme.noTitle || video != nil {
                     besideNames(track, title: theme.title(.title2, .title2), artist: theme.titleTags ? theme.artist(.subheadline, .subheadline) : theme.artist(.body, .body),
-                                spacing: theme.titleTags ? 4 : 2, ink: titleInk, soft: calm && theme.titleSpot != .onCover ? softInk : titleInk.opacity(theme.titleTags ? 0.85 : 0.72),
+                                spacing: theme.titleTags ? 4 : wideTitle ? 8 : 2, ink: titleInk, soft: calm && theme.titleSpot != .onCover ? softInk : titleInk.opacity(theme.titleTags ? 0.85 : 0.72),
                                 lines: theme.titleWraps ? 2 : 1)
                 }
             })
             .contentShape(Rectangle())
             .simultaneousGesture(namesSwipe)
-            Spacer(minLength: 8)
-            if video == nil || theme.layout == .disc { canvasSwitch }
-            if theme.chrome != .uploadPage { likeButton(theme.titleSpot == .onCover ? titleInk : ink) }
-            if handset { moreMenu.background { if !calm { Circle().fill(ink.opacity(0.14)).frame(width: 32, height: 32) } } }
+            if !wideTitle {
+                Spacer(minLength: 8)
+                titleButtons
+            }
         }
+        // Beside the artist, so a long title has the whole width.
+        .overlay(alignment: .bottomTrailing) { if wideTitle { HStack(spacing: 4) { titleButtons }.offset(x: 10, y: 11) } }
         .foregroundStyle(titleInk)
         .editorPart(.title, "canvas-title")
         .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : short ? 10 : 18)
         // Room for the device button under the round close button.
         .padding(.trailing, theme.chrome == .uploadPage ? 44 : 0)
+    }
+
+    private var wideTitle: Bool { theme.coverEdges && theme.titleSpot == .belowCover && handset && !theme.titleWraps }
+    @ViewBuilder private var titleButtons: some View {
+        if video == nil || theme.layout == .disc { canvasSwitch }
+        if theme.chrome != .uploadPage { likeButton(theme.titleSpot == .onCover ? titleInk : ink) }
+        if handset { moreMenu.background { if !calm { Circle().fill(ink.opacity(0.14)).frame(width: 32, height: 32) } } }
     }
 
     /// Over the cover's foot; a big cover is shaded there.
@@ -1018,6 +1028,12 @@ struct NowPlayingView: View {
         .accessibilityIdentifier("canvasArea")
     }
 
+    /// Under the clock its top is shaded already.
+    nonisolated static func melt(top: Bool) -> [Gradient.Stop] {
+        let head: [Gradient.Stop] = top ? [.init(color: .clear, location: 0), .init(color: .black.opacity(0.7), location: 0.04), .init(color: .black, location: 0.09)] : []
+        return head + [.init(color: .black, location: 0.84), .init(color: .black.opacity(0.72), location: 0.92), .init(color: .clear, location: 1)]
+    }
+
     private var coverPicture: some View { Boxed { coverPictureParts } }
     @ViewBuilder private var coverPictureParts: some View {
         switch theme.layout {
@@ -1064,6 +1080,8 @@ struct NowPlayingView: View {
                     .editorPart(.cover, "canvas-cover")
                     .neighborCover(drag: drag, gap: 0, radius: 0, fill: true)
                     .frame(width: room.size.width, height: room.size.height + overCover)
+                    // No hard cut: the cover sinks into its page. Wider than it, for the one a swipe brings.
+                    .mask { LinearGradient(stops: Self.melt(top: overCover == 0), startPoint: .top, endPoint: .bottom).padding(.horizontal, -1400) }
                     .contentShape(Rectangle())
                     .accessibilityElement()
                     .accessibilityLabel("Album cover")
@@ -1847,7 +1865,7 @@ struct NowPlayingView: View {
 
     private var sideTitle: some View { Boxed { sideTitleParts } }
     @ViewBuilder private var sideTitleParts: some View {
-        let explicit = currentTrack?.explicit == true
+        let marked = currentTrack?.explicit == true, explicit = marked && !theme.coverEdges
         HStack(spacing: 2) {
             LapsTogether { VStack(alignment: theme.titleSide.stack, spacing: theme.titleTags ? 3 : 1) {
                 Marquee(text: model.title, font: theme.title(.title3, .title3, grows: false), ticker: theme.titleTicker, laps: theme.titleLaps,
@@ -1859,8 +1877,11 @@ struct NowPlayingView: View {
                 Button {
                     if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } }
                 } label: {
-                    SongLine(model.artist, font: theme.artist(.body, .body)).artistNamed(theme)
-                        .foregroundStyle(calm ? softInk : ink.opacity(0.72))
+                    HStack(spacing: 6) {
+                        if marked, theme.coverEdges { ExplicitMark(ink: softInk, ground: .black.opacity(0.75)) }
+                        SongLine(model.artist, font: theme.artist(.body, .body)).artistNamed(theme)
+                            .foregroundStyle(calm ? softInk : ink.opacity(0.72))
+                    }
                         .tagged(theme.titleTags)
                         .fixedSize(horizontal: theme.titleTags, vertical: false)
                 }

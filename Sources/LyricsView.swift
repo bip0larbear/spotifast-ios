@@ -292,6 +292,7 @@ struct LineHeightKey: PreferenceKey {
 struct GlideLyrics: View {
     @ObservedObject var lyrics: LyricsStore
     @ObservedObject var clock: PlaybackClock
+    @Environment(\.theme) private var theme
     var fontSize: CGFloat
     var spacing: CGFloat
     /// How far down the view the sung line's top rests (0 to 1).
@@ -337,7 +338,7 @@ struct GlideLyrics: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .opacity(line.id == shownTop ? 1 : 0.4)
                         // Only those on the screen: a blur costs.
-                        .blur(radius: !soft || looking || line.id == shownTop || abs(line.id - shownTop) > 7 ? 0 : min(4, 1.5 + CGFloat(abs(line.id - shownTop)) * 0.7))
+                        .blur(radius: !soft || looking || line.id == shownTop || abs(line.id - shownTop) > 7 ? 0 : min(4, CGFloat(abs(line.id - shownTop)) * 0.7 + (theme.coverEdges ? 0.1 : 1.5)))
                         .background(
                             GeometryReader { proxy in
                                 Color.clear.preference(key: LineHeightKey.self, value: [line.id: proxy.size.height])

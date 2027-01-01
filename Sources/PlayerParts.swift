@@ -121,9 +121,9 @@ struct MarkFace: View {
         GeometryReader { room in
             let side = min(room.size.width, room.size.height), unit = side / 814
             ZStack {
-                Circle().fill(colour.under(.black, 0.3))
+                if !flat { Circle().fill(colour.under(.black, 0.3)) }
                 Circle().fill(LinearGradient(stops: [.init(color: colour.under(.white, flat ? 0 : 0.34), location: 0), .init(color: colour, location: 0.6)], startPoint: .top, endPoint: .bottom))
-                    .padding(50 * unit)
+                    .padding(flat ? 14 * unit : 50 * unit)
                 if waits {
                     ProgressView().tint(Self.sign).scaleEffect(side > 60 ? 1.3 : 0.9)
                 } else if pause {

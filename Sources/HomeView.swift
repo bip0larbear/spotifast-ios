@@ -348,7 +348,7 @@ struct ShelfCard: View {
         let isPlaying = item != nil && model.playingSource?.id == item?.id && model.hasTrack
         VStack(alignment: .leading, spacing: 6) {
             Group {
-                if let item { ItemCover(item: item, radius: min(theme.tileRadius, theme.homeWash ? 14 : 10)) } else { Cover(url: cover, radius: theme.homeWash ? min(theme.tileRadius, 14) : 4) }
+                if let item { ItemCover(item: item, radius: theme.home == .bands ? 0 : min(theme.tileRadius, theme.homeWash ? 14 : 10)) } else { Cover(url: cover, radius: theme.home == .bands ? 0 : theme.homeWash ? min(theme.tileRadius, 14) : 4) }
             }
             .frame(width: side, height: side).editorPart(.cover, "screen-tile")
             Text(title).font(.footnote.weight(.semibold)).lineLimit(1).foregroundStyle(isPlaying ? theme.switchOn : theme.text)
