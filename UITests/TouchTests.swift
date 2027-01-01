@@ -3793,7 +3793,12 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-' AND label BEGINSWITH 'Renamed'")).firstMatch
             .waitForExistence(timeout: 3), "rename didn't stick")
 
-        // Delete from a long press, then undo.
+        // Delete from a long press, then undo. Its foot alone shows under the
+        // bar on iOS 26, where a press on its middle reaches nothing.
+        for _ in 0..<4 where mine.frame.midY < app.navigationBars.firstMatch.frame.maxY + 20 {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 160)), withVelocity: 300, thenHoldForDuration: 0.2)
+        }
         mine.press(forDuration: 1.0)
         XCTAssertTrue(app.buttons["deleteThemeAction"].waitForExistence(timeout: 3), "own theme's long press has no Delete")
         app.buttons["deleteThemeAction"].tap()

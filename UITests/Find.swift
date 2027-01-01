@@ -156,16 +156,12 @@ extension XCUIElement {
     /// under the buttons beside it, so its middle can be on one of those: tap
     /// just left of the first.
     func tapMini(in app: XCUIApplication) {
-        // On the pill the device button comes before it.
-        let devices = app.buttons["miniDevices"].firstMatch
-        let like = app.buttons["miniSave"].firstMatch
-        // Off the usual speed, its button stands before them all.
-        let speed = app.buttons["miniSpeed"].firstMatch
-        // The small bar has only play.
-        let save = speed.exists ? speed : devices.exists ? devices : like.exists ? like : app.buttons["miniPlay"].firstMatch
+        // Which ones there are, and in what order, differs by theme and speed.
+        let buttons = ["miniDevices", "miniSave", "miniSpeed", "miniPlay"].map { app.buttons[$0].firstMatch }.filter { $0.exists }
+        let first = buttons.map { $0.frame.minX }.min()
         // Always there, not only when its middle is on a button now: a long
         // title moves between the look and the tap.
-        guard save.exists else { tap(); return }
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: save.frame.minX - 40, dy: frame.midY)).tap()
+        guard let first else { tap(); return }
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: first - 40, dy: frame.midY)).tap()
     }
 }
