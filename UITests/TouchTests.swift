@@ -448,15 +448,17 @@ final class TouchTests: XCTestCase {
 
     /// Sound quality is picked in Settings, for cellular on its own.
     func testSoundQualityCanBePicked() {
-        app.buttons["settingsButton"].tap()
+        app.openSettings("sound")
         let cellular = app.descendants(matching: .any)["qualityCellular"].firstMatch
         // Clear of the top bar: a row under it counts as hittable, and the
         // tap lands on Done.
         let screen = app.frame
         // On an iPad Settings is a card in the middle: drag on it, not beside it.
-        let edge = (app.navigationBars["Settings"].frame.minX + 19) / screen.width
+        let edge = (app.navigationBars["Sound quality"].frame.minX + 19) / screen.width
         for _ in 0..<10 {
             let y = cellular.exists ? cellular.frame.midY : screen.maxY
+            // On a page of its own it is there from the start.
+            if cellular.exists, cellular.isHittable { break }
             // The card ends above the foot of an iPad: a tap under it closes it.
             if y > screen.height * 0.25, y < screen.height * 0.7 { break }
             let up = y >= screen.height * 0.7
@@ -2248,7 +2250,7 @@ final class TouchTests: XCTestCase {
 
     /// Lyrics on the Lock Screen is there to switch on, and off by itself.
     func testLyricsOnTheLockScreenAreOffByDefault() throws {
-        app.buttons["settingsButton"].tap()
+        app.openSettings("lyrics")
         let inPlayer = app.switches["lyricsInPlayer"]
         for _ in 0..<8 where !inPlayer.isHittable { app.swipeUp(velocity: .slow) }
         XCTAssertEqual(inPlayer.value as? String, "0", "words in Apple's player without being asked for")
@@ -2272,6 +2274,8 @@ final class TouchTests: XCTestCase {
         let below = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         below.name = "lyrics-outside-more"; below.lifetime = .keepAlways; add(below)
         // The car's display: Custom brings a number to set.
+        app.buttons["BackButton"].firstMatch.tapHere(in: app)
+        app.buttons["settings-car"].tapHere(in: app)
         let car = app.descendants(matching: .any)["carDisplayWidth"].firstMatch
         // Slowly: a quick swipe goes right past it.
         for _ in 0..<6 where !(car.exists && car.isHittable) { app.swipeUp(velocity: .slow) }
@@ -2297,6 +2301,9 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.text("23 characters").firstMatch.waitForExistence(timeout: 5), "the number doesn't change")
         let width = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         width.name = "car-display"; width.lifetime = .keepAlways; add(width)
+        app.buttons["BackButton"].firstMatch.tapHere(in: app)
+        app.buttons["settings-lyrics"].tapHere(in: app)
+        _ = inPlayer.waitForExistence(timeout: 5)
         for _ in 0..<4 where !inPlayer.isHittable { app.swipeDown(velocity: .slow) }
         inPlayer.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertTrue(inPlayer.turnsTo("0"), "it can't be switched off")
@@ -2320,7 +2327,7 @@ final class TouchTests: XCTestCase {
         }
         func step() -> String {
             let words = app.staticTexts["canvasOnLockStep"]
-            app.buttons["settingsButton"].tap()
+            app.openSettings("nowPlaying")
             for _ in 0..<20 where !words.isHittable { app.swipeUp(velocity: .slow) }
             return words.exists ? words.label : "not there"
         }
@@ -2410,7 +2417,7 @@ final class TouchTests: XCTestCase {
 
     /// None until one is picked; the mini player's switch comes with it.
     func testAVisualizerIsPickedInSettings() {
-        app.buttons["settingsButton"].tap()
+        app.openSettings("nowPlaying")
         let picker = app.buttons["visualizer"]
         app.scrollOn(to: picker, pages: 14)
         XCTAssertFalse(app.switches["visualizerMini"].exists)
@@ -2510,7 +2517,9 @@ final class TouchTests: XCTestCase {
     func testSettingsKeepsToolsOnTheirOwnPages() {
         app.buttons["settingsButton"].tap()
         let account = app.buttons["accountRow"]
-        XCTAssertTrue(account.waitForExistence(timeout: 5), "no Sign-in and library")
+        XCTAssertTrue(account.waitForExistence(timeout: 5), "no Account")
+        // The first page is rows that open, nothing to read or switch.
+        XCTAssertEqual(app.switches.count, 0, "a switch on Settings' first page")
         for _ in 0..<12 where !app.buttons["developerRow"].exists {
             for id in ["shareLog", "canvasTest", "pairLink", "gapCount"] {
                 XCTAssertFalse(app.descendants(matching: .any)[id].exists, "\(id) is on Settings' first page")
@@ -2523,7 +2532,7 @@ final class TouchTests: XCTestCase {
     /// Settings shows what the app stores, lets you pick how much, and clears
     /// it with one tap, still signed in.
     func testStorageShowsItsSizeAndClears() {
-        app.buttons["settingsButton"].tap()
+        app.openSettings("storage")
         let clear = app.buttons["clearCache"]
         app.scrollOn(to: clear, pages: 6)
         XCTAssertTrue(clear.waitForExistence(timeout: 3), "no Clear cache in Settings")

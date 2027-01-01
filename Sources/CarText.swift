@@ -119,7 +119,7 @@ struct CarDisplaySection: View {
                     .font(.body.monospaced()).lineLimit(1).minimumScaleFactor(0.4)
                     .accessibilityLabel("Example").accessibilityIdentifier("carDisplayExample")
             }
-        } header: { Text("Car display") } footer: {
+        } footer: {
             Text("Many cars cut off a long song name or lyric. Lyrics come in pieces that fit\(width > 0 ? ", up to \(width) characters" : ""), one after another as they’re sung, and long names are shortened between words. It also counts on the Lock Screen, which gets the same text as the car. If yours still cuts words off, pick Custom and lower the number.")
         }
     }

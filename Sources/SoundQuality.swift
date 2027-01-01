@@ -107,8 +107,6 @@ struct SoundQualitySection: View {
         Section {
             picker("On Wi-Fi", $wifi, id: "qualityWifi")
             picker("On cellular", $cellular, id: "qualityCellular")
-        } header: {
-            Text("Sound quality")
         } footer: {
             Text("Very high uses about 2.4 MB a minute, High half of that. Automatic is Very high, and High while the signal is weak or Low Data Mode is on. A change is heard within a song or two; songs already kept on this device play at the quality they have, or better.")
         }

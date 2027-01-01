@@ -88,6 +88,11 @@ final class ScrollFromButtonTests: XCTestCase {
         app.buttons["settingsButton"].tap()
         sleep(1)
         check("Settings")
+        for page in ["nowPlaying", "sound"] {
+            app.terminate(); launch()
+            app.openSettings(page); sleep(1)
+            check("Settings, \(page)")
+        }
     }
 
     func testThemes() {

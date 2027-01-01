@@ -100,6 +100,11 @@ final class SwipeSafetyTests: XCTestCase {
         app.buttons["settingsButton"].tap()
         sleep(1)
         walk("Settings")
+        for page in ["nowPlaying", "sound", "playback", "lyrics", "car"] {
+            app.terminate(); launch()
+            app.openSettings(page); sleep(1)
+            walk("Settings, \(page)")
+        }
     }
 
     func testThemes() {

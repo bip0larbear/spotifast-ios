@@ -1,14 +1,12 @@
 import SwiftUI
 
-/// Settings, grouped as iOS's own: the account first, then what you see, what
-/// you hear, what it stores. Setting-up details and the Developer tools have
-/// pages of their own.
+/// Settings, as short as iOS's own: one row for each thing, and its switches
+/// on a page behind it. Nothing on the first page needs explaining.
 struct SettingsView: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var auth: SpotifyAuth
-    @AppStorage("perSongSpeed") private var perSongSpeed = false
     @AppStorage("theme") private var themeId = Theme.midnight.id
     @Environment(\.testing) private var testing
     @State private var showThemes = false
@@ -18,27 +16,21 @@ struct SettingsView: View {
     @State private var showPhoneSignIn = false
     @State private var showAccount = false
     @State private var showDeveloper = false
-    @AppStorage(FreshShuffle.key) private var freshShuffle = false
-    private var appName: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Spotifast" }
+    @State private var page: SettingsPage?
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    if let user = model.signedInAs { HiddenValue(title: "Account", value: user) }
-                    else {
-                        Text(Redact.text(model.signInStatus))
+                    SettingsRow(title: "Account", icon: "person.crop.circle",
+                                detail: model.signedInAs == nil ? "Signed out" : auth.connected ? "" : "Library not connected") { showAccount = true }
+                        .accessibilityIdentifier("accountRow")
+                    if model.signedInAs == nil {
                         Button("Sign in with Spotify on this \(ThisDevice.word)") { showPhoneSignIn = true }
                             .accessibilityIdentifier("phoneSignIn")
                     }
-                    SettingsRow(title: "Sign-in and library", icon: "person.crop.circle",
-                                detail: auth.connected ? "Connected" : "Library not connected") { showAccount = true }
-                        .accessibilityIdentifier("accountRow")
-                } header: { Text("Account") } footer: {
-                    if model.signedInAs != nil { Text("Your account is hidden; tap it to show it.") }
-                    else { Text("No computer needed: you get a code to approve on Spotify’s page.") }
                 }
-                Section("Appearance") {
+                Section {
                     SettingsRow(title: "Themes", icon: "paintpalette",
                                 detail: Theme.named(themeId).family == themeId ? Theme.named(themeId).familyName : Theme.named(themeId).name) { showThemes = true }
                     .accessibilityIdentifier("themesRow")
@@ -46,56 +38,30 @@ struct SettingsView: View {
                     .disabled(testing)
                     SettingsRow(title: "App icon", icon: "app") { showIcons = true }
                         .accessibilityIdentifier("appIconRow")
-                    if testing { Text("Leave Test mode to change themes.").font(.caption).foregroundStyle(theme.dim) }
+                    row(.nowPlaying)
+                } footer: {
+                    if testing { Text("Leave Test mode to change themes.") }
                 }
                 Section {
                     SettingsRow(title: "Equalizer", icon: "slider.vertical.3") { showEqualizer = true }
-                    Toggle("Remember speed for each song", isOn: $perSongSpeed)
-                } header: {
-                    Text("Playback")
-                } footer: {
-                    Text(perSongSpeed ? "A song you slow down or speed up plays at that speed next time. Other songs use the speed you last picked." : "One speed for everything, like the PC app. Turn on to let a song remember its own.")
-                }
-                Section {
-                    Toggle("Fresh shuffle", isOn: $freshShuffle).accessibilityIdentifier("freshShuffle")
-                } footer: {
-                    Text(freshShuffle ? "Shuffle leaves songs you heard in the last week for last." : "Shuffle is fully random. Turn on to leave songs you heard in the last week for last.")
-                }
-                Section {
-                    Toggle("Play explicit songs", isOn: $model.playsExplicit)
-                        .accessibilityIdentifier("playExplicit")
-                } footer: {
-                    Text(model.playsExplicit ? "Turn off to skip songs Spotify marks as explicit." : "Songs Spotify marks as explicit are greyed out and skipped. Music you bring over from another device plays as it is.")
-                }
-                // Only for those who use it.
-                if !model.aside.isEmpty {
-                    Section {
+                    row(.sound)
+                    row(.playback)
+                    // Only for those who use it.
+                    if !model.aside.isEmpty {
                         SettingsRow(title: "Skipped in lists", icon: "archivebox", detail: "\(model.aside.count)") { showAside = true }
                             .accessibilityIdentifier("asideRow")
                     }
                 }
-                LyricsOutsideSection()
-                CarDisplaySection()
-                SoundQualitySection()
-                CanvasSection()
-                VisualizerSection()
                 Section {
-                    Toggle("Show on your other devices", isOn: Binding(get: { AppModel.showOnOtherDevices },
-                                                                        set: { model.setShowOnOtherDevices($0) }))
-                        .accessibilityIdentifier("connectPresence")
-                } header: { Text("Spotify Connect") } footer: {
-                    Text("“\(AppModel.connectName)” shows up in Spotify’s device list on your PC: pick your PC there and the song carries on from this spot; pick \(AppModel.connectName) and this \(ThisDevice.word) takes it over. Uses a little extra data while playing. Speed, reverb and EQ only work while Spotifast plays.")
-                }
-                StorageSection()
-                Section("Siri") {
-                    Text("Start every request with “\(appName)”: “\(appName) next song”, “\(appName) pause”, “\(appName) like this song”, “\(appName) nightcore”, “\(appName) play <song>”. Siri answers without opening the app, even while driving.")
-                        .font(.footnote)
+                    row(.lyrics)
+                    row(.car)
+                    row(.devices)
+                    row(.siri)
                 }
                 Section {
+                    row(.storage)
                     SettingsRow(title: "Developer", icon: "hammer") { showDeveloper = true }
                         .accessibilityIdentifier("developerRow")
-                } footer: {
-                    Text("Logs and tests for when something goes wrong. You don't need it to listen.")
                 }
             }
             .navigationTitle("Settings")
@@ -106,9 +72,110 @@ struct SettingsView: View {
             .navigationDestination(isPresented: $showEqualizer) { EqualizerView().cleanBack() }
             .navigationDestination(isPresented: $showAccount) { AccountView().cleanBack() }
             .navigationDestination(isPresented: $showDeveloper) { DeveloperView().cleanBack() }
+            .navigationDestination(item: $page) { SettingsPageView(page: $0).cleanBack() }
             .sheet(isPresented: $showPhoneSignIn) { PhoneSignInSheet() }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { dismiss() } } }
+        }
+    }
+
+    private func row(_ one: SettingsPage) -> some View {
+        SettingsRow(title: one.title, icon: one.icon) { page = one }.accessibilityIdentifier("settings-\(one.rawValue)")
+    }
+}
+
+/// A page of switches behind a row of Settings.
+enum SettingsPage: String, CaseIterable, Identifiable {
+    case nowPlaying, sound, playback, lyrics, car, devices, siri, storage
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .nowPlaying: "Canvas and visualizer"
+        case .sound: "Sound quality"
+        case .playback: "Playback"
+        case .lyrics: "Lyrics outside the app"
+        case .car: "Car display"
+        case .devices: "Spotify Connect"
+        case .siri: "Siri"
+        case .storage: "Storage"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .nowPlaying: "play.rectangle"
+        case .sound: "waveform"
+        case .playback: "play.circle"
+        case .lyrics: "quote.bubble"
+        case .car: "car"
+        case .devices: "hifispeaker"
+        case .siri: "mic"
+        case .storage: "internaldrive"
+        }
+    }
+}
+
+struct SettingsPageView: View {
+    @EnvironmentObject private var model: AppModel
+    @AppStorage("perSongSpeed") private var perSongSpeed = false
+    @AppStorage(FreshShuffle.key) private var freshShuffle = false
+    let page: SettingsPage
+    private var appName: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Spotifast" }
+
+    var body: some View {
+        List {
+            switch page {
+            case .nowPlaying: CanvasSection(); VisualizerSection()
+            case .sound: SoundQualitySection()
+            case .playback: playback
+            case .lyrics: LyricsOutsideSection()
+            case .car: CarDisplaySection()
+            case .devices: devices
+            case .siri: siri
+            case .storage: StorageSection()
+            }
+        }
+        // "Canvas", not "CANVAS".
+        .textCase(nil)
+        .navigationTitle(page.title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private var playback: some View {
+        Section {
+            Toggle("Remember speed for each song", isOn: $perSongSpeed).accessibilityIdentifier("perSongSpeed")
+        } footer: {
+            Text(perSongSpeed ? "A song you slow down or speed up plays at that speed next time. Other songs use the speed you last picked." : "One speed for everything, like the PC app. Turn on to let a song remember its own.")
+        }
+        Section {
+            Toggle("Fresh shuffle", isOn: $freshShuffle).accessibilityIdentifier("freshShuffle")
+        } footer: {
+            Text(freshShuffle ? "Shuffle leaves songs you heard in the last week for last." : "Shuffle is fully random. Turn on to leave songs you heard in the last week for last.")
+        }
+        Section {
+            Toggle("Play explicit songs", isOn: $model.playsExplicit)
+                .accessibilityIdentifier("playExplicit")
+        } footer: {
+            Text(model.playsExplicit ? "Turn off to skip songs Spotify marks as explicit." : "Songs Spotify marks as explicit are greyed out and skipped. Music you bring over from another device plays as it is.")
+        }
+    }
+
+    private var devices: some View {
+        Section {
+            Toggle("Show on your other devices", isOn: Binding(get: { AppModel.showOnOtherDevices },
+                                                                set: { model.setShowOnOtherDevices($0) }))
+                .accessibilityIdentifier("connectPresence")
+        } footer: {
+            Text("“\(AppModel.connectName)” shows up in Spotify’s device list on your PC: pick your PC there and the song carries on from this spot; pick \(AppModel.connectName) and this \(ThisDevice.word) takes it over. Uses a little extra data while playing. Speed, reverb and EQ only work while Spotifast plays.")
+        }
+    }
+
+    private var siri: some View {
+        Section {
+            ForEach(["next song", "pause", "like this song", "nightcore", "play <song>"], id: \.self) { Text("“\(appName) \($0)”") }
+        } header: {
+            Text("Things to say")
+        } footer: {
+            Text("Siri answers without opening the app, even while driving.")
         }
     }
 }
@@ -152,7 +219,7 @@ struct LyricsOutsideSection: View {
                 Toggle("Lyrics on their own card", isOn: Binding(get: { on }, set: { LyricsActivity.shared.set($0); PlayerLine.noteSettings() }))
                     .accessibilityIdentifier("lyricsActivity")
             }
-        } header: { Text("Lyrics outside the app") } footer: {
+        } footer: {
             Text("In Apple’s player, the line being sung takes the place of the song’s name, on the Lock Screen, in Control Center and in the Dynamic Island when you hold it. A long line comes in pieces that fit. When nobody sings, in a long break or a song without lyrics, the song’s name stands there, or what you pick; never in the car. CarPlay keeps the song’s name unless you switch it on for passengers. It has room for a third line, where the album goes: the song’s name goes there when a lyric has taken its place on the second."
                  + (LyricsActivity.built ? "\n\nThe card sits beside Apple’s player and takes room from other apps’ timers. iOS often stops it while another app is open; the line then moves to Apple’s player until you’re back." : ""))
         }
@@ -180,7 +247,7 @@ struct SettingsRow: View {
     }
 }
 
-/// Settings > Sign-in and library: signing in again, the set-up link from the
+/// Settings > Account: signing in again, the set-up link from the
 /// computer, and the Spotify app behind the library.
 struct AccountView: View {
     @Environment(\.theme) private var theme
@@ -193,7 +260,8 @@ struct AccountView: View {
     var body: some View {
         List {
             Section {
-                Text(Redact.text(model.signInStatus))
+                if let user = model.signedInAs { HiddenValue(title: "Account", value: user) }
+                else { Text(Redact.text(model.signInStatus)) }
                 Button("Sign in with Spotify on this \(ThisDevice.word)") { showPhoneSignIn = true }
                     .accessibilityIdentifier("phoneSignInAgain")
                 // The link holds the computer's address and a key: never shown,
@@ -226,7 +294,8 @@ struct AccountView: View {
                 Text("Your playlists, liked songs and search need a key from Spotify. It’s free, and you only do it once.")
             }
         }
-        .navigationTitle("Sign-in and library")
+        .textCase(nil)
+        .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
         .privacyCover()
         .sheet(isPresented: $showPhoneSignIn) { PhoneSignInSheet() }

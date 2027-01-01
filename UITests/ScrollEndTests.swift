@@ -89,7 +89,8 @@ final class ScrollEndTests: XCTestCase {
 
     func testSettingsPages() {
         launch(); app.buttons["settingsButton"].tap(); sleep(1); check("Settings")
-        for (id, name) in [("themesRow", "Themes"), ("appIconRow", "App icons"), ("Equalizer", "Equalizer"), ("Developer", "Developer")] {
+        for (id, name) in [("themesRow", "Themes"), ("appIconRow", "App icons"), ("Equalizer", "Equalizer"), ("Developer", "Developer"),
+                           ("settings-nowPlaying", "Canvas and visualizer"), ("settings-sound", "Sound quality"), ("settings-storage", "Storage")] {
             launch(); app.buttons["settingsButton"].tap(); sleep(1)
             if press(app.buttons[id].firstMatch, name) { check(name) }
         }

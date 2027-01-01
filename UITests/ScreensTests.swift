@@ -130,10 +130,19 @@ final class ScreensTests: XCTestCase {
         tap(app.buttons["settingsButton"], "settings button")
         sleep(1)
         shot("settings-top")
-        tap(app.buttons["accountRow"], "Sign-in and library row")
+        tap(app.buttons["accountRow"], "Account row")
         sleep(1)
         shot("account-top")
-        tapBack("Sign-in and library back")
+        tapBack("Account back")
+        for page in ["nowPlaying", "sound", "playback", "lyrics", "car", "devices", "siri", "storage"] {
+            let row = app.buttons["settings-\(page)"]
+            app.scrollOn(to: row, pages: 3)
+            tap(row, "\(page) row")
+            sleep(1)
+            shot("settings-\(page)")
+            tapBack("\(page) back")
+        }
+        for _ in 0..<3 where !app.buttons["themesRow"].isHittable { app.scrollBack() }
         tap(app.buttons["themesRow"], "Themes row")
         sleep(1)
         shot("themes-top")

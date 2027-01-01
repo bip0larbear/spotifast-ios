@@ -25,6 +25,15 @@ extension XCUIApplication {
     /// One page on or back, and at rest: a tap while it still glides lands
     /// on whatever has moved under it.
     func scrollOn() { swipeUp(); usleep(500_000) }
+    /// A page of switches, from Settings' first page.
+    func openSettings(_ page: String) {
+        buttons["settingsButton"].firstMatch.tap()
+        let row = buttons["settings-\(page)"]
+        XCTAssertTrue(row.waitForExistence(timeout: 8) || buttons["accountRow"].exists, "Settings didn't open")
+        scrollOn(to: row, pages: 4)
+        row.tapHere(in: self)
+    }
+
     func scrollBack() { swipeDown(); usleep(500_000) }
 
     /// On until this can be pressed, and clear of the bottom edge: a row that
