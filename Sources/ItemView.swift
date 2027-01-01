@@ -317,7 +317,7 @@ struct ItemView: View {
         VStack(spacing: 0) {
             ItemCover(item: headerItem, radius: min(theme.coverRadius, 12))
                 .aspectRatio(1, contentMode: .fit)
-                .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.62, 300) }
+                .containerRelativeFrame(.horizontal) { width, _ in min((width * 0.62).rounded(), 300) }
                 .editorPart(.cover, "screen-cover")
                 .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
                 .padding(.top, 8)

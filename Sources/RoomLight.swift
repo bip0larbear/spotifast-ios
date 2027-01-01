@@ -265,6 +265,26 @@ extension EnvironmentValues {
     }
 }
 
+/// A square cover, and the words beside its foot. The cover's side is always a
+/// whole number of points: measured as a share of the page it never came to
+/// rest on some phones, and the app stood still.
+struct CoverBeside: Layout {
+    var gap: CGFloat = 16
+    static func side(_ width: CGFloat) -> CGFloat { min(280, (width * 0.58).rounded(.down)) }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 360
+        return CGSize(width: width, height: Self.side(width))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let side = Self.side(bounds.width)
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: side, height: side))
+        guard subviews.count > 1 else { return }
+        subviews[1].place(at: CGPoint(x: bounds.minX + side + gap, y: bounds.maxY), anchor: .bottomLeading,
+                          proposal: ProposedViewSize(width: max(0, bounds.width - side - gap), height: side))
+    }
+}
+
 /// The song on now, big, at the top of Home (`HomeStyle.now`).
 struct HomeNow: View {
     @Environment(\.theme) private var theme
@@ -273,10 +293,8 @@ struct HomeNow: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(alignment: .bottom, spacing: 16) {
+            CoverBeside {
                 Cover(url: model.coverUrl, radius: theme.coverRadius)
-                    .aspectRatio(1, contentMode: .fit)
-                    .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.54, 280) }
                     .shadow(color: .black.opacity(0.4), radius: 16, y: 10)
                     .editorPart(.cover, "screen-tile")
                 VStack(alignment: .leading, spacing: 4) {
@@ -284,7 +302,6 @@ struct HomeNow: View {
                     Text(model.artist).font(.subheadline).foregroundStyle(theme.dim).lineLimit(2)
                 }
                 .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
             .contentShape(Rectangle())

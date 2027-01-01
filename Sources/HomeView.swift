@@ -125,7 +125,7 @@ struct HomeView: View {
                                 .buttonStyle(CleanTapStyle())
                         }
                     }
-                    .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.86, 380) }
+                    .containerRelativeFrame(.horizontal) { width, _ in min((width * 0.86).rounded(), 380) }
                 }
             }
         }
