@@ -63,7 +63,7 @@ struct HomeTop: View {
 
     private func art(_ image: UIImage?) -> some View {
         ZStack {
-            if let image { PhotoBehind(look: theme, image: image, base: theme.background) }
+            if let image { PhotoBehind(look: theme, image: image, base: theme.background, phone: PhoneShape.size) }
             GeometryReader { room in
                 ForEach(Array(theme.layers.enumerated()), id: \.offset) { _, layer in
                     if Self.suits(layer) {

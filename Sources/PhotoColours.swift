@@ -70,6 +70,17 @@ struct PictureSpot: Equatable {
         return CGRect(origin: CGPoint(x: (room.width - size.width) * x, y: (room.height - size.height) * y), size: size)
     }
 
+    /// In a room of another shape than the phone's: what's in the upper middle of
+    /// the phone's screen stays in the upper middle here, so a face isn't cut off.
+    func frame(of picture: CGSize, in room: CGSize, like phone: CGSize?) -> CGRect {
+        let here = frame(of: picture, in: room)
+        guard let phone, phone.width > 0, phone.height > 0, here.width > 0, here.height > 0 else { return here }
+        let there = frame(of: picture, in: phone)
+        let x = room.width * 0.5 - (phone.width * 0.5 - there.minX) / there.width * here.width
+        let y = room.height * 0.26 - (phone.height * 0.26 - there.minY) / there.height * here.height
+        return CGRect(x: min(0, max(room.width - here.width, x)), y: min(0, max(room.height - here.height, y)), width: here.width, height: here.height)
+    }
+
     /// Dragged by a finger: the picture goes along and stops at its edges.
     func moved(by drag: CGSize, picture: CGSize, room: CGSize) -> PictureSpot {
         let size = frame(of: picture, in: room).size

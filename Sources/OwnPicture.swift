@@ -195,10 +195,11 @@ struct PageBackground: View {
 struct PictureFill: View {
     let image: UIImage
     var spot = PictureSpot()
+    var phone: CGSize?
     var body: some View {
         Color.clear.overlay {
             GeometryReader { room in
-                let place = spot.frame(of: image.size, in: room.size)
+                let place = spot.frame(of: image.size, in: room.size, like: phone)
                 Image(uiImage: image).resizable().frame(width: place.width, height: place.height).offset(x: place.minX, y: place.minY)
             }
         }

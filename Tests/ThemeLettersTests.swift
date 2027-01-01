@@ -404,6 +404,25 @@ final class ThemeLettersTests: XCTestCase {
         XCTAssertEqual(try ThemeFile.read(bad, id: "own-same").get().spec.layers?.last?.bent, .straight)
     }
 
+    /// On top of Home the photo's room is squatter than the phone: on a small iPhone the dog lost its eyes.
+    func testTheSameFaceOnHomeAsOnThePlayer() {
+        for phone in [CGSize(width: 375, height: 667), CGSize(width: 393, height: 852), CGSize(width: 440, height: 956), CGSize(width: 744, height: 1133)] {
+            let room = CGSize(width: phone.width, height: HomeTop.height(photo: true, in: phone) / 0.46)
+            for form in PhotoForm.allCases {
+                for picture in [CGSize(width: 1000, height: 2170), CGSize(width: 1200, height: 1800), CGSize(width: 1000, height: 1000)] {
+                    for spot in [PictureSpot(), PictureSpot(x: 0.3, y: 0.2, zoom: 1.5)] {
+                        let there = form.frame(of: picture, spot: spot, in: phone), here = form.frame(of: picture, spot: spot, in: room, like: phone)
+                        let boxThere = form.window(in: phone), boxHere = form.window(in: room)
+                        let centred = form == .taped || form == .circle
+                        let a = ((centred ? boxThere.midY : phone.height * 0.26) - there.minY) / there.height
+                        let b = ((centred ? boxHere.midY : room.height * 0.26) - here.minY) / here.height
+                        XCTAssertEqual(a, b, accuracy: 0.05, "\(form) \(phone) \(picture) \(spot)")
+                    }
+                }
+            }
+        }
+    }
+
     /// A print always fills its frame, with what's in the photo's upper middle inside it, under the top row and over the title.
     func testEveryFormFitsThePage() {
         for screen in [CGSize(width: 375, height: 667), CGSize(width: 393, height: 852), CGSize(width: 440, height: 956), CGSize(width: 744, height: 1133)] {

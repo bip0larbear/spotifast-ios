@@ -19,8 +19,8 @@ enum PhotoForm: String, CaseIterable, Identifiable {
     }
 
     /// The whole picture's place on the screen, so that what's in the upper middle of a full screen is in the middle of a print.
-    func frame(of picture: CGSize, spot: PictureSpot, in screen: CGSize) -> CGRect {
-        let whole = spot.frame(of: picture, in: screen)
+    func frame(of picture: CGSize, spot: PictureSpot, in screen: CGSize, like phone: CGSize? = nil) -> CGRect {
+        let whole = spot.frame(of: picture, in: screen, like: phone)
         guard self == .taped || self == .circle, whole.width > 0, whole.height > 0 else { return whole }
         let box = window(in: screen)
         let scale = max(box.width / picture.width, box.height / picture.height, whole.width / picture.width * 0.74)
@@ -76,6 +76,8 @@ struct PhotoBehind: View {
     let look: Theme
     let image: UIImage
     let base: Color
+    /// The phone's screen, where this isn't all of it.
+    var phone: CGSize?
     @State private var who: UIImage?
     @State private var asked = false
 
@@ -84,7 +86,7 @@ struct PhotoBehind: View {
 
     var body: some View {
         if look.pictureForm == .full {
-            PictureFill(image: image, spot: look.pictureSpot).overlay(PictureVeil(look: look, base: base))
+            PictureFill(image: image, spot: look.pictureSpot, phone: phone).overlay(PictureVeil(look: look, base: base))
         } else {
             GeometryReader { geo in page(geo.size) }
                 .background(base).clipped().accessibilityHidden(true)
@@ -103,7 +105,7 @@ struct PhotoBehind: View {
     private var shade: Color { base.opacity(max(0, look.pictureFade - OwnPicture.fades.lowerBound) * 0.4) }
 
     @ViewBuilder private func page(_ screen: CGSize) -> some View {
-        let box = form.window(in: screen), place = form.frame(of: image.size, spot: look.pictureSpot, in: screen)
+        let box = form.window(in: screen), place = form.frame(of: image.size, spot: look.pictureSpot, in: screen, like: phone)
         ZStack(alignment: .topLeading) {
             switch form {
             case .full: EmptyView()
