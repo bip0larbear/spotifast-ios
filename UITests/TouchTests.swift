@@ -1187,7 +1187,9 @@ final class TouchTests: XCTestCase {
             keep("grown")
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
             from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
-            XCTAssertTrue(app.buttons["queueButton"].waitForNonExistence(timeout: 6), "a pull down didn't close it")
+            let closed = app.buttons["queueButton"].waitForNonExistence(timeout: 6)
+            if !closed { keep("not-closed") }
+            XCTAssertTrue(closed, "a pull down didn't close it")
             XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 4))
         }
         keep("shrunk-back")
@@ -2484,8 +2486,10 @@ final class TouchTests: XCTestCase {
             sleep(4)
             XCTAssertLessThan(step("paused"), 6, "\(style): still there with the music paused")
             play.tap()
-            sleep(2)
-            XCTAssertGreaterThan(step("again"), 8, "\(style): it didn't come back")
+            // A quiet moment of the song has low bars at the edge: a few looks.
+            var back = 0
+            for _ in 0..<4 where back <= 8 { sleep(2); back = step("again") }
+            XCTAssertGreaterThan(back, 8, "\(style): it didn't come back")
         }
     }
 
@@ -3626,7 +3630,9 @@ final class TouchTests: XCTestCase {
             // An iPad has no Island, only the clock.
             XCTAssertGreaterThanOrEqual(cover.frame.minY, UIDevice.current.userInterfaceIdiom == .pad ? 24 : 59, "the cover is behind the Dynamic Island")
             XCTAssertTrue(handle.isHittable, "the handle can't be reached")
-            XCTAssertGreaterThanOrEqual(cover.frame.height, cover.frame.width - 1, "the cover is cut: \(cover.frame)")
+            // A strip less on an iPad, so that the buttons have room under a cover that wide.
+            let whole = UIDevice.current.userInterfaceIdiom == .pad ? cover.frame.width * 0.93 : cover.frame.width - 1
+            XCTAssertGreaterThanOrEqual(cover.frame.height, whole, "the cover is cut: \(cover.frame)")
             // Only the largest phones have room for a line more without cutting the cover.
             guard app.frame.height > 920 else { XCTAssertFalse(line.exists, "no room for it here"); continue }
             XCTAssertTrue(line.waitForExistence(timeout: 5), "nothing in the free room")
