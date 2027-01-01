@@ -25,7 +25,10 @@ instead of the Spotify app.
   hold Next / Previous (headphones, car, lock screen) to step through presets
 - Swipe a song right to queue it, left to like it
 - Siri and Shortcuts: play/pause, skip, speed, reverb, presets, queue a song
-- Lock screen and Control Center controls; several colour themes
+- Lock screen, Control Center and CarPlay controls
+- Karaoke: turn the singer down while a song plays, worked out on the phone
+- Over 30 themes, many with a page of their own when the phone is on its side,
+  and an editor to make yours
 
 ## What you need
 
@@ -33,10 +36,10 @@ instead of the Spotify app.
 - **An iPhone on iOS 17 or later**
 - **A Windows or Mac computer** with [Sideloadly](https://sideloadly.io) to
   install the app, and a free Apple ID
-- **Spotifast on your computer**, once, to pair the phone (it hands the phone
-  a sign-in for playback)
-- **Your own Spotify developer app** (free, at developer.spotify.com) for the
-  library and search; the app shows the redirect URI to add
+- **Your own Spotify developer app** (free, at developer.spotify.com) for your
+  library and search. The app walks you through making it, once
+
+Spotifast on a computer isn't needed.
 
 ## Install
 
@@ -50,8 +53,15 @@ instead of the Spotify app.
 3. First time only, on the iPhone: **Settings → General → VPN & Device
    Management →** your Apple ID **→ Trust**, then **Settings → Privacy &
    Security → Developer Mode** on (the phone restarts).
-4. Open the app, then **Settings**: paste your Spotify client ID, and pair
-   with Spotifast on the computer.
+4. Open the app and follow its three steps:
+   - **Pick a look.** You can change it any time under Themes.
+   - **Sign in to play.** The app shows a short code; approve it on Spotify's
+     own page. Your password stays with Spotify.
+   - **Show your playlists.** Copy the address the app gives you, make an app
+     on Spotify's page with that address under Redirect URIs and **Web API**
+     ticked, then paste its Client ID.
+
+   The last two can wait: tap **Later**, and find them again in Settings.
 
 With a free Apple ID the app stops opening after 7 days; install it again with
 Sideloadly to reset the clock (your settings stay).
@@ -69,7 +79,7 @@ Start with **[docs/DEVELOPING.md](docs/DEVELOPING.md)**: how it is built, how
 the GitHub builds and simulator tests work, and where everything lives.
 Working notes from building it so far are in [`docs/dev/`](docs/dev/).
 
-## Licence
+## License
 
 Karaoke takes the voice out with UVR-MDX-NET Voc FT, by Kimberley Jensen for
 Ultimate Vocal Remover, in [gyoom's version for iPhones](https://huggingface.co/gyoom/UVR-MDX-CoreML) (MIT).

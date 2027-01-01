@@ -1,6 +1,6 @@
 # Third-party notices
 
-Spotifast for iPhone builds on these projects. Their licences require keeping
+Spotifast for iPhone builds on these projects. Their licenses require keeping
 the notices below.
 
 ## Spotifast
