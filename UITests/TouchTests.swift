@@ -843,6 +843,11 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(dial.waitForNonExistence(timeout: 5), "\(theme): a tap beside it doesn't close it")
             XCTAssertTrue(app.buttons["closeNowPlaying"].exists, "\(theme): the player closed with it")
             XCTAssertNotEqual(number.label, "Speed 1×", "\(theme): the number stayed")
+            // With "reverb" behind it every other time, its longest: inside the page, and clear of the device.
+            let wide = number.frame, device = app.buttons["outputPicker"].firstMatch.frame
+            XCTAssertGreaterThanOrEqual(wide.minX, 12, "\(theme): the speed runs off the left edge")
+            if device.minX > wide.minX, device.midY > wide.minY, device.midY < wide.maxY { XCTAssertLessThanOrEqual(wide.maxX, device.minX + 1, "\(theme): the speed covers the device") }
+            keep("bubble-closed-\(theme)")
         }
         // A sound of your own goes into the row, once; still there after a start.
         app.buttons["speedButton"].firstMatch.tap()

@@ -1384,7 +1384,9 @@ struct NowPlayingView: View {
                 .background(abs(model.speed - 1) > 0.001 ? theme.switchOn : ink.opacity(0.15), in: theme.oneShape && theme.coverRadius < 14 ? AnyShape(RoundedRectangle(cornerRadius: theme.coverRadius, style: .continuous)) : AnyShape(Capsule()))
                 .foregroundStyle(abs(model.speed - 1) > 0.001 ? theme.switchOn.ink(preferring: .black) : ink)
                 .hitTarget()
-            } }
+            }
+            // Its whole width counts, or the device's name took from it.
+            .fixedSize() }
             // Where the sound goes, by name: beside its picture, else under it. "…" says nothing.
             if let name = deviceNamed {
                 ViewThatFits(in: .horizontal) {
