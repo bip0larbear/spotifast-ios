@@ -56,14 +56,17 @@ struct SpeedSheet: View {
                 Section {
                     // Above them: a long list would push it off a small screen.
                     Button("Save as preset…") { newName = ""; naming = true }
-                        .foregroundStyle(theme.link)
+                        .foregroundStyle(theme.switchOn)
                     ForEach(model.presets) { preset in
                         Button { model.apply(preset) } label: {
                             HStack {
                                 Text(preset.name)
                                 Spacer()
-                                Text(String(format: "%.2f", preset.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×").foregroundStyle(theme.dim)
-                                Image(systemName: "checkmark").accessibilityHidden(true).foregroundStyle(theme.link)
+                                // "0.8×  0.8×" says it twice.
+                                if !preset.namedByNumber {
+                                    Text(String(format: "%.2f", preset.speed).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + "×").foregroundStyle(theme.dim)
+                                }
+                                Image(systemName: "checkmark").accessibilityHidden(true).foregroundStyle(theme.switchOn)
                                     .opacity(isOn(preset) ? 1 : 0)
                             }
                         }
@@ -139,6 +142,14 @@ struct SpeedSheet: View {
 
     private func isOn(_ preset: SpeedPreset) -> Bool {
         abs(preset.speed - model.speed) < 0.001 && preset.reverb == model.reverb
+    }
+}
+
+extension SpeedPreset {
+    /// Its name is only its speed: "0.8×", "1x", "1,25".
+    var namedByNumber: Bool {
+        let bare = name.trimmingCharacters(in: CharacterSet(charactersIn: " ×xX")).replacingOccurrences(of: ",", with: ".")
+        return Double(bare).map { abs($0 - speed) < 0.001 } ?? false
     }
 }
 

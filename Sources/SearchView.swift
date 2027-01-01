@@ -26,9 +26,11 @@ struct SearchView: View {
                 if !auth.connected {
                     Notice(text: "Connect your library in Settings to search.")
                 } else if text.trimmingCharacters(in: .whitespaces).isEmpty {
-                    if recents.isEmpty {
+                    let played = Self.artists(in: library.recent)
+                    if recents.isEmpty, played.isEmpty {
                         Notice(text: "Search for songs, albums, artists and playlists.")
-                    } else {
+                    }
+                    if !recents.isEmpty {
                         VStack(alignment: .leading, spacing: 0) {
                             HStack {
                                 Text("Recent searches").font(.headline)
@@ -58,6 +60,18 @@ struct SearchView: View {
                                 }
                             }
                         }
+                    }
+                    // A start with one tap, from what's already on the phone.
+                    if !played.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Artists you played").font(.headline).accessibilityAddTraits(.isHeader)
+                            FlowLayout(spacing: 8) {
+                                ForEach(played, id: \.self) { name in Chip(title: name) { chosen = name; text = name } }
+                            }
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("playedArtists")
+                        }
+                        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 } else if let error {
                     Notice(text: error) { Task { await run() } }
@@ -124,6 +138,19 @@ struct SearchView: View {
             .hiddenWhenTabAway()
             .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
         }
+    }
+
+    /// Each song's first artist, the latest first, without doubles. A name too
+    /// long for one line of chips is left out.
+    nonisolated static func artists(in songs: [Track], most: Int = 10) -> [String] {
+        var seen = Set<String>(), out: [String] = []
+        for song in songs {
+            let name = song.artists.components(separatedBy: ", ").first?.trimmingCharacters(in: .whitespaces) ?? ""
+            guard !name.isEmpty, name.count <= 28, seen.insert(name.lowercased()).inserted else { continue }
+            out.append(name)
+            if out.count == most { break }
+        }
+        return out
     }
 
     private var yourItems: [MusicItem] { LibrarySearch.items(text, in: [MusicItem.liked] + library.playlists + library.albums + library.artists) }

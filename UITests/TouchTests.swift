@@ -523,6 +523,17 @@ final class TouchTests: XCTestCase {
 
     /// Search shows the best match first with a few of each kind, "See all"
     /// opens the rest, and one recent search can be forgotten.
+    /// Before you type there's something to tap, and it searches at once.
+    func testSearchStartsFromWhatYouPlayed() {
+        app.buttons["tab-Search"].tap()
+        let names = app.descendants(matching: .any)["playedArtists"].firstMatch
+        XCTAssertTrue(names.waitForExistence(timeout: 8), "an empty page")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "search-start"; shot.lifetime = .keepAlways; add(shot)
+        names.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Songs"].firstMatch.waitForExistence(timeout: 10), "a name didn't search")
+    }
+
     func testSearchShowsTheTopResultAndForgetsOne() {
         app.buttons["tab-Search"].tap()
         let field = app.searchFields.firstMatch

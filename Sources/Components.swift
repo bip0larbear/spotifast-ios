@@ -1259,7 +1259,7 @@ struct GestureHint: View {
     var body: some View {
         if !seen {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "hand.draw").accessibilityHidden(true).foregroundStyle(theme.link)
+                Image(systemName: "hand.draw").accessibilityHidden(true).foregroundStyle(theme.switchOn)
                 Text(text).font(.footnote).foregroundStyle(theme.text)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)

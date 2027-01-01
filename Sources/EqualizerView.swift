@@ -172,7 +172,7 @@ struct EqualizerView: View {
                 Button("Delete") { delete(own) }.accessibilityIdentifier("deleteSound")
             }
             .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
-            .font(.subheadline.weight(.medium)).foregroundStyle(theme.link)
+            .font(.subheadline.weight(.medium)).foregroundStyle(theme.switchOn)
             .frame(minHeight: 32)
         }
         }

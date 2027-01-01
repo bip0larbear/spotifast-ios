@@ -86,6 +86,20 @@ final class LibraryTests: XCTestCase {
 
     private func item(_ id: String) -> MusicItem { MusicItem(id: id, kind: .playlist, name: id, subtitle: "", cover: nil) }
 
+    /// Search's first page: each name once, the latest first, only the first artist of a song.
+    func testSearchStartsWithTheArtistsYouPlayed() {
+        func by(_ artists: String) -> Track { Track(uri: "spotify:track:\(artists)", name: "x", artists: artists, album: "", durationMs: 1, cover: nil) }
+        XCTAssertEqual(SearchView.artists(in: [by("B, A"), by("A"), by("b"), by(""), by(String(repeating: "long ", count: 8)), by("C")]), ["B", "A", "C"])
+        XCTAssertEqual(SearchView.artists(in: (0..<30).map { by("Artist \($0)") }).count, 10)
+    }
+
+    /// A preset called by its number doesn't say it twice.
+    func testAPresetNamedByItsNumber() {
+        for (name, speed, twice) in [("0.8×", 0.8, true), ("1x", 1, true), ("1,25", 1.25, true), ("Gym", 1.25, false), ("2×", 1.5, false)] {
+            XCTAssertEqual(SpeedPreset(name: name, speed: speed, reverb: false).namedByNumber, twice, name)
+        }
+    }
+
     func testTheLastPlayedComesFirstAndTheRestKeepTheirOrder() {
         let items = ["a", "b", "c", "d"].map(item)
         XCTAssertEqual(LibraryRecents.sorted(items, in: defaults).map(\.id), ["a", "b", "c", "d"])
