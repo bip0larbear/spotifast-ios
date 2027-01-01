@@ -22,7 +22,7 @@ struct Theme: Identifiable, Equatable {
     let tintsFromCover: Bool
     let tileRadius: CGFloat
     let coverRadius: CGFloat
-    let scheme: ColorScheme
+    var scheme: ColorScheme
     /// The app's type style: default, rounded, serif or monospaced.
     var fontDesign: Font.Design = .default
     /// Narrow or wide letters; nil is the usual width.
