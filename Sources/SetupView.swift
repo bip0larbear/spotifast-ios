@@ -35,19 +35,30 @@ import SwiftUI
 struct SetupView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var auth: SpotifyAuth
+    @EnvironmentObject private var api: SpotifyAPI
+    @EnvironmentObject private var library: Library
+    @Environment(\.theme) private var theme
+    @AppStorage("theme") private var themeId = Theme.midnight.id
     private enum Step { case look, code, library }
     @State private var step = Demo.on && ProcessInfo.processInfo.arguments.contains("-demoKey") ? Step.library : .look
 
     var body: some View {
         ZStack {
             switch step {
-            case .look: Boxed { LookStep { go(model.signedInAs != nil && !Demo.on ? .library : .code) } }.transition(.opacity)
+            case .look: Boxed { LookStep { afterLook() } }.transition(.opacity)
             case .code: Boxed { CodePage(later: { Setup.shared.finish() }) { go(.library) } }.transition(.opacity)
             case .library: Boxed { KeyPage(later: { Setup.shared.finish() }, done: { Setup.shared.finish() }) }.transition(.opacity)
             }
         }
         .preferredColorScheme(.dark)
+        // A friend's theme may be what started the app. Adding it is picking a look.
+        .onOpenURL { url in
+            if ThemeCode.isOne(url) { ThemeArrival.show(ThemeCode.read(url), wearing: theme, model, auth, api, library) }
+        }
+        .onChange(of: themeId) { if step == .look { afterLook() } }
     }
+
+    private func afterLook() { go(model.signedInAs != nil && !Demo.on ? .library : .code) }
 
     private func go(_ next: Step) {
         if next == .library, auth.connected, !Demo.on { return Setup.shared.finish() }

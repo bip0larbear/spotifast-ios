@@ -114,6 +114,18 @@ struct ThemeCodeSheet: View {
     private static weak var shown: UIViewController?
     private static var waiting: Task<Void, Never>?
 
+    /// A theme's code was scanned, or its link tapped: in the app or still in the setup.
+    static func show(_ spec: ThemeSpec?, wearing theme: Theme, _ model: AppModel, _ auth: SpotifyAuth, _ api: SpotifyAPI, _ library: Library) {
+        guard let spec else { return model.say("That code isn’t a Spotifast theme", icon: "exclamationmark.triangle") }
+        show {
+            let page = UIHostingController(rootView: IncomingTheme(spec: spec).cleanTaps()
+                .environmentObject(model).environmentObject(auth).environmentObject(api).environmentObject(library)
+                .environment(\.theme, theme).tint(theme.text).lettered(theme))
+            page.overrideUserInterfaceStyle = theme.scheme == .light ? .light : .dark
+            return page
+        }
+    }
+
     /// `page` is made once the app can show it: a code may have started the app,
     /// and iOS drops a page that comes before the screen is ready.
     static func show(_ page: @escaping () -> UIViewController) {

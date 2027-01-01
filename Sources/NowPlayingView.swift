@@ -96,7 +96,7 @@ struct NowPlayingView: View {
         return model.mirroring ? 1 : CanvasStore.rate(speed: model.speed)
     }
     @ObservedObject private var likes = LikedCache.shared
-    private var liked: Bool? { auth.connected ? model.nowLiked : nil }
+    private var liked: Bool? { auth.connected || model.uri == AppModel.sampleUri ? model.nowLiked : nil }
     @EnvironmentObject private var api: SpotifyAPI
     @EnvironmentObject private var auth: SpotifyAuth
 

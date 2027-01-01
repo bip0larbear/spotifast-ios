@@ -103,26 +103,13 @@ struct RootView: View {
         }
         .onOpenURL { url in
             guard !testing else { return }
-            if let link = WidgetLink(url) { follow(link) } else if ThemeCode.isOne(url) { show(ThemeCode.read(url)) }
+            if let link = WidgetLink(url) { follow(link) } else if ThemeCode.isOne(url) { ThemeArrival.show(ThemeCode.read(url), wearing: theme, model, auth, api, library) }
         }
         .task(id: auth.connected) { await library.load(api: api) }
     }
 }
 
 extension RootView {
-    /// A theme's code was scanned.
-    private func show(_ spec: ThemeSpec?) {
-        guard let spec else { return model.say("That code isn’t a Spotifast theme", icon: "exclamationmark.triangle") }
-        let theme = self.theme, model = self.model, auth = self.auth, api = self.api, library = self.library
-        ThemeArrival.show {
-            let page = UIHostingController(rootView: IncomingTheme(spec: spec).cleanTaps()
-                .environmentObject(model).environmentObject(auth).environmentObject(api).environmentObject(library)
-                .environment(\.theme, theme).tint(theme.text).lettered(theme))
-            page.overrideUserInterfaceStyle = theme.scheme == .light ? .light : .dark
-            return page
-        }
-    }
-
     /// A widget was tapped.
     private func follow(_ link: WidgetLink) {
         showNow = false

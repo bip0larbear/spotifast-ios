@@ -2228,6 +2228,24 @@ final class TouchTests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
     }
 
+    /// To someone new a friend's theme comes in over the setup, and adding it picks the look.
+    func testAFriendsThemeInTheSetup() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoFresh", "-demoSetup", "-demoSignedOut"]
+        app.launch()
+        XCTAssertTrue(app.buttons["setupUseLook"].waitForExistence(timeout: 15), "no setup")
+        XCUIDevice.shared.system.open(URL(string: "spotifast-theme://add/Hc3BDsIgDAbgVzH1ymEyQohHdLyAvkCFqmSOGWBqYnx3y27t9_9Nv1Cec41XLPV8p4lgvxOQsA1w8pgShU0hBAEX9OMtz0sKHG07LaW0zDU-aIVjr1TXgD61wWCcdoYhxKntxtnetgv0ntJakcNBWc2UMcSl8G8poBCNFjPnb3wR_P4")!)
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+        if ask.waitForExistence(timeout: 3) { ask.tap() }
+        let addIt = app.buttons["addTheme"]
+        XCTAssertTrue(addIt.waitForExistence(timeout: 10), "the theme didn't show over the setup")
+        addIt.tap()
+        XCTAssertTrue(app.buttons["setupLater"].waitForExistence(timeout: 8), "adding a theme didn't pick the look")
+        sleep(1)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "setup-friends-theme"; shot.lifetime = .keepAlways; add(shot)
+    }
+
     /// Lyrics on the Lock Screen is there to switch on, and off by itself.
     func testLyricsOnTheLockScreenAreOffByDefault() throws {
         app.buttons["settingsButton"].tap()
