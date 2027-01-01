@@ -573,7 +573,9 @@ struct NowPlayingView: View {
             VStack(spacing: 1) {
                 // Over a Canvas only the name, as in Spotify.
                 if video == nil || model.playingFrom.isEmpty {
-                    Text(model.playingFrom.isEmpty ? "NOW PLAYING" : "PLAYING FROM").font(.caption2).foregroundStyle(ink.opacity(0.7))
+                    Text(model.playingFrom.isEmpty ? "NOW PLAYING" : "PLAYING FROM").font(.caption2)
+                        // Over a photo or shapes, pale letters were lost.
+                        .foregroundStyle(ink.opacity(theme.layers.isEmpty && theme.ownPicture == nil ? 0.7 : 1))
                 }
                 if !model.playingFrom.isEmpty { Text(model.playingFrom).font(.footnote.weight(.bold)).lineLimit(1) }
             }
@@ -626,6 +628,8 @@ struct NowPlayingView: View {
                 }
                 .buttonStyle(CleanTapStyle(pressedOpacity: 1))
                 .padding(.trailing, wideTitle ? (canvasFile != nil && video == nil ? 148 : 104) : 0)
+                // As much on the left, so the name stays in the middle.
+                .padding(.horizontal, middleTitle ? (handset ? 96 : 48) + (canvasFile != nil && video == nil ? 44 : 0) : 0)
                 if theme.tapsArt, !model.playingFrom.isEmpty {
                     // Where the music comes from; the top bar has no room for it.
                     Button { if let source = model.playingSource, source.kind != .liked { showGo { model.openItem = source } } } label: {
@@ -652,13 +656,13 @@ struct NowPlayingView: View {
             })
             .contentShape(Rectangle())
             .simultaneousGesture(namesSwipe)
-            if !wideTitle {
+            if !wideTitle, !middleTitle {
                 Spacer(minLength: 8)
                 titleButtons
             }
         }
         // Beside the artist, so a long title has the whole width.
-        .overlay(alignment: .bottomTrailing) { if wideTitle { HStack(spacing: 4) { titleButtons }.offset(x: 10, y: 11) } }
+        .overlay(alignment: .bottomTrailing) { if wideTitle || middleTitle { HStack(spacing: 4) { titleButtons }.offset(x: 10, y: 11) } }
         .foregroundStyle(titleInk)
         .editorPart(.title, "canvas-title")
         .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : short ? 10 : 18)
@@ -667,6 +671,8 @@ struct NowPlayingView: View {
     }
 
     private var wideTitle: Bool { theme.coverEdges && theme.titleSpot == .belowCover && handset && !theme.titleWraps }
+    /// In the middle of the page, not of what the heart beside it left.
+    private var middleTitle: Bool { theme.titleSide == .middle && theme.titleSpot == .belowCover && !theme.titleTags && !theme.noTitle && theme.chrome != .uploadPage && video == nil }
     @ViewBuilder private var titleButtons: some View {
         if video == nil || theme.layout == .disc { canvasSwitch }
         if theme.chrome != .uploadPage { likeButton(theme.titleSpot == .onCover ? titleInk : ink) }
@@ -1356,18 +1362,22 @@ struct NowPlayingView: View {
         .accessibilityLabel(model.audible ? "Pause" : "Play")
     }
 
-    /// Like Spotify: the device the sound is going to, in green.
+    /// Where the sound goes, when it isn't this phone.
+    private var deviceNamed: String? {
+        theme.chrome == .standard ? (model.mirroring ? model.elsewhere?.device : nil) ?? model.outputDevice?.name : nil
+    }
+
+    /// Like Spotify: its name, in the theme's accent. The picture is on the button.
     @ViewBuilder private var deviceName: some View {
-        let away = model.mirroring ? model.elsewhere : nil
-        if theme.chrome == .standard, let name = away?.device ?? model.outputDevice?.name {
-            Label(name, systemImage: away == nil ? model.outputDevice?.icon ?? "headphones" : "desktopcomputer")
+        if let name = deviceNamed {
+            Text(name)
                 .font(.caption.weight(.semibold)).foregroundStyle(theme.switchOn)
                 .lineLimit(1).truncationMode(.tail)
                 .accessibilityIdentifier("outputDevice")
         }
     }
 
-    /// The device's name sits beside the speed when it fits whole, else on a
+    /// The device's button has its name beside the speed when it fits whole, else on a
     /// line of its own: "…" says nothing.
     private var footer: some View { Boxed { footerParts } }
     @ViewBuilder private var footerParts: some View {
@@ -1396,10 +1406,12 @@ struct NowPlayingView: View {
                 .foregroundStyle(abs(model.speed - 1) > 0.001 ? theme.switchOn.ink(preferring: .black) : ink)
                 .hitTarget()
             } }
-            if named { deviceName.fixedSize().padding(.leading, 10) }
+            if named, let name = deviceNamed {
+                RoutePicker(showDevices: $showDevices, name: name, away: model.mirroring).fixedSize().padding(.leading, 6)
+            }
             Spacer(minLength: 8)
             // Where the sound goes: AirPlay, Bluetooth, the phone.
-            if theme.chrome == .standard { RoutePicker(showDevices: $showDevices).frame(width: 44, height: 44).padding(.trailing, 6) }
+            if theme.chrome == .standard, !named || deviceNamed == nil { RoutePicker(showDevices: $showDevices).frame(width: 44, height: 44).padding(.trailing, 6) }
             if let track = currentTrack, let id = track.uri.split(separator: ":").last, let url = URL(string: "https://open.spotify.com/track/" + id) {
                 ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.title3).hitTarget() }
                     .padding(.trailing, 6)
@@ -2274,20 +2286,27 @@ struct RoutePicker: View {
     @EnvironmentObject private var model: AppModel
     /// Kept by the page: a button that moves would take an open sheet with it.
     @Binding var showDevices: Bool
+    /// Beside the picture, where there's room for it.
+    var name: String?
+    /// It's the other device that plays.
+    var away = false
     @Environment(\.playerInk) private var ink
 
     var body: some View {
         let device = model.outputDevice
         Button { Haptics.tick(); showDevices = true } label: {
-            Image(systemName: device?.icon ?? ThisDevice.icon)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(device == nil || theme.calmPlayer && !theme.markRow ? ink : theme.switchOn)
+            HStack(spacing: 6) {
+                Image(systemName: away ? "desktopcomputer" : device?.icon ?? ThisDevice.icon)
+                    .font(.system(size: name == nil ? 17 : 15, weight: .semibold))
+                if let name { Text(name).font(.caption.weight(.semibold)).lineLimit(1) }
+            }
+                .foregroundStyle(name == nil && device == nil || theme.calmPlayer && !theme.markRow ? ink : theme.switchOn)
                 .contentTransition(.symbolEffect(.replace))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: name == nil ? .infinity : nil, minHeight: 44, maxHeight: name == nil ? .infinity : 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
-        .accessibilityLabel(device.map { "Playing on \($0.name). Choose where to play" } ?? "Playing on this \(ThisDevice.name). Choose where to play")
+        .accessibilityLabel(away && name != nil ? "Playing on \(name ?? ""). Choose where to play" : device.map { "Playing on \($0.name). Choose where to play" } ?? "Playing on this \(ThisDevice.name). Choose where to play")
         .accessibilityIdentifier("outputPicker")
         .animation(.easeInOut(duration: 0.2), value: device)
     }
