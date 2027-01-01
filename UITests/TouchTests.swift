@@ -1502,6 +1502,30 @@ final class TouchTests: XCTestCase {
         }
     }
 
+    /// Home and Now Playing with real covers and a song on, in the themes that come with the app and in the gallery's.
+    func testLooksOfTheBuiltInThemes() { looks(["midnight", "spotifast", "ember-night", "ember-day", "studio-night", "studio-day", "photocopy", "redblack", "glass", "disc"]) }
+    func testLooksOfTheGalleryA() { looks(["moving-glass", "sunday-paper", "night-train", "record-club", "arcade", "seafoam", "just-words", "rose-garden", "concrete", "tape-deck", "pinned-up"]) }
+    func testLooksOfTheGalleryB() { looks(["still-water", "one-hand", "ticket-stub", "notebook", "two-inks", "departures", "blueprint", "night-drive", "rainy-window", "blue-ridge", "dunes", "deep-water"]) }
+
+    private func looks(_ themes: [String]) {
+        continueAfterFailure = true
+        func keep(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        for theme in themes {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-demoMix", "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-demoLyrics", "-theme", theme]
+            app.launch()
+            let mini = app.text("Queue song 1 with a fairly long title").firstMatch
+            guard mini.waitForExistence(timeout: 12) else { XCTFail("\(theme): no small player"); continue }
+            sleep(1); keep("look-\(theme)-home")
+            mini.tapMini(in: app)
+            XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8), "\(theme): Now Playing didn't open")
+            sleep(1); keep("look-\(theme)-player")
+        }
+    }
+
     /// Every page in every theme: a picture of each, the way to the lists and
     /// back, and the tabs still reachable.
     func testPagesInEveryTheme() {
