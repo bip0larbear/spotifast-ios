@@ -18,6 +18,8 @@ enum Demo {
     /// Any theme with the player that grows, with `-demoGrow`, and the bar that shrinks, with `-demoFold`.
     static let grows = on && ProcessInfo.processInfo.arguments.contains("-demoGrow")
     static let credits = #"{"roleCredits":[{"roleTitle":"Performers","artists":[{"name":"Artist 1","uri":"spotify:artist:demoartist1","subroles":["main artist"]},{"name":"Guest Player","subroles":["bass","drums"]}]},{"roleTitle":"Writers","artists":[{"name":"Some Writer","subroles":["composer","lyricist"]}]},{"roleTitle":"Producers","artists":[{"name":"Some Producer","subroles":["producer"]}]}],"sourceNames":["Demo label"]}"#
+    /// The round play button without its colored glow, for the judges' pictures.
+    static let flatPlay = on && ProcessInfo.processInfo.arguments.contains("-demoFlatPlay")
     static let folds = on && ProcessInfo.processInfo.arguments.contains("-demoFold")
 
     /// With `-demoFresh`: the look a new install has, whatever theme the test

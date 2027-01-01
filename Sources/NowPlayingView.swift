@@ -1358,7 +1358,7 @@ struct NowPlayingView: View {
         .surface(glass && !big && !bare, big || bare || metal ? .clear : ink, in: Circle())
         .background { if metal { MetalFace() } }
         .background { if square { theme.block(76).fill(theme.switchOn) } }
-        .background { if big, !square { Circle().fill(theme.switchOn).shadow(color: theme.switchOn.opacity(0.45), radius: 14, y: 4) } }
+        .background { if big, !square { Circle().fill(theme.switchOn).shadow(color: theme.switchOn.opacity(Demo.flatPlay ? 0 : 0.45), radius: 14, y: 4) } }
         .accessibilityLabel(model.audible ? "Pause" : "Play")
     }
 
