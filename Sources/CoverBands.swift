@@ -3,7 +3,7 @@ import UIKit
 
 /// The colours of any cover, not only the one playing: found once, off the main thread.
 @MainActor enum CoverColours {
-    struct Pair: Equatable { let bright: UIColor, main: UIColor }
+    struct Pair: Equatable { let bright: UIColor, main: UIColor; var edge: UIColor? }
     private static var found: [String: Pair] = [:]
     /// Liked Songs has a drawn cover.
     static let liked = Pair(bright: UIColor(red: 0.72, green: 0.75, blue: 0.98, alpha: 1), main: UIColor(red: 0.36, green: 0.27, blue: 0.85, alpha: 1))
@@ -14,7 +14,7 @@ import UIKit
         if let hit = known(item) { return hit }
         guard let url = item.cover, let image = await CoverCache.image(url, pixels: 192) else { return nil }
         let pair = await Task.detached(priority: .utility) {
-            image.coverColours.map { Pair(bright: $0.bright, main: $0.main ?? image.averageColor ?? .darkGray) }
+            image.coverColours.map { Pair(bright: $0.bright, main: $0.main ?? image.averageColor ?? .darkGray, edge: $0.edge) }
         }.value
         if found.count > 300 { found.removeAll() }
         found[url] = pair
@@ -39,6 +39,7 @@ struct CoverBand: View {
     @Environment(\.tabShown) private var shown
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var api: SpotifyAPI
+    @ObservedObject private var pins = Pins.shared
     @ScaledMetric(relativeTo: .headline) private var scale: CGFloat = 1
     let item: MusicItem
     let tall: Bool
@@ -58,8 +59,11 @@ struct CoverBand: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.name).font(tall ? .title2.weight(.bold) : .headline.weight(.bold)).foregroundStyle(.white)
                             .lineLimit(tall ? 2 : 1).multilineTextAlignment(.leading)
-                        Text(item.subtitle.replacingOccurrences(of: "Album · ", with: "").replacingOccurrences(of: "Playlist · ", with: ""))
-                            .font(.subheadline).foregroundStyle(soft).lineLimit(1)
+                        HStack(spacing: 5) {
+                            if pins.has(item) { PinMark() }
+                            Text(item.subtitle.replacingOccurrences(of: "Album · ", with: "").replacingOccurrences(of: "Playlist · ", with: ""))
+                                .font(.subheadline).foregroundStyle(soft).lineLimit(1)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
@@ -81,7 +85,7 @@ struct CoverBand: View {
             .accessibilityLabel(here && model.audible ? "Pause" : "Play \(item.name)").accessibilityIdentifier("bandPlay")
         }
         .frame(height: high)
-        .background(Color(uiColor: CalmColours.plain(own?.main ?? UIColor(theme.tile))))
+        .background(Color(uiColor: own?.edge ?? CalmColours.plain(own?.main ?? UIColor(theme.tile))))
         .task(id: item.cover) {
             let new = await CoverColours.of(item)
             guard new != colours else { return }

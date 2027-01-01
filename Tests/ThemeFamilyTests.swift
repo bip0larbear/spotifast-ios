@@ -169,6 +169,23 @@ final class AlbumColourTests: XCTestCase {
         return (h, s)
     }
 
+    /// A plain dark edge gives the page its very colour; a busy, a pale or a half plain one gives none.
+    func testThePageMeltsIntoAPlainDarkCover() throws {
+        func cover(_ edge: (UInt8, UInt8, UInt8), other: (UInt8, UInt8, UInt8)? = nil) -> [UInt8] {
+            (0..<32).flatMap { y in (0..<32).flatMap { x -> [UInt8] in
+                let rim = x == 0 || y == 0 || x == 31 || y == 31
+                let c: (UInt8, UInt8, UInt8) = !rim ? (240, 115, 80) : y == 31 ? (other ?? edge) : edge
+                return [c.0, c.1, c.2, 255]
+            } }
+        }
+        let teal = try XCTUnwrap(BrightColour.edge(cover((16, 75, 75)), side: 32))
+        XCTAssertEqual(CalmColours.parts(teal).bright, 75.0 / 255, accuracy: 0.01)
+        XCTAssertNotNil(BrightColour.edge(cover((20, 20, 20)), side: 32))
+        XCTAssertNil(BrightColour.edge(cover((242, 235, 219)), side: 32), "too light for white words")
+        XCTAssertNil(BrightColour.edge(cover((16, 75, 75), other: (90, 20, 20)), side: 32), "its foot is another colour")
+        XCTAssertNil(BrightColour.edge([], side: 32))
+    }
+
     /// The small clear thing on a cover, not the most of it.
     func testTheBrightColourStandsOut() {
         let sun = hue(BrightColour.of(picture([(500, 70, 40, 140), (300, 200, 90, 130), (100, 255, 217, 122)])))

@@ -1166,7 +1166,7 @@ struct NowPlayingView: View {
     @ViewBuilder private var shuffleButton: some View {
         if !handset || theme.markRow {
             Button { model.toggleShuffle() } label: {
-                ModeIcon(symbol: "shuffle", on: model.shuffle, color: theme.switchOn, off: theme.coverEdges ? softInk : ink)
+                ModeIcon(symbol: "shuffle", on: model.shuffle, color: theme.switchOn, off: ink)
                     .frame(minWidth: theme.markRow ? 52 : nil)
             }
             .accessibilityIdentifier("shuffleButton")
@@ -1807,8 +1807,11 @@ struct NowPlayingView: View {
     /// Only the photocopier has no colours.
     private var copied: Bool { sideLook == .blocks && theme.id == "photocopy" }
 
+    /// Flat and square, as upright: a print on its page, not a floating card.
+    private var flatSide: Bool { theme.coverEdges && theme.layout == .classic && !theme.noCover }
+
     @ViewBuilder private func sideCover(_ at: SidePlaces) -> some View {
-        let radius = sideLook == .marquee ? 0 : theme.layout == .fullArt || theme.noCover ? max(10, theme.coverRadius) : theme.coverRadius
+        let radius = sideLook == .marquee || flatSide ? 0 : theme.layout == .fullArt || theme.noCover ? max(10, theme.coverRadius) : theme.coverRadius
         if theme.layout == .disc {
             DiscCover(url: model.coverUrl, spinning: model.audible, arc: theme.seekBar == .arc, clock: model.clock)
                 .frame(width: at.cover, height: at.cover)
@@ -1829,7 +1832,7 @@ struct NowPlayingView: View {
                 .modifier(CoverDress(theme: theme))
                 .overlay { if sideLook == .marquee { Rectangle().strokeBorder(CoverMount.gold, lineWidth: 5) } }
                 .neighborCover(drag: drag, gap: 72, radius: radius)
-                .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
+                .shadow(color: .black.opacity(flatSide ? 0 : 0.35), radius: 12, y: 6)
                 .scaleEffect(model.audible || model.loading ? 1 : 0.9)
                 .animation(.spring(duration: 0.35), value: model.audible)
                 .offset(x: drag)

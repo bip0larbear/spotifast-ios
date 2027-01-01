@@ -439,7 +439,7 @@ struct VisualizerPicture: View {
     var body: some View {
         if style == .none { Image(systemName: "nosign").font(.title3) } else {
             Canvas { context, size in
-                VisualizerInk.draw(style, .still, in: &context, size: size, colours: VisualizerInk.colours(accent: look.switchOn, cover: nil, dark: look.scheme == .dark))
+                VisualizerInk.draw(style, .still, in: &context, size: size, colours: style == .ring ? [look.switchOn, look.switchOn] : VisualizerInk.colours(accent: look.switchOn, cover: nil, dark: look.scheme == .dark))
             }
             .frame(width: side ?? 52, height: side ?? 32)
         }

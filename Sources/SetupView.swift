@@ -111,7 +111,7 @@ private struct LookStep: View {
         .onDisappear {
             AppModel.sample.playing = false
             // Not the sample's colours on a Home with no song yet.
-            if !model.hasTrack { tint.bright = nil; tint.main = nil; tint.color = nil }
+            if !model.hasTrack { tint.bright = nil; tint.main = nil; tint.edge = nil; tint.color = nil }
         }
     }
 
@@ -169,6 +169,7 @@ private struct LookStep: View {
         guard let cover = Sample.cover, tint.color != cover.color else { return }
         tint.bright = cover.bright
         tint.main = cover.main
+        tint.edge = nil
         tint.color = cover.color
     }
 

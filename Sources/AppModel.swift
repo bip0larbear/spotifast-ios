@@ -2249,6 +2249,7 @@ final class AppModel: ObservableObject {
             // Not the colours of the song before.
             CoverTint.shared.bright = nil
             CoverTint.shared.main = nil
+            CoverTint.shared.edge = nil
             CoverTint.shared.color = nil
             return
         }
@@ -2273,6 +2274,7 @@ final class AppModel: ObservableObject {
                 let own = image.coverColours
                 CoverTint.shared.bright = own?.bright
                 CoverTint.shared.main = own?.main
+                CoverTint.shared.edge = own?.edge
                 CoverTint.shared.color = image.averageColor
             }
             self.updateLockScreen()
@@ -2464,7 +2466,7 @@ extension UIImage {
 extension UIImage {
     /// The colour that catches the eye, a yellow sun over purple hills, and
     /// the one there is most of, when there is one.
-    var coverColours: (bright: UIColor, main: UIColor?)? {
+    var coverColours: (bright: UIColor, main: UIColor?, edge: UIColor?)? {
         guard let cg = cgImage else { return nil }
         let side = 32
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
@@ -2472,7 +2474,7 @@ extension UIImage {
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.interpolationQuality = .medium
         context.draw(cg, in: CGRect(x: 0, y: 0, width: side, height: side))
-        return (BrightColour.of(pixels), BrightColour.main(pixels))
+        return (BrightColour.of(pixels), BrightColour.main(pixels), BrightColour.edge(pixels, side: side))
     }
 }
 
@@ -2505,6 +2507,24 @@ enum BrightColour {
         }
         // A black and white cover has a black and white button.
         return clearOnDark(best ?? UIColor(white: 0.92, alpha: 1))
+    }
+
+    /// The one plain dark colour all round its edge, if it has one: a page in
+    /// exactly that colour and the cover are one surface, where a colour close
+    /// to it looks like a mistake.
+    static func edge(_ pixels: [UInt8], side: Int) -> UIColor? {
+        guard side > 2, pixels.count >= side * side * 4 else { return nil }
+        var all: [[CGFloat]] = [[], [], []]
+        for y in 0..<side {
+            for x in 0..<side where x == 0 || y == 0 || x == side - 1 || y == side - 1 {
+                for c in 0..<3 { all[c].append(CGFloat(pixels[(y * side + x) * 4 + c]) / 255) }
+            }
+        }
+        let middle = all.map { $0.sorted()[$0.count / 2] }
+        let same = all[0].indices.filter { at in (0..<3).allSatisfy { abs(all[$0][at] - middle[$0]) < 0.05 } }.count
+        let colour = UIColor(red: middle[0], green: middle[1], blue: middle[2], alpha: 1)
+        // As dark as `CalmColours.plain` makes any other, for the small words on it.
+        return same * 100 >= all[0].count * 94 && CalmColours.lightness(colour) <= 0.07 ? colour : nil
     }
 
     /// The hue on at least a quarter of it, its neighbours counted in. A pale

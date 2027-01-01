@@ -323,6 +323,10 @@ struct PagePicture: View {
         RoundedRectangle(cornerRadius: min(3, look.tileRadius), style: .continuous).fill(fill ?? look.dim.opacity(0.45)).frame(width: side, height: side)
     }
 
+    /// Each record in its own colour, whatever the theme's.
+    private static let bands: [Color] = [UIColor(red: 0.24, green: 0.14, blue: 0.42, alpha: 1), UIColor(red: 0.06, green: 0.29, blue: 0.29, alpha: 1), UIColor(red: 0.62, green: 0.71, blue: 0.79, alpha: 1)]
+        .map { Color(uiColor: CalmColours.plain($0)) }
+
     @ViewBuilder private var page: some View {
         switch look.home {
         case .tiles:
@@ -346,7 +350,7 @@ struct PagePicture: View {
                         Image(systemName: n == 0 ? "pause.circle.fill" : "play.fill").font(.system(size: n == 0 ? 11 : 6)).foregroundStyle(n == 0 ? accent : look.text)
                     }
                     .padding(.trailing, 6)
-                    .background(accent.opacity([0.5, 0.32, 0.18][n]))
+                    .background(Self.bands[n])
                 }
             }
         case .covers:
@@ -518,7 +522,7 @@ struct ThemePreview: View {
                 }
             case .classic where look.coverEdges:
                 // Up to the picture's own edges.
-                art.aspectRatio(1.12, contentMode: .fit).padding(.horizontal, -10).padding(.top, -26)
+                Color.clear.overlay { art.padding(.horizontal, -10) }
             case .classic:
                 art.aspectRatio(1, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: min(look.coverRadius, 8), style: .continuous))
@@ -595,7 +599,7 @@ struct ThemePreview: View {
         .background { LayerArt(look: look, place: .behindPlayer) }
         .background {
             if look.calmPlayer && look.coverEdges {
-                Color(uiColor: CalmColours.plain(UIColor(look.switchOn)))
+                Color(uiColor: CalmColours.plain(look.playButton == .mark ? Self.hills : UIColor(look.switchOn)))
             } else if look.calmPlayer && look.layout != .fullArt {
                 art.blur(radius: 30, opaque: true).saturation(0.6).overlay(LinearGradient(colors: [.black.opacity(0.3), .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
             } else if look.artBlur && look.layout != .fullArt {

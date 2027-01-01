@@ -368,7 +368,7 @@ struct MiniPlayer: View {
             } }
             if !pill { Button { model.togglePause() } label: {
                 Group {
-                    if marked { MarkFace(colour: theme.switchOn, pause: model.audible, waits: model.loading) }
+                    if marked { MarkFace(colour: theme.switchOn, pause: model.audible, waits: model.loading, flat: theme.coverEdges) }
                     else if model.loading { ProgressView().tint(ink) } else { Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title3) }
                 }
                 .frame(width: 44, height: 44)
@@ -388,7 +388,7 @@ struct MiniPlayer: View {
         .background { PlayerVisualizer(onMini: true).clipShape(shape) }
         .surface(theme.glass, theme.miniLight ? theme.tile : (theme.tintsFromCover ? markGround ?? model.tint : nil) ?? theme.playerBase,
                  in: shape)
-        .overlay(alignment: .bottom) { if !pill { MiniProgress(clock: model.clock, ink: marked ? theme.switchOn : ink) } }
+        .overlay(alignment: .bottom) { if !pill { MiniProgress(clock: model.clock, ink: marked ? theme.switchOn : ink, inset: marked ? 16 : 8) } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("miniPlayer")
         .shadow(color: .black.opacity(theme.miniLight ? 0.2 : 0.45), radius: 10, y: 4)
@@ -424,6 +424,7 @@ struct MiniPlayer: View {
     /// The same colour the player opens in.
     private var markGround: Color? {
         guard theme.playButton == .mark, let colour = theme.ground(of: .shared) else { return nil }
+        if theme.coverEdges { return Color(uiColor: CoverTint.shared.edge ?? CalmColours.plain(colour)) }
         return Color(uiColor: CalmColours.ground(colour, rich: true).top)
     }
 
@@ -462,6 +463,8 @@ struct MiniProgress: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var clock: PlaybackClock
     let ink: Color
+    /// Clear of the card's round corners.
+    var inset: CGFloat = 8
     var body: some View {
         GeometryReader { geo in
             let fraction = model.durationMs > 0 ? min(1, max(0, clock.ms / model.durationMs)) : 0
@@ -474,7 +477,7 @@ struct MiniProgress: View {
                 Capsule().fill(ink).frame(width: geo.size.width * fraction, height: 2)
             }
         }
-        .frame(height: 2).padding(.horizontal, 8)
+        .frame(height: 2).padding(.horizontal, inset)
     }
 }
 

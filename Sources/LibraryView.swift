@@ -182,7 +182,9 @@ private struct LibraryList: View {
                     // A wide font or large text: the chips scroll rather than push the row off the edge.
                     ViewThatFits(in: .horizontal) {
                         chips
-                        ScrollView(.horizontal, showsIndicators: false) { chips }
+                        ScrollView(.horizontal, showsIndicators: false) { chips.padding(.trailing, 18) }
+                            // Fading, not cut off: there's more that way.
+                            .mask { HStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 18) } }
                     }
                 }
                 Spacer(minLength: 0)
@@ -242,6 +244,9 @@ private struct LibraryList: View {
                     ForEach(items) { LibraryCell(item: $0) }
                 }
                 .padding(.horizontal, 16).padding(.top, 4)
+            } else if theme.home == .bands {
+                // As on Home: every one in its own cover's colour.
+                ForEach(items) { CoverBand(item: $0, tall: false) }
             } else { ForEach(Array(items.enumerated()), id: \.element.id) { row, item in
                     NavigationLink(value: item) { ItemRow(item: item, row: row) }
                 .buttonStyle(CleanTapStyle())

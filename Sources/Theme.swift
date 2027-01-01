@@ -877,6 +877,8 @@ enum CoverRole: String, CaseIterable, Hashable {
     /// The colour there is most of on it, where the average of a teal cover
     /// with an orange shape is a grey. Set before `color` too.
     var main: UIColor?
+    /// Plain and dark all round it: the page takes exactly this. Set before `color` too.
+    var edge: UIColor?
 }
 
 extension Theme {

@@ -3504,6 +3504,7 @@ final class TouchTests: XCTestCase {
         app.buttons["lyricsButton"].tap(); sleep(1)
         app.buttons["closeNowPlaying"].tap()
         app.buttons["tab-Library"].tap()
+        XCTAssertTrue(app.buttons["bandPlay"].firstMatch.waitForExistence(timeout: 5), "Library isn't in the covers' colours")
         snap("library")
         app.buttons["tab-Home"].tap()
         // A band plays right there, and its button follows.
@@ -3536,7 +3537,8 @@ final class TouchTests: XCTestCase {
             let line = app.buttons["sideWords"].firstMatch
             // A small phone has no Island and no room to spare.
             guard app.frame.height > 700 else { XCTAssertFalse(line.exists, "no room for it here"); continue }
-            XCTAssertGreaterThanOrEqual(cover.frame.minY, 59, "the cover is behind the Dynamic Island")
+            // An iPad has no Island, only the clock.
+            XCTAssertGreaterThanOrEqual(cover.frame.minY, UIDevice.current.userInterfaceIdiom == .pad ? 24 : 59, "the cover is behind the Dynamic Island")
             XCTAssertTrue(handle.isHittable, "the handle can't be reached")
             XCTAssertGreaterThanOrEqual(cover.frame.height, cover.frame.width - 1, "the cover is cut: \(cover.frame)")
             // Only the largest phones have room for a line more without cutting the cover.
