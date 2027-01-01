@@ -2250,6 +2250,7 @@ final class AppModel: ObservableObject {
             CoverTint.shared.bright = nil
             CoverTint.shared.main = nil
             CoverTint.shared.edge = nil
+            CoverTint.shared.paper = nil
             CoverTint.shared.head = []; CoverTint.shared.foot = []
             CoverTint.shared.color = nil
             return
@@ -2276,6 +2277,7 @@ final class AppModel: ObservableObject {
                 CoverTint.shared.bright = own?.bright
                 CoverTint.shared.main = own?.main
                 CoverTint.shared.edge = own?.edge
+                CoverTint.shared.paper = own?.paper
                 CoverTint.shared.head = own?.head ?? []; CoverTint.shared.foot = own?.foot ?? []
                 CoverTint.shared.color = image.averageColor
             }
@@ -2468,7 +2470,7 @@ extension UIImage {
 extension UIImage {
     /// The colour that catches the eye, a yellow sun over purple hills, and
     /// the one there is most of, when there is one.
-    var coverColours: (bright: UIColor, main: UIColor?, edge: UIColor?, head: [UIColor], foot: [UIColor])? {
+    var coverColours: (bright: UIColor, main: UIColor?, edge: UIColor?, paper: UIColor?, head: [UIColor], foot: [UIColor])? {
         guard let cg = cgImage else { return nil }
         let side = 32
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
@@ -2476,7 +2478,7 @@ extension UIImage {
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.interpolationQuality = .medium
         context.draw(cg, in: CGRect(x: 0, y: 0, width: side, height: side))
-        return (BrightColour.of(pixels), BrightColour.main(pixels), BrightColour.edge(pixels, side: side),
+        return (BrightColour.of(pixels), BrightColour.main(pixels), BrightColour.edge(pixels, side: side), BrightColour.paper(pixels, side: side),
                 BrightColour.row(0, pixels, side: side), BrightColour.row(side - 1, pixels, side: side))
     }
 }
@@ -2512,10 +2514,21 @@ enum BrightColour {
         return clearOnDark(best ?? UIColor(white: 0.92, alpha: 1))
     }
 
-    /// The one plain colour all round its edge, if it has one, deep enough for a page: a page in
+    /// The one plain dark colour all round its edge, if it has one: a page in
     /// exactly that colour and the cover are one surface, where a colour close
     /// to it looks like a mistake.
     static func edge(_ pixels: [UInt8], side: Int) -> UIColor? {
+        // As dark as `CalmColours.plain` makes any other, for the small words on it.
+        rim(pixels, side: side).flatMap { CalmColours.lightness($0) <= 0.07 ? $0 : nil }
+    }
+
+    /// The same of a cover on cream, white or another pale colour: the player's
+    /// page is that paper then, with dark words on it.
+    static func paper(_ pixels: [UInt8], side: Int) -> UIColor? {
+        rim(pixels, side: side).flatMap { CalmColours.lightness($0) >= 0.55 ? $0 : nil }
+    }
+
+    private static func rim(_ pixels: [UInt8], side: Int) -> UIColor? {
         guard side > 2, pixels.count >= side * side * 4 else { return nil }
         var all: [[CGFloat]] = [[], [], []]
         for y in 0..<side {
@@ -2526,16 +2539,7 @@ enum BrightColour {
         let middle = all.map { $0.sorted()[$0.count / 2] }
         let same = all[0].indices.filter { at in (0..<3).allSatisfy { abs(all[$0][at] - middle[$0]) < 0.05 } }.count
         let colour = UIColor(red: middle[0], green: middle[1], blue: middle[2], alpha: 1)
-        guard same * 100 >= all[0].count * 94 else { return nil }
-        // As dark as `CalmColours.plain` makes any other, for the small words on it.
-        if CalmColours.lightness(colour) <= 0.07 { return colour }
-        // Cream or any other paper: the page is that paper's own colour, deep.
-        // White and grey have none, and leave it to the picture.
-        let c = CalmColours.parts(colour)
-        guard c.strong >= 0.06 else { return nil }
-        // Deep yellow is olive; towards orange it stays warm.
-        let hue = c.hue > 0.08 && c.hue < 0.18 ? 0.055 + (c.hue - 0.08) * 0.3 : c.hue
-        return CalmColours.plain(UIColor(hue: hue, saturation: max(c.strong, 0.12), brightness: c.bright, alpha: 1))
+        return same * 100 >= all[0].count * 94 ? colour : nil
     }
 
     /// The colours along one line across it: its top or its foot.

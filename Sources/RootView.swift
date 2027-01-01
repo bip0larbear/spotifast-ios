@@ -79,7 +79,7 @@ struct RootView: View {
         .onChange(of: showNow, initial: true) { Keyboard.hide(); Turning.allow(showNow) }
         .onChange(of: showSettings) { Keyboard.hide() }
         .onChange(of: model.addTarget) { Keyboard.hide() }
-        .fullScreenCover(isPresented: $showNow) { NowPlayingView().testHeader(canSave: canSave, show: testing).cleanTaps(ownMessages: true).growsFrom(growing, on: Growing.on(theme)) }
+        .fullScreenCover(isPresented: $showNow) { NowPlayingView().modifier(OnPaper()).testHeader(canSave: canSave, show: testing).cleanTaps(ownMessages: true).growsFrom(growing, on: Growing.on(theme)) }
         .sheet(item: Binding(get: { inFront ? model.creditsOf : nil }, set: { model.creditsOf = $0 })) { track in
             CreditsView(track: track) { artist in DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.openItem = artist } }.cleanTaps().roomySheet()
         }

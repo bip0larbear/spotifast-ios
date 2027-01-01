@@ -82,6 +82,17 @@ enum CalmColours {
         let c = parts(ground(colour, rich: true).top)
         return dark(c.hue, c.strong, c.bright, most: 0.07)
     }
+    /// A hue as deep as it takes to be `clear` (4.5 for small words) on a pale page.
+    static func deep(_ hue: CGFloat, _ strong: CGFloat, on page: UIColor, clear: CGFloat) -> UIColor {
+        let light = lightness(page) + 0.05
+        var bright: CGFloat = 0.9
+        var colour = UIColor(hue: hue, saturation: strong, brightness: bright, alpha: 1)
+        while light / (lightness(colour) + 0.05) < clear, bright > 0.05 {
+            bright -= 0.02
+            colour = UIColor(hue: hue, saturation: strong, brightness: bright, alpha: 1)
+        }
+        return colour
+    }
     /// Small words and lines in the cover's own colour, on `plain`.
     static func lit(_ colour: UIColor) -> UIColor {
         let c = parts(colour)

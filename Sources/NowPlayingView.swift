@@ -3,6 +3,7 @@ import SwiftUI
 
 struct NowPlayingView: View {
     @Environment(\.theme) private var theme
+    @Environment(\.themeBelow) private var below
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var model: AppModel
     @State private var showSpeed = false
@@ -110,6 +111,10 @@ struct NowPlayingView: View {
     /// The quieter words and lines.
     private var softInk: Color {
         guard calm else { return ink }
+        if light {
+            let c = CalmColours.parts(UIColor(theme.switchOn))
+            return Color(uiColor: CalmColours.deep(c.hue, c.strong, on: UIColor(theme.background), clear: 4.8))
+        }
         return Color(uiColor: theme.coverEdges ? CalmColours.lit(UIColor(theme.switchOn)) : CalmColours.words(theme.ground(of: coverTint) ?? .white))
     }
     /// The cover from edge to edge, up behind the clock. Not over a Canvas, nor beside the controls.
@@ -157,23 +162,23 @@ struct NowPlayingView: View {
         // Sheets over the dark Now Playing use dark colours (white text) even
         // on a light theme; reading the light theme's dark text there made
         // rows look disabled.
-        .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().sheetOnItsSide().overPlayer(theme) }
+        .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().sheetOnItsSide().overPlayer(below ?? theme) }
         // This phone's outputs and your Spotify devices, in one list.
-        .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().sheetOnItsSide().overPlayer(theme).presentationDetents([.medium, .large]) }
-        .sheet(isPresented: Binding(get: { showQueue && !opensInside }, set: { if $0 || !sideNow { showQueue = $0 } })) { QueueView().cleanTaps().roomySheet().tellsTurn(turned).overPlayer(theme) }
+        .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().sheetOnItsSide().overPlayer(below ?? theme).presentationDetents([.medium, .large]) }
+        .sheet(isPresented: Binding(get: { showQueue && !opensInside }, set: { if $0 || !sideNow { showQueue = $0 } })) { QueueView().cleanTaps().roomySheet().tellsTurn(turned).overPlayer(below ?? theme) }
         .fullScreenCover(isPresented: $showArt) {
             ArtViewer(url: model.coverUrl, goToAlbum: currentTrack?.albumId == nil ? nil : { goToAlbum() })
         }
         .sheet(item: $savingTrack) { track in
-            SaveInSheet(track: track).cleanTaps().sheetOnItsSide().roomySheet().overPlayer(theme)
+            SaveInSheet(track: track).cleanTaps().sheetOnItsSide().roomySheet().overPlayer(below ?? theme)
         }
         .sheet(item: $creditsOf) { track in
-            CreditsView(track: track) { artist in showGo { model.openItem = artist } }.cleanTaps().sheetOnItsSide().roomySheet().overPlayer(theme)
+            CreditsView(track: track) { artist in showGo { model.openItem = artist } }.cleanTaps().sheetOnItsSide().roomySheet().overPlayer(below ?? theme)
         }
         .sheet(isPresented: $showActions) {
             if let track = currentTrack {
                 SongActionsSheet(track: track, coverUrl: model.coverUrl, actions: songActions(track))
-                    .cleanTaps().sheetOnItsSide().overPlayer(theme)
+                    .cleanTaps().sheetOnItsSide().overPlayer(below ?? theme)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
@@ -181,7 +186,7 @@ struct NowPlayingView: View {
         .fullScreenCover(isPresented: Binding(get: { showLyrics && !opensInside }, set: { if $0 || !sideNow { showLyrics = $0 } })) { LyricsView().cleanTaps().tellsTurn(turned) }
         .sheet(isPresented: $sharingLyrics) {
             LyricsShareView(lines: LyricsStore.shared.lines, current: LyricsStore.shared.current(at: model.clock.ms), base: (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase)
-                .cleanTaps().sheetOnItsSide().overPlayer(theme)
+                .cleanTaps().sheetOnItsSide().overPlayer(below ?? theme)
         }
     }
 
@@ -257,6 +262,7 @@ struct NowPlayingView: View {
         .preferredColorScheme(previewing ? nil : light ? .light : .dark)
         // The "…" menu's icons are in it: a light theme's dark text on a dark menu.
         .tint(light ? theme.text : darkTheme.text)
+        .preference(key: PlaysVideo.self, value: behind != nil)
         // The rounded corners while pulling down; the mask reaches the top edge so
         // the background stays behind the status bar and Dynamic Island.
         .mask { RoundedRectangle(cornerRadius: pull > 0 ? 28 : 0, style: .continuous).ignoresSafeArea() }
@@ -601,7 +607,7 @@ struct NowPlayingView: View {
                     } else {
                         Marquee(text: model.title, font: theme.title(.title2, .title2), ticker: theme.titleTicker, laps: theme.titleLaps, hug: theme.titleTags || markFollows,
                                 caps: theme.titleCaps, side: theme.titleSide.frame)
-                            .overlay(alignment: .trailing) { if markFollows { ExplicitMark(ink: softInk, ground: .black.opacity(0.75)).offset(x: 21) } }
+                            .overlay(alignment: .trailing) { if markFollows { ExplicitMark(ink: softInk, ground: light ? theme.background : .black.opacity(0.75)).offset(x: 21) } }
                             .padding(.trailing, markFollows ? 21 : 0)
                     }
                 }
@@ -1072,7 +1078,7 @@ struct NowPlayingView: View {
                 Cover(url: model.coverUrl, radius: 0)
                     .modifier(CoverDress(theme: theme))
                     // The clock and the handle stay readable on a white cover.
-                    .overlay(alignment: .top) { if overCover > 0 { LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom).frame(height: overCover + 24) } }
+                    .overlay(alignment: .top) { if overCover > 0 { LinearGradient(colors: [light ? theme.background.opacity(0.6) : .black.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom).frame(height: overCover + 24) } }
                     .editorPart(.cover, "canvas-cover")
                     .neighborCover(drag: drag, gap: 0, radius: 0, fill: true)
                     .frame(width: room.size.width, height: room.size.height + overCover)
@@ -1874,7 +1880,7 @@ struct NowPlayingView: View {
                     if let track = currentTrack, track.artistId != nil { showGo { model.goToArtist(track) } }
                 } label: {
                     HStack(spacing: 6) {
-                        if marked, theme.coverEdges { ExplicitMark(ink: softInk, ground: .black.opacity(0.75)) }
+                        if marked, theme.coverEdges { ExplicitMark(ink: softInk, ground: light ? theme.background : .black.opacity(0.75)) }
                         SongLine(model.artist, font: theme.artist(.body, .body)).artistNamed(theme)
                             .foregroundStyle(calm ? softInk : ink.opacity(0.72))
                     }
@@ -2020,7 +2026,8 @@ struct NowPlayingView: View {
 
     /// The bottom of the gradient: the theme's own background on dark themes,
     /// near-black on light ones so the white text and buttons stay readable.
-    private var darkTheme: Theme { theme.onDark }
+    /// Inside the page: dark, or the cover's paper.
+    private var darkTheme: Theme { below == nil ? theme.onDark : theme }
 
     private var floor: Color { theme.scheme == .dark || light ? theme.foot : Color(white: 0.07) }
 }

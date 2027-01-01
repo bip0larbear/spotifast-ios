@@ -891,6 +891,8 @@ enum CoverRole: String, CaseIterable, Hashable {
     var main: UIColor?
     /// Plain and dark all round it: the page takes exactly this. Set before `color` too.
     var edge: UIColor?
+    /// Plain and pale all round it: the player's page is that, with dark words. Set before `color` too.
+    var paper: UIColor?
     /// The colours along its top and its foot. Set before `color` too.
     var head: [UIColor] = [], foot: [UIColor] = []
 }
@@ -909,7 +911,7 @@ extension Theme {
     /// hardly stand out.
     @MainActor func ground(of tint: CoverTint) -> UIColor? { playButton == .mark ? tint.edge ?? tint.main ?? tint.color : tint.color }
     /// The plain colour under a cover that goes to the edges.
-    @MainActor func edgePage(_ cover: CoverTint) -> UIColor { cover.edge ?? CalmColours.plain(ground(of: cover) ?? UIColor(playerBase)) }
+    @MainActor func edgePage(_ cover: CoverTint) -> UIColor { lightPlaying ? UIColor(background) : cover.edge ?? CalmColours.plain(ground(of: cover) ?? UIColor(playerBase)) }
     @MainActor func inCover(_ tint: CoverTint?, sample: UIColor? = nil) -> Theme {
         guard let tint else { return followingCover(sample) }
         return followingCover(ground(of: tint), bright: tint.bright)
@@ -938,6 +940,48 @@ extension Theme {
             if coverRoles.contains(.text) { t.text = dark ? c(min(s, 0.12), 1) : c(min(s, 0.6), 0.16) }
             if coverRoles.contains(.dim) { t.dim = dark ? c(min(s, 0.2), 0.74) : c(min(s, 0.4), 0.42) }
         }
+    }
+}
+
+extension Theme {
+    /// The player on a pale cover's own paper: dark words, and the cover's
+    /// colour deep enough to be seen there.
+    func onPaper(_ paper: UIColor, bright: UIColor?) -> Theme {
+        let c = CalmColours.parts(bright ?? paper)
+        let button = CalmColours.deep(c.hue, c.strong < 0.06 ? c.strong : max(0.5, c.strong), on: paper, clear: 3.2)
+        return with { t in
+            t.scheme = .light; t.lightPlayer = true
+            t.background = Color(uiColor: paper); t.fadeTo = nil
+            t.tile = t.background.under(.black, 0.07)
+            t.text = Color(white: 0.09); t.dim = Color(white: 0.09).opacity(0.72)
+            t.switchOn = Color(uiColor: button); t.link = t.switchOn
+        }
+    }
+}
+
+/// Whether a video fills the player's page: no paper then.
+struct PlaysVideo: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+private struct ThemeBelowKey: EnvironmentKey { static let defaultValue: Theme? = nil }
+extension EnvironmentValues {
+    /// The theme itself while the player is on a cover's paper: its sheets keep to that.
+    var themeBelow: Theme? { get { self[ThemeBelowKey.self] } set { self[ThemeBelowKey.self] = newValue } }
+}
+
+/// Puts the player on the paper of a pale cover that goes to the edges.
+struct OnPaper: ViewModifier {
+    @Environment(\.theme) private var theme
+    @ObservedObject private var cover = CoverTint.shared
+    @State private var video = false
+
+    func body(content: Content) -> some View {
+        let paper = theme.coverEdges && theme.scheme == .dark && !video ? cover.paper : nil
+        content.environment(\.theme, paper.map { theme.onPaper($0, bright: cover.bright) } ?? theme)
+            .environment(\.themeBelow, paper == nil ? nil : theme)
+            .onPreferenceChange(PlaysVideo.self) { video = $0 }
     }
 }
 

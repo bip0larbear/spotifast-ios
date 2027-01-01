@@ -157,7 +157,7 @@ private struct PreviewScreen: View {
     var body: some View {
         Group {
             switch screen {
-            case .nowPlaying: NowPlayingView()
+            case .nowPlaying: NowPlayingView().modifier(OnPaper())
             case .library: tab(.library) { LibraryView(showSettings: .constant(false)) }
             case .home: tab(.home) { HomeView(showSettings: .constant(false)) }
             case .album: tab(.library) { PageStack { ItemView(item: album).cleanBack().modifier(OwnColours(item: album)).id(album.id) } }

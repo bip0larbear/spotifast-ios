@@ -181,11 +181,18 @@ final class AlbumColourTests: XCTestCase {
         let teal = try XCTUnwrap(BrightColour.edge(cover((16, 75, 75)), side: 32))
         XCTAssertEqual(CalmColours.parts(teal).bright, 75.0 / 255, accuracy: 0.01)
         XCTAssertNotNil(BrightColour.edge(cover((20, 20, 20)), side: 32))
-        // Cream gives a warm deep brown, never olive, with room for white words; white gives nothing.
-        let cream = try XCTUnwrap(BrightColour.edge(cover((242, 235, 219)), side: 32))
-        XCTAssertLessThanOrEqual(CalmColours.lightness(cream), 0.07)
-        XCTAssertEqual(CalmColours.parts(cream).hue, 0.06, accuracy: 0.03); XCTAssertGreaterThan(CalmColours.parts(cream).strong, 0.3)
-        XCTAssertNil(BrightColour.edge(cover((250, 250, 250)), side: 32))
+        XCTAssertNil(BrightColour.edge(cover((242, 235, 219)), side: 32), "too light for white words")
+        // Cream is a page of its own, with dark words and a button that can be seen on it.
+        let cream = try XCTUnwrap(BrightColour.paper(cover((242, 235, 219)), side: 32))
+        XCTAssertEqual(CalmColours.parts(cream).bright, 242.0 / 255, accuracy: 0.01)
+        XCTAssertNotNil(BrightColour.paper(cover((250, 250, 250)), side: 32))
+        XCTAssertNil(BrightColour.paper(cover((16, 75, 75)), side: 32)); XCTAssertNil(BrightColour.paper(cover((128, 128, 128)), side: 32))
+        for bright in [UIColor.systemPink, .yellow, .cyan, .white, .gray] {
+            let look = Theme.named("cover").onPaper(cream, bright: bright)
+            XCTAssertTrue(look.lightPlaying)
+            func clear(_ colour: Color) -> CGFloat { (CalmColours.lightness(cream) + 0.05) / (CalmColours.lightness(UIColor(colour)) + 0.05) }
+            XCTAssertGreaterThan(clear(look.text), 10); XCTAssertGreaterThan(clear(look.switchOn), 3.1)
+        }
         XCTAssertNil(BrightColour.edge(cover((16, 75, 75), other: (90, 20, 20)), side: 32), "its foot is another colour")
         XCTAssertNil(BrightColour.edge([], side: 32))
     }
