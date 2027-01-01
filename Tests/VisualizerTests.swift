@@ -58,7 +58,7 @@ final class VisualizerTests: XCTestCase {
             }
             if theme.tapsArt { XCTAssertFalse(theme.takesRing, theme.id) }
         }
-        XCTAssertEqual(VisualizerStyle.chosen(nil, theme: .stripes), .ring)
+        XCTAssertEqual(VisualizerStyle.chosen(nil, theme: .colorStripes), .ring)
         XCTAssertEqual(VisualizerStyle.onMini("ring", mini: true, theme: .cover), .none, "no room around the small button")
         XCTAssertTrue(Theme.builtIn.allSatisfy { $0.visualizer != .ring }, "the other themes stay as they are")
     }

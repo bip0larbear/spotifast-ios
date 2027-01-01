@@ -271,7 +271,7 @@ final class AlbumColourTests: XCTestCase {
         for hue in stride(from: CGFloat(0), to: 1, by: 0.05) {
             for (s, b) in [(CGFloat(0), CGFloat(0)), (0.3, 1), (1, 1), (0.6, 0.4), (1, 0.4)] {
                 let cover = UIColor(hue: hue, saturation: s, brightness: b, alpha: 1)
-                let look = Theme.stripes.followingCover(cover, bright: BrightColour.clearOnDark(cover))
+                let look = Theme.colorStripes.followingCover(cover, bright: BrightColour.clearOnDark(cover))
                 let lit = Theme.cover.followingCover(cover, bright: BrightColour.clearOnDark(cover))
                 XCTAssertEqual(lit.background, Theme.cover.background, "the room stays dark")
                 XCTAssertGreaterThan(lit.switchOn.contrast(with: lit.background), 5, "the speed's mark: hue \(hue), \(s), \(b)")
@@ -284,7 +284,7 @@ final class AlbumColourTests: XCTestCase {
     }
 
     func testTheSpotifastThemeCanBeCopiedAndShared() throws {
-        let spec = ThemeSpec(from: .stripes, id: "own-t", name: "T")
+        let spec = ThemeSpec(from: .colorStripes, id: "own-t", name: "T")
         let back = try XCTUnwrap(ThemeFile.read(ThemeFile.text(for: spec)).get().spec.theme())
         XCTAssertEqual(back.playButton, .mark)
         XCTAssertTrue(back.coverEdges && back.calmPlayer && back.queueInside && back.markRow)

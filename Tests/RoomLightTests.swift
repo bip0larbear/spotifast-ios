@@ -4,7 +4,7 @@ import UIKit
 
 extension Theme {
     /// Afterglow as it was until build 281, now one of "More themes".
-    static var stripes: Theme { Gallery.packed().first { $0.id == "color-stripes" }!.theme()! }
+    static var colorStripes: Theme { Gallery.packed().first { $0.id == "color-stripes" }!.theme()! }
 }
 
 final class RoomLightTests: XCTestCase {
@@ -28,7 +28,10 @@ final class RoomLightTests: XCTestCase {
             c.fill(CGRect(x: 0, y: 0, width: side, height: side))
             c.draw(light, in: CGRect(x: 0, y: 0, width: side, height: side))
         }
-        return stride(from: 0, to: bytes.count, by: 4).map { (Float(bytes[$0]) / 255, Float(bytes[$0 + 1]) / 255, Float(bytes[$0 + 2]) / 255) }
+        func part(_ at: Int) -> Float { Float(bytes[at]) / 255 }
+        var points: [(Float, Float, Float)] = []
+        for at in stride(from: 0, to: bytes.count, by: 4) { points.append((part(at), part(at + 1), part(at + 2))) }
+        return points
     }
 
     /// Whatever the cover, white words on its light can be read, and the small ones in a paler white too.
@@ -36,7 +39,8 @@ final class RoomLightTests: XCTestCase {
         for colours in [[UIColor.white], [.black], [.yellow], [.cyan, .white], [.red, .blue], [.green], [.gray, .black], [.white, .black]] {
             let light = try XCTUnwrap(RoomLight.make(cover(colours)))
             XCTAssertEqual(light.width, RoomLight.side)
-            for (r, g, b) in seen(light) { XCTAssertGreaterThan(1.05 / (RoomLight.lightness(r, g, b) + 0.05), 5.5, "\(colours)") }
+            let lightest: Float = seen(light).map { RoomLight.lightness($0.0, $0.1, $0.2) }.max() ?? 1
+            XCTAssertGreaterThan(1.05 / (lightest + 0.05), 5.5, "\(colours)")
         }
     }
 
@@ -46,7 +50,8 @@ final class RoomLightTests: XCTestCase {
         let middle = points[side / 2 * side + side / 2]
         XCTAssertGreaterThan(middle.0, 0.35); XCTAssertLessThan(middle.1, 0.1)
         for at in 0..<side {
-            for p in [points[at], points[(side - 1) * side + at], points[at * side], points[at * side + side - 1]] { XCTAssertLessThan(p.0, 0.07, "a seam at the edge") }
+            let edges: [Int] = [at, (side - 1) * side + at, at * side, at * side + side - 1]
+            for edge in edges { XCTAssertLessThan(points[edge].0, 0.07, "a seam at the edge") }
         }
         // The top of the cover lights the top of the page.
         let two = seen(try XCTUnwrap(RoomLight.make(cover([.red, .blue]))))

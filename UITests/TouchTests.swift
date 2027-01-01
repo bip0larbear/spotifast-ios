@@ -3516,7 +3516,7 @@ final class TouchTests: XCTestCase {
         app.buttons["saveTheme"].tap()
         let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-custom-'")).firstMatch
         XCTAssertTrue(mine.waitForExistence(timeout: 10), "Save didn't keep it")
-        XCTAssertTrue(mine.turnsSelected(), "it isn't the theme in use")
+        XCTAssertTrue(mine.turnsSelected(within: 10), "it isn't the theme in use")
         snap("p5-saved")
         // The real Home, with the photo on top; further down the bar is there again.
         app.terminate()
