@@ -3526,11 +3526,14 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(line.waitForExistence(timeout: 5), "nothing in the free room")
             XCTAssertGreaterThanOrEqual(line.frame.minY, app.buttons["playPause"].frame.maxY - 1, "it lies over the play button")
             XCTAssertLessThanOrEqual(line.frame.maxY, app.buttons["lyricsButton"].frame.minY + 4, "it lies over the bottom row")
+            let there = CGVector(dx: line.frame.midX / app.frame.width, dy: line.frame.midY / app.frame.height)
             line.tap()
             let opened = app.buttons[words ? "lyricsButton" : "queueButton"]
             XCTAssertTrue(opened.turnsSelected(), "it doesn't open the \(words ? "lyrics" : "queue")")
             snap("open")
-            XCTAssertFalse(line.isHittable, "it's there twice")
+            // Gone with the cover: a finger there finds nothing.
+            app.coordinate(withNormalizedOffset: there).tap(); sleep(1)
+            XCTAssertTrue(opened.isSelected, "the hidden line still takes a tap")
             opened.tap(); sleep(1)
             handle.tap()
             XCTAssertTrue(handle.waitForNonExistence(timeout: 5), "the handle doesn't close it")

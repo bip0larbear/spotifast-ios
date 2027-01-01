@@ -1454,7 +1454,7 @@ struct NowPlayingView: View {
                 if toEdges, roomy, !theme.liveLyric, !wide, !model.mirroring {
                     // What the cover leaves free, rather than an empty strip.
                     SideWords(clock: model.clock, ink: ink, room: 42, words: toggleLyrics, queue: toggleQueue, centred: true)
-                        .frame(height: 42).padding(.horizontal, 32)
+                        .padding(.top, 8).frame(height: 42).padding(.horizontal, 32)
                         .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
                         .modifier(GivesWay(away: insideUp))
                     Spacer(minLength: 0)
