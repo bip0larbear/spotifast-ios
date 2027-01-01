@@ -1267,7 +1267,7 @@ struct NowPlayingView: View {
                 RoutePicker(showDevices: $showDevices).frame(width: 44, height: 44)
                     .overlay(alignment: .bottom) {
                         if calm, let name = model.outputDevice?.name {
-                            Text(name).font(.caption2.weight(.semibold)).lineLimit(1).frame(maxWidth: 96).fixedSize().foregroundStyle(softInk).offset(y: 12)
+                            Text(name).font(.caption2.weight(.semibold)).lineLimit(1).frame(maxWidth: 168).fixedSize().foregroundStyle(softInk).offset(y: 12)
                                 .accessibilityHidden(true)
                         }
                     }
@@ -1278,7 +1278,8 @@ struct NowPlayingView: View {
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         // The headphones' name hangs under it.
-        .padding(.horizontal, 24).padding(.top, short ? 4 : 12).padding(.bottom, calm ? 14 : 6)
+        // The setup's shorter picture has the cover give way, not the ring and the devices.
+        .padding(.horizontal, 24).padding(.top, short && (underClock || !toEdges) ? 4 : 12).padding(.bottom, calm ? 14 : 6)
     }
 
     /// The play button in the theme's style.

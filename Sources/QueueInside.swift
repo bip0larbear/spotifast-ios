@@ -544,6 +544,9 @@ struct InsideList: View {
         if parts.alone { Color.clear.frame(height: sizes.modes) } else { modes.padding(.horizontal, edge).frame(height: sizes.modes) }
     }
 
+    /// Two have room for their names; three don't.
+    private var named: Bool { theme.markRow && !parts.alone }
+
     private var modes: some View {
         HStack(spacing: parts.alone ? 6 : 12) {
             // On some themes it is beside the buttons under this list already.
@@ -553,15 +556,19 @@ struct InsideList: View {
             mode("Repeat", model.repeatMode == 2 ? "repeat.1" : "repeat", on: model.repeatMode != 0, value: ["Off", "All", "One"][model.repeatMode], id: "queueRepeat") { model.cycleRepeat() }
             mode("Crossfade", "circle.lefthalf.filled.righthalf.striped.horizontal", on: crossfade != 0, value: Crossfade.name(crossfade), id: "queueCrossfade") {
                 if crossfade != 0 { lastFade = crossfade; crossfade = 0 } else { crossfade = max(2, lastFade) }
-                // The one of the three whose picture not everyone knows.
-                model.say(crossfade == 0 ? "Crossfade off" : "Crossfade on · \(Crossfade.name(crossfade))")
+                // The one of the three whose picture not everyone knows, where it has no name.
+                if !named { model.say(crossfade == 0 ? "Crossfade off" : "Crossfade on · \(Crossfade.name(crossfade))") }
             }
         }
     }
 
     private func mode(_ title: String, _ symbol: String, on: Bool, value: String, id: String, _ action: @escaping () -> Void) -> some View {
         Button { Haptics.tick(); action() } label: {
-            Image(systemName: symbol).font(.body.weight(.semibold))
+            HStack(spacing: 7) {
+                Image(systemName: symbol).font(.body.weight(.semibold))
+                if named { Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7) }
+            }
+                .padding(.horizontal, named ? 8 : 0)
                 .foregroundStyle(on ? Color.black.opacity(0.75) : parts.ink)
                 .frame(maxWidth: .infinity).frame(height: 38)
                 .background(on ? parts.soft.opacity(0.85) : parts.ink.opacity(0.12), in: Capsule())
