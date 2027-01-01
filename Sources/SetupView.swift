@@ -66,6 +66,9 @@ private struct LookStep: View {
     @State private var spot: Int? = 0
     private var page: Int { spot ?? 0 }
     @State private var strip: CGFloat = 0
+    /// The home bar's room, from the page itself: asking the window for it while
+    /// drawing (PhoneShape.insets) stops a page ever drawing again on iOS 26.
+    @State private var homeBar: CGFloat = 0
 
     private var looks: [Theme] { Setup.looks.map { $0.theme.inCover(tint) } }
 
@@ -125,12 +128,13 @@ private struct LookStep: View {
             SetupButton("Use this look", fill: button) { pick() }.accessibilityIdentifier("setupUseLook")
         }
         .frame(maxWidth: 520)
-        .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, PhoneShape.insets.bottom > 0 ? 8 : 16)
+        .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, homeBar > 0 ? 8 : 16)
         .frame(maxWidth: .infinity)
         .background(GeometryReader { room in
             // Down to the phone's foot, the home bar's room and all.
-            let high = room.size.height + PhoneShape.insets.bottom
-            Color.clear.onAppear { strip = high }.onChange(of: high) { _, high in strip = high }
+            let bar = room.safeAreaInsets.bottom, high = room.size.height + bar
+            Color.clear.onChange(of: high, initial: true) { _, high in strip = high }
+                .onChange(of: bar, initial: true) { _, bar in homeBar = bar }
         })
         .background(ground.ignoresSafeArea(edges: .bottom))
         .animation(.easeInOut(duration: 0.25), value: page)

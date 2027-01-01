@@ -116,6 +116,7 @@ struct PreviewPart: Equatable {
         let size = window?.bounds.size ?? .zero
         return size.width > 0 && size.height > 0 ? size : CGSize(width: 393, height: 852)
     }
+    /// For layout code only: read in a view's `body`, iOS 26 never draws that view again.
     static var insets: UIEdgeInsets { window?.safeAreaInsets ?? .zero }
     /// The room iOS leaves at the sides of a page here.
     static var side: CGFloat { max(16, window?.rootViewController?.systemMinimumLayoutMargins.leading ?? 16) }
