@@ -72,8 +72,9 @@ struct CoverBand: View {
             .buttonStyle(CleanTapStyle()).itemMenu(item)
             Button { play() } label: {
                 Group {
-                    if here || starting {
-                        MarkFace(colour: soft, pause: here && model.audible, waits: starting, flat: true).frame(width: 42, height: 42)
+                    // One round button on the page, the small player's: here only its bars.
+                    if starting { ProgressView().tint(soft) } else if here {
+                        Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title3).foregroundStyle(soft).frame(width: 42, height: 42)
                             .background { if here, shown { VisualizerView(style: .ring, strength: 0.95).environment(\.theme, theme.with { $0.switchOn = soft }).frame(width: 42 * VisualizerStyle.ringRoom, height: 42 * VisualizerStyle.ringRoom) } }
                     } else {
                         Image(systemName: "play.fill").font(.title3).foregroundStyle(soft)

@@ -112,7 +112,7 @@ struct CalmBackground: View {
     var body: some View {
         let c = CalmColours.ground(theme.ground(of: cover) ?? UIColor(theme.playerBase), rich: theme.playButton == .mark)
         // Under a cover that goes to the edges the page is one plain colour.
-        let plain = theme.coverEdges ? cover.edge ?? CalmColours.plain(theme.ground(of: cover) ?? UIColor(theme.playerBase)) : nil
+        let plain = theme.coverEdges ? theme.edgePage(cover) : nil
         LinearGradient(colors: [Color(uiColor: plain ?? c.top), Color(uiColor: plain ?? c.foot)], startPoint: .init(x: 0.5, y: 0.25), endPoint: .bottom)
             .animation(.easeInOut(duration: 0.4), value: cover.color)
     }

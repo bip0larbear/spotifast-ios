@@ -879,6 +879,8 @@ enum CoverRole: String, CaseIterable, Hashable {
     var main: UIColor?
     /// Plain and dark all round it: the page takes exactly this. Set before `color` too.
     var edge: UIColor?
+    /// The colours along its top and its foot. Set before `color` too.
+    var head: [UIColor] = [], foot: [UIColor] = []
 }
 
 extension Theme {
@@ -894,6 +896,8 @@ extension Theme {
     /// `bright` paints the app's mark: on the cover's average alone it would
     /// hardly stand out.
     @MainActor func ground(of tint: CoverTint) -> UIColor? { playButton == .mark ? tint.main ?? tint.color : tint.color }
+    /// The plain colour under a cover that goes to the edges.
+    @MainActor func edgePage(_ cover: CoverTint) -> UIColor { cover.edge ?? CalmColours.plain(ground(of: cover) ?? UIColor(playerBase)) }
     @MainActor func inCover(_ tint: CoverTint?, sample: UIColor? = nil) -> Theme {
         guard let tint else { return followingCover(sample) }
         return followingCover(ground(of: tint), bright: tint.bright)
@@ -912,7 +916,7 @@ extension Theme {
                 t.link = accent
             }
             if coverRoles.contains(.background) {
-                t.background = dark ? c(min(s, 0.55), 0.13) : c(min(s, 0.25), 0.96)
+                t.background = dark ? c(min(s, 0.55), coverEdges && s < 0.08 ? 0.045 : 0.13) : c(min(s, 0.25), 0.96)
                 t.tabBar = t.foot.opacity(0.94)
             }
             if coverRoles.contains(.tile) {
@@ -922,6 +926,20 @@ extension Theme {
             if coverRoles.contains(.text) { t.text = dark ? c(min(s, 0.12), 1) : c(min(s, 0.6), 0.16) }
             if coverRoles.contains(.dim) { t.dim = dark ? c(min(s, 0.2), 0.74) : c(min(s, 0.4), 0.42) }
         }
+    }
+}
+
+/// An album's or a playlist's page in its own cover's colours, whatever plays,
+/// where Home has each in its own too.
+struct OwnColours: ViewModifier {
+    let item: MusicItem
+    @Environment(\.theme) private var theme
+    @State private var own: CoverColours.Pair?
+
+    func body(content: Content) -> some View {
+        let now = theme.home == .bands ? own ?? CoverColours.known(item) : nil
+        content.environment(\.theme, now.map { theme.followingCover($0.main, bright: $0.bright) } ?? theme)
+            .task(id: item.cover) { if theme.home == .bands { own = await CoverColours.of(item) } }
     }
 }
 

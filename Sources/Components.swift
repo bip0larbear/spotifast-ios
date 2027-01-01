@@ -648,7 +648,7 @@ struct TrackRow: View {
 
     private func plainContent(_ ink: Color, _ soft: Color) -> some View {
         HStack(spacing: 12) {
-            Cover(url: track.cover, radius: 6).frame(width: 48, height: 48)
+            Cover(url: track.cover, radius: theme.coverEdges ? 0 : 6).frame(width: 48, height: 48)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(track.name).font(.body).foregroundStyle(ink).lineLimit(1)
@@ -665,7 +665,7 @@ struct TrackRow: View {
     private var usualContent: some View {
         HStack(spacing: 12) {
             if showCover {
-                Cover(url: track.cover, radius: 4).frame(width: theme.rows.song, height: theme.rows.song)
+                Cover(url: track.cover, radius: theme.coverEdges ? 0 : 4).frame(width: theme.rows.song, height: theme.rows.song)
                     .overlay {
                         if barsOnCover {
                             RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.black.opacity(0.5))

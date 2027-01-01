@@ -3649,7 +3649,7 @@ final class TouchTests: XCTestCase {
     /// An album's or a playlist's page opens as its stripe on Home: the cover from the edge, one plain colour, songs in sight.
     func testAfterglowsAlbumAndPlaylistPages() {
         app.terminate()
-        app.launchArguments = ["-demo", "-demoArt", "-demoMix", "-demoPlaying", "-demoFresh", "-theme", "cover"]
+        app.launchArguments = ["-demo", "-demoArt", "-demoMix", "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-theme", "cover"]
         app.launch()
         func page(_ name: String) {
             let cover = app.descendants(matching: .any)["pageCover"].firstMatch, play = app.buttons["itemPlayButton"]

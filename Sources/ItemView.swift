@@ -475,8 +475,6 @@ struct ItemView: View {
 
     private var bandGround: Color { Color(uiColor: own?.edge ?? CalmColours.plain(own?.main ?? UIColor(theme.tile))) }
     private var bandInk: Color { own.map { Color(uiColor: CalmColours.lit($0.bright)) } ?? theme.dim }
-    /// Play in the colour of what's on the page, as its stripe on Home has it.
-    private var playInk: Color { theme.home == .bands && own != nil ? bandInk : theme.switchOn }
 
     /// An artist: their picture across the top with the name over it.
     private var artistHeader: some View { Boxed { artistHeaderParts } }
@@ -637,9 +635,9 @@ struct ItemView: View {
                 let metal = theme.playButton == .metal, square = theme.playButton == .square || theme.oneShape
                 Image(systemName: isThisPlaying && model.playing ? "pause.fill" : "play.fill")
                     .font(.title2.weight(.bold))
-                    .foregroundStyle(metal ? MetalFace.ink : playInk.ink(preferring: .black))
+                    .foregroundStyle(metal ? MetalFace.ink : theme.switchOn.ink(preferring: .black))
                     .frame(width: 56, height: 56)
-                    .background { if metal { MetalFace() } else if square { theme.block(56).fill(theme.switchOn) } else { Circle().fill(playInk) } }
+                    .background { if metal { MetalFace() } else if square { theme.block(56).fill(theme.switchOn) } else { Circle().fill(theme.switchOn) } }
                     .editorPart(.colours, "screen-play")
                     .contentTransition(.symbolEffect(.replace))
             }

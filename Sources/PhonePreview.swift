@@ -160,7 +160,7 @@ private struct PreviewScreen: View {
             case .nowPlaying: NowPlayingView()
             case .library: tab(.library) { LibraryView(showSettings: .constant(false)) }
             case .home: tab(.home) { HomeView(showSettings: .constant(false)) }
-            case .album: tab(.library) { PageStack { ItemView(item: album).cleanBack().id(album.id) } }
+            case .album: tab(.library) { PageStack { ItemView(item: album).cleanBack().modifier(OwnColours(item: album)).id(album.id) } }
             }
         }
         .cleanTaps(ownMessages: true)

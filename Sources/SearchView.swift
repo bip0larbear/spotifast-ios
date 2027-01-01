@@ -136,7 +136,7 @@ struct SearchView: View {
                 if text != chosen { chosen = nil }
             }
             .hiddenWhenTabAway()
-            .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
+            .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack().modifier(OwnColours(item: $0)) }
         }
     }
 

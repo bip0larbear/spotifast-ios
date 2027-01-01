@@ -305,7 +305,7 @@ struct QueueInside: View {
         let playing = model.audible || model.loading
         let side = big.width * (playing || toEdges ? 1 : 0.9), small = Self.cover / max(1, big.width)
         let start = CGPoint(x: big.midX - side / 2, y: big.midY - side / 2)
-        return Cover(url: model.coverUrl, radius: on ? 8 / small : toEdges ? 0 : theme.coverRadius)
+        return Cover(url: model.coverUrl, radius: toEdges ? 0 : on ? 8 / small : theme.coverRadius)
             .frame(width: big.width, height: big.width)
             .shadow(color: .black.opacity(on || toEdges ? 0 : 0.35), radius: 14, y: 8)
             .scaleEffect(on ? small : side / max(1, big.width), anchor: .topLeading)
@@ -374,7 +374,7 @@ struct InsideNow: View {
         HStack(spacing: 12) {
             Button { parts.close() } label: {
                 HStack(spacing: 12) {
-                    Cover(url: model.coverUrl, radius: 8).frame(width: QueueInside.cover, height: QueueInside.cover)
+                    Cover(url: model.coverUrl, radius: theme.coverEdges ? 0 : 8).frame(width: QueueInside.cover, height: QueueInside.cover)
                         .opacity(parts.coverComes ? 0 : 1)
                     LapsTogether { VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {

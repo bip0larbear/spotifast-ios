@@ -186,6 +186,21 @@ final class AlbumColourTests: XCTestCase {
         XCTAssertNil(BrightColour.edge([], side: 32))
     }
 
+    /// A cream cover ends in a clean line; one as dark as its page sinks into it.
+    func testACoverSinksOnlyIntoItsOwnColour() {
+        func c(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> UIColor { UIColor(red: r / 255, green: g / 255, blue: b / 255, alpha: 1) }
+        let purple = c(64, 33, 99), cream = c(242, 235, 219), hills = c(32, 20, 50)
+        XCTAssertTrue(BrightColour.sinks(Array(repeating: hills, count: 32), into: purple))
+        XCTAssertFalse(BrightColour.sinks(Array(repeating: cream, count: 32), into: c(48, 75, 97)))
+        XCTAssertFalse(BrightColour.sinks(Array(repeating: hills, count: 24) + Array(repeating: cream, count: 8), into: purple), "a light corner was smeared")
+        XCTAssertFalse(BrightColour.sinks([], into: purple))
+        XCTAssertEqual(CoverSinks.stops(top: false, foot: false).map(\.location), [0, 1])
+        let pixels: [UInt8] = (0..<16).flatMap { at -> [UInt8] in at < 4 ? [255, 0, 0, 255] : [0, 0, 255, 255] }
+        XCTAssertEqual(BrightColour.row(0, pixels, side: 4), Array(repeating: c(255, 0, 0), count: 4))
+        XCTAssertEqual(BrightColour.row(3, pixels, side: 4), Array(repeating: c(0, 0, 255), count: 4))
+        XCTAssertEqual(BrightColour.row(4, pixels, side: 4), [])
+    }
+
     /// The small clear thing on a cover, not the most of it.
     func testTheBrightColourStandsOut() {
         let sun = hue(BrightColour.of(picture([(500, 70, 40, 140), (300, 200, 90, 130), (100, 255, 217, 122)])))

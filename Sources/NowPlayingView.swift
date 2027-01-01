@@ -1028,12 +1028,6 @@ struct NowPlayingView: View {
         .accessibilityIdentifier("canvasArea")
     }
 
-    /// Under the clock its top is shaded already.
-    nonisolated static func melt(top: Bool) -> [Gradient.Stop] {
-        let head: [Gradient.Stop] = top ? [.init(color: .clear, location: 0), .init(color: .black.opacity(0.7), location: 0.04), .init(color: .black, location: 0.09)] : []
-        return head + [.init(color: .black, location: 0.84), .init(color: .black.opacity(0.72), location: 0.92), .init(color: .clear, location: 1)]
-    }
-
     private var coverPicture: some View { Boxed { coverPictureParts } }
     @ViewBuilder private var coverPictureParts: some View {
         switch theme.layout {
@@ -1081,7 +1075,7 @@ struct NowPlayingView: View {
                     .neighborCover(drag: drag, gap: 0, radius: 0, fill: true)
                     .frame(width: room.size.width, height: room.size.height + overCover)
                     // No hard cut: the cover sinks into its page. Wider than it, for the one a swipe brings.
-                    .mask { LinearGradient(stops: Self.melt(top: overCover == 0), startPoint: .top, endPoint: .bottom).padding(.horizontal, -1400) }
+                    .modifier(CoverSinks(underClock: overCover > 0))
                     .contentShape(Rectangle())
                     .accessibilityElement()
                     .accessibilityLabel("Album cover")
@@ -1299,7 +1293,7 @@ struct NowPlayingView: View {
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         // The headphones' name hangs under it.
         // The setup's shorter picture has the cover give way, not the ring and the devices.
-        .padding(.horizontal, 24).padding(.top, theme.coverEdges ? 16 : short && (underClock || !toEdges) ? 4 : 12).padding(.bottom, calm ? 14 : 6)
+        .padding(.horizontal, 24).padding(.top, theme.coverEdges ? (short ? 16 : 24) : short && (underClock || !toEdges) ? 4 : 12).padding(.bottom, calm ? 14 : 6)
     }
 
     /// The play button in the theme's style.
@@ -2027,6 +2021,28 @@ struct NowPlayingView: View {
     private var darkTheme: Theme { theme.onDark }
 
     private var floor: Color { theme.scheme == .dark || light ? theme.foot : Color(white: 0.07) }
+}
+
+/// The cover sinks into its page where the two are nearly one colour, and
+/// ends in a clean line where they aren't.
+struct CoverSinks: ViewModifier {
+    /// Its top is shaded there already.
+    let underClock: Bool
+    @Environment(\.theme) private var theme
+    @ObservedObject private var cover = CoverTint.shared
+
+    nonisolated static func stops(top: Bool, foot: Bool) -> [Gradient.Stop] {
+        let head: [Gradient.Stop] = top ? [.init(color: .clear, location: 0), .init(color: .black.opacity(0.7), location: 0.04), .init(color: .black, location: 0.09)]
+            : [.init(color: .black, location: 0)]
+        return head + (foot ? [.init(color: .black, location: 0.84), .init(color: .black.opacity(0.72), location: 0.92), .init(color: .clear, location: 1)]
+            : [.init(color: .black, location: 1)])
+    }
+
+    func body(content: Content) -> some View {
+        let page = theme.edgePage(cover)
+        let stops = Self.stops(top: !underClock && BrightColour.sinks(cover.head, into: page), foot: BrightColour.sinks(cover.foot, into: page))
+        content.mask { LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom).padding(.horizontal, -1400) }
+    }
 }
 
 /// The buttons round the song, smaller or bigger than usual, still from edge to edge.

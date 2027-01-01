@@ -266,7 +266,7 @@ struct HomeView: View {
                 }
             }
             .hiddenWhenTabAway()
-            .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
+            .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack().modifier(OwnColours(item: $0)) }
             .navigationDestination(for: TopMusicLink.self) { _ in TopMusicView().cleanBack() }
         }
     }

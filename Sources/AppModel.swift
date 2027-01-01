@@ -2250,6 +2250,7 @@ final class AppModel: ObservableObject {
             CoverTint.shared.bright = nil
             CoverTint.shared.main = nil
             CoverTint.shared.edge = nil
+            CoverTint.shared.head = []; CoverTint.shared.foot = []
             CoverTint.shared.color = nil
             return
         }
@@ -2275,6 +2276,7 @@ final class AppModel: ObservableObject {
                 CoverTint.shared.bright = own?.bright
                 CoverTint.shared.main = own?.main
                 CoverTint.shared.edge = own?.edge
+                CoverTint.shared.head = own?.head ?? []; CoverTint.shared.foot = own?.foot ?? []
                 CoverTint.shared.color = image.averageColor
             }
             self.updateLockScreen()
@@ -2466,7 +2468,7 @@ extension UIImage {
 extension UIImage {
     /// The colour that catches the eye, a yellow sun over purple hills, and
     /// the one there is most of, when there is one.
-    var coverColours: (bright: UIColor, main: UIColor?, edge: UIColor?)? {
+    var coverColours: (bright: UIColor, main: UIColor?, edge: UIColor?, head: [UIColor], foot: [UIColor])? {
         guard let cg = cgImage else { return nil }
         let side = 32
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
@@ -2474,7 +2476,8 @@ extension UIImage {
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.interpolationQuality = .medium
         context.draw(cg, in: CGRect(x: 0, y: 0, width: side, height: side))
-        return (BrightColour.of(pixels), BrightColour.main(pixels), BrightColour.edge(pixels, side: side))
+        return (BrightColour.of(pixels), BrightColour.main(pixels), BrightColour.edge(pixels, side: side),
+                BrightColour.row(0, pixels, side: side), BrightColour.row(side - 1, pixels, side: side))
     }
 }
 
@@ -2525,6 +2528,32 @@ enum BrightColour {
         let colour = UIColor(red: middle[0], green: middle[1], blue: middle[2], alpha: 1)
         // As dark as `CalmColours.plain` makes any other, for the small words on it.
         return same * 100 >= all[0].count * 94 && CalmColours.lightness(colour) <= 0.07 ? colour : nil
+    }
+
+    /// The colours along one line across it: its top or its foot.
+    static func row(_ y: Int, _ pixels: [UInt8], side: Int) -> [UIColor] {
+        guard y >= 0, y < side, pixels.count >= side * side * 4 else { return [] }
+        return (0..<side).map { x in
+            let at = (y * side + x) * 4
+            return UIColor(red: CGFloat(pixels[at]) / 255, green: CGFloat(pixels[at + 1]) / 255, blue: CGFloat(pixels[at + 2]) / 255, alpha: 1)
+        }
+    }
+
+    /// Whether a cover can sink into a page there: cream into dark blue is a
+    /// grey smear over the artwork, so only a line that's nearly the page's colour.
+    static func sinks(_ row: [UIColor], into page: UIColor) -> Bool {
+        func parts(_ colour: UIColor) -> [CGFloat] {
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            colour.getRed(&r, green: &g, blue: &b, alpha: &a)
+            return [r, g, b]
+        }
+        let to = parts(page)
+        let near = row.filter { colour in
+            let from = parts(colour)
+            let r = from[0] - to[0], g = from[1] - to[1], b = from[2] - to[2]
+            return r * r + g * g + b * b < 0.09
+        }.count
+        return !row.isEmpty && near * 10 >= row.count * 9
     }
 
     /// The hue on at least a quarter of it, its neighbours counted in. A pale

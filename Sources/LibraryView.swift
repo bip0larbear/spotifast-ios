@@ -50,7 +50,7 @@ struct LibraryView: View {
                 }
             }
             .hiddenWhenTabAway()
-            .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack() }
+            .navigationDestination(for: MusicItem.self) { ItemView(item: $0).cleanBack().modifier(OwnColours(item: $0)) }
             .navigationDestination(for: LibraryPart.self) { LibraryPage(part: $0).cleanBack() }
         }
     }
