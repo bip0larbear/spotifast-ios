@@ -160,17 +160,7 @@ struct SaveInSheet: View {
             Haptics.tick()
         } label: {
             HStack(spacing: 14) {
-                Group {
-                    if item.kind == .liked {
-                        LinearGradient(colors: [Color(red: 0.27, green: 0.18, blue: 0.95), Color(red: 0.55, green: 0.85, blue: 0.95)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing)
-                            .overlay(Image(systemName: theme.mark.badge).foregroundStyle(.white))
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
-                    } else {
-                        Cover(url: item.cover, radius: 6)
-                    }
-                }
-                .frame(width: 48, height: 48)
+                ItemCover(item: item, radius: 6).frame(width: 48, height: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.name).font(.body).foregroundStyle(theme.text).lineLimit(1)
                     Text(detail(item)).font(.caption).foregroundStyle(theme.dim).lineLimit(1)

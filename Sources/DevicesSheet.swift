@@ -38,7 +38,8 @@ struct DevicesSheet: View {
                         .accessibilityLabel("Bluetooth or AirPlay")
                         .accessibilityIdentifier("phoneOutputs")
                     }
-                } header: { Text(Self.thisDevice) }
+                } header: { Text(Self.thisDevice).foregroundStyle(theme.dim).textCase(nil) }
+                .listRowBackground(theme.tile)
 
                 // Only when another device really is the one playing: not
                 // while the phone plays, and never for Spotifast's own entry.
@@ -54,7 +55,8 @@ struct DevicesSheet: View {
                             }
                         }
                         .accessibilityIdentifier("continueHere")
-                    } header: { Text("Playing on \(remote.device.name)") }
+                    } header: { Text("Playing on \(remote.device.name)").foregroundStyle(theme.dim).textCase(nil) }
+                    .listRowBackground(theme.tile)
                 }
 
                 Section {
@@ -72,11 +74,11 @@ struct DevicesSheet: View {
                         LoadingNotice { Task { await load() } }
                     } else if let problem {
                         Notice(text: problem) { Task { await load() } }
-                    } else if devices.isEmpty {
+                    } else if others.isEmpty {
                         Text("No other Spotify devices are on. Open Spotify on your PC and it shows up here.")
                             .font(.footnote).foregroundStyle(theme.dim)
                     } else {
-                        ForEach(devices.filter { !AppModel.isSelf($0.name) }) { device in
+                        ForEach(others) { device in
                             Button { Task { await handOver(to: device) } } label: {
                                 HStack(spacing: 14) {
                                     Image(systemName: device.icon).accessibilityHidden(true).font(.title3).foregroundStyle(theme.text).frame(width: 30)
@@ -88,8 +90,11 @@ struct DevicesSheet: View {
                             .accessibilityIdentifier("device-\(device.id)")
                         }
                     }
-                } header: { Text("Your Spotify devices") }
+                } header: { Text("Your Spotify devices").foregroundStyle(theme.dim).textCase(nil) }
+                .listRowBackground(theme.tile)
             }
+            .scrollContentBackground(.hidden)
+            .background(theme.background.ignoresSafeArea())
             .disabled(working)
             .navigationTitle("Play on")
             .navigationBarTitleDisplayMode(.inline)
@@ -97,6 +102,9 @@ struct DevicesSheet: View {
         }
         .task(id: auth.canUseDevices) { await load() }
     }
+
+    /// Spotifast's own entry isn't a place to send the song: alone, it left the list blank.
+    private var others: [SpotifyDevice] { devices.filter { !AppModel.isSelf($0.name) } }
 
     private func load() async {
         guard auth.connected, auth.canUseDevices else { loading = false; return }
