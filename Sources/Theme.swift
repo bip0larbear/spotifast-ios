@@ -950,7 +950,7 @@ extension Theme {
         let c = CalmColours.parts(bright ?? paper)
         let button = CalmColours.deep(c.hue, c.strong < 0.06 ? c.strong : max(0.5, c.strong), on: paper, clear: 3.2)
         return with { t in
-            t.scheme = .light; t.lightPlayer = true
+            t.scheme = .light; t.lightPlayer = true; t.calmPlayer = false
             t.background = Color(uiColor: paper); t.fadeTo = nil
             t.tile = t.background.under(.black, 0.07)
             t.text = Color(white: 0.09); t.dim = Color(white: 0.09).opacity(0.72)

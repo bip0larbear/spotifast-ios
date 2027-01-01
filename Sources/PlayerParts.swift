@@ -37,7 +37,7 @@ struct SystemVolume: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "speaker.fill").font(.caption)
-            Slider(ink: UIColor(ink), knob: !theme.calmPlayer).id(theme.calmPlayer).frame(height: 30)
+            Slider(ink: UIColor(ink), knob: !theme.calmPlayer && !theme.coverEdges).id(theme.calmPlayer).frame(height: 30)
             Image(systemName: "speaker.wave.3.fill").font(.caption)
         }
         .foregroundStyle(ink.opacity(0.7))
