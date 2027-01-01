@@ -11,7 +11,7 @@ final class ScrollEndTests: XCTestCase {
     /// The little give (28) and one step of a fast finger.
     /// Search went 33 for a moment while its big title folded; nobody sees 5.
     // A swipe over an iPad is longer, and gives a few points more.
-    private let most = UIDevice.current.userInterfaceIdiom == .pad ? 50 : 42
+    private var most: Int { UIDevice.current.userInterfaceIdiom == .pad ? 50 : 42 }
 
     override func setUp() {
         executionTimeAllowance = 600
