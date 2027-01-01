@@ -460,3 +460,15 @@ a familiar layout.
 Changed after it, not graded yet: a pale cover's own hue on the page, a deeper page
 for grey covers, tiles in line with the headings, clearer times, the small player's
 device in light letters and its line in the cover's color.
+
+## 2027-01-01, the glow round the big play button
+
+Blind, five themes, one difference. With it: listener 7.6, designer 7.8, artist
+7.9. Without: 8.2, 8.3, 8.4. All three prefer it gone, above all on Spotifast
+Green ("an old Android player"); Night drive is the one where it fits. Below 8.5
+each, so nothing changes without the owner's word (`-demoFlatPlay` shows it).
+
+What holds both back: a very big play button beside thin icons, white bars on
+light orange and violet, a crowded bottom row, the heart off to the side of a
+centered title, Disc's gap above Lyrics, Night drive's letters and dots lost in
+the lights.
