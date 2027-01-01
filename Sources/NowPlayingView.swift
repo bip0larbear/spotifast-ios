@@ -120,7 +120,9 @@ struct NowPlayingView: View {
     @State private var roomy = false
     /// The clock and the handle lie over it only on a small phone, which has no
     /// Dynamic Island and no room to spare; elsewhere it starts under them.
-    private var overCover: CGFloat { short ? pageTop + (handset ? 36 : 48) : 0 }
+    private var overCover: CGFloat { underClock ? pageTop + (handset ? 36 : 48) : 0 }
+    /// By the clock's room, not the page's height: a short preview of a phone with an Island has one too.
+    private var underClock: Bool { short && pageTop < 40 }
     /// The title's: white over the cover and on the black strips.
     private var titleInk: Color {
         if theme.titleTags || theme.titleSpot == .onCover && !theme.noCover { return .white }
@@ -543,7 +545,7 @@ struct NowPlayingView: View {
             // A handle: pull it down, or tap it.
             Button { leave() } label: {
                 Capsule().fill(ink.opacity(0.45)).frame(width: 40, height: 5)
-                    .frame(maxWidth: .infinity).frame(height: toEdges && !short ? 26 : 36)
+                    .frame(maxWidth: .infinity).frame(height: toEdges && !underClock ? 26 : 36)
                     // As easy to hit as where it has more room.
                     .contentShape(Rectangle().inset(by: -6))
             }
