@@ -836,7 +836,7 @@ struct ColourWheel: View {
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 0.7))
         .accessibilityLabel(label)
-        .accessibilityHint("Opens every colour")
+        .accessibilityHint("Opens every color")
         .accessibilityIdentifier("wheel-\(label)")
         .sheet(isPresented: $picking) {
             ColourPage(title: label, hex: $hex).ignoresSafeArea().presentationDetents([.medium, .large])

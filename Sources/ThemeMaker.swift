@@ -77,7 +77,7 @@ struct ThemeMaker<Phone: View>: View {
             Button("Done", action: putWords)
         }
         .sheet(isPresented: $tinting) {
-            ColourPage(title: "Main colour", hex: Binding(get: { look.switchOn.hex }, set: tint)).ignoresSafeArea().presentationDetents([.medium, .large])
+            ColourPage(title: "Main color", hex: Binding(get: { look.switchOn.hex }, set: tint)).ignoresSafeArea().presentationDetents([.medium, .large])
         }
     }
 
@@ -384,7 +384,7 @@ struct ThemeMaker<Phone: View>: View {
                         .overlay { Circle().fill(look.switchOn).frame(width: 44, height: 44).overlay(Circle().strokeBorder(.white, lineWidth: 3)) }
                 }
             }
-            .accessibilityLabel("Your own main colour").accessibilityHint("Opens every colour").accessibilityIdentifier("ownColour")
+            .accessibilityLabel("Your own main color").accessibilityHint("Opens every color").accessibilityIdentifier("ownColour")
             ForEach(Palette.friendly) { colours($0) }
         case .layers:
             // With only a lamp, "None" with the lamp's own button says the same.
@@ -695,7 +695,7 @@ extension EditorTool {
 
     func question(photo: Bool) -> String {
         switch self {
-        case .colours: "Which colours?"
+        case .colours: "Which colors?"
         case .cover: photo ? "Which shape for your photo?" : "Which cover?"
         case .title: "Which letters?"
         case .layers: "Add some stickers?"

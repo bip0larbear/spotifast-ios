@@ -50,12 +50,12 @@ struct ClassicThemeEditor: View {
                 .accessibilityIdentifier("canvasScreen")
                 icon("arrow.up.left.and.arrow.down.right", "See it at full size", id: "editorFullSize", enabled: true) { showFull = true }
                 Button { test.start() } label: {
-                    Text("Test").font(.subheadline.weight(.bold)).fixedSize()
+                    Text("Try it").font(.subheadline.weight(.bold)).fixedSize()
                         .padding(.horizontal, 14).frame(height: 40)
                         .background(look.switchOn, in: Capsule())
                         .foregroundStyle(look.switchOn.ink(preferring: .white))
                 }
-                .accessibilityLabel("Test this theme in the app")
+                .accessibilityLabel("Try this theme in the app")
                 .accessibilityIdentifier("testTheme")
             }
             .padding(.horizontal, 16).padding(.top, 8)
@@ -208,7 +208,7 @@ struct ClassicThemeEditor: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .foregroundStyle(tool == item ? look.switchOn : theme.dim)
                 }
-                .accessibilityLabel(item.title == "Back" ? "Background" : item.title)
+                .accessibilityLabel(item.title)
                 .accessibilityAddTraits(tool == item ? .isSelected : [])
                 .accessibilityIdentifier("tool-\(item.rawValue)")
             }
@@ -224,7 +224,7 @@ struct ClassicThemeEditor: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Chip(title: "Themes", on: !startColours) { startColours = false }.accessibilityIdentifier("start-themes")
-                    Chip(title: "Colours", on: startColours) { startColours = true }.accessibilityIdentifier("start-colours")
+                    Chip(title: "Colors", on: startColours) { startColours = true }.accessibilityIdentifier("start-colours")
                 }
                 .padding(.horizontal, 16)
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -265,7 +265,7 @@ struct ClassicThemeEditor: View {
             VStack(alignment: .leading, spacing: 10) {
                 ClassicSwatches(label: "Background", hex: binding(\.background))
                 HStack(spacing: 10) {
-                    ClassicChip(on: spec.coverTint == true, label: "Colour from cover", id: "bg-cover") {
+                    ClassicChip(on: spec.coverTint == true, label: "Color from cover", id: "bg-cover") {
                         Image(systemName: "photo.fill").font(.title3)
                     } action: { change { $0.coverTint = !($0.coverTint ?? false) } }
                     if !spec.photoLeads {
@@ -434,13 +434,13 @@ struct ClassicThemeEditor: View {
         NavigationStack {
             Form {
                 Section("Tiles and rows") {
-                    ClassicSwatches(label: "Tile colour", hex: binding(\.tile))
+                    ClassicSwatches(label: "Tile color", hex: binding(\.tile))
                 }
                 Section {
                     Toggle("Light and dark", isOn: Binding(get: { spec.other != nil }, set: { on in change { $0.twoLooks = on } }))
                         .accessibilityIdentifier("twoLooks")
                 } footer: {
-                    Text("One theme with two sets of colours. The app picks one as set at the top of Themes; Auto follows your \(ThisDevice.name). The sun and moon button turns to the other one, to colour it.")
+                    Text("One theme with two sets of colors. The app picks one as set at the top of Themes; Auto follows your \(ThisDevice.name). The sun and moon button turns to the other one, to color it.")
                 }
                 if !isNew {
                     Section {
@@ -450,7 +450,7 @@ struct ClassicThemeEditor: View {
                         }
                         .accessibilityIdentifier("shareTheme")
                     } footer: {
-                        Text("Only colours and parts. Never your account, music or anything about you.")
+                        Text("Only colors and parts. Never your account, music or anything about you.")
                     }
                     Section {
                         Button("Delete theme", role: .destructive) { confirmDelete = true }
@@ -599,10 +599,10 @@ enum ClassicTool: String, CaseIterable, Identifiable {
         switch self {
         case .start: "Start"
         case .pages: "Pages"
-        case .background: "Back"
+        case .background: "Backdrop"
         case .cover: "Cover"
         case .title: "Text"
-        case .seek: "Seek"
+        case .seek: "Timeline"
         case .buttons: "Buttons"
         case .more: "More"
         }
@@ -627,7 +627,7 @@ enum ClassicTool: String, CaseIterable, Identifiable {
         case .background: "Background"
         case .cover: "Cover"
         case .title: "Text"
-        case .seek: "Seek bar and accent"
+        case .seek: "Timeline and accent"
         case .buttons: "Buttons"
         case .more: "More"
         }
@@ -736,7 +736,7 @@ struct ClassicSwatches: View {
                         .padding(2)
                 }
                 .buttonStyle(CleanTapStyle(pressedOpacity: 0.7))
-                .accessibilityLabel("Album colour")
+                .accessibilityLabel("Album color")
                 .accessibilityAddTraits(hex == CoverRole.album ? .isSelected : [])
                 .accessibilityIdentifier("album-\(label)")
                 ColourWheel(label: label, hex: $hex)
@@ -777,8 +777,9 @@ struct ClassicChip<Picture: View>: View {
                     .background(theme.tile, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(on ? theme.text : .clear, lineWidth: 2.5))
-                Text(label).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                    .frame(width: 60)
+                // Two lines for every one, so a long name isn't cut and the row stays even.
+                Text(label).font(.system(size: 10, weight: .semibold)).lineLimit(2).multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.9).frame(width: 62, height: 26, alignment: .top)
             }
             .foregroundStyle(theme.text)
         }

@@ -45,7 +45,7 @@
       "otherLook": { "background": "#1F0D13", "tile": "#3A1A25", "text": "#FFE9EC", "dim": "#CDA0AB", "accent": "#FF7FA0" }
     },
     {
-      "id": "concrete", "name": "Concrete", "detail": "Grey walls and poster letters",
+      "id": "concrete", "name": "Concrete", "detail": "Gray walls and poster letters",
       "background": "#2B2C2E", "tile": "#3C3E41", "text": "#F3F3F1", "dim": "#B9BABA", "accent": "#F4D03F",
       "dark": true, "coverTint": false, "font": "narrow", "radius": 0, "oneShape": true, "titleFace": "poster", "titleSize": "huge", "titleCaps": true, "titleWraps": true, "wear": 0.35,
       "playButton": "square", "seekBar": "line", "home": "feed", "rows": "roomy", "tabs": "chips", "header": "banner", "headings": "bold", "stripes": true
@@ -130,7 +130,7 @@
       "titleFace": "script", "titleSize": "huge", "titleSide": "middle", "playButton": "bigRound", "seekBar": "dots", "home": "covers", "header": "banner"
     },
     {
-      "id": "rainy-window", "name": "Rainy window", "detail": "A grey afternoon indoors. Photo by Tīna Sāra",
+      "id": "rainy-window", "name": "Rainy window", "detail": "A gray afternoon indoors. Photo by Tīna Sāra",
       "background": "#101415", "tile": "#263031", "text": "#EAF1F0", "dim": "#AEBCBB", "accent": "#A6D3CD",
       "photo": "rainy-window", "photoFade": 0.85, "photoLit": true, "homeArt": true, "coverTint": false, "titleWraps": true, "dark": true, "smallCover": true, "font": "serif", "radius": 4,
       "titleFace": "typewriter", "titleSize": "large", "outlineIcons": true, "playButton": "outline", "seekBar": "line", "home": "list", "header": "split", "rowLines": true

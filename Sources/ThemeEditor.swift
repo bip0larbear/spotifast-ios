@@ -409,7 +409,7 @@ struct ThemeEditor: View {
                         .background(look.switchOn, in: Capsule())
                         .foregroundStyle(look.switchOn.ink(preferring: .white))
                 }
-                .accessibilityLabel("Test this theme in the app")
+                .accessibilityLabel("Try this theme in the app")
                 .accessibilityIdentifier("testTheme")
             }
             .padding(.horizontal, 16).padding(.top, 4)
@@ -602,7 +602,7 @@ struct ThemeEditor: View {
     /// Share or delete a theme already saved.
     private var moreMenu: some View {
         Menu {
-            Section("Shares colours and parts only, never your picture or account") {
+            Section("Shares colors and parts only, never your picture or account") {
                 ShareLink(item: ThemeFile.text(for: spec), subject: Text(spec.name),
                           preview: SharePreview("\(spec.name) – a Spotifast theme")) {
                     Label("Share theme", systemImage: "square.and.arrow.up")
@@ -760,7 +760,7 @@ struct ThemeEditor: View {
                 } label: {
                     VStack(spacing: 3) {
                         Image(systemName: item.icon).accessibilityHidden(true).font(.system(size: 18, weight: .semibold))
-                        Text(item.title).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 3)
+                        Text(item.title).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 1)
                     }
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .foregroundStyle(tool == item ? look.switchOn : theme.dim)
@@ -874,19 +874,19 @@ struct ThemeEditor: View {
                     SwatchRow(label: colour.name, hex: binding(colour.key)).padding(.horizontal, 16)
                         .id(colour)
                     if colour == .background {
-                        switches("A second colour") {
-                            toggle("Fade into another colour", "From the top of the screen to its foot", "square.bottomhalf.filled", id: "bg-fade", Self.fades)
+                        switches("A second color") {
+                            toggle("Fade into another color", "From the top of the screen to its foot", "square.bottomhalf.filled", id: "bg-fade", Self.fades)
                         }
                         if spec.fadeTo != nil {
-                            SwatchRow(label: "Second colour", hex: Binding(get: { spec.fadeTo ?? "" }, set: { new in change { $0.fadeTo = new } }), fromCover: false)
+                            SwatchRow(label: "Second color", hex: Binding(get: { spec.fadeTo ?? "" }, set: { new in change { $0.fadeTo = new } }), fromCover: false)
                                 .padding(.horizontal, 16)
                         }
                     }
                     switches("From the music") {
-                        toggle("Cover's colour", "Now Playing takes the album's colour", "photo.fill", id: "bg-cover", \.coverTint, on: .nowPlaying)
+                        toggle("Cover's color", "Now Playing takes the album's color", "photo.fill", id: "bg-cover", \.coverTint, on: .nowPlaying)
                     }
                     switches("Day and night") {
-                        toggle("Light and dark", "Two sets of colours; the sun and moon turn to the other", "circle.lefthalf.filled", id: "twoLooks", \.twoLooks)
+                        toggle("Light and dark", "Two sets of colors; the sun and moon turn to the other", "circle.lefthalf.filled", id: "twoLooks", \.twoLooks)
                     }
                 }
             }
@@ -912,7 +912,7 @@ struct ThemeEditor: View {
                 switches("How it moves") {
                     toggle("Bar shrinks", "Down a page, player and tabs become one small bar", "arrow.down.right.and.arrow.up.left", id: "bar-folds", \.barFolds, on: .library)
                     if #available(iOS 18.0, *) { toggle("Player grows open", "Out of the small player, and back into it", "arrow.up.left.and.arrow.down.right", id: "player-grows", \.playerGrows, on: .library) }
-                    toggle("Queue in the player", "The list opens on the cover's colours, buttons stay", "list.bullet.rectangle", id: "queue-inside", \.queueInside, on: .library)
+                    toggle("Queue in the player", "The list opens on the cover's colors, buttons stay", "list.bullet.rectangle", id: "queue-inside", \.queueInside, on: .library)
                 }
                 rare("Lines, stripes and marks on rows, section titles, tabs, icons",
                      on: [spec.rowLines, spec.stripes, spec.songLengths, spec.coverBars, spec.pillMini, spec.outlineIcons].map { $0 == true }) {
@@ -966,7 +966,7 @@ struct ThemeEditor: View {
                         toggle("Cover to the edges", "Fills the top of the screen, over one color of its own", "rectangle.tophalf.inset.filled", id: "bg-edges", \.coverEdges, on: .nowPlaying)
                     }
                     toggle("Blurred cover", "The album cover, big and out of focus", "drop.halffull", id: "bg-blur", \.artBlur, on: .nowPlaying)
-                    toggle("Calm player", "Quiet cover colours, plain sliders, your headphones' name", "circle.lefthalf.filled", id: "bg-calm", \.calmPlayer, on: .nowPlaying)
+                    toggle("Calm player", "Quiet cover colors, plain sliders, your headphones' name", "circle.lefthalf.filled", id: "bg-calm", \.calmPlayer, on: .nowPlaying)
                     }
                 }
                 }
@@ -1430,7 +1430,7 @@ struct ThemeEditor: View {
             LinearGradient(colors: [Color(red: 0.93, green: 0.45, blue: 0.3), Color(red: 0.66, green: 0.2, blue: 0.45), Color(red: 0.25, green: 0.13, blue: 0.4)], startPoint: .topLeading, endPoint: .bottomTrailing)
         } _: { pick(leading: true) }
         .foregroundStyle(.white)
-        .accessibilityHint("Makes a theme from a photo: behind every page, with colours to match")
+        .accessibilityHint("Makes a theme from a photo: behind every page, with colors to match")
         .accessibilityIdentifier("start-photo")
     }
 
@@ -1549,7 +1549,7 @@ struct ThemeEditor: View {
     private enum LayerTab: String, CaseIterable, Identifiable {
         case letters, shape, size, colour, more
         var id: String { rawValue }
-        var name: String { switch self { case .letters: "Letters"; case .shape: "Bend, 3D"; case .size: "Size, turn"; case .colour: "Colour"; case .more: "More" } }
+        var name: String { switch self { case .letters: "Letters"; case .shape: "Bend, 3D"; case .size: "Size, turn"; case .colour: "Color"; case .more: "More" } }
         static func all(for layer: ThemeLayer) -> [LayerTab] {
             allCases.filter { $0 == .letters ? ThemeLayer.written.contains(layer.kind) : $0 == .shape ? ThemeLayer.sung.contains(layer.kind) : true }
         }
@@ -1608,7 +1608,7 @@ struct ThemeEditor: View {
                 SwatchRow(label: "Layer", hex: Binding(get: { look.colour(of: layer).hex }, set: { new in change { $0.layer(at) { $0.colour = new } } }), fromCover: false)
             }
             .padding(.horizontal, 16) }
-            if layer.kind == .cutout { switches("Ink") { layerSwitch("One colour", "Printed in one ink, not as the photo", "circle.lefthalf.filled", id: "layerMono", at, \.mono) } }
+            if layer.kind == .cutout { switches("Ink") { layerSwitch("One color", "Printed in one ink, not as the photo", "circle.lefthalf.filled", id: "layerMono", at, \.mono) } }
             slider("Strength", "Faint", "Solid", id: "layerStrength", ThemeLayer.strengths, get: layer.strength) { v, s in s.layer(at) { $0.strength = v } }
         case .more:
             switches("On the page") {
@@ -1715,7 +1715,7 @@ struct ThemeEditor: View {
             }
             .frame(maxWidth: .infinity).padding(.top, 4).contentShape(Rectangle())
         }
-        .accessibilityLabel("\(part.name) colour").accessibilityHint(part.paints)
+        .accessibilityLabel("\(part.name) color").accessibilityHint(part.paints)
         .accessibilityAddTraits(colour == part ? .isSelected : [])
         .accessibilityIdentifier("colour-\(part.rawValue)")
     }
@@ -1851,7 +1851,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .layers: "Stickers"
         case .start: "Start"
         case .pages: "Pages"
-        case .colours: "Colours"
+        case .colours: "Colors"
         case .background: "Backdrop"
         case .cover: "Cover"
         case .title: "Text"
@@ -1878,7 +1878,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .layers: "Layer"
         case .start: "Theme"
         case .pages: "Page layout"
-        case .colours: "Colour"
+        case .colours: "Color"
         case .background: "Background"
         case .cover: "Cover"
         case .title: "Text"
@@ -2110,12 +2110,12 @@ struct SwatchRow: View {
                     }
                 }
                 .buttonStyle(CleanTapStyle(pressedOpacity: 0.7))
-                .accessibilityLabel("Album colour")
+                .accessibilityLabel("Album color")
                 .accessibilityAddTraits(hex == CoverRole.album ? .isSelected : [])
                 .accessibilityIdentifier("album-\(label)") }
                 VStack(spacing: 5) {
                 ColourWheel(label: label, hex: $hex)
-                Text("Any colour").font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.dim).fixedSize().accessibilityHidden(true)
+                Text("Any color").font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.dim).fixedSize().accessibilityHidden(true)
                 }
                 ForEach(Self.swatches, id: \.self) { swatch in
                     let on = swatch.caseInsensitiveCompare(hex) == .orderedSame

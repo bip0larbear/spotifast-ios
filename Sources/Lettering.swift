@@ -5,7 +5,7 @@ import SwiftUI
 enum LetterBend: String, CaseIterable, Identifiable {
     case straight, arch, bulge, wave, uphill
     var id: String { rawValue }
-    var name: String { switch self { case .straight: "Straight"; case .arch: "Arch"; case .bulge: "Bulge"; case .wave: "Wave"; case .uphill: "Uphill" } }
+    var name: String { switch self { case .straight: "Flat"; case .arch: "Arch"; case .bulge: "Bulge"; case .wave: "Wave"; case .uphill: "Uphill" } }
 
     /// Where a point of the block goes: `u` from -1 to 1 across, `v` from 0 to 1 down. It stays in the block.
     /// An arch fans out like a real one: with straight sides its letters looked sliced off.

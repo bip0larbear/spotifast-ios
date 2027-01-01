@@ -80,7 +80,7 @@ struct ThemeCodeSheet: View {
                             .accessibilityIdentifier("themeCode")
                         Text("On the other phone, open the Camera, point it at this code and tap the link. That phone needs Spotifast too.")
                             .font(.subheadline).foregroundStyle(theme.text)
-                        Text("Holds the colours and parts only. Never your picture, account or music.")
+                        Text("Holds the colors and parts only. Never your picture, account or music.")
                             .font(.caption).foregroundStyle(theme.dim)
                         ShareLink(item: Image(uiImage: code), preview: SharePreview(spec.name, image: Image(uiImage: code))) {
                             Label("Share the picture", systemImage: "square.and.arrow.up").font(.subheadline.weight(.semibold))

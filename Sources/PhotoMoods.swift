@@ -43,7 +43,7 @@ enum CoverInk: String, CaseIterable, Identifiable {
     /// In the page's own colours, as if printed on it.
     case page
     var id: String { rawValue }
-    var name: String { switch self { case .natural: "As it is"; case .mono: "Black and white"; case .main: "Main colour"; case .words: "Words' colour"; case .duo: "Two inks"; case .page: "Printed on the page" } }
+    var name: String { switch self { case .natural: "As it is"; case .mono: "Black and white"; case .main: "Main color"; case .words: "Words' color"; case .duo: "Two inks"; case .page: "Printed on the page" } }
 }
 
 /// How far something is turned: kept from 0 to 1, straight in the middle.
@@ -156,7 +156,7 @@ enum PictureLook: String, CaseIterable, Identifiable {
         case .soft: "Blurred"
         case .mono: "Black and white"
         case .print: "Old print"
-        case .twoColours: "Two colours"
+        case .twoColours: "Two colors"
         }
     }
 
@@ -236,7 +236,7 @@ struct PhotoMood: Identifiable {
 
     static let all = [
         PhotoMood(id: "plain", name: "As it is", look: .natural, fade: 0.6),
-        PhotoMood(id: "night", name: "Cosy night", look: .cosy, fade: 0.75, palette: "Lamplight", font: "rounded", face: .hand, size: .large, play: .bigRound, layers: PhotoExtra.glow.layers),
+        PhotoMood(id: "night", name: "Cozy night", look: .cosy, fade: 0.75, palette: "Lamplight", font: "rounded", face: .hand, size: .large, play: .bigRound, layers: PhotoExtra.glow.layers),
         PhotoMood(id: "day", name: "Bright day", look: .natural, fade: 0.75, bright: true, font: "rounded"),
         PhotoMood(id: "soft", name: "Soft", look: .soft, fade: 0.55, font: "rounded"),
         PhotoMood(id: "print", name: "Old print", look: .print, fade: 0.65, palette: "Soul", face: .soul, size: .large, wraps: true, grain: true, play: .bigRound),

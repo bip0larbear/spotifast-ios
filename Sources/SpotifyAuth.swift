@@ -131,7 +131,7 @@ final class SpotifyAuth: ObservableObject {
             let callback = try await signInPage(url)
             let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
             if let error = items.first(where: { $0.name == "error" })?.value {
-                message = error == "access_denied" ? "Sign-in was cancelled" : "Spotify said: \(error)"
+                message = error == "access_denied" ? "Sign-in was canceled" : "Spotify said: \(error)"
                 return
             }
             guard items.first(where: { $0.name == "state" })?.value == state,
@@ -156,7 +156,7 @@ final class SpotifyAuth: ObservableObject {
             keep(saved)
             message = "Connected"
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
-            message = "Sign-in was cancelled"
+            message = "Sign-in was canceled"
         } catch {
             message = "Couldn't connect: \(error.localizedDescription)"
         }

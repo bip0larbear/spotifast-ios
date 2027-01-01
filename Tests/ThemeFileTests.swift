@@ -182,7 +182,7 @@ final class ThemeFileTests: XCTestCase {
         for bad in ["\"album\"", "\"red\"", "7", "\"#12345\""] {
             let found = try read("\"fadeTo\": \(bad)")
             XCTAssertNil(found.spec.fadeTo, bad)
-            XCTAssertEqual(found.ignored, ["fadeTo (not a colour)"], bad)
+            XCTAssertEqual(found.ignored, ["fadeTo (not a color)"], bad)
         }
         XCTAssertEqual(try read("\"wear\": 40").spec.wear, 1)
         XCTAssertEqual(try read("\"wear\": -1").spec.theme()?.wear, Grain.range.lowerBound)

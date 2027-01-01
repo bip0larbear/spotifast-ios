@@ -122,7 +122,7 @@ enum ColorIni {
             guard let background = first("main", "main_bg"), let text = first("text", "main_fg"),
                   let accent = first("button", "button-active", "accent") else { continue }
             var spec = ThemeSpec(id: out.isEmpty ? id : "own-" + UUID().uuidString.prefix(8).lowercased(),
-                                 name: name.isEmpty ? "Shared colours" : name, detail: nil,
+                                 name: name.isEmpty ? "Shared colors" : name, detail: nil,
                                  background: background, tile: first("card", "player", "sidebar", "highlight-elevated") ?? background,
                                  text: text, dim: first("subtext", "secondary_fg") ?? text, accent: accent,
                                  dark: isDark(background))

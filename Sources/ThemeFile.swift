@@ -53,7 +53,7 @@ enum ThemeFile {
             case .tooBig: "That's too big to be a theme."
             case .notText: "That isn't a theme. Copy the whole theme text and try again."
             case .notATheme: "That isn't a Spotifast theme."
-            case .missingColour(let key): "The theme's \(key) colour is missing or isn't a colour like #1DB954."
+            case .missingColour(let key): "The theme's \(key) color is missing or isn't a color like #1DB954."
             }
         }
     }
@@ -299,7 +299,7 @@ enum ThemeFile {
         spec.buttonsSide = pick("buttonsSide", from: TitleSide.allCases.map(\.rawValue))
         if let value = fields["fadeTo"] {
             // A colour of its own: it never follows the cover.
-            if let s = value as? String, let colour = hex(s), colour != CoverRole.album { spec.fadeTo = colour } else { ignored.append("fadeTo (not a colour)") }
+            if let s = value as? String, let colour = hex(s), colour != CoverRole.album { spec.fadeTo = colour } else { ignored.append("fadeTo (not a color)") }
         }
         spec.textSize = pick("textSize", from: TextSize.allCases.map(\.rawValue))
         if let value = fields[otherLook] {
@@ -307,7 +307,7 @@ enum ThemeFile {
             func colour(_ key: String) -> String? { (look[key] as? String).flatMap(hex) }
             if let b = colour("background"), let t = colour("tile"), let w = colour("text"), let d = colour("dim"), let a = colour("accent") {
                 spec.other = ThemeLook(background: b, tile: t, text: w, dim: d, accent: a, fadeTo: colour("fadeTo").flatMap { $0 == CoverRole.album ? nil : $0 })
-            } else { ignored.append("\(otherLook) (a colour is missing)") }
+            } else { ignored.append("\(otherLook) (a color is missing)") }
         }
         if let value = fields[layersKey] {
             let given = value as? [Any] ?? []

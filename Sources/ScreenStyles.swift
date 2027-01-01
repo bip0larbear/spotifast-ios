@@ -98,7 +98,7 @@ enum HeaderStyle: String, ScreenChoice {
     case split
 
     var name: String {
-        switch self { case .wash: "Colour wash"; case .centered: "Centred"; case .banner: "Banner"; case .split: "Side by side" }
+        switch self { case .wash: "Color wash"; case .centered: "Centered"; case .banner: "Banner"; case .split: "Side by side" }
     }
     var symbol: String {
         switch self { case .wash: "photo"; case .centered: "text.aligncenter"; case .banner: "photo.on.rectangle"; case .split: "rectangle.lefthalf.inset.filled" }

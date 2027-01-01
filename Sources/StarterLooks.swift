@@ -84,7 +84,7 @@ struct StarterLook: Identifiable {
 enum MixKeep: String, CaseIterable, Identifiable {
     case colours, letters, cover, timeline, buttons, stickers
     var id: String { rawValue }
-    var name: String { switch self { case .colours: "Colours"; case .letters: "Letters"; case .cover: "Cover"; case .timeline: "Timeline"; case .buttons: "Buttons"; case .stickers: "Stickers" } }
+    var name: String { switch self { case .colours: "Colors"; case .letters: "Letters"; case .cover: "Cover"; case .timeline: "Timeline"; case .buttons: "Buttons"; case .stickers: "Stickers" } }
 
     func carry(from old: ThemeSpec, to new: inout ThemeSpec) {
         switch self {

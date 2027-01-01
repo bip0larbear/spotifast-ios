@@ -654,7 +654,7 @@ struct AddThemeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if start == nil {
-                    Text("Paste a theme someone shared with you, or open a theme file. A theme is plain text: colours and the app's own parts, nothing else. A color.ini colour scheme works too. The app checks every theme and leaves out anything it doesn't know, so a theme can't reach your account, files or music. Still, only add themes from people you trust.")
+                    Text("Paste a theme someone shared with you, or open a theme file. A theme is plain text: colors and the app's own parts, nothing else. A color.ini color scheme works too. The app checks every theme and leaves out anything it doesn't know, so a theme can't reach your account, files or music. Still, only add themes from people you trust.")
                         .font(.subheadline).foregroundStyle(theme.dim)
                     Text("Is it a code? Point your \(ThisDevice.name)’s Camera at it and tap the link.")
                         .font(.subheadline).foregroundStyle(theme.dim)
@@ -682,11 +682,11 @@ struct AddThemeView: View {
                                     Text(detail).font(.subheadline).foregroundStyle(theme.text)
                                 }
                                 if start?.detail == nil {
-                                    Text(found.spec.summary.isEmpty ? "Colours" : found.spec.summary)
+                                    Text(found.spec.summary.isEmpty ? "Colors" : found.spec.summary)
                                         .font(.caption).foregroundStyle(theme.dim)
                                 }
                                 if found.schemes.count > 1 {
-                                    Picker("Colours", selection: Binding(get: { found.spec.id }, set: { id in
+                                    Picker("Colors", selection: Binding(get: { found.spec.id }, set: { id in
                                         guard let pick = found.schemes.first(where: { $0.id == id }) else { return }
                                         result = .success(ThemeFile.Result(spec: pick, ignored: found.ignored, schemes: found.schemes))
                                     })) {
