@@ -485,13 +485,15 @@ struct ItemView: View {
     private var artistHeader: some View { Boxed { artistHeaderParts } }
     @ViewBuilder private var artistHeaderParts: some View {
         let photo = theme.header == .banner, tall: CGFloat = photo ? 250 : 340
+        // The picture runs out into the page: on a light one white letters were gone.
+        let paged = photo || theme.scheme == .light
         return VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomLeading) {
                 Cover(url: info.picture ?? headerItem.cover, radius: 0)
                     .frame(height: tall)
                     .clipped()
                     .accessibilityHidden(true)
-                LinearGradient(colors: [.clear, .black.opacity(0.15), theme.background.under(theme.foot, 0.3)], startPoint: .center, endPoint: .bottom)
+                LinearGradient(colors: [.clear, theme.scheme == .light && !photo ? theme.background.opacity(0.75) : .black.opacity(0.15), theme.background.under(theme.foot, 0.3)], startPoint: .center, endPoint: .bottom)
                 // Just enough for the clock and the back button to show on any picture.
                 LinearGradient(colors: [theme.background.opacity(0.4), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.35))
                 HStack(alignment: .bottom, spacing: 12) {
@@ -502,9 +504,9 @@ struct ItemView: View {
                     }
                     Text(item.name)
                         .font(.system(size: photo ? 28 : 44, weight: .black))
-                        .foregroundStyle(photo ? theme.text : .white)
+                        .foregroundStyle(paged ? theme.text : .white)
                         .lineLimit(2).minimumScaleFactor(0.5)
-                        .shadow(color: photo ? .clear : .black.opacity(0.4), radius: 8)
+                        .shadow(color: paged ? .clear : .black.opacity(0.4), radius: 8)
                 }
                     .padding(.horizontal, 16).padding(.bottom, 10)
                     .background(GeometryReader { geo in

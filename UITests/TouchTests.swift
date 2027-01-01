@@ -4338,7 +4338,7 @@ final class ThemeEdgeTests: XCTestCase {
             let width = app.windows.firstMatch.frame.width
             var last: (Int, Int, Int)?
             for y in stride(from: CGFloat(2), through: 150, by: 2) {
-                guard let c = pixel(shot.image, CGPoint(x: width * 0.72, y: y), width) else { XCTFail("\(theme): no pixels"); break }
+                guard let c = pixel(shot.image, CGPoint(x: width * 0.62, y: y), width) else { XCTFail("\(theme): no pixels"); break } // Between the clock and the signal, on every iPhone.
                 XCTAssertGreaterThan(c.0 - c.2, 30, "\(theme): the picture doesn't show at \(y) (\(c))")
                 if let l = last {
                     XCTAssertLessThan(abs(c.0 - l.0) + abs(c.1 - l.1) + abs(c.2 - l.2), 40, "\(theme): a hard edge at \(y) (\(l) to \(c))")
