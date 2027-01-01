@@ -98,10 +98,11 @@ final class ScrollEndTests: XCTestCase {
 
     /// Pictures of every pop-up, to look at; each has to open and close again.
     func testEveryPopUp() {
-        for theme in ["midnight", "cover", "ember-day"] {
+        for theme in ["midnight", "cover", "ember-day", "studio-day", "photocopy"] {
             func open(_ id: String, _ name: String, then: ((XCUIApplication) -> Void)? = nil) {
                 launch(["-demoArt", "-demoMix", "-demoPlaying", "-theme", theme]); openNowPlaying()
-                let button = app.buttons[id].firstMatch
+                // As a menu of iOS's it goes by its name alone.
+                let button = id == "moreButton" ? app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == 'More'", id)).firstMatch : app.buttons[id].firstMatch
                 guard button.waitForExistence(timeout: 5) else { return XCTFail("\(theme): no \(name)") }
                 button.tapHere(in: app); sleep(2)
                 then?(app); sleep(1)

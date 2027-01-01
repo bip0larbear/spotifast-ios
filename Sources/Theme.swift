@@ -233,7 +233,19 @@ struct Theme: Identifiable, Equatable {
 
     /// For sheets over Now Playing, which is dark in every theme: a light
     /// theme's dark text can't be read there.
-    var onDark: Theme { scheme == .dark ? self : .midnight }
+    var onDark: Theme {
+        guard scheme != .dark else { return self }
+        let accent = Self.seenOnDark(switchOn)
+        return Theme.midnight.with { $0.switchOn = accent; $0.link = accent }
+    }
+
+    /// A light theme's own accent, lighter when it would sink into a dark page (black, navy).
+    static func seenOnDark(_ accent: Color) -> Color {
+        let colour = UIColor(accent)
+        guard CalmColours.lightness(colour) < 0.18 else { return accent }
+        let c = CalmColours.parts(colour)
+        return Color(hue: Double(c.hue), saturation: Double(min(0.55, c.strong)), brightness: Double(max(0.74, c.bright)))
+    }
 
     /// The default: dark, big art, tiles.
     static let midnight = Theme(
@@ -941,6 +953,12 @@ struct OwnColours: ViewModifier {
         content.environment(\.theme, now.map { theme.followingCover($0.main, bright: $0.bright) } ?? theme)
             .task(id: item.cover) { if theme.home == .bands { own = await CoverColours.of(item) } }
     }
+}
+
+extension View {
+    /// A sheet over the dark player: the theme's dark colours, and iOS's own
+    /// titles, buttons and bars dark with them, or they're black on black.
+    func overPlayer(_ theme: Theme) -> some View { environment(\.theme, theme.onDark).preferredColorScheme(.dark) }
 }
 
 /// Puts the cover's colours into the theme for everything inside, when the

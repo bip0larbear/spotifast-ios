@@ -186,6 +186,17 @@ final class AlbumColourTests: XCTestCase {
         XCTAssertNil(BrightColour.edge([], side: 32))
     }
 
+    /// Over the dark player a light theme keeps its own accent, never Midnight's green, and always light enough to see.
+    func testLightThemesKeepTheirAccentOnDark() {
+        for look in (Theme.builtIn + Gallery.packed().compactMap { $0.theme() }).filter({ $0.scheme != .dark }) {
+            let dark = look.onDark
+            XCTAssertEqual(dark.scheme, .dark, look.id)
+            XCTAssertNotEqual(dark.switchOn, Theme.midnight.switchOn, look.id)
+            XCTAssertGreaterThan(CalmColours.lightness(UIColor(dark.switchOn)), 0.15, "\(look.id): hard to see on dark")
+        }
+        XCTAssertEqual(Theme.midnight.onDark, Theme.midnight)
+    }
+
     /// A cream cover ends in a clean line; one as dark as its page sinks into it.
     func testACoverSinksOnlyIntoItsOwnColour() {
         func c(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> UIColor { UIColor(red: r / 255, green: g / 255, blue: b / 255, alpha: 1) }

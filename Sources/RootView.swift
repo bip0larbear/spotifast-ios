@@ -400,7 +400,7 @@ struct MiniPlayer: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("miniPlayer")
         .shadow(color: .black.opacity(band ? 0 : theme.miniLight ? 0.2 : 0.45), radius: 10, y: 4)
-        .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().environment(\.theme, theme.scheme == .dark ? theme : .midnight) }
+        .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().overPlayer(theme) }
         .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().presentationDetents([.medium, .large]) }
         .contentShape(Rectangle())
         // A tap only if the finger didn't move: a short sideways swipe (too

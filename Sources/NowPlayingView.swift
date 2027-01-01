@@ -157,23 +157,23 @@ struct NowPlayingView: View {
         // Sheets over the dark Now Playing use dark colours (white text) even
         // on a light theme; reading the light theme's dark text there made
         // rows look disabled.
-        .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().sheetOnItsSide().environment(\.theme, darkTheme) }
+        .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().sheetOnItsSide().overPlayer(theme) }
         // This phone's outputs and your Spotify devices, in one list.
-        .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().sheetOnItsSide().presentationDetents([.medium, .large]) }
-        .sheet(isPresented: Binding(get: { showQueue && !opensInside }, set: { if $0 || !sideNow { showQueue = $0 } })) { QueueView().cleanTaps().roomySheet().tellsTurn(turned).environment(\.theme, darkTheme) }
+        .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().sheetOnItsSide().overPlayer(theme).presentationDetents([.medium, .large]) }
+        .sheet(isPresented: Binding(get: { showQueue && !opensInside }, set: { if $0 || !sideNow { showQueue = $0 } })) { QueueView().cleanTaps().roomySheet().tellsTurn(turned).overPlayer(theme) }
         .fullScreenCover(isPresented: $showArt) {
             ArtViewer(url: model.coverUrl, goToAlbum: currentTrack?.albumId == nil ? nil : { goToAlbum() })
         }
         .sheet(item: $savingTrack) { track in
-            SaveInSheet(track: track).cleanTaps().sheetOnItsSide().roomySheet().environment(\.theme, darkTheme)
+            SaveInSheet(track: track).cleanTaps().sheetOnItsSide().roomySheet().overPlayer(theme)
         }
         .sheet(item: $creditsOf) { track in
-            CreditsView(track: track) { artist in showGo { model.openItem = artist } }.cleanTaps().sheetOnItsSide().roomySheet().environment(\.theme, darkTheme)
+            CreditsView(track: track) { artist in showGo { model.openItem = artist } }.cleanTaps().sheetOnItsSide().roomySheet().overPlayer(theme)
         }
         .sheet(isPresented: $showActions) {
             if let track = currentTrack {
                 SongActionsSheet(track: track, coverUrl: model.coverUrl, actions: songActions(track))
-                    .cleanTaps().sheetOnItsSide().environment(\.theme, darkTheme)
+                    .cleanTaps().sheetOnItsSide().overPlayer(theme)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
@@ -181,7 +181,7 @@ struct NowPlayingView: View {
         .fullScreenCover(isPresented: Binding(get: { showLyrics && !opensInside }, set: { if $0 || !sideNow { showLyrics = $0 } })) { LyricsView().cleanTaps().tellsTurn(turned) }
         .sheet(isPresented: $sharingLyrics) {
             LyricsShareView(lines: LyricsStore.shared.lines, current: LyricsStore.shared.current(at: model.clock.ms), base: (theme.tintsFromCover ? model.tint : nil) ?? theme.playerBase)
-                .cleanTaps().sheetOnItsSide().environment(\.theme, darkTheme)
+                .cleanTaps().sheetOnItsSide().overPlayer(theme)
         }
     }
 

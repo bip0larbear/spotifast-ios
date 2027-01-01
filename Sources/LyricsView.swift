@@ -271,7 +271,7 @@ struct LyricsView: View {
         .offset(y: pull)
         // While pulled down, Now Playing shows behind, not a white page.
         .presentationBackground(.clear)
-        .sheet(isPresented: $sharing) { LyricsShareView(lines: lyrics.lines, current: lyrics.current(at: model.clock.ms), base: base).cleanTaps().environment(\.theme, theme.onDark) }
+        .sheet(isPresented: $sharing) { LyricsShareView(lines: lyrics.lines, current: lyrics.current(at: model.clock.ms), base: base).cleanTaps().overPlayer(theme) }
         .task(id: model.uri) { await lyrics.load(model: model) }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
