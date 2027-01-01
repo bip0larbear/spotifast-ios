@@ -3646,6 +3646,38 @@ final class TouchTests: XCTestCase {
         }
     }
 
+    /// An album's or a playlist's page opens as its stripe on Home: the cover from the edge, one plain colour, songs in sight.
+    func testAfterglowsAlbumAndPlaylistPages() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoArt", "-demoMix", "-demoPlaying", "-demoFresh", "-theme", "cover"]
+        app.launch()
+        func page(_ name: String) {
+            let cover = app.descendants(matching: .any)["pageCover"].firstMatch, play = app.buttons["itemPlayButton"]
+            XCTAssertTrue(cover.waitForExistence(timeout: 8), "\(name) didn't open")
+            XCTAssertTrue(play.waitForExistence(timeout: 8))
+            usleep(900_000)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "page-\(name)"; shot.lifetime = .keepAlways; add(shot)
+            XCTAssertEqual(cover.frame.minX, 0, accuracy: 1, "\(name): the cover isn't at the edge")
+            XCTAssertEqual(cover.frame.width, cover.frame.height, accuracy: 2, "\(name): the cover isn't square")
+            XCTAssertLessThan(play.frame.maxY, app.frame.height * 0.52, "\(name): the songs start low")
+            XCTAssertLessThanOrEqual(play.frame.maxX, app.frame.maxX)
+            for id in ["itemPlayButton", "itemShuffleButton"] { XCTAssertTrue(app.buttons[id].isHittable, "\(name): \(id)") }
+        }
+        let band = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Album 1'")).firstMatch
+        XCTAssertTrue(band.waitForExistence(timeout: 10))
+        band.tap()
+        page("album")
+        app.buttons["tab-Library"].tap()
+        for (row, name) in [("Playlist 4", "playlist"), ("Liked Songs", "liked")] {
+            let list = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).allElementsBoundByIndex.first { $0.isHittable }
+            XCTAssertNotNil(list, row)
+            list?.tap()
+            page(name)
+            app.navigationBars.buttons.firstMatch.tap(); sleep(1)
+        }
+    }
+
     func testIdeasInATrayAndABentTitle() {
         app.terminate()
         app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "midnight", "-newThemeEditor", "YES", "-easyThemeMaker", "NO"]

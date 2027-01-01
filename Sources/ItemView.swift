@@ -28,6 +28,7 @@ struct ItemView: View {
     @State private var artistCover: String?
     /// A colour from the cover, behind the header.
     @State private var headerTint: Color?
+    @State private var own: CoverColours.Pair?
     /// The title moves into the bar once the header scrolls away.
     @State private var titleInBar = false
     @State private var info = PageInfo()
@@ -271,6 +272,7 @@ struct ItemView: View {
     @ViewBuilder private var headerParts: some View {
         if middle { middleHeader } else if item.kind == .artist { artistHeader } else {
             switch theme.header {
+            case .wash where theme.home == .bands: bandHeader
             case .wash: listHeader
             case .centered: centredHeader
             case .banner: bannerHeader
@@ -439,6 +441,43 @@ struct ItemView: View {
         .onPreferenceChange(TitleBottom.self) { titleInBar = $0 < 10 }
     }
 
+    /// Home's stripe, opened: the cover from the screen's edge on one plain
+    /// colour of its own, and the songs start higher.
+    private var bandHeader: some View { Boxed { bandHeaderParts } }
+    @ViewBuilder private var bandHeaderParts: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 16) {
+                ItemCover(item: headerItem, radius: 0)
+                    .aspectRatio(1, contentMode: .fit)
+                    .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.44, 260) }
+                    .editorPart(.cover, "screen-cover")
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Cover")
+                    .accessibilityAddTraits(.isImage)
+                    .accessibilityIdentifier("pageCover")
+                VStack(alignment: .leading, spacing: 8) {
+                    pageTitle(theme.title(.title2, .title2, .bold), lines: 3).minimumScaleFactor(0.6)
+                    ownerRow
+                    Text(kindLine).font(.footnote).foregroundStyle(bandInk).editorPart(.colours, "screen-albumInfo").monospacedDigit()
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.trailing, 12)
+            .background {
+                bandGround.padding(.top, -500)
+                    .animation(.easeInOut(duration: 0.3), value: own)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+            actionRow.padding(.horizontal, 16).padding(.vertical, 8)
+        }
+        .onPreferenceChange(TitleBottom.self) { titleInBar = $0 < 10 }
+    }
+
+    private var bandGround: Color { Color(uiColor: own?.edge ?? CalmColours.plain(own?.main ?? UIColor(theme.tile))) }
+    private var bandInk: Color { own.map { Color(uiColor: CalmColours.lit($0.bright)) } ?? theme.dim }
+    /// Play in the colour of what's on the page, as its stripe on Home has it.
+    private var playInk: Color { theme.home == .bands && own != nil ? bandInk : theme.switchOn }
+
     /// An artist: their picture across the top with the name over it.
     private var artistHeader: some View { Boxed { artistHeaderParts } }
     @ViewBuilder private var artistHeaderParts: some View {
@@ -598,9 +637,9 @@ struct ItemView: View {
                 let metal = theme.playButton == .metal, square = theme.playButton == .square || theme.oneShape
                 Image(systemName: isThisPlaying && model.playing ? "pause.fill" : "play.fill")
                     .font(.title2.weight(.bold))
-                    .foregroundStyle(metal ? MetalFace.ink : theme.switchOn.ink(preferring: .black))
+                    .foregroundStyle(metal ? MetalFace.ink : playInk.ink(preferring: .black))
                     .frame(width: 56, height: 56)
-                    .background { if metal { MetalFace() } else if square { theme.block(56).fill(theme.switchOn) } else { Circle().fill(theme.switchOn) } }
+                    .background { if metal { MetalFace() } else if square { theme.block(56).fill(theme.switchOn) } else { Circle().fill(playInk) } }
                     .editorPart(.colours, "screen-play")
                     .contentTransition(.symbolEffect(.replace))
             }
@@ -712,6 +751,7 @@ struct ItemView: View {
     }
 
     private func loadTint() async {
+        if theme.home == .bands { own = CoverColours.known(headerItem); own = await CoverColours.of(headerItem) ?? own }
         guard item.kind != .liked else {
             headerTint = Color(red: 0.29, green: 0.18, blue: 0.62)
             return

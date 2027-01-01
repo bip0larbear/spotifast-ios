@@ -278,7 +278,7 @@ struct Theme: Identifiable, Equatable {
         .with { $0.fontDesign = .rounded; $0.seekBar = .wave; $0.playButton = .bigRound; $0.menus = .sheet }
     // Afterglow, the app's own: the cover is the star. The page takes its colour, the app's own
     // mark is the play button in its brightest one, and little else is in the way.
-    static let cover = make("cover", "Afterglow", "Your covers from edge to edge, each in its own color, and our logo to play them", bg: 0x121214, tile: 0x242428, text: 0xFFFFFF,
+    static let cover = make("cover", "Afterglow", "Your covers, edge to edge, each in its own color", bg: 0x121214, tile: 0x242428, text: 0xFFFFFF,
                             dim: 0xB4B4BA, accent: 0x1ED760, cover: true, radius: 16, dark: true)
         .with { $0.playButton = .mark; $0.chrome = .handset; $0.calmPlayer = true; $0.queueInside = true; $0.likeMark = .plus
                 $0.titleSize = .large; $0.coverEdges = true; $0.home = .bands; $0.visualizer = .ring; $0.coverRoles = [.background, .tile, .accent] }
