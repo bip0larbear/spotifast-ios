@@ -87,6 +87,14 @@ final class LibraryTests: XCTestCase {
     private func item(_ id: String) -> MusicItem { MusicItem(id: id, kind: .playlist, name: id, subtitle: "", cover: nil) }
 
     /// Search's first page: each name once, the latest first, only the first artist of a song.
+    func testWhoseItIsIsSaidOnce() {
+        func says(_ kind: MusicItem.Kind, _ subtitle: String) -> String { MusicItem(id: "1", kind: kind, name: "x", subtitle: subtitle, cover: nil).by }
+        XCTAssertEqual(says(.playlist, "Playlist · Somebody"), "Somebody")
+        XCTAssertEqual(says(.album, "Album · Playlist · Two"), "Playlist · Two")
+        XCTAssertEqual(says(.artist, "Artist"), "")
+        XCTAssertEqual(says(.liked, "Playlist"), "Playlist")
+    }
+
     func testSearchStartsWithTheArtistsYouPlayed() {
         func by(_ artists: String) -> Track { Track(uri: "spotify:track:\(artists)", name: "x", artists: artists, album: "", durationMs: 1, cover: nil) }
         XCTAssertEqual(SearchView.artists(in: [by("B, A"), by("A"), by("b"), by(""), by(String(repeating: "long ", count: 8)), by("C")]), ["B", "A", "C"])

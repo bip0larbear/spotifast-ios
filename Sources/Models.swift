@@ -43,6 +43,15 @@ struct ArtistRef: Hashable, Codable, Identifiable {
 }
 
 /// Something you can open: a playlist, an album or an artist.
+extension MusicItem {
+    /// Whose it is, without "Playlist · " or "Album · " before it; an artist is nobody's.
+    var by: String {
+        if kind == .artist, subtitle == "Artist" { return "" }
+        for kind in ["Album · ", "Playlist · "] where subtitle.hasPrefix(kind) { return String(subtitle.dropFirst(kind.count)) }
+        return subtitle
+    }
+}
+
 struct MusicItem: Identifiable, Hashable, Codable {
     enum Kind: String, Codable { case playlist, album, artist, liked }
     let id: String

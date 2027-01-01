@@ -573,7 +573,7 @@ struct ItemView: View {
         } else if item.kind == .playlist {
             HStack(spacing: 8) {
                 Cover(url: info.ownerPhoto, radius: 1000).frame(width: 26, height: 26).accessibilityHidden(true)
-                Text(item.subtitle.replacingOccurrences(of: "Playlist · ", with: ""))
+                Text(item.by)
                     .font(.subheadline.weight(.bold)).foregroundStyle(theme.text).lineLimit(1)
             }
         }

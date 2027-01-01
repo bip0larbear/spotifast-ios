@@ -60,7 +60,7 @@ struct EqualizerView: View {
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(0..<10, id: \.self) { band in
                         VStack(spacing: 6) {
-                            Text(String(format: "%+.0f", model.eqGains[band])).font(.caption2.monospacedDigit()).foregroundStyle(theme.dim)
+                            Text(model.eqGains[band] == 0 ? "0" : String(format: "%+.0f", model.eqGains[band])).font(.caption2.monospacedDigit()).foregroundStyle(theme.dim)
                             VerticalBand(value: Binding(get: { model.eqGains[band] }, set: { value in
                                 var next = model.eqGains
                                 next[band] = value.rounded()

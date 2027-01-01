@@ -61,7 +61,7 @@ struct CoverBand: View {
                             .lineLimit(tall ? 2 : 1).multilineTextAlignment(.leading)
                         HStack(spacing: 5) {
                             if pins.has(item) { PinMark() }
-                            Text(item.subtitle.replacingOccurrences(of: "Album · ", with: "").replacingOccurrences(of: "Playlist · ", with: ""))
+                            Text(item.by)
                                 .font(.subheadline).foregroundStyle(soft).lineLimit(1)
                         }
                     }

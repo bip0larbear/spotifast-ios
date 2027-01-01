@@ -73,7 +73,7 @@ struct HomeView: View {
             sideways {
                 ForEach(recentAlbums) { item in
                     NavigationLink(value: item) {
-                        ShelfCard(cover: item.cover, title: item.name, subtitle: item.subtitle.replacingOccurrences(of: "Album · ", with: ""))
+                        ShelfCard(cover: item.cover, title: item.name, subtitle: item.by)
                     }
                     .buttonStyle(CleanTapStyle())
                     .itemMenu(item)
@@ -129,7 +129,7 @@ struct HomeView: View {
             ShelfTitle("Your playlists")
             sideways {
                 ForEach(items) { item in
-                    NavigationLink(value: item) { ShelfCard(item: item, cover: item.cover, title: item.name, subtitle: item.subtitle, side: side) }
+                    NavigationLink(value: item) { ShelfCard(item: item, cover: item.cover, title: item.name, subtitle: item.by, side: side) }
                         .buttonStyle(CleanTapStyle())
                         .itemMenu(item)
                 }

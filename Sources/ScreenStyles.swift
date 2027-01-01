@@ -202,8 +202,11 @@ struct ItemRow: View {
     var small = false
     /// The menu of press and hold as a "…" too, as on songs.
     var more = false
+    /// Under a heading or a filter that says what they are already.
+    var known = false
 
     var body: some View {
+        let detail = known ? item.by : item.subtitle
         let isPlaying = model.playingSource?.id == item.id && model.hasTrack
         let side = small && theme.rows == .regular ? 56 : theme.rows.item
         HStack(spacing: 14) {
@@ -214,7 +217,7 @@ struct ItemRow: View {
                     .editorPart(.title, "screen-text")
                 HStack(spacing: 5) {
                     if pins.has(item) { PinMark() }
-                    Text(item.subtitle).font(theme.rows.detail).foregroundStyle(theme.dim).lineLimit(1).editorPart(.colours, "screen-dim")
+                    if !detail.isEmpty { Text(detail).font(theme.rows.detail).foregroundStyle(theme.dim).lineLimit(1).editorPart(.colours, "screen-dim") }
                 }
             }
             Spacer(minLength: 0)

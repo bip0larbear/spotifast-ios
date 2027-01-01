@@ -79,7 +79,7 @@ private struct LibraryMenu: View {
                 .padding(.horizontal, 16)
             } else {
                 ForEach(Array(lists.prefix(12).enumerated()), id: \.element.id) { row, item in
-                    NavigationLink(value: item) { ItemRow(item: item, row: row) }.buttonStyle(CleanTapStyle()).itemMenu(item)
+                    NavigationLink(value: item) { ItemRow(item: item, row: row, known: true) }.buttonStyle(CleanTapStyle()).itemMenu(item)
                 }
             }
         }
@@ -250,7 +250,7 @@ private struct LibraryList: View {
                 // As on Home: every one in its own cover's colour.
                 ForEach(items) { CoverBand(item: $0, tall: false) }
             } else { ForEach(Array(items.enumerated()), id: \.element.id) { row, item in
-                    NavigationLink(value: item) { ItemRow(item: item, row: row) }
+                    NavigationLink(value: item) { ItemRow(item: item, row: row, known: true) }
                 .buttonStyle(CleanTapStyle())
                 .itemMenu(item)
             } }
@@ -277,7 +277,7 @@ private struct LibraryCell: View {
                 if item.kind != .artist {
                     HStack(spacing: 4) {
                         if pins.has(item) { PinMark() }
-                        Text(item.subtitle).font(.caption).foregroundStyle(theme.dim).lineLimit(1).editorPart(.colours, "screen-dim")
+                        Text(item.by).font(.caption).foregroundStyle(theme.dim).lineLimit(1).editorPart(.colours, "screen-dim")
                     }
                 }
             }

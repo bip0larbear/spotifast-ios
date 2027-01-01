@@ -2166,10 +2166,10 @@ final class TouchTests: XCTestCase {
     func testRowsAreReadWhole() {
         XCTAssertTrue(app.buttons["Liked Songs"].firstMatch.waitForExistence(timeout: 5), "Home's tile for Liked Songs isn't read by its name")
         app.buttons["tab-Library"].tap()
-        for name in ["Liked Songs, Playlist", "Playlist 2, Playlist · Demo user"] {
+        for name in ["Liked Songs, Playlist", "Playlist 2, Demo user"] {
             XCTAssertTrue(app.buttons[name].firstMatch.waitForExistence(timeout: 5), "no row read as \(name)")
         }
-        app.buttons["Playlist 2, Playlist · Demo user"].firstMatch.tap()
+        app.buttons["Playlist 2, Demo user"].firstMatch.tap()
         let song = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Playlist 2 song 2 with' AND label CONTAINS 'Artist 2'")).firstMatch
         XCTAssertTrue(song.waitForExistence(timeout: 8), "a song isn't read with its artist")
     }
