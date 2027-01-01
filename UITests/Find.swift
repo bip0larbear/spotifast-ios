@@ -167,7 +167,8 @@ extension XCUIElement {
     func tapMini(in app: XCUIApplication) {
         // Which ones there are, and in what order, differs by theme and speed.
         let buttons = ["miniDevices", "miniSave", "miniSpeed", "miniPlay"].map { app.buttons[$0].firstMatch }.filter { $0.exists }
-        let first = buttons.map { $0.frame.minX }.min()
+        // On the pill play stands before the title: only those after it count.
+        let first = buttons.map { $0.frame.minX }.filter { $0 > app.frame.width * 0.35 }.min()
         // Always there, not only when its middle is on a button now: a long
         // title moves between the look and the tap.
         guard let first else { tap(); return }
