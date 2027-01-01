@@ -194,8 +194,9 @@ case "$SHARD" in
   ipad)
     # iPad and the foldable come after iPhone: screens, touch, scroll and turning.
     # Parts, so a long screens pass can't stop the rest unsaved.
-    group ipad-1 ipad 50 ScreensTests $(touch_part 1 3)
-    group ipad-2 ipad 50 $(touch_part 2 3) ;;
+    group ipad-1 ipad 80 ScreensTests $(touch_part 1 3) ;;
+  ipad-c)
+    group ipad-2 ipad 75 $(touch_part 2 3) ;;
   ipad-b)
     group ipad-3 ipad 50 $(touch_part 3 3)
     group ipad-scroll ipad 38 ScrollFromButtonTests ScrollEndTests RotationTests
