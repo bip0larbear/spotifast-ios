@@ -597,7 +597,8 @@ struct TrackRow: View {
     var body: some View {
         content
             .padding(.vertical, 2)
-            .background(ground ?? theme.background)
+            // Needed only over the action a swipe uncovers: on a page lit by its cover it was a dark strip.
+            .background { if slide != 0 || !theme.litRoom { ground ?? theme.background } }
             .offset(x: slide)
             .background { actionBackdrop }
             .modifier(SidewaysDrag(on: swipes, moved: { across in

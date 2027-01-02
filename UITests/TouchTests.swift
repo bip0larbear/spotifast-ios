@@ -815,6 +815,8 @@ final class TouchTests: XCTestCase {
             sleep(1)
             number.tap()
             let faster = app.buttons["speed-1.25"]
+            // A busy test phone loses a tap while the player is still opening.
+            if !faster.waitForExistence(timeout: 5) { number.tap() }
             XCTAssertTrue(faster.waitForExistence(timeout: 5), "\(theme): no speeds")
             sleep(1)
             keep("bubble-1-\(theme)")

@@ -297,8 +297,8 @@ struct SpeedLine: View {
                 }
             } else {
                 VStack(spacing: 0) {
-                    ruler(ticks, flag: 20).frame(height: low ? 46 : 52)
-                    spots.frame(height: low ? 34 : 38)
+                    ruler(ticks, flag: 20).frame(height: low ? 46 : 50)
+                    spots.frame(height: low ? 34 : 36)
                 }
             }
         }

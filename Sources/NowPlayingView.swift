@@ -594,7 +594,7 @@ struct NowPlayingView: View {
     @ViewBuilder private var titleRowParts: some View {
         HStack(alignment: .center) {
             if video != nil, theme.layout != .disc { canvasSwitch.padding(.trailing, 4) }
-            VStack(alignment: theme.titleSide.stack, spacing: theme.titleTags ? 4 : wideTitle ? 8 : 2) {
+            VStack(alignment: theme.titleSide.stack, spacing: theme.titleTags ? 4 : theme.ruledRow ? 6 : wideTitle ? 8 : 2) {
                 Group {
                     // Set big somewhere else on the page; over a Canvas there are no layers.
                     if theme.noTitle, video == nil {
@@ -649,7 +649,7 @@ struct NowPlayingView: View {
             .modifier(SlidingNames(slide: slide, side: theme.titleSide.frame) { track in
                 if !theme.noTitle || video != nil {
                     besideNames(track, title: theme.title(.title2, .title2), artist: theme.titleTags ? theme.artist(.subheadline, .subheadline) : theme.artist(.body, .body),
-                                spacing: theme.titleTags ? 4 : wideTitle ? 8 : 2, ink: titleInk, soft: calm && theme.titleSpot != .onCover ? softInk : titleInk.opacity(theme.titleTags ? 0.85 : 0.72),
+                                spacing: theme.titleTags ? 4 : theme.ruledRow ? 6 : wideTitle ? 8 : 2, ink: titleInk, soft: calm && theme.titleSpot != .onCover ? softInk : titleInk.opacity(theme.titleTags ? 0.85 : 0.72),
                                 lines: theme.titleWraps ? 2 : 1)
                 }
             })
@@ -664,7 +664,7 @@ struct NowPlayingView: View {
         .overlay(alignment: .bottomTrailing) { if wideTitle || middleTitle { HStack(spacing: 4) { titleButtons }.offset(x: 10, y: 11) } }
         .foregroundStyle(titleInk)
         .editorPart(.title, "canvas-title")
-        .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : short ? 10 : theme.ruledRow ? 14 : 18)
+        .padding(.horizontal, theme.titleSpot == .top ? 16 : 24).padding(.top, theme.titleSpot == .top ? 6 : short ? 10 : theme.ruledRow ? 11 : 18)
         // Room for the device button under the round close button.
         .padding(.trailing, theme.chrome == .uploadPage ? 44 : 0)
     }
@@ -1125,7 +1125,7 @@ struct NowPlayingView: View {
                 .accessibilityIdentifier("nowPlayingCover")
                 // Nearly full width, as Spotify (bounded on an iPad held upright).
                 .frame(maxWidth: 560)
-                .padding(.horizontal, 24).padding(.top, short ? 4 : 20).padding(.bottom, theme.reflection ? (short ? 18 : 30) : 0)
+                .padding(.horizontal, 24).padding(.top, short ? 4 : theme.ruledRow ? 10 : 20).padding(.bottom, theme.reflection ? (short ? 18 : 30) : 0)
                 .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
                 .scaleEffect(model.audible || model.loading ? 1 : 0.9)
                 .animation(.spring(duration: 0.35), value: model.audible)
@@ -1311,7 +1311,7 @@ struct NowPlayingView: View {
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         // The headphones' name hangs under it.
         // The setup's shorter picture has the cover give way, not the ring and the devices.
-        .padding(.horizontal, 24).padding(.top, theme.coverEdges ? (short ? 16 : 24) : theme.ruledRow || short && (underClock || !toEdges) ? 4 : 12).padding(.bottom, calm ? 14 : 6)
+        .padding(.horizontal, 24).padding(.top, theme.coverEdges ? (short ? 16 : 24) : theme.ruledRow || short && (underClock || !toEdges) ? 4 : 12).padding(.bottom, theme.ruledRow ? 8 : calm ? 14 : 6)
     }
 
     /// The play button in the theme's style.
