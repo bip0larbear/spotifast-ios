@@ -567,3 +567,13 @@ they stay in sight, the owner wants them there.
 Changed after it, not graded yet: cream and white light the page where they are the
 cover's background; light without color is quieter; quieter preset buttons; Crossfade
 beside the queue's heading, one more song in sight; a clearer artist on Home.
+
+## 2027-01-02, Afterglow round 16 (after build 286, in no build)
+
+Three new judges: artist 8.45 (8.6, 8.8, 8.5, 8.7, 8.0, 8.1), listener 8.43 (8.7,
+8.0, 8.3, 8.6, 8.6, 8.4), designer 8.40 (8.7, 8.4, 8.1, 8.3, 8.4, 8.5). Lower than
+round 15: all three call the new cream light brown and muddy.
+
+Taken out again: the cream light. Changed: the light is never much stronger than the
+cover's own color. Kept: Crossfade beside the heading, the quieter presets, a quieter
+light without color. Still in the way, four rounds running: the two rows for speed.
