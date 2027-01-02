@@ -2277,6 +2277,9 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(addIt.waitForExistence(timeout: 15), "nothing showed when the code started the app")
         XCTAssertTrue(page.exists, "not the theme in the code")
         keep("code-1-came-in")
+        if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom != .pad, app.frame.height > 800 {
+            XCTAssertGreaterThan(app.buttons["addTheme"].frame.minY, app.frame.height * 0.15, "a whole page for half a page of theme")
+        }
         // One colour from edge to edge, below the picture.
         let sheet = XCUIScreen.main.screenshot().image, width = app.frame.width, low = app.frame.height * 0.9
         if let edge = pixel(sheet, CGPoint(x: page.frame.minX + 3, y: low), width), let middle = pixel(sheet, CGPoint(x: page.frame.midX, y: low), width) {

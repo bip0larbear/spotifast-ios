@@ -657,9 +657,12 @@ struct AddThemeView: View {
     @State private var result: Result<ThemeFile.Result, ThemeFile.Problem>?
     @State private var high: CGFloat?
     @State private var picking = false
+    /// Told how tall it is.
+    private let measured: (CGFloat?) -> Void
 
-    init(start: ThemeSpec? = nil, add: @escaping (ThemeSpec) -> Void) {
+    init(start: ThemeSpec? = nil, measured: @escaping (CGFloat?) -> Void = { _ in }, add: @escaping (ThemeSpec) -> Void) {
         self.start = start
+        self.measured = measured
         self.add = add
         _result = State(initialValue: start.map { .success(ThemeFile.Result(spec: $0, ignored: [])) })
     }
@@ -754,6 +757,7 @@ struct AddThemeView: View {
         }
         .cleanTaps()
         .fitSheet(high, usual: [.large])
+        .onChange(of: high, initial: true) { _, now in measured(now) }
     }
 
     /// Checks the size before reading any of it.

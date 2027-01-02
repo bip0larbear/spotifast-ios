@@ -150,6 +150,15 @@ struct ThemeCodeSheet: View {
         }
     }
 
+    /// As tall as what's in it, as the app's other sheets (`FitSheet`): UIKit opened this one.
+    static func fit(_ high: CGFloat?) {
+        guard let high, let sheet = shown?.sheetPresentationController, !ThisDevice.isPad else { return }
+        sheet.prefersGrabberVisible = true
+        sheet.animateChanges {
+            sheet.detents = high < PhoneShape.size.height * 0.84 ? [.custom { _ in max(180, high) }] : [.large()]
+        }
+    }
+
     /// The page in front, once nothing is coming, going or asking.
     private static func ready() -> UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
@@ -171,7 +180,7 @@ struct IncomingTheme: View {
     let spec: ThemeSpec
 
     var body: some View {
-        AddThemeView(start: spec) { spec in
+        AddThemeView(start: spec, measured: { ThemeArrival.fit($0) }) { spec in
             CustomThemes.shared.save(spec)
             themeId = spec.id
             model.say("Added \(spec.name)", icon: "checkmark.circle.fill")
