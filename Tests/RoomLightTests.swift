@@ -72,7 +72,7 @@ final class RoomLightTests: XCTestCase {
         XCTAssertLessThan(max(grey.0, grey.1, grey.2) - min(grey.0, grey.1, grey.2), 0.03)
     }
 
-    func testTheNumberStandsUnderItsMark() {
+    func testTheNumberStandsOverItsMark() {
         XCTAssertEqual(SpeedTicks.number(0.43, width: 340), 0.43 * 340, accuracy: 0.01)
         XCTAssertEqual(SpeedTicks.number(0, width: 340), 50); XCTAssertEqual(SpeedTicks.number(1, width: 340), 290)
     }

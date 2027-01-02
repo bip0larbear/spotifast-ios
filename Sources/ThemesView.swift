@@ -609,7 +609,8 @@ struct ThemePreview: View {
                 Canvas { context, size in SpeedTicks(at: SpeedTicks.place(1), ink: ink).draw(VisualizerMeter.still.levels, in: &context, size: size) }
                     .frame(height: 12)
                     .overlay(alignment: .leading) { GeometryReader { room in Capsule().fill(look.switchOn).frame(width: 2).offset(x: room.size.width * SpeedTicks.place(1)) } }
-                    .padding(.bottom, 9)
+                HStack(spacing: 3) { ForEach(0..<5, id: \.self) { Capsule().fill($0 == 2 ? look.switchOn : ink.opacity(0.2)) } }
+                    .frame(height: 6).padding(.top, 3).padding(.bottom, 4)
             }
         }
         .padding(.horizontal, 10)

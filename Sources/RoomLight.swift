@@ -219,7 +219,7 @@ struct SpeedTicks {
     /// Where the speed stands, 0 to 1.
     let at: CGFloat
     let ink: Color
-    /// Where the number stands, under its mark and whole at both ends.
+    /// Where the number stands, over its mark and whole at both ends.
     static func number(_ at: CGFloat, width: CGFloat) -> CGFloat { min(width - 50, max(50, at * width)) }
     /// Two for every step of the speed.
     static let count = 71
@@ -249,7 +249,7 @@ struct SpeedTicks {
 }
 
 /// The speed, always there under the buttons (`Theme.speedLine`): drag along the
-/// lines to change it, tap the number for your presets.
+/// lines to change it, or tap one of your presets under them.
 struct SpeedLine: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.theme) private var theme
@@ -273,14 +273,18 @@ struct SpeedLine: View {
         Group {
             if beside {
                 HStack(spacing: 12) {
-                    SpeedOpener(open: $open, more: more) { number.frame(minWidth: 88, minHeight: 40, alignment: .leading).contentShape(Rectangle()) }.fixedSize()
+                    SpeedOpener(open: $open, more: more) {
+                        HStack(spacing: 6) { number; Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(ink.opacity(0.8)) }
+                            .padding(.horizontal, 12).frame(height: 30).background(ink.opacity(0.14), in: Capsule())
+                            .frame(minHeight: 40).contentShape(Rectangle())
+                    }
+                    .fixedSize()
                     ruler(ticks).frame(height: 30)
                 }
             } else {
                 VStack(spacing: 0) {
-                    ruler(ticks).frame(height: low ? 38 : 42)
-                    Color.clear.frame(height: low ? 24 : 28)
-                        .overlay(alignment: .top) { SpeedOpener(open: $open, more: more) { under(ticks.at) } }
+                    ruler(ticks, flag: 20).frame(height: low ? 46 : 52)
+                    spots.frame(height: low ? 34 : 38)
                 }
             }
         }
@@ -289,38 +293,61 @@ struct SpeedLine: View {
 
     private var number: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(SpeedChoice.text(model.speed) + "×").font(.title3.weight(.bold)).monospacedDigit().foregroundStyle(ink)
+            Text(SpeedChoice.text(model.speed) + "×").font(.headline).monospacedDigit().foregroundStyle(ink)
             Text("speed").font(.caption.weight(.medium)).foregroundStyle(ink.opacity(0.8))
         }
         .lineLimit(1).fixedSize()
     }
 
-    /// The number under its mark, and the ends of the ruler where it leaves room.
-    private func under(_ at: CGFloat) -> some View {
-        GeometryReader { geo in
-            let x = SpeedTicks.number(at, width: geo.size.width), middle: CGFloat = low ? 12 : 14
-            ZStack(alignment: .topLeading) {
-                Text(SpeedChoice.text(SpeedChoice.least)).position(x: 14, y: middle).opacity(x > 96 ? 1 : 0)
-                Text(SpeedChoice.text(SpeedChoice.most)).position(x: geo.size.width - 5, y: middle).opacity(x < geo.size.width - 74 ? 1 : 0)
-                number.position(x: x, y: middle)
+    /// Your presets, there to tap, and what opens the rest: reverb, Karaoke, adding one.
+    private var spots: some View {
+        let row = SpeedChoice.row(model.presets), now = SpeedChoice.picked(row, speed: model.speed, reverb: model.reverb)
+        return HStack(spacing: row.count > 6 ? 4 : 6) {
+            ForEach(row) { spot in
+                let on = spot.id == now?.id, sound = SpeedChoice.name(spot.speed, reverb: spot.reverb)
+                Button {
+                    Haptics.tick()
+                    // Off a preset with reverb its reverb goes too; one you turned on yourself stays.
+                    model.setSpeed(spot.speed, reverb: spot.reverb || (model.reverb && now?.reverb != true))
+                } label: {
+                    HStack(spacing: 2) {
+                        Text(SpeedChoice.text(spot.speed) + (row.count > 6 ? "" : "×")).monospacedDigit()
+                        if spot.reverb { Image(systemName: "wand.and.stars").font(.system(size: 9, weight: .semibold)) }
+                    }
+                    .font(.footnote.weight(on ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                    .foregroundStyle(on ? theme.switchOn.ink(preferring: .black) : ink)
+                    .modifier(SpotFace(fill: on ? theme.switchOn : ink.opacity(0.14)))
+                }
+                .accessibilityLabel(spot.preset.name == sound ? sound : "\(sound), \(spot.preset.name)")
+                .accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("line-speed-\(spot.id)")
             }
-            .font(.caption).monospacedDigit().foregroundStyle(ink.opacity(0.8))
-            .animation(.snappy(duration: 0.2), value: at)
+            SpeedOpener(open: $open, more: more) {
+                HStack(spacing: 6) {
+                    Image(systemName: "slider.horizontal.3")
+                    if row.isEmpty { Text("Add a preset") }
+                }
+                .font(.footnote.weight(.semibold)).foregroundStyle(ink)
+                .modifier(SpotFace(fill: ink.opacity(0.14)))
+            }
         }
-        .frame(maxWidth: .infinity).frame(height: 36)
-        .contentShape(Rectangle())
+        .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
     }
 
-    private func ruler(_ ticks: SpeedTicks) -> some View {
+    /// `flag`: the room over it for the number, which goes along with the mark.
+    private func ruler(_ ticks: SpeedTicks, flag: CGFloat = 0) -> some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
+                if flag > 0 {
+                    number.position(x: SpeedTicks.number(ticks.at, width: geo.size.width), y: flag / 2)
+                        .animation(.snappy(duration: 0.2), value: ticks.at)
+                }
                 Group {
                     if moves { VisualizerView(style: .ring, strength: 1, ticks: ticks) } else {
                         Canvas { context, size in ticks.draw([0], in: &context, size: size) }
                     }
                 }
-                .padding(.top, 8)
-                Capsule().fill(theme.switchOn).frame(width: 4).padding(.vertical, 2)
+                .padding(.top, flag + (flag > 0 ? 4 : 8))
+                Capsule().fill(theme.switchOn).frame(width: 4).padding(.top, flag > 0 ? flag + 1 : 2).padding(.bottom, flag > 0 ? 0 : 2)
                     .offset(x: ticks.at * (geo.size.width - 2) - 1)
                     .animation(.snappy(duration: 0.2), value: ticks.at)
             }
@@ -358,6 +385,15 @@ struct SpeedLine: View {
         from = nil
         ControlDrag.asking = false
         ControlDrag.active = false
+    }
+}
+
+/// One button of the row under the ruler.
+private struct SpotFace: ViewModifier {
+    let fill: Color
+    func body(content: Content) -> some View {
+        content.frame(maxWidth: .infinity).frame(height: 28).background(fill, in: Capsule())
+            .frame(maxHeight: .infinity).contentShape(Rectangle())
     }
 }
 

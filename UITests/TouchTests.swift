@@ -3598,6 +3598,12 @@ final class TouchTests: XCTestCase {
         let fast = Double((ruler.value as? String ?? "").dropLast()) ?? 0
         XCTAssertGreaterThan(fast, 1.2, "the ruler doesn't follow the finger"); XCTAssertLessThan(fast, 1.8)
         snap("faster")
+        // The presets are there to see, and a tap is enough.
+        for speed in ["0.8", "1", "1.5", "2"] { XCTAssertTrue(app.buttons["line-speed-\(speed)"].isHittable, "no \(speed) under the ruler") }
+        app.buttons["line-speed-1.25"].tap(); sleep(1)
+        XCTAssertEqual(ruler.value as? String, "1.25×", "a preset under the ruler does nothing")
+        XCTAssertTrue(app.buttons["line-speed-1.25"].isSelected); XCTAssertFalse(app.buttons["line-speed-1"].isSelected)
+        snap("preset")
         number.tap()
         XCTAssertTrue(app.buttons["speedMore"].waitForExistence(timeout: 5), "the number doesn't open your presets")
         snap("bubble")
