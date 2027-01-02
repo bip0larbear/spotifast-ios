@@ -538,3 +538,17 @@ right edge, a scrolled row fades out under the gear, no presets sideways.
 Changed after it, not graded yet: presets of one size that never move or go, a speed
 in between stands on its mark; the ruler runs from edge to edge; the small player
 stays away while Home shows the same song big; a shorter fade under the top bar.
+
+## 2027-01-02, Afterglow round 14 (build 285)
+
+Three new judges: artist 8.48 (8.6, 8.8, 8.4, 8.7, 8.2, 8.2), listener 8.47 (8.8,
+8.1, 8.4, 8.7, 8.3, 8.5), designer 8.42 (8.7, 8.4, 8.2, 8.5, 8.3, 8.4). The closest
+so far, still optional.
+
+All three: the lower half is crowded, the times are small and faint, the bubble covers
+the buttons. Two: green covers go olive, lyrics and queue have little room, the
+playing mark in lists is hard to see, the picker's tile cuts its presets.
+
+Changed after it, not graded yet: opposite colors in the light pass into each other
+through the dark; clearer times and playing mark; one slim speed row while lyrics or
+the queue are open; a longer title there; the whole tile.

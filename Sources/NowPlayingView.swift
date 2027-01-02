@@ -1477,7 +1477,9 @@ struct NowPlayingView: View {
                 if air { Spacer(minLength: 0) }
                 // Another device's speed isn't this app's to change.
                 if theme.ruled, !model.mirroring {
-                    SpeedLine(open: $showBubble, low: short) { showSpeed = true }
+                    // With the words or the queue open one slim row: the room is theirs.
+                    SpeedLine(open: $showBubble, low: short, beside: insideUp && !wide) { showSpeed = true }
+                        .frame(height: insideUp && !wide ? 44 : nil)
                         .environment(\.playerInk, ink)
                         .padding(.horizontal, 24).padding(.top, ringed ? (short ? 12 : 11) : 2)
                     if air { Spacer(minLength: 0) }
@@ -2220,7 +2222,8 @@ struct ScrubBar: View {
                     // The song's length, as in Spotify, or what is left of it.
                     Text(theme.chrome == .handset ? "-" + Int(max(0, model.durationMs - shown)).clock : Int(model.durationMs).clock)
                 }
-                .font(theme.playButton == .mark ? .caption.weight(.medium) : .caption).foregroundStyle(ink.opacity(theme.playButton == .mark ? 0.88 : 0.72)).monospacedDigit()
+                .font(theme.litRoom ? .footnote.weight(.medium) : theme.playButton == .mark ? .caption.weight(.medium) : .caption)
+                .foregroundStyle(ink.opacity(theme.playButton == .mark || theme.litRoom ? 0.9 : 0.72)).monospacedDigit()
                 .offset(y: style == .arc ? 0 : own != nil ? 2 : low - 8)
             } else {
                 // The times are drawn on this waveform.

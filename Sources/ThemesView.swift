@@ -364,9 +364,12 @@ struct PagePicture: View {
                         .frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: min(3, look.coverRadius), style: .continuous))
                     VStack(alignment: .leading, spacing: 3) { words(34); words(22, 3, dim: true) }
                 }
-                HStack(spacing: 5) { ForEach(0..<5, id: \.self) { _ in square(18) } }
+                HStack(spacing: 5) { ForEach(0..<5, id: \.self) { square(18, Self.bands[$0 % Self.bands.count]) } }
             }
             .fixedSize().frame(maxWidth: .infinity, alignment: .leading)
+            .background(alignment: .topLeading) {
+                if look.litRoom { Ellipse().fill(Self.discs[1].opacity(0.5)).frame(width: 130, height: 60).blur(radius: 18).offset(x: -14, y: -18) }
+            }
         case .covers:
             HStack(alignment: .top, spacing: 7) {
                 square(48, accent); square(48); square(48)
@@ -547,7 +550,7 @@ struct ThemePreview: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 10).padding(.bottom, look.reflection ? 8 : 0)
+                    .padding(.horizontal, look.ruled ? 16 : 10).padding(.bottom, look.reflection ? 8 : 0)
             case .disc where look.coverPlace != nil:
                 GeometryReader { room in
                     let place = (look.coverPlace ?? .small).frame(in: room.size)
@@ -611,7 +614,7 @@ struct ThemePreview: View {
                     .frame(height: 12)
                     .overlay(alignment: .leading) { GeometryReader { room in Capsule().fill(look.switchOn).frame(width: 2).offset(x: room.size.width * scale.place(1) - 1) } }
                 HStack(spacing: 3) { ForEach(0..<5, id: \.self) { Capsule().fill($0 == 2 ? look.switchOn : ink.opacity(0.2)) } }
-                    .frame(height: 6).padding(.top, 3).padding(.bottom, 4)
+                    .frame(height: 6).padding(.top, 3).padding(.bottom, 9)
             }
         }
         .padding(.horizontal, 10)

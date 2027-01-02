@@ -371,7 +371,7 @@ struct InsideNow: View {
     let parts: QueueParts
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: theme.litRoom ? 2 : 12) {
             Button { parts.close() } label: {
                 HStack(spacing: 12) {
                     Cover(url: model.coverUrl, radius: theme.coverEdges ? 0 : 8).frame(width: QueueInside.cover, height: QueueInside.cover)

@@ -59,7 +59,7 @@ enum RoomLight {
             plain[i] = clear; plain[i + 1] = 0; plain[i + 2] = 0
             guard points[i + 3] > 0 else { continue }
             let hue = Self.hue(r, g, b), family = Int(hue + 0.5) % families
-            let weight = (0.04 + clear) * (hue > 0.55 && hue < 1.45 ? 0.1 : 1) * points[i + 3]
+            let weight = (0.04 + clear) * (hue > 0.55 && hue < 1.45 ? 0.03 : 1) * points[i + 3]
             if hues[family].isEmpty { hues[family] = [Float](repeating: 0, count: points.count) }
             hues[family][i] = r * weight; hues[family][i + 1] = g * weight; hues[family][i + 2] = b * weight; hues[family][i + 3] = weight
         }
@@ -68,15 +68,23 @@ enum RoomLight {
             for _ in 0..<times { all = smear(smear(all, step: 1), step: side) }
             return all
         }
-        hues = hues.filter { !$0.isEmpty }.map { soft($0) }
+        let ids = (0..<families).filter { !hues[$0].isEmpty }
+        hues = ids.map { soft(hues[$0]) }
         plain = soft(plain)
-        var out = [Float](repeating: 0, count: points.count)
+        var out = [Float](repeating: 0, count: points.count), dips = [Float](repeating: 1, count: count)
         for at in 0..<count {
             let i = at * 4, solid = plain[i + 3]
             guard solid > 0.002 else { continue }
-            var top: Float = 0
-            for family in hues { top = max(top, family[i + 3]) }
+            var top: Float = 0, first = 0
+            for (at, family) in hues.enumerated() where family[i + 3] > top { top = family[i + 3]; first = ids[at] }
             guard top > 0 else { continue }
+            // Opposite colors pass into each other through the dark; neighbors just blend.
+            var far: Float = 0
+            for (at, family) in hues.enumerated() {
+                let away = abs(ids[at] - first)
+                if min(away, families - away) > 1 { far += family[i + 3] }
+            }
+            dips[at] = 1 - 0.6 * min(1, max(0, far / (far + top) - 0.12) / 0.38)
             var r: Float = 0, g: Float = 0, b: Float = 0, sum: Float = 0
             for family in hues where family[i + 3] > 0.000001 {
                 let weight = family[i + 3], share = (weight / top) * (weight / top)
@@ -88,7 +96,7 @@ enum RoomLight {
             // As clear as the cover's own colors, and a pale cover's a little clearer.
             let left = max(r, g, b) - min(r, g, b)
             var lift: Float = left > 0.02 ? min(2.4, max(1, 1.15 * plain[i] / solid / left)) : 1
-            if left > 0.05 { lift = min(3, max(lift, 0.42 * max(r, g, b) / left * min(1, (left - 0.05) / 0.1))) }
+            if left > 0.05 { lift = min(3, max(lift, 0.5 * max(r, g, b) / left * min(1, (left - 0.05) / 0.1))) }
             let grey = 0.3 * r + 0.59 * g + 0.11 * b
             r = min(1, max(0, grey + (r - grey) * lift)); g = min(1, max(0, grey + (g - grey) * lift)); b = min(1, max(0, grey + (b - grey) * lift))
             // Yellow made dark is olive: it glows as amber instead, as an ember does.
@@ -101,7 +109,7 @@ enum RoomLight {
         func down(_ light: Float) -> Float { min(0.78, pow(most / max(light, 0.0001), 1 / 2.4)) }
         let all = down(peak)
         for i in stride(from: 0, to: out.count, by: 4) where out[i + 3] > 0 {
-            let own = down(lightness(out[i], out[i + 1], out[i + 2])), dim = (all + (own - all) * 0.6) * out[i + 3]
+            let own = down(lightness(out[i], out[i + 1], out[i + 2])), dim = (all + (own - all) * 0.6) * out[i + 3] * dips[i / 4]
             out[i] *= dim; out[i + 1] *= dim; out[i + 2] *= dim
         }
         // Once more out of focus, so one color passes into the next without a line.
@@ -174,7 +182,7 @@ struct LitBar: View {
                 theme.background
                     .overlay { CoverLight(url: page ?? (model.hasTrack ? model.coverUrl : nil), place: .top, cut: true) }
                     // Only as far down as the bar: never over the page's own buttons.
-                    .frame(width: geo.size.width, height: high + 5)
+                    .frame(width: geo.size.width, height: high + 3)
                     .mask {
                         VStack(spacing: 0) {
                             Color.black

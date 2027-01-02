@@ -475,7 +475,7 @@ struct PlayingBars: View {
     @EnvironmentObject private var model: AppModel
     var body: some View {
         Image(systemName: "waveform")
-            .font(.footnote.weight(.bold))
+            .font(.subheadline.weight(.bold))
             .symbolEffect(.variableColor.iterative, isActive: model.audible)
             .foregroundStyle(ink ?? theme.switchOn)
             .accessibilityHidden(true)
