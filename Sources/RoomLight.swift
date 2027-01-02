@@ -412,7 +412,7 @@ struct SpeedLine: View {
                     ForEach(Array(row.enumerated()), id: \.element.id) { at, spot in
                         // Gone where the speed stands now.
                         let near = Double(abs(ticks.scale.column(at) - ticks.at)) * Double(row.count)
-                        label(spot, full: row.count > 6, clear: min(1, max(0, (near - 0.45) / 0.35)))
+                        label(spot, full: row.count > 6, clear: min(1, max(0, (near - 0.72) / 0.2)))
                     }
                 }
                 .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
