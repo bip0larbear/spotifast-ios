@@ -3606,6 +3606,7 @@ final class TouchTests: XCTestCase {
         snap("faster")
         // The presets are there to see, and a tap is enough.
         for speed in ["0.8", "1", "1.5", "2"] { XCTAssertTrue(app.buttons["line-speed-\(speed)"].isHittable, "no \(speed) under the ruler") }
+        XCTAssertEqual(app.buttons["line-speed-1.25"].frame.midX, ruler.frame.minX + ruler.frame.width * 3.5 / 6, accuracy: 2, "a preset isn't under its line")
         app.buttons["line-speed-1.25"].tap(); sleep(1)
         XCTAssertEqual(ruler.value as? String, "1.25×", "a preset under the ruler does nothing")
         XCTAssertTrue(app.buttons["line-speed-1.25"].isSelected); XCTAssertFalse(app.buttons["line-speed-1"].isSelected)
@@ -3613,8 +3614,9 @@ final class TouchTests: XCTestCase {
         number.tap()
         XCTAssertTrue(app.buttons["speedMore"].waitForExistence(timeout: 5), "the number doesn't open your presets")
         snap("bubble")
-        app.buttons["speed-1"].firstMatch.tap(); usleep(500_000)
+        XCTAssertTrue(app.descendants(matching: .any)["speedDial"].firstMatch.exists); XCTAssertFalse(app.buttons["speed-1"].exists, "your presets are there twice")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap(); sleep(1)
+        app.buttons["line-speed-1"].tap(); usleep(500_000)
         XCTAssertEqual(ruler.value as? String, "1×", "a preset doesn't move the ruler")
         app.buttons["lyricsButton"].tap(); sleep(1); snap("lyrics")
         XCTAssertTrue(ruler.exists, "the ruler went away with the cover")

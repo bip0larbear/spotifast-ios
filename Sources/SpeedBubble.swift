@@ -8,6 +8,8 @@ struct SpeedOpener<Face: View>: View {
     @Binding var open: Bool
     /// The small player's is on the page under Now Playing.
     var id = "speedButton"
+    /// Your presets stand right beside it already: the bubble has the dial, not them again.
+    var dials = false
     /// Said by VoiceOver in place of the speed.
     var label: String?
     /// Opens the whole page (`SpeedSheet`).
@@ -29,7 +31,7 @@ struct SpeedOpener<Face: View>: View {
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         .accessibilityLabel(label ?? "Speed \(SpeedChoice.text(model.speed))×").accessibilityIdentifier(id)
         .popover(isPresented: $open, arrowEdge: high ? .top : .bottom) {
-            SpeedBubble {
+            SpeedBubble(dials: dials) {
                 open = false
                 // iOS opens nothing new while this is still closing.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: more)
@@ -116,7 +118,7 @@ struct SpeedLook {
     init(_ theme: Theme) { self.theme = theme }
 
     /// Glass stays iOS's own, on which only the words are coloured.
-    private var clear: Bool { theme.glass || theme.calmPlayer }
+    private var clear: Bool { theme.glass || theme.calmPlayer && !theme.litRoom }
     func ground(tint: Color?) -> Color? {
         clear ? nil : (theme.scheme == .dark && (theme.tintsFromCover || theme.litRoom) ? tint : nil) ?? (theme.scheme == .dark ? theme.tile : theme.background)
     }
@@ -189,10 +191,11 @@ struct SpeedBubble: View {
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var still
     @ObservedObject private var sing = Sing.shared
+    var dials = false
     let more: () -> Void
     @State private var turning = false
     /// With no presets left the dial is all there is.
-    private var dial: Bool { turning || row.isEmpty }
+    private var dial: Bool { turning || row.isEmpty || dials && !placing }
     /// The dial between two lines, under the finger.
     @State private var held: Double?
     @State private var from: Double?

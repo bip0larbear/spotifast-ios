@@ -491,3 +491,19 @@ colors clear, goes on under the top bar and on Search; the number moves with its
 mark and says "speed"; the ruler keeps its long and short lines while music plays
 and stays on its side; play on Home's big cover; Play is the one filled button on
 an album; the title has the whole width; the bubble takes the cover's color.
+
+## 2027-01-02, Afterglow round 11 (build 283)
+
+Three new judges: listener 8.40 (8.7, 8.0, 8.3, 8.6, 8.5, 8.3), artist 8.38 (8.6,
+8.7, 8.2, 8.4, 8.2, 8.2), designer 8.23 (8.5, 8.2, 7.9, 8.3, 8.0, 8.5). Not
+passed: still optional.
+
+All three: the ruler and the presets under it look like one scale and don't line
+up; the bubble shows the same presets again in flat grey; the song on Home is
+there twice. Two: brown patches in the light, dark chips that look stuck on,
+Search's title lower than the other pages'.
+
+Changed after it, not graded yet: each preset stands right under its own line;
+the bubble has the dial instead of the presets and takes the cover's color; each
+family of colors in the light is blurred by itself, and yellow gives way to the
+others; clear chips; Search's title as high as the rest.

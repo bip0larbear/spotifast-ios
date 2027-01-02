@@ -353,7 +353,7 @@ struct ItemView: View {
         return Label(title, systemImage: symbol).font(.body.weight(.semibold)).lineLimit(1)
             .foregroundStyle(filled ? theme.switchOn.ink(preferring: room ? .black : .white) : room && !lit ? theme.text : theme.switchOn)
             .frame(maxWidth: 220, minHeight: 48)
-            .background(filled ? theme.switchOn : theme.tile, in: RoundedRectangle(cornerRadius: min(theme.tileRadius, 12), style: .continuous))
+            .background(filled ? theme.switchOn : theme.soft, in: RoundedRectangle(cornerRadius: min(theme.tileRadius, 12), style: .continuous))
             .editorPart(.colours, "screen-play")
             .contentShape(Rectangle())
     }

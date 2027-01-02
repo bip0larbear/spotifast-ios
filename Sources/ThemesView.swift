@@ -606,9 +606,10 @@ struct ThemePreview: View {
             // The bars around the button need more.
             .padding(.bottom, look.visualizer == .ring ? 16 : look.ruled ? 2 : 10)
             if look.ruled {
-                Canvas { context, size in SpeedTicks(at: SpeedTicks.place(1), ink: ink).draw(VisualizerMeter.still.levels, in: &context, size: size) }
+                let scale = SpeedScale(presets: [0.8, 0.9, 1, 1.25, 1.5])
+                Canvas { context, size in SpeedTicks(at: scale.place(1), ink: ink, scale: scale).draw(VisualizerMeter.still.levels, in: &context, size: size) }
                     .frame(height: 12)
-                    .overlay(alignment: .leading) { GeometryReader { room in Capsule().fill(look.switchOn).frame(width: 2).offset(x: room.size.width * SpeedTicks.place(1)) } }
+                    .overlay(alignment: .leading) { GeometryReader { room in Capsule().fill(look.switchOn).frame(width: 2).offset(x: room.size.width * scale.place(1) - 1) } }
                 HStack(spacing: 3) { ForEach(0..<5, id: \.self) { Capsule().fill($0 == 2 ? look.switchOn : ink.opacity(0.2)) } }
                     .frame(height: 6).padding(.top, 3).padding(.bottom, 4)
             }

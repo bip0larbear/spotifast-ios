@@ -46,36 +46,74 @@ enum RoomLight {
     }
 
     /// Red, green, blue and how solid, for each point: out of focus, and no
-    /// lighter than white words allow. Colors that meet made brown and grey, so
-    /// the clear ones count for more and stay as clear as they were.
+    /// lighter than white words allow. Each family of colors is blurred by
+    /// itself and the strongest one wins where they meet: mixed they made brown
+    /// and grey. Yellow, which can only be brown when it's dark, gives way to
+    /// the cover's other colors.
     nonisolated static func glow(_ points: [Float]) -> [Float] {
-        var hues = points, plain = points
-        for at in stride(from: 0, to: points.count, by: 4) {
-            let clear = max(points[at], points[at + 1], points[at + 2]) - min(points[at], points[at + 1], points[at + 2])
-            let weight = points[at + 3] * (0.15 + clear)
-            for c in 0..<3 { hues[at + c] *= weight }
-            hues[at + 3] = weight
-            plain[at] = clear; plain[at + 1] = 0; plain[at + 2] = 0
+        let families = 6, count = points.count / 4
+        var hues = [[Float]](repeating: [], count: families), plain = points
+        for at in 0..<count {
+            let i = at * 4, r = points[i], g = points[i + 1], b = points[i + 2]
+            let clear = max(r, g, b) - min(r, g, b)
+            plain[i] = clear; plain[i + 1] = 0; plain[i + 2] = 0
+            guard points[i + 3] > 0 else { continue }
+            let hue = Self.hue(r, g, b), family = Int(hue + 0.5) % families
+            let weight = (0.04 + clear) * (hue > 0.55 && hue < 1.45 ? 0.1 : 1) * points[i + 3]
+            if hues[family].isEmpty { hues[family] = [Float](repeating: 0, count: points.count) }
+            hues[family][i] = r * weight; hues[family][i + 1] = g * weight; hues[family][i + 2] = b * weight; hues[family][i + 3] = weight
         }
-        for _ in 0..<3 { hues = smear(smear(hues, step: 1), step: side); plain = smear(smear(plain, step: 1), step: side) }
-        var peak: Float = 0
-        for at in stride(from: 0, to: hues.count, by: 4) {
-            let solid = plain[at + 3], weight = max(hues[at + 3], 0.00001)
-            guard solid > 0.002 else { for c in 0..<4 { hues[at + c] = 0 }; continue }
-            var r = hues[at] / weight, g = hues[at + 1] / weight, b = hues[at + 2] / weight
+        func soft(_ from: [Float], _ times: Int = 3) -> [Float] {
+            var all = from
+            for _ in 0..<times { all = smear(smear(all, step: 1), step: side) }
+            return all
+        }
+        hues = hues.filter { !$0.isEmpty }.map(soft)
+        plain = soft(plain)
+        var out = [Float](repeating: 0, count: points.count)
+        for at in 0..<count {
+            let i = at * 4, solid = plain[i + 3]
+            guard solid > 0.002 else { continue }
+            var top: Float = 0
+            for family in hues { top = max(top, family[i + 3]) }
+            guard top > 0 else { continue }
+            var r: Float = 0, g: Float = 0, b: Float = 0, sum: Float = 0
+            for family in hues where family[i + 3] > 0.000001 {
+                let weight = family[i + 3], share = (weight / top) * (weight / top)
+                sum += share
+                r += family[i] / weight * share; g += family[i + 1] / weight * share; b += family[i + 2] / weight * share
+            }
+            guard sum > 0 else { continue }
+            r /= sum; g /= sum; b /= sum
+            // As clear as the cover's own colors, and a pale cover's a little clearer.
             let left = max(r, g, b) - min(r, g, b)
-            let lift = left > 0.02 ? min(2.4, max(1, 1.15 * plain[at] / solid / left)) : 1
+            var lift: Float = left > 0.02 ? min(2.4, max(1, 1.15 * plain[i] / solid / left)) : 1
+            if left > 0.05 { lift = min(3, max(lift, 0.42 * max(r, g, b) / left * min(1, (left - 0.05) / 0.1))) }
             let grey = 0.3 * r + 0.59 * g + 0.11 * b
             r = min(1, max(0, grey + (r - grey) * lift)); g = min(1, max(0, grey + (g - grey) * lift)); b = min(1, max(0, grey + (b - grey) * lift))
             // Yellow made dark is olive: it glows as amber instead, as an ember does.
-            if r > g, g > b { g -= 0.4 * (g - b) * min(1, (r - g) / (0.12 * r)) }
-            hues[at] = r; hues[at + 1] = g; hues[at + 2] = b; hues[at + 3] = solid
-            peak = max(peak, lightness(r, g, b))
+            if r > g, g > b { g -= 0.45 * (g - b) * min(1, (r - g) / (0.12 * r)) }
+            out[i] = r; out[i + 1] = g; out[i + 2] = b; out[i + 3] = solid
         }
+        var peak: Float = 0
+        for i in stride(from: 0, to: out.count, by: 4) { peak = max(peak, lightness(out[i], out[i + 1], out[i + 2])) }
         // A dark cover keeps its dark room.
-        let down = min(0.78, pow(most / max(peak, 0.0001), 1 / 2.4))
-        for at in stride(from: 0, to: hues.count, by: 4) { for c in 0..<3 { hues[at + c] *= down * hues[at + 3] } }
-        return hues
+        func down(_ light: Float) -> Float { min(0.78, pow(most / max(light, 0.0001), 1 / 2.4)) }
+        let all = down(peak)
+        for i in stride(from: 0, to: out.count, by: 4) where out[i + 3] > 0 {
+            let own = down(lightness(out[i], out[i + 1], out[i + 2])), dim = (all + (own - all) * 0.6) * out[i + 3]
+            out[i] *= dim; out[i + 1] *= dim; out[i + 2] *= dim
+        }
+        // Once more out of focus, so one color passes into the next without a line.
+        return soft(out, 2)
+    }
+
+    /// Where a color stands on the wheel, 0 to 6: red, yellow, green, cyan, blue, magenta.
+    nonisolated static func hue(_ r: Float, _ g: Float, _ b: Float) -> Float {
+        let high = max(r, g, b), wide = high - min(r, g, b)
+        guard wide > 0.00001 else { return 0 }
+        if high == r { let at = (g - b) / wide; return at < 0 ? at + 6 : at }
+        return high == g ? (b - r) / wide + 2 : (r - g) / wide + 4
     }
 
     /// In whole steps of 255, each point a hair up or down: on a page this dark
@@ -228,36 +266,81 @@ struct LitRoom: View {
     }
 }
 
+/// Where each speed stands on the ruler: your presets side by side, each right
+/// over its own button, and the speeds between them in between.
+struct SpeedScale: Equatable {
+    /// The presets from left to right; none is a plain ruler from end to end.
+    var presets: [Double] = []
+
+    func column(_ at: Int) -> CGFloat { (CGFloat(at) + 0.5) / CGFloat(max(1, presets.count)) }
+
+    private var knots: [(speed: Double, at: CGFloat)] {
+        var all: [(speed: Double, at: CGFloat)] = presets.enumerated().map { (speed: $0.element, at: column($0.offset)) }
+        if (all.first?.speed ?? 9) > SpeedChoice.least + 0.001 { all.insert((speed: SpeedChoice.least, at: 0), at: 0) }
+        if (all.last?.speed ?? 0) < SpeedChoice.most - 0.001 { all.append((speed: SpeedChoice.most, at: 1)) }
+        return all
+    }
+    /// The ruler's own two ends: nothing is past the slowest and the fastest.
+    var ends: ClosedRange<CGFloat> {
+        let all = knots
+        return (all.first?.at ?? 0)...(all.last?.at ?? 1)
+    }
+
+    /// 0 to 1, from the left.
+    func place(_ speed: Double) -> CGFloat {
+        let all = knots
+        guard let first = all.first, let last = all.last else { return 0 }
+        if speed <= first.speed { return first.at }
+        for (a, b) in zip(all, all.dropFirst()) where speed <= b.speed {
+            guard b.speed > a.speed else { return a.at }
+            return a.at + (b.at - a.at) * CGFloat((speed - a.speed) / (b.speed - a.speed))
+        }
+        return last.at
+    }
+    func speed(at place: CGFloat) -> Double {
+        let all = knots
+        guard let first = all.first, let last = all.last else { return 1 }
+        if place <= first.at { return first.speed }
+        for (a, b) in zip(all, all.dropFirst()) where place <= b.at {
+            return a.speed + (b.speed - a.speed) * Double((place - a.at) / max(0.0001, b.at - a.at))
+        }
+        return last.speed
+    }
+    /// The speed after a drag `along` a ruler this wide: on a step, and never past its ends.
+    func dragged(from speed: Double, along: CGFloat, width: CGFloat) -> Double {
+        SpeedChoice.nearest(self.speed(at: place(speed) + along / max(1, width)))
+    }
+
+    /// Every line, and whether it's a long one: one stands over each preset.
+    var lines: [(at: CGFloat, long: Bool)] {
+        guard !presets.isEmpty else { return (0...70).map { (at: CGFloat($0) / 70, long: $0 % 10 == 0) } }
+        let each = 2 * max(2, Int((24 / Double(presets.count)).rounded())), all = each * presets.count, ends = ends
+        return (0...all).compactMap { line in
+            let at = CGFloat(line) / CGFloat(all)
+            return at < ends.lowerBound - 0.001 || at > ends.upperBound + 0.001 ? nil : (at: at, long: line % each == each / 2)
+        }
+    }
+}
+
 /// The ruler's lines: as high as the music is now, from the speed outwards.
 struct SpeedTicks {
     /// Where the speed stands, 0 to 1.
     let at: CGFloat
     let ink: Color
+    var scale = SpeedScale()
     /// Where the number stands, over its mark and whole at both ends.
-    static func number(_ at: CGFloat, width: CGFloat) -> CGFloat { min(width - 50, max(50, at * width)) }
-    /// Two for every step of the speed.
-    static let count = 71
-
-    static func place(_ speed: Double) -> CGFloat {
-        CGFloat((min(SpeedChoice.most, max(SpeedChoice.least, speed)) - SpeedChoice.least) / (SpeedChoice.most - SpeedChoice.least))
-    }
-    /// The speed after a drag `along` a ruler this wide: on a line, and never past its ends.
-    static func dragged(from speed: Double, along: CGFloat, width: CGFloat) -> Double {
-        SpeedChoice.nearest(speed + Double(along / max(1, width)) * (SpeedChoice.most - SpeedChoice.least))
-    }
+    static func number(_ at: CGFloat, width: CGFloat) -> CGFloat { min(width - 42, max(42, at * width)) }
 
     func draw(_ levels: [Float], in context: inout GraphicsContext, size: CGSize) {
-        let gap = (size.width - 2) / CGFloat(Self.count - 1), middle = at * CGFloat(Self.count - 1)
-        for line in 0..<Self.count {
-            let off = abs(CGFloat(line) - middle)
+        for line in scale.lines {
+            let off = abs(line.at - at) * 70
             let heard = CGFloat(levels[min(levels.count - 1, Int(off * 0.68))])
-            // 0.25, 0.5, 0.75 and so on stand out, as on any ruler, and the
-            // music only lifts the lines: it must never look like a song's wave.
-            let whole = line % 10 == 0, rest: CGFloat = whole ? 0.56 : 0.24
+            // The presets stand out, as the numbers on any ruler, and the music
+            // only lifts the lines: it must never look like a song's wave.
+            let rest: CGFloat = line.long ? 0.56 : 0.24
             let high = size.height * min(1, rest + heard * 0.4 * (1 - off / 110))
-            let clear = whole ? 0.85 : 0.42
-            let box = CGRect(x: CGFloat(line) * gap, y: size.height - high, width: 2, height: high)
-            context.fill(Path(roundedRect: box, cornerRadius: 1), with: .color(ink.opacity(clear)))
+            let box = CGRect(x: line.at * (size.width - 2), y: size.height - high, width: 2, height: high)
+            context.fill(Path(roundedRect: box, cornerRadius: 1), with: .color(ink.opacity(line.long ? 0.85 : 0.42)))
         }
     }
 }
@@ -283,7 +366,11 @@ struct SpeedLine: View {
     private var moves: Bool { previewing || choice != VisualizerStyle.none.rawValue }
 
     var body: some View {
-        let ticks = SpeedTicks(at: SpeedTicks.place(model.speed), ink: ink)
+        let row = SpeedChoice.row(model.presets), now = SpeedChoice.picked(row, speed: model.speed, reverb: model.reverb)
+        let scale = SpeedScale(presets: row.map(\.speed))
+        // Of two presets with one speed, over the one that plays.
+        let mine = now.flatMap { spot in row.firstIndex { $0.id == spot.id } }
+        let ticks = SpeedTicks(at: mine.map { scale.column($0) } ?? scale.place(model.speed), ink: ink, scale: scale)
         Group {
             if beside {
                 HStack(spacing: 12) {
@@ -296,9 +383,18 @@ struct SpeedLine: View {
                     ruler(ticks).frame(height: 30)
                 }
             } else {
-                VStack(spacing: 0) {
-                    ruler(ticks, flag: 20).frame(height: low ? 46 : 50)
-                    spots.frame(height: low ? 34 : 36)
+                // One piece: each preset under its own line, and what opens the rest beside both.
+                HStack(spacing: 8) {
+                    VStack(spacing: 0) {
+                        ruler(ticks, flag: 20).frame(height: low ? 46 : 50)
+                        if !row.isEmpty { spots(row, now: now).frame(height: low ? 34 : 36) }
+                    }
+                    SpeedOpener(open: $open, dials: true, label: "Reverb, Karaoke and presets", more: more) {
+                        Image(systemName: "slider.horizontal.3").font(.footnote.weight(.semibold)).foregroundStyle(ink)
+                            .frame(width: 36, height: 36).background(ink.opacity(0.14), in: Circle())
+                            .frame(width: 40, height: 44).contentShape(Rectangle())
+                    }
+                    .padding(.top, 20)
                 }
             }
         }
@@ -313,10 +409,9 @@ struct SpeedLine: View {
         .lineLimit(1).fixedSize()
     }
 
-    /// Your presets, there to tap, and what opens the rest: reverb, Karaoke, adding one.
-    private var spots: some View {
-        let row = SpeedChoice.row(model.presets), now = SpeedChoice.picked(row, speed: model.speed, reverb: model.reverb)
-        return HStack(spacing: row.count > 6 ? 4 : 6) {
+    /// Your presets, there to tap, each under its line.
+    private func spots(_ row: [Spot], now: Spot?) -> some View {
+        HStack(spacing: 0) {
             ForEach(row) { spot in
                 let on = spot.id == now?.id, sound = SpeedChoice.name(spot.speed, reverb: spot.reverb)
                 Button {
@@ -334,14 +429,6 @@ struct SpeedLine: View {
                 }
                 .accessibilityLabel(spot.preset.name == sound ? sound : "\(sound), \(spot.preset.name)")
                 .accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("line-speed-\(spot.id)")
-            }
-            SpeedOpener(open: $open, more: more) {
-                HStack(spacing: 6) {
-                    Image(systemName: "slider.horizontal.3")
-                    if row.isEmpty { Text("Add a preset") }
-                }
-                .font(.footnote.weight(.semibold)).foregroundStyle(ink)
-                .modifier(SpotFace(fill: ink.opacity(0.14)))
             }
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
@@ -366,7 +453,7 @@ struct SpeedLine: View {
                     .animation(.snappy(duration: 0.2), value: ticks.at)
             }
             .contentShape(Rectangle())
-            .gesture(drag(geo.size.width))
+            .gesture(drag(geo.size.width, ticks.scale))
         }
         // iOS took the touch over.
         .onChange(of: touching) { _, on in if !on { letGo() } }
@@ -376,7 +463,7 @@ struct SpeedLine: View {
         .accessibilityIdentifier("speedLine")
     }
 
-    private func drag(_ width: CGFloat) -> some Gesture {
+    private func drag(_ width: CGFloat, _ scale: SpeedScale) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .updating($touching) { _, on, _ in on = true }
             .onChanged { touch in
@@ -388,7 +475,7 @@ struct SpeedLine: View {
                     if aim == .ours { ControlDrag.active = true }
                 }
                 guard aim == .ours, let from else { return }
-                let now = SpeedTicks.dragged(from: from, along: touch.translation.width, width: width)
+                let now = scale.dragged(from: from, along: touch.translation.width, width: width)
                 if !SpeedChoice.same(now, model.speed) { Haptics.tick(); model.setSpeed(now) }
             }
             .onEnded { _ in letGo() }
@@ -406,7 +493,7 @@ struct SpeedLine: View {
 private struct SpotFace: ViewModifier {
     let fill: Color
     func body(content: Content) -> some View {
-        content.frame(maxWidth: .infinity).frame(height: 28).background(fill, in: Capsule())
+        content.frame(maxWidth: .infinity).frame(height: 28).background(fill, in: Capsule()).padding(.horizontal, 2)
             .frame(maxHeight: .infinity).contentShape(Rectangle())
     }
 }

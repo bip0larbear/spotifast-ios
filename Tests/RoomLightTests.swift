@@ -74,7 +74,7 @@ final class RoomLightTests: XCTestCase {
 
     func testTheNumberStandsOverItsMark() {
         XCTAssertEqual(SpeedTicks.number(0.43, width: 340), 0.43 * 340, accuracy: 0.01)
-        XCTAssertEqual(SpeedTicks.number(0, width: 340), 50); XCTAssertEqual(SpeedTicks.number(1, width: 340), 290)
+        XCTAssertEqual(SpeedTicks.number(0, width: 340), 42); XCTAssertEqual(SpeedTicks.number(1, width: 340), 298)
     }
 
     /// A share of the page like 212.22 points never came to rest, and the app stood still.
@@ -85,18 +85,42 @@ final class RoomLightTests: XCTestCase {
         }
     }
 
+    /// Every preset right over its own button, whichever you keep, and a drag lands where the finger is.
+    func testEachPresetStandsOverItsButton() {
+        let rows: [[Double]] = [SpeedChoice.usual, [1.25], [0.25, 2], [0.85, 1, 1.15, 1.3], [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2]]
+        for row in rows {
+            let scale = SpeedScale(presets: row), wide: CGFloat = 300
+            for (i, speed) in row.enumerated() {
+                let middle = (CGFloat(i) + 0.5) / CGFloat(row.count)
+                XCTAssertEqual(scale.place(speed), middle, accuracy: 0.0001, "\(row) \(speed)")
+                XCTAssertEqual(scale.speed(at: middle), speed, accuracy: 0.0001)
+                XCTAssertTrue(scale.lines.contains { $0.long && abs($0.at - middle) < 0.0001 }, "no long line over \(speed)")
+                XCTAssertEqual(scale.dragged(from: row[0], along: (middle - scale.place(row[0])) * wide, width: wide), speed, accuracy: 0.001)
+            }
+            XCTAssertEqual(scale.lines.filter(\.long).count, row.count)
+            XCTAssertEqual(scale.dragged(from: 1, along: 900, width: wide), 2, accuracy: 0.001)
+            XCTAssertEqual(scale.dragged(from: 1, along: -900, width: wide), 0.25, accuracy: 0.001)
+            // Always faster to the right.
+            let places = stride(from: 0.25, through: 2, by: 0.05).map { scale.place($0) }
+            XCTAssertEqual(places, places.sorted())
+        }
+        // Two with one speed, one of them with reverb.
+        XCTAssertEqual(SpeedScale(presets: [0.8, 0.8, 1]).place(0.8), 0.5 / 3, accuracy: 0.0001)
+    }
+
     func testTheRulerGoesWithTheFinger() {
-        XCTAssertEqual(SpeedTicks.place(0.25), 0); XCTAssertEqual(SpeedTicks.place(2), 1)
-        XCTAssertEqual(SpeedTicks.place(9), 1)
+        let plain = SpeedScale()
+        XCTAssertEqual(plain.place(0.25), 0); XCTAssertEqual(plain.place(2), 1)
+        XCTAssertEqual(plain.place(9), 1)
         let wide: CGFloat = 345
-        XCTAssertEqual(SpeedTicks.dragged(from: 1, along: 0, width: wide), 1, accuracy: 0.001)
+        XCTAssertEqual(plain.dragged(from: 1, along: 0, width: wide), 1, accuracy: 0.001)
         // The mark stays under the finger, on a line.
         for to in [0.25, 0.8, 1.15, 1.5, 2] {
-            let along = (SpeedTicks.place(to) - SpeedTicks.place(1)) * wide
-            XCTAssertEqual(SpeedTicks.dragged(from: 1, along: along, width: wide), to, accuracy: 0.001)
+            let along = (plain.place(to) - plain.place(1)) * wide
+            XCTAssertEqual(plain.dragged(from: 1, along: along, width: wide), to, accuracy: 0.001)
         }
-        XCTAssertEqual(SpeedTicks.dragged(from: 1, along: 900, width: wide), 2, accuracy: 0.001)
-        XCTAssertEqual(SpeedTicks.dragged(from: 1, along: -900, width: wide), 0.25, accuracy: 0.001)
-        XCTAssertEqual(SpeedTicks.dragged(from: 1, along: 3, width: wide), 1, accuracy: 0.001, "a shaky tap changes nothing")
+        XCTAssertEqual(plain.dragged(from: 1, along: 900, width: wide), 2, accuracy: 0.001)
+        XCTAssertEqual(plain.dragged(from: 1, along: -900, width: wide), 0.25, accuracy: 0.001)
+        XCTAssertEqual(plain.dragged(from: 1, along: 3, width: wide), 1, accuracy: 0.001, "a shaky tap changes nothing")
     }
 }

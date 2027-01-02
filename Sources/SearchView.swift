@@ -110,6 +110,8 @@ struct SearchView: View {
             .pageBackground()
             .litBar(theme)
             .navigationTitle("Search")
+            // As high as Home's and the Library's.
+            .toolbarTitleDisplayMode(theme.home == .bands || theme.home == .now ? .inlineLarge : .automatic)
             .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "What do you want to play?")
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()

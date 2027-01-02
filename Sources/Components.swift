@@ -168,7 +168,7 @@ struct Chip: View {
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, 14).padding(.vertical, 7)
-                .background(on ? theme.text : theme.tile, in: Capsule())
+                .background(on ? theme.text : theme.soft, in: Capsule())
                 .foregroundStyle(on ? theme.background : theme.text)
             }
         }

@@ -916,6 +916,8 @@ extension Theme {
     var ruledRow: Bool { ruled && chrome == .handset }
     /// Takes the cover's own colours, not their average.
     var clearCover: Bool { playButton == .mark || litRoom }
+    /// Under a small button: in a lit room the light shows through, a dark patch looked stuck on.
+    var soft: Color { litRoom ? text.opacity(0.14) : tile }
     /// A round play button that bars can go around.
     var takesRing: Bool { !tapsArt && ![.words, .square].contains(playButton) && !(oneShape && playButton == .bigRound) }
 
