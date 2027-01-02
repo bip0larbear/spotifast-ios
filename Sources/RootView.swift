@@ -176,7 +176,7 @@ struct RootBars: View {
         .animation(.easeInOut(duration: 0.25), value: model.offline)
         .background(alignment: .bottom) {
             // Lists fade out behind the mini player instead of showing through the gap.
-            LinearGradient(colors: [theme.foot.opacity(0), theme.foot.opacity(0.92), theme.foot],
+            LinearGradient(stops: [.init(color: theme.foot.opacity(0), location: 0), .init(color: theme.foot.opacity(0.9), location: 0.3), .init(color: theme.foot, location: 0.48)],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea(edges: .bottom)
         }

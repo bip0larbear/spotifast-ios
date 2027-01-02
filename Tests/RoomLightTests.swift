@@ -74,7 +74,7 @@ final class RoomLightTests: XCTestCase {
 
     func testTheNumberStandsOverItsMark() {
         XCTAssertEqual(SpeedTicks.number(0.43, width: 340), 0.43 * 340, accuracy: 0.01)
-        XCTAssertEqual(SpeedTicks.number(0, width: 340), 42); XCTAssertEqual(SpeedTicks.number(1, width: 340), 298)
+        XCTAssertEqual(SpeedTicks.number(0, width: 340), 28); XCTAssertEqual(SpeedTicks.number(1, width: 340), 312)
     }
 
     /// A share of the page like 212.22 points never came to rest, and the app stood still.

@@ -379,12 +379,12 @@ struct InsideNow: View {
                     LapsTogether { VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             // As on the page it came from: there a long title rolls by, and the E stands before the artist.
-                            if theme.coverEdges { Marquee(text: model.title, font: .headline).foregroundStyle(parts.ink) }
+                            if theme.coverEdges || theme.litRoom { Marquee(text: model.title, font: .headline).foregroundStyle(parts.ink) }
                             else { SongLine(model.title, font: .headline).foregroundStyle(parts.ink) }
-                            if !theme.coverEdges { explicitMark }
+                            if !theme.coverEdges, !theme.litRoom { explicitMark }
                         }
                         HStack(spacing: 5) {
-                            if theme.coverEdges { explicitMark }
+                            if theme.coverEdges || theme.litRoom { explicitMark }
                             SongLine(model.artist, font: .subheadline).foregroundStyle(parts.soft.opacity(0.85))
                         }
                     } }

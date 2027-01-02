@@ -622,7 +622,7 @@ struct ThemePreview: View {
         .background { LayerArt(look: look, place: .behindPlayer) }
         .background {
             if look.litRoom && look.layout != .fullArt {
-                look.background.overlay { art.frame(width: 190, height: 190).blur(radius: 34).opacity(0.5).offset(y: 24) }
+                look.background.overlay { art.frame(width: 190, height: 190).blur(radius: 34).saturation(1.5).opacity(0.5).offset(y: 24) }
             } else if look.calmPlayer && look.coverEdges {
                 Color(uiColor: CalmColours.plain(look.playButton == .mark ? Self.hills : UIColor(look.switchOn)))
             } else if look.calmPlayer && look.layout != .fullArt {

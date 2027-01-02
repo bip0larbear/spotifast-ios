@@ -328,8 +328,8 @@ struct SpeedTicks {
     let at: CGFloat
     let ink: Color
     var scale = SpeedScale()
-    /// Where the number stands, over its mark and whole at both ends.
-    static func number(_ at: CGFloat, width: CGFloat) -> CGFloat { min(width - 42, max(42, at * width)) }
+    /// Where the number stands, under its mark and whole at both ends.
+    static func number(_ at: CGFloat, width: CGFloat) -> CGFloat { min(width - 28, max(28, at * width)) }
 
     func draw(_ levels: [Float], in context: inout GraphicsContext, size: CGSize) {
         for line in scale.lines {
@@ -383,22 +383,16 @@ struct SpeedLine: View {
                     ruler(ticks).frame(height: 30)
                 }
             } else {
-                // One piece: each preset under its own line, and what opens the rest beside both.
-                HStack(spacing: 8) {
-                    VStack(spacing: 0) {
-                        ruler(ticks, flag: 20).frame(height: low ? 46 : 50)
-                        if !row.isEmpty { spots(row, now: now).frame(height: low ? 34 : 36) }
-                    }
-                    SpeedOpener(open: $open, dials: true, label: "Reverb, Karaoke and presets", more: more) {
-                        Image(systemName: "slider.horizontal.3").font(.footnote.weight(.semibold)).foregroundStyle(ink)
-                            .frame(width: 36, height: 36).background(ink.opacity(0.14), in: Circle())
-                            .frame(width: 40, height: 44).contentShape(Rectangle())
-                    }
-                    .padding(.top, 20)
+                // One piece, as wide as the cover: the lines, and your presets under theirs.
+                VStack(spacing: 0) {
+                    ruler(ticks).frame(height: low ? 34 : 40)
+                    spots(row, ticks).frame(height: low ? 36 : 40)
                 }
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        // iOS took the touch over.
+        .onChange(of: touching) { _, on in if !on { letGo() } }
     }
 
     private var number: some View {
@@ -409,62 +403,88 @@ struct SpeedLine: View {
         .lineLimit(1).fixedSize()
     }
 
-    /// Your presets, there to tap, each under its line.
-    private func spots(_ row: [Spot], now: Spot?) -> some View {
-        HStack(spacing: 0) {
-            ForEach(row) { spot in
-                let on = spot.id == now?.id, sound = SpeedChoice.name(spot.speed, reverb: spot.reverb)
-                Button {
-                    Haptics.tick()
-                    // Off a preset with reverb its reverb goes too; one you turned on yourself stays.
-                    model.setSpeed(spot.speed, reverb: spot.reverb || (model.reverb && now?.reverb != true))
-                } label: {
-                    HStack(spacing: 2) {
-                        Text(SpeedChoice.text(spot.speed) + (row.count > 6 ? "" : "×")).monospacedDigit()
-                        if spot.reverb { Image(systemName: "wand.and.stars").font(.system(size: 9, weight: .semibold)) }
-                    }
-                    .font(.footnote.weight(on ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
-                    .foregroundStyle(on ? theme.switchOn.ink(preferring: .black) : ink)
-                    .modifier(SpotFace(fill: on ? theme.switchOn : ink.opacity(0.14)))
-                }
-                .accessibilityLabel(spot.preset.name == sound ? sound : "\(sound), \(spot.preset.name)")
-                .accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("line-speed-\(spot.id)")
-            }
-        }
-        .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
-    }
-
-    /// `flag`: the room over it for the number, which goes along with the mark.
-    private func ruler(_ ticks: SpeedTicks, flag: CGFloat = 0) -> some View {
+    /// Your presets, there to tap, each under its line; the speed itself goes along
+    /// over them under its mark, and opens the rest: reverb, Karaoke, keeping it.
+    private func spots(_ row: [Spot], _ ticks: SpeedTicks) -> some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                if flag > 0 {
-                    number.position(x: SpeedTicks.number(ticks.at, width: geo.size.width), y: flag / 2)
-                        .animation(.snappy(duration: 0.2), value: ticks.at)
+                HStack(spacing: 0) {
+                    ForEach(Array(row.enumerated()), id: \.element.id) { at, spot in
+                        // Gone where the speed stands now.
+                        let near = Double(abs(ticks.scale.column(at) - ticks.at)) * Double(row.count)
+                        label(spot, full: row.count > 6, clear: min(1, max(0, (near - 0.45) / 0.35)))
+                    }
                 }
+                .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
+                SpeedOpener(open: $open, dials: true, more: more) { thumb(full: row.count > 6) }
+                    .fixedSize()
+                    .position(x: SpeedTicks.number(ticks.at, width: geo.size.width), y: geo.size.height / 2)
+            }
+            .animation(.snappy(duration: 0.2), value: ticks.at)
+            .contentShape(Rectangle())
+            // The speed can be taken by its number too; a tap stays a tap.
+            .highPriorityGesture(drag(geo.size.width, ticks.scale, least: 8))
+        }
+    }
+
+    private func thumb(full: Bool) -> some View {
+        HStack(spacing: 3) {
+            Text(SpeedChoice.text(model.speed) + (full ? "" : "×")).monospacedDigit()
+            if model.reverb { Image(systemName: "wand.and.stars").font(.system(size: 9, weight: .semibold)) }
+            Image(systemName: "chevron.up.chevron.down").font(.system(size: 8, weight: .bold)).opacity(0.7)
+        }
+        .font(.footnote.weight(.bold)).lineLimit(1)
+        .foregroundStyle(theme.switchOn.ink(preferring: .black))
+        .padding(.horizontal, full ? 6 : 9).frame(height: 30).background(theme.switchOn, in: Capsule())
+        .frame(minHeight: 44).contentShape(Rectangle())
+    }
+
+    private func label(_ spot: Spot, full: Bool, clear: Double) -> some View {
+        let sound = SpeedChoice.name(spot.speed, reverb: spot.reverb)
+        return Button {
+            Haptics.tick()
+            let now = SpeedChoice.picked(SpeedChoice.row(model.presets), speed: model.speed, reverb: model.reverb)
+            // Off a preset with reverb its reverb goes too; one you turned on yourself stays.
+            model.setSpeed(spot.speed, reverb: spot.reverb || (model.reverb && now?.reverb != true))
+        } label: {
+            HStack(spacing: 2) {
+                Text(SpeedChoice.text(spot.speed) + (full ? "" : "×")).monospacedDigit()
+                if spot.reverb { Image(systemName: "wand.and.stars").font(.system(size: 9, weight: .semibold)) }
+            }
+            .font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(ink)
+            .modifier(SpotFace(fill: ink.opacity(0.1)))
+            .opacity(clear)
+        }
+        .allowsHitTesting(clear > 0.5).accessibilityHidden(clear <= 0.5)
+        .accessibilityLabel(spot.preset.name == sound ? sound : "\(sound), \(spot.preset.name)")
+        .accessibilityIdentifier("line-speed-\(spot.id)")
+    }
+
+    private func ruler(_ ticks: SpeedTicks) -> some View {
+        GeometryReader { geo in
+            ZStack(alignment: .topLeading) {
                 Group {
                     if moves { VisualizerView(style: .ring, strength: 1, ticks: ticks) } else {
                         Canvas { context, size in ticks.draw([0], in: &context, size: size) }
                     }
                 }
-                .padding(.top, flag + (flag > 0 ? 4 : 8))
-                Capsule().fill(theme.switchOn).frame(width: 4).padding(.top, flag > 0 ? flag + 1 : 2).padding(.bottom, flag > 0 ? 0 : 2)
+                .padding(.top, 8).padding(.bottom, beside ? 0 : 4)
+                // Down to the speed under it, where there is one.
+                Capsule().fill(theme.switchOn).frame(width: 4).padding(.top, 2).padding(.bottom, beside ? 2 : -6)
                     .offset(x: ticks.at * (geo.size.width - 2) - 1)
                     .animation(.snappy(duration: 0.2), value: ticks.at)
             }
             .contentShape(Rectangle())
             .gesture(drag(geo.size.width, ticks.scale))
         }
-        // iOS took the touch over.
-        .onChange(of: touching) { _, on in if !on { letGo() } }
         .accessibilityElement()
         .accessibilityLabel("Playback speed").accessibilityValue(SpeedChoice.text(model.speed) + "×")
         .accessibilityAdjustableAction { way in model.setSpeed(SpeedChoice.nearest(model.speed + (way == .increment ? SpeedChoice.step : -SpeedChoice.step))) }
         .accessibilityIdentifier("speedLine")
     }
 
-    private func drag(_ width: CGFloat, _ scale: SpeedScale) -> some Gesture {
-        DragGesture(minimumDistance: 0)
+    private func drag(_ width: CGFloat, _ scale: SpeedScale, least: CGFloat = 0) -> some Gesture {
+        DragGesture(minimumDistance: least)
             .updating($touching) { _, on, _ in on = true }
             .onChanged { touch in
                 if from == nil { from = model.speed; since = touch.time; aim = .asking; ControlDrag.asking = true }

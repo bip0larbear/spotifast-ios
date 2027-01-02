@@ -8,7 +8,7 @@ struct SpeedOpener<Face: View>: View {
     @Binding var open: Bool
     /// The small player's is on the page under Now Playing.
     var id = "speedButton"
-    /// Your presets stand right beside it already: the bubble has the dial, not them again.
+    /// The ruler and your presets stand right under it already: the bubble has neither again.
     var dials = false
     /// Said by VoiceOver in place of the speed.
     var label: String?
@@ -195,7 +195,7 @@ struct SpeedBubble: View {
     let more: () -> Void
     @State private var turning = false
     /// With no presets left the dial is all there is.
-    private var dial: Bool { turning || row.isEmpty || dials && !placing }
+    private var dial: Bool { turning || row.isEmpty }
     /// The dial between two lines, under the finger.
     @State private var held: Double?
     @State private var from: Double?
@@ -235,8 +235,9 @@ struct SpeedBubble: View {
             }
             .font(Sing.possible ? .footnote : .subheadline)
             Rectangle().fill(ink.opacity(0.18)).frame(height: 0.5).padding(.horizontal, 24)
+            if dials, !placing { keepInWords } else {
             ZStack {
-                if !dials || placing { chips.opacity(dial ? 0 : 1).allowsHitTesting(!dial).accessibilityHidden(dial) }
+                chips.opacity(dial ? 0 : 1).allowsHitTesting(!dial).accessibilityHidden(dial)
                 if dial { wheel.transition(.opacity) }
             }
             .frame(height: 62)
@@ -252,6 +253,7 @@ struct SpeedBubble: View {
                 if !placing { keepOrDelete }
             }
             .frame(height: 44)
+            }
         }
         .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
         .foregroundStyle(ink)
@@ -276,16 +278,7 @@ struct SpeedBubble: View {
     /// Plus puts this sound in the row; on one of yours it's a minus that takes it out.
     private var keepOrDelete: some View {
         let mine = playing
-        return Button {
-            Haptics.thump()
-            withAnimation(.spring(duration: 0.4, bounce: 0.3)) {
-                turning = false
-                if let mine {
-                    gone = mine
-                    model.deleteCustomPreset(mine)
-                } else if row.count >= SpeedChoice.room { placing = true } else { model.keepSound(back: gone) }
-            }
-        } label: {
+        return Button { keepOrDrop() } label: {
             Image(systemName: mine == nil ? "plus" : "minus").font(.footnote.weight(.bold)).contentTransition(.symbolEffect(.replace))
                 .frame(width: 30, height: 30)
                 .surface(theme.glass || theme.calmPlayer, ink.opacity(0.14), in: look.shape(30))
@@ -294,6 +287,28 @@ struct SpeedBubble: View {
         .padding(.trailing, 8)
         .accessibilityLabel((mine == nil ? "Add " : "Delete ") + (mine?.name ?? SpeedChoice.name(model.speed, reverb: model.reverb)) + (mine == nil ? " to your presets" : " from your presets"))
         .accessibilityIdentifier(mine == nil ? "speedKeep" : "speedDelete")
+    }
+
+    private func keepOrDrop() {
+        Haptics.thump()
+        withAnimation(.spring(duration: 0.4, bounce: 0.3)) {
+            turning = false
+            if let mine = playing {
+                gone = mine
+                model.deleteCustomPreset(mine)
+            } else if row.count >= SpeedChoice.room { placing = true } else { model.keepSound(back: gone) }
+        }
+    }
+
+    /// The same in words, where there's room for them.
+    private var keepInWords: some View {
+        let mine = playing != nil, sound = SpeedChoice.name(model.speed, reverb: model.reverb)
+        return Button { keepOrDrop() } label: {
+            Label(mine ? "Remove \(sound) from presets" : "Add \(sound) to presets", systemImage: mine ? "minus.circle" : "plus.circle")
+                .font(.footnote).lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity).frame(height: 48).contentShape(Rectangle())
+        }
+        .accessibilityIdentifier(mine ? "speedDelete" : "speedKeep")
     }
 
     private func tap(_ spot: Spot) {

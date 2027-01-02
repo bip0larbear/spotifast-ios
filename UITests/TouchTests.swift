@@ -3605,16 +3605,22 @@ final class TouchTests: XCTestCase {
         XCTAssertGreaterThan(fast, 1.2, "the ruler doesn't follow the finger"); XCTAssertLessThan(fast, 1.8)
         snap("faster")
         // The presets are there to see, and a tap is enough.
-        for speed in ["0.8", "1", "1.5", "2"] { XCTAssertTrue(app.buttons["line-speed-\(speed)"].isHittable, "no \(speed) under the ruler") }
+        for speed in ["0.8", "1", "2"] { XCTAssertTrue(app.buttons["line-speed-\(speed)"].isHittable, "no \(speed) under the ruler") }
+        app.buttons["line-speed-1"].tap(); sleep(1)
         XCTAssertEqual(app.buttons["line-speed-1.25"].frame.midX, ruler.frame.minX + ruler.frame.width * 3.5 / 6, accuracy: 2, "a preset isn't under its line")
         app.buttons["line-speed-1.25"].tap(); sleep(1)
         XCTAssertEqual(ruler.value as? String, "1.25×", "a preset under the ruler does nothing")
-        XCTAssertTrue(app.buttons["line-speed-1.25"].isSelected); XCTAssertFalse(app.buttons["line-speed-1"].isSelected)
+        XCTAssertEqual(number.frame.midX, ruler.frame.minX + ruler.frame.width * 3.5 / 6, accuracy: 2, "the speed isn't under its mark")
+        // By its number it can be dragged too.
+        number.press(forDuration: 0.05, thenDragTo: app.buttons["line-speed-2"]); sleep(1)
+        XCTAssertGreaterThan(Double((ruler.value as? String ?? "").dropLast()) ?? 0, 1.6, "the speed's number can't be dragged")
+        app.buttons["line-speed-1.25"].tap(); sleep(1)
+        XCTAssertEqual(ruler.value as? String, "1.25×")
         snap("preset")
         number.tap()
         XCTAssertTrue(app.buttons["speedMore"].waitForExistence(timeout: 5), "the number doesn't open your presets")
         snap("bubble")
-        XCTAssertTrue(app.descendants(matching: .any)["speedDial"].firstMatch.exists); XCTAssertFalse(app.buttons["speed-1"].exists, "your presets are there twice")
+        XCTAssertTrue(app.buttons["speedDelete"].exists); XCTAssertFalse(app.descendants(matching: .any)["speedDial"].firstMatch.exists || app.buttons["speed-1"].exists, "the speed is there twice")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap(); sleep(1)
         app.buttons["line-speed-1"].tap(); usleep(500_000)
         XCTAssertEqual(ruler.value as? String, "1×", "a preset doesn't move the ruler")

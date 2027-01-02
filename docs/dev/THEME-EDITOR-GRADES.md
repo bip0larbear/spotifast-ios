@@ -507,3 +507,20 @@ Changed after it, not graded yet: each preset stands right under its own line;
 the bubble has the dial instead of the presets and takes the cover's color; each
 family of colors in the light is blurred by itself, and yellow gives way to the
 others; clear chips; Search's title as high as the rest.
+
+## 2027-01-02, Afterglow round 12
+
+Three new judges: listener 8.52 (8.8, 8.2, 8.4, 8.7, 8.5, 8.5), artist 8.42 (8.7,
+8.8, 8.7, 8.1, 8.2, 8.0), designer 8.42 (8.7, 8.3, 8.2, 8.6, 8.2, 8.5). One of
+three above 8.5: still optional.
+
+All three: the bubble has a second ruler and covers the buttons, the lower third is
+crowded, the song on Home is there twice, a title is cut beside the small cover in
+lyrics and queue. Two: the ruler stops short of the right edge, words show in the
+gap under the small player, black and white turns to grey fog, the picker's tile is
+browner than the theme.
+
+Changed after it, not graded yet: one control from edge to edge, where the speed
+slides along under its mark over your presets and opens the rest; the bubble has
+no speeds at all; long titles roll by in lyrics and queue; lists end behind the small
+player; the titles of Home, Library and Search are equally high.
