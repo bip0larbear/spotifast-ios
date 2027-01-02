@@ -68,7 +68,7 @@ enum RoomLight {
             for _ in 0..<times { all = smear(smear(all, step: 1), step: side) }
             return all
         }
-        hues = hues.filter { !$0.isEmpty }.map(soft)
+        hues = hues.filter { !$0.isEmpty }.map { soft($0) }
         plain = soft(plain)
         var out = [Float](repeating: 0, count: points.count)
         for at in 0..<count {
