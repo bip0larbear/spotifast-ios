@@ -524,3 +524,17 @@ Changed after it, not graded yet: one control from edge to edge, where the speed
 slides along under its mark over your presets and opens the rest; the bubble has
 no speeds at all; long titles roll by in lyrics and queue; lists end behind the small
 player; the titles of Home, Library and Search are equally high.
+
+## 2027-01-02, Afterglow round 13 (build 284)
+
+Three new judges: listener 8.47 (8.7, 8.2, 8.2, 8.8, 8.5, 8.4), artist 8.38 (8.6,
+8.8, 8.7, 8.0, 8.2, 8.0), designer 8.33 (8.5, 8.3, 8.1, 8.4, 8.2, 8.5). Not
+passed: still optional.
+
+All three: the lit speed lies over the presets beside it, or hides them; the song on
+Home is there twice; the lower third is crowded. Two: the ruler stops short of the
+right edge, a scrolled row fades out under the gear, no presets sideways.
+
+Changed after it, not graded yet: presets of one size that never move or go, a speed
+in between stands on its mark; the ruler runs from edge to edge; the small player
+stays away while Home shows the same song big; a shorter fade under the top bar.

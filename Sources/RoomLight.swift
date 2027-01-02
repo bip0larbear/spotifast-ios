@@ -174,11 +174,11 @@ struct LitBar: View {
                 theme.background
                     .overlay { CoverLight(url: page ?? (model.hasTrack ? model.coverUrl : nil), place: .top, cut: true) }
                     // Only as far down as the bar: never over the page's own buttons.
-                    .frame(width: geo.size.width, height: high + 8)
+                    .frame(width: geo.size.width, height: high + 5)
                     .mask {
                         VStack(spacing: 0) {
                             Color.black
-                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 20)
+                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 12)
                         }
                     }
                     .offset(y: -high)
@@ -280,12 +280,6 @@ struct SpeedScale: Equatable {
         if (all.last?.speed ?? 0) < SpeedChoice.most - 0.001 { all.append((speed: SpeedChoice.most, at: 1)) }
         return all
     }
-    /// The ruler's own two ends: nothing is past the slowest and the fastest.
-    var ends: ClosedRange<CGFloat> {
-        let all = knots
-        return (all.first?.at ?? 0)...(all.last?.at ?? 1)
-    }
-
     /// 0 to 1, from the left.
     func place(_ speed: Double) -> CGFloat {
         let all = knots
@@ -314,11 +308,9 @@ struct SpeedScale: Equatable {
     /// Every line, and whether it's a long one: one stands over each preset.
     var lines: [(at: CGFloat, long: Bool)] {
         guard !presets.isEmpty else { return (0...70).map { (at: CGFloat($0) / 70, long: $0 % 10 == 0) } }
-        let each = 2 * max(2, Int((24 / Double(presets.count)).rounded())), all = each * presets.count, ends = ends
-        return (0...all).compactMap { line in
-            let at = CGFloat(line) / CGFloat(all)
-            return at < ends.lowerBound - 0.001 || at > ends.upperBound + 0.001 ? nil : (at: at, long: line % each == each / 2)
-        }
+        let each = 2 * max(2, Int((24 / Double(presets.count)).rounded())), all = each * presets.count
+        // From edge to edge, past the slowest and the fastest too: as wide as all that stands over it.
+        return (0...all).map { (at: CGFloat($0) / CGFloat(all), long: $0 % each == each / 2) }
     }
 }
 
@@ -385,8 +377,20 @@ struct SpeedLine: View {
             } else {
                 // One piece, as wide as the cover: the lines, and your presets under theirs.
                 VStack(spacing: 0) {
-                    ruler(ticks).frame(height: low ? 34 : 40)
-                    spots(row, ticks).frame(height: low ? 36 : 40)
+                    ruler(ticks).frame(height: top)
+                    spots(row, mine, scale).frame(height: foot)
+                }
+                // The speed itself: in its preset's own place, or else on the mark.
+                .overlay {
+                    GeometryReader { geo in
+                        let wide = geo.size.width / CGFloat(max(1, row.count)) - 4
+                        SpeedOpener(open: $open, dials: true, more: more) { thumb(full: row.count > 6, wide: mine == nil ? nil : wide) }
+                            .fixedSize()
+                            // It can be taken by the finger too; a tap stays a tap.
+                            .highPriorityGesture(drag(geo.size.width, scale, least: 8))
+                            .position(x: mine == nil ? SpeedTicks.number(ticks.at, width: geo.size.width) : ticks.at * geo.size.width, y: mine == nil ? top / 2 + 2 : top + foot / 2)
+                            .animation(.snappy(duration: 0.2), value: ticks.at)
+                    }
                 }
             }
         }
@@ -394,6 +398,9 @@ struct SpeedLine: View {
         // iOS took the touch over.
         .onChange(of: touching) { _, on in if !on { letGo() } }
     }
+
+    private var top: CGFloat { low ? 34 : 40 }
+    private var foot: CGFloat { low ? 36 : 40 }
 
     private var number: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -403,43 +410,31 @@ struct SpeedLine: View {
         .lineLimit(1).fixedSize()
     }
 
-    /// Your presets, there to tap, each under its line; the speed itself goes along
-    /// over them under its mark, and opens the rest: reverb, Karaoke, keeping it.
-    private func spots(_ row: [Spot], _ ticks: SpeedTicks) -> some View {
+    /// Your presets, there to tap, each under its line and all of one size.
+    private func spots(_ row: [Spot], _ mine: Int?, _ scale: SpeedScale) -> some View {
         GeometryReader { geo in
-            ZStack(alignment: .topLeading) {
-                HStack(spacing: 0) {
-                    ForEach(Array(row.enumerated()), id: \.element.id) { at, spot in
-                        // Gone where the speed stands now.
-                        let near = Double(abs(ticks.scale.column(at) - ticks.at)) * Double(row.count)
-                        label(spot, full: row.count > 6, clear: min(1, max(0, (near - 0.72) / 0.2)))
-                    }
-                }
-                .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
-                SpeedOpener(open: $open, dials: true, more: more) { thumb(full: row.count > 6) }
-                    .fixedSize()
-                    .position(x: SpeedTicks.number(ticks.at, width: geo.size.width), y: geo.size.height / 2)
+            HStack(spacing: 0) {
+                ForEach(Array(row.enumerated()), id: \.element.id) { at, spot in label(spot, full: row.count > 6, on: at == mine) }
             }
-            .animation(.snappy(duration: 0.2), value: ticks.at)
+            .buttonStyle(CleanTapStyle(pressedOpacity: 0.6))
             .contentShape(Rectangle())
-            // The speed can be taken by its number too; a tap stays a tap.
-            .highPriorityGesture(drag(geo.size.width, ticks.scale, least: 8))
+            .highPriorityGesture(drag(geo.size.width, scale, least: 8))
         }
     }
 
-    private func thumb(full: Bool) -> some View {
+    private func thumb(full: Bool, wide: CGFloat?) -> some View {
         HStack(spacing: 3) {
             Text(SpeedChoice.text(model.speed) + (full ? "" : "×")).monospacedDigit()
             if model.reverb { Image(systemName: "wand.and.stars").font(.system(size: 9, weight: .semibold)) }
             Image(systemName: "chevron.up.chevron.down").font(.system(size: 8, weight: .bold)).opacity(0.7)
         }
-        .font(.footnote.weight(.bold)).lineLimit(1)
+        .font(.footnote.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
         .foregroundStyle(theme.switchOn.ink(preferring: .black))
-        .padding(.horizontal, full ? 6 : 9).frame(height: 30).background(theme.switchOn, in: Capsule())
+        .padding(.horizontal, wide == nil ? 9 : 3).frame(width: wide, height: 28).background(theme.switchOn, in: Capsule())
         .frame(minHeight: 44).contentShape(Rectangle())
     }
 
-    private func label(_ spot: Spot, full: Bool, clear: Double) -> some View {
+    private func label(_ spot: Spot, full: Bool, on: Bool) -> some View {
         let sound = SpeedChoice.name(spot.speed, reverb: spot.reverb)
         return Button {
             Haptics.tick()
@@ -453,9 +448,10 @@ struct SpeedLine: View {
             }
             .font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(ink)
             .modifier(SpotFace(fill: ink.opacity(0.1)))
-            .opacity(clear)
+            // The speed itself stands there.
+            .opacity(on ? 0 : 1)
         }
-        .allowsHitTesting(clear > 0.5).accessibilityHidden(clear <= 0.5)
+        .allowsHitTesting(!on).accessibilityHidden(on)
         .accessibilityLabel(spot.preset.name == sound ? sound : "\(sound), \(spot.preset.name)")
         .accessibilityIdentifier("line-speed-\(spot.id)")
     }
@@ -545,6 +541,23 @@ struct CoverBeside: Layout {
         subviews[1].place(at: CGPoint(x: bounds.minX + side + gap, y: bounds.maxY), anchor: .bottomLeading,
                           proposal: ProposedViewSize(width: max(0, bounds.width - side - gap), height: side))
     }
+}
+
+/// Whether Home shows the song on now big: the small player says nothing twice
+/// and comes when that is scrolled away.
+final class HomeSong: ObservableObject {
+    static let shared = HomeSong()
+    @Published private(set) var big = false
+    private var seen = false, here = false
+    func moved(foot: CGFloat) { seen = foot > 70; say() }
+    func page(_ on: Bool) { here = on; say() }
+    private func say() { if big != (seen && here) { big = seen && here } }
+}
+
+/// The foot of the big song, in Home's own room.
+struct HomeSongFoot: PreferenceKey {
+    static let defaultValue: CGFloat = -1
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 /// The song on now, big, at the top of Home (`HomeStyle.now`).

@@ -3573,7 +3573,11 @@ final class TouchTests: XCTestCase {
         let now = app.buttons["homeNow"].firstMatch
         XCTAssertTrue(now.waitForExistence(timeout: 12), "the song on now isn't on Home")
         snap("home")
-        app.swipeUp(); snap("home-down"); app.swipeDown(); sleep(1)
+        XCTAssertFalse(app.buttons["miniPlay"].exists, "the song on now is on Home twice")
+        app.swipeUp(); snap("home-down")
+        XCTAssertTrue(app.buttons["miniPlay"].waitForExistence(timeout: 3), "no small player further down")
+        app.swipeDown(); sleep(1)
+        XCTAssertFalse(app.buttons["miniPlay"].exists, "the small player stayed")
         let here = app.buttons["homeNowPlay"].firstMatch
         XCTAssertTrue(here.isHittable && now.isHittable, "something lies over Home")
         XCTAssertEqual(here.label, "Pause"); here.tap(); sleep(1)
@@ -3605,7 +3609,8 @@ final class TouchTests: XCTestCase {
         XCTAssertGreaterThan(fast, 1.2, "the ruler doesn't follow the finger"); XCTAssertLessThan(fast, 1.8)
         snap("faster")
         // The presets are there to see, and a tap is enough.
-        for speed in ["0.8", "1", "2"] { XCTAssertTrue(app.buttons["line-speed-\(speed)"].isHittable, "no \(speed) under the ruler") }
+        let all = ["0.8", "0.9", "1", "1.25", "1.5", "2"].map { app.buttons["line-speed-\($0)"] }
+        for spot in all { XCTAssertTrue(spot.isHittable, "\(spot) isn't there to tap"); XCTAssertFalse(spot.frame.insetBy(dx: 2, dy: 8).intersects(number.frame.insetBy(dx: 0, dy: 8)), "the speed lies over \(spot)") }
         app.buttons["line-speed-1"].tap(); sleep(1)
         XCTAssertEqual(app.buttons["line-speed-1.25"].frame.midX, ruler.frame.minX + ruler.frame.width * 3.5 / 6, accuracy: 2, "a preset isn't under its line")
         app.buttons["line-speed-1.25"].tap(); sleep(1)

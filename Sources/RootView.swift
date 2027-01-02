@@ -136,6 +136,11 @@ struct RootBars: View {
     @Environment(\.previewing) private var previewing
     @Environment(\.growing) private var growing
     @ObservedObject private var fold = BarFold.shared
+    @ObservedObject private var home = HomeSong.shared
+    /// The small player's own room, kept for the lists while it's away.
+    @State private var miniRoom: CGFloat = 68
+    /// Home shows the same song big, with its own pause. Another device's name is only on the small player.
+    private var away: Bool { home.big && tab == .home && !previewing && !model.mirroring && !folds && !Growing.on(theme) }
     /// One small bar: the tab you're on and a short mini player.
     private var folds: Bool { theme.barFolds || Demo.folds }
     private var small: Bool { fold.folded && folds && model.hasTrack && !model.offline && !previewing }
@@ -146,12 +151,14 @@ struct RootBars: View {
             if small { FoldedTab(tab: tab).padding(.bottom, 6).transition(.scale(scale: 0.6).combined(with: .opacity)) }
             // Another device playing shows here too (`mirroring`), with
             // the device's name in place of the artist, like Spotify.
-            if model.hasTrack {
+            if model.hasTrack, !away {
                 MiniPlayer(open: { open() }, small: small).modifier(OnPaper())
                     .growsInto(growing)
                     .editorPart(.background, PreviewPart.miniId)
                     // Of colour from edge to edge, as the lists over it.
                     .padding(.horizontal, small || theme.coverEdges ? 0 : 8).padding(.bottom, theme.coverEdges && !small ? 0 : 6)
+                    .background(GeometryReader { geo in Color.clear.onChange(of: geo.size.height, initial: true) { _, high in if !small, high > 30 { miniRoom = high } } })
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             if small, tab != .search { FoldedTab(tab: .search) { tab = .search }.padding(.bottom, 6).transition(.scale(scale: 0.6).combined(with: .opacity)) }
             if model.offline {
@@ -174,6 +181,7 @@ struct RootBars: View {
         .onChange(of: folds, initial: true) { if !previewing { fold.on = folds } }
         .onChange(of: tab) { if !previewing { fold.open() } }
         .animation(.easeInOut(duration: 0.25), value: model.offline)
+        .animation(.snappy(duration: 0.28), value: away)
         .background(alignment: .bottom) {
             // Lists fade out behind the mini player instead of showing through the gap.
             LinearGradient(stops: [.init(color: theme.foot.opacity(0), location: 0), .init(color: theme.foot.opacity(0.9), location: 0.3), .init(color: theme.foot, location: 0.48)],
@@ -183,9 +191,9 @@ struct RootBars: View {
         .background(GeometryReader { geo in
             Color.clear.preference(key: BarHeightKey.self, value: geo.size.height)
         })
-        .onPreferenceChange(BarHeightKey.self) { [small] in
+        .onPreferenceChange(BarHeightKey.self) { [small, away, miniRoom] in
             // Lists keep the room of the whole bar, so nothing in them jumps.
-            if !small { height = $0 }
+            if !small { height = $0 + (away ? miniRoom : 0) }
         }
     }
 }

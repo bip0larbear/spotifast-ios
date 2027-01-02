@@ -218,7 +218,10 @@ struct HomeView: View {
                             pageTitle(greeting)
                                 .background { if !pictured { GeometryReader { place in Color.clear.preference(key: HomeTopFoot.self, value: place.frame(in: .named(HomeTop.space)).maxY) } } }
                                 .padding(.top, pictured || model.needsSignIn ? 0 : -36)
-                            if model.hasTrack { HomeNow().padding(.top, 2) }
+                            if model.hasTrack {
+                                HomeNow().padding(.top, 2)
+                                    .background { GeometryReader { place in Color.clear.preference(key: HomeSongFoot.self, value: place.frame(in: .named(HomeTop.space)).maxY) } }
+                            }
                             if recentAlbums.isEmpty { songShelf } else { nowShelf }
                             ShelfTitle("Your playlists")
                             if waiting { ProgressView().frame(maxWidth: .infinity).padding(20) } else { itemRows(Array(everyList.prefix(12))) }
@@ -265,6 +268,9 @@ struct HomeView: View {
             // The picture is on top, clear: not once more behind the lists.
             .background { PageBackground(plain: pictured).overlay(alignment: .top) { if theme.homeWash, !pictured { HomeWash() } }.ignoresSafeArea() }
             .coordinateSpace(name: HomeTop.space)
+            .onPreferenceChange(HomeSongFoot.self) { HomeSong.shared.moved(foot: $0) }
+            .onAppear { HomeSong.shared.page(true) }
+            .onDisappear { HomeSong.shared.page(false) }
             .onPreferenceChange(HomeTopFoot.self) { foot in
                 let past = foot < (theme.home == .now && !pictured ? -14 : 8)
                 if past != pastTop { pastTop = past }

@@ -98,6 +98,7 @@ final class RoomLightTests: XCTestCase {
                 XCTAssertEqual(scale.dragged(from: row[0], along: (middle - scale.place(row[0])) * wide, width: wide), speed, accuracy: 0.001)
             }
             XCTAssertEqual(scale.lines.filter(\.long).count, row.count)
+            XCTAssertEqual(scale.lines.first?.at, 0); XCTAssertEqual(scale.lines.last?.at, 1)
             XCTAssertEqual(scale.dragged(from: 1, along: 900, width: wide), 2, accuracy: 0.001)
             XCTAssertEqual(scale.dragged(from: 1, along: -900, width: wide), 0.25, accuracy: 0.001)
             // Always faster to the right.
