@@ -236,7 +236,7 @@ struct SpeedBubble: View {
             .font(Sing.possible ? .footnote : .subheadline)
             Rectangle().fill(ink.opacity(0.18)).frame(height: 0.5).padding(.horizontal, 24)
             ZStack {
-                chips.opacity(dial ? 0 : 1).allowsHitTesting(!dial).accessibilityHidden(dial)
+                if !dials || placing { chips.opacity(dial ? 0 : 1).allowsHitTesting(!dial).accessibilityHidden(dial) }
                 if dial { wheel.transition(.opacity) }
             }
             .frame(height: 62)

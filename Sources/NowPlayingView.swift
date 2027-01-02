@@ -1311,7 +1311,7 @@ struct NowPlayingView: View {
         .buttonStyle(CleanTapStyle(pressedOpacity: 1))
         // The headphones' name hangs under it.
         // The setup's shorter picture has the cover give way, not the ring and the devices.
-        .padding(.horizontal, 24).padding(.top, theme.coverEdges ? (short ? 16 : 24) : theme.ruledRow || short && (underClock || !toEdges) ? 4 : 12).padding(.bottom, theme.ruledRow ? 8 : calm ? 14 : 6)
+        .padding(.horizontal, 24).padding(.top, theme.coverEdges ? (short ? 16 : 24) : theme.ruledRow || short && (underClock || !toEdges) ? 4 : 12).padding(.bottom, theme.ruledRow ? (short ? 14 : 8) : calm ? 14 : 6)
     }
 
     /// The play button in the theme's style.
