@@ -157,7 +157,7 @@ extension View {
     /// The bar over a lit page is clear: `LitBar` stands behind it.
     @ViewBuilder func litBar(_ theme: Theme, shown: Bool = true) -> some View {
         if theme.litRoom {
-            toolbarBackground(.hidden, for: .navigationBar).overlay(alignment: .top) { LitBar(shown: shown) }
+            toolbarBackground(.hidden, for: .navigationBar).overlay(alignment: .top) { if !UserDefaults.standard.bool(forKey: "noBar") { LitBar(shown: shown) } }
         } else { self }
     }
 }
@@ -460,7 +460,7 @@ struct HomeNow: View {
         .accessibilityIdentifier("homeNow")
         // Pause and play right here, under the words.
         .overlay {
-            CoverBeside {
+            if !UserDefaults.standard.bool(forKey: "noOver") { CoverBeside {
                 Color.clear.allowsHitTesting(false)
                 Button { Haptics.tick(); model.togglePause() } label: {
                     Group { if model.loading { ProgressView().tint(onPlay) } else { Image(systemName: model.audible ? "pause.fill" : "play.fill").font(.title3) } }
@@ -469,7 +469,7 @@ struct HomeNow: View {
                 .buttonStyle(CleanTapStyle())
                 .accessibilityLabel(model.audible ? "Pause" : "Play").accessibilityIdentifier("homeNowPlay")
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 16) }
         }
     }
 }

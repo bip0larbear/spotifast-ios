@@ -3558,6 +3558,27 @@ final class TouchTests: XCTestCase {
     }
 
     /// Afterglow: the cover lights the page, the speed has a ruler, the words are big.
+    func testTapProbe() {
+        continueAfterFailure = true
+        for off in [[], ["noBar"], ["noOver"], ["noFoot"], ["noBar", "noOver"], ["noBar", "noOver", "noFoot"]] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-demoArt", "-demoMix", "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-theme", "cover"] + off.flatMap { ["-" + $0, "YES"] }
+            app.launch()
+            let now = app.buttons["homeNow"].firstMatch, here = app.buttons["homeNowPlay"].firstMatch
+            _ = now.waitForExistence(timeout: 12); sleep(2)
+            let gear = app.buttons["settingsButton"].firstMatch, card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Album 2'")).firstMatch
+            var line = "PROBE \(off) now \(now.isHittable) play \(here.exists && here.isHittable) gear \(gear.isHittable) card \(card.isHittable)"
+            let was = here.exists ? here.label : ""
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 264, dy: 297)).tap(); sleep(1)
+            line += " pausesByFinger \(here.exists && here.label != was)"
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 100, dy: 200)).tap()
+            line += " opensByFinger \(app.buttons["closeNowPlaying"].waitForExistence(timeout: 5))"
+            print(line)
+        }
+        print("PROBE TREE"); app.terminate(); app.launchArguments = ["-demo", "-demoArt", "-demoPlaying", "-demoFresh", "-theme", "cover"]; app.launch(); sleep(6)
+        for l in app.debugDescription.split(separator: "\n").prefix(90) { print("PROBE T " + l) }
+    }
+
     func testAfterglow() {
         continueAfterFailure = true
         app.terminate()

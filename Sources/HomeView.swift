@@ -216,7 +216,7 @@ struct HomeView: View {
                             songShelf
                         case .now:
                             pageTitle(greeting)
-                                .background { if !pictured { GeometryReader { place in Color.clear.preference(key: HomeTopFoot.self, value: place.frame(in: .named(HomeTop.space)).maxY) } } }
+                                .background { if !pictured, !UserDefaults.standard.bool(forKey: "noFoot") { GeometryReader { place in Color.clear.preference(key: HomeTopFoot.self, value: place.frame(in: .named(HomeTop.space)).maxY) } } }
                                 .padding(.top, pictured || model.needsSignIn ? 0 : -46)
                             if model.hasTrack { HomeNow().padding(.top, 2) }
                             if recentAlbums.isEmpty { songShelf } else { nowShelf }
