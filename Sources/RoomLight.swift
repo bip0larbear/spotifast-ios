@@ -49,17 +49,22 @@ enum RoomLight {
     /// lighter than white words allow. Each family of colors is blurred by
     /// itself and the strongest one wins where they meet: mixed they made brown
     /// and grey. Yellow, which can only be brown when it's dark, gives way to
-    /// the cover's other colors.
+    /// the cover's other colors. Cream and white count where they are the cover's
+    /// own background: a pale cover gives a pale, warm light.
     nonisolated static func glow(_ points: [Float]) -> [Float] {
         let families = 6, count = points.count / 4
-        var hues = [[Float]](repeating: [], count: families), plain = points
+        var hues = [[Float]](repeating: [], count: families + 1), plain = points
+        let ground = paleGround(points)
         for at in 0..<count {
             let i = at * 4, r = points[i], g = points[i + 1], b = points[i + 2]
             let clear = max(r, g, b) - min(r, g, b)
             plain[i] = clear; plain[i + 1] = 0; plain[i + 2] = 0
             guard points[i + 3] > 0 else { continue }
-            let hue = Self.hue(r, g, b), family = Int(hue + 0.5) % families
-            let weight = (0.04 + clear) * (hue > 0.55 && hue < 1.45 ? 0.03 : 1) * points[i + 3]
+            let hue = Self.hue(r, g, b)
+            var family = Int(hue + 0.5) % families
+            var weight = (0.04 + clear) * (hue > 0.55 && hue < 1.45 ? 0.03 : 1) * points[i + 3]
+            let bright: Float = min(1, max(0, (min(r, g, b) - 0.62) / 0.14)), soft: Float = min(1, max(0, (0.3 - clear) / 0.1))
+            if ground > 0, bright * soft > 0.5 { family = families; weight = 0.45 * bright * soft * ground * points[i + 3] }
             if hues[family].isEmpty { hues[family] = [Float](repeating: 0, count: points.count) }
             hues[family][i] = r * weight; hues[family][i + 1] = g * weight; hues[family][i + 2] = b * weight; hues[family][i + 3] = weight
         }
@@ -68,10 +73,11 @@ enum RoomLight {
             for _ in 0..<times { all = smear(smear(all, step: 1), step: side) }
             return all
         }
-        let ids = (0..<families).filter { !hues[$0].isEmpty }
+        let ids = (0...families).filter { !hues[$0].isEmpty }
         hues = ids.map { soft(hues[$0]) }
         plain = soft(plain)
         var out = [Float](repeating: 0, count: points.count), dips = [Float](repeating: 1, count: count)
+        var clears = [Float](repeating: 1, count: count)
         for at in 0..<count {
             let i = at * 4, solid = plain[i + 3]
             guard solid > 0.002 else { continue }
@@ -80,7 +86,7 @@ enum RoomLight {
             guard top > 0 else { continue }
             // Opposite colors pass into each other through the dark; neighbors just blend.
             var far: Float = 0
-            for (at, family) in hues.enumerated() {
+            for (at, family) in hues.enumerated() where first < families && ids[at] < families {
                 let away = abs(ids[at] - first)
                 if min(away, families - away) > 1 { far += family[i + 3] }
             }
@@ -97,11 +103,14 @@ enum RoomLight {
             let left = max(r, g, b) - min(r, g, b)
             var lift: Float = left > 0.02 ? min(2.4, max(1, 1.15 * plain[i] / solid / left)) : 1
             if left > 0.05 { lift = min(3, max(lift, 0.5 * max(r, g, b) / left * min(1, (left - 0.05) / 0.1))) }
+            // Cream in the dark looked grey: a little warmer.
+            if left > 0.004, left < 0.3 * max(r, g, b), min(r, g, b) > 0.6 { lift = max(lift, min(2.6, 0.24 * max(r, g, b) / left)) }
             let grey = 0.3 * r + 0.59 * g + 0.11 * b
             r = min(1, max(0, grey + (r - grey) * lift)); g = min(1, max(0, grey + (g - grey) * lift)); b = min(1, max(0, grey + (b - grey) * lift))
             // Yellow made dark is olive: it glows as amber instead, as an ember does.
             if r > g, g > b { g -= 0.45 * (g - b) * min(1, (r - g) / (0.12 * r)) }
             out[i] = r; out[i + 1] = g; out[i + 2] = b; out[i + 3] = solid
+            clears[at] = max(r, g, b) - min(r, g, b)
         }
         var peak: Float = 0
         for i in stride(from: 0, to: out.count, by: 4) { peak = max(peak, lightness(out[i], out[i + 1], out[i + 2])) }
@@ -109,11 +118,28 @@ enum RoomLight {
         func down(_ light: Float) -> Float { min(0.78, pow(most / max(light, 0.0001), 1 / 2.4)) }
         let all = down(peak)
         for i in stride(from: 0, to: out.count, by: 4) where out[i + 3] > 0 {
-            let own = down(lightness(out[i], out[i + 1], out[i + 2])), dim = (all + (own - all) * 0.6) * out[i + 3] * dips[i / 4]
+            let own = down(lightness(out[i], out[i + 1], out[i + 2]))
+            // A light without color is a fog when it's strong: it stays quiet.
+            let quiet: Float = 0.55 + 0.45 * min(1, clears[i / 4] / 0.06)
+            let dim = (all + (own - all) * 0.6) * quiet * out[i + 3] * dips[i / 4]
             out[i] *= dim; out[i + 1] *= dim; out[i + 2] *= dim
         }
         // Once more out of focus, so one color passes into the next without a line.
         return soft(out, 2)
+    }
+
+    /// How much of the cover's rim is cream or white, from 0 (not most of it) to 1.
+    private nonisolated static func paleGround(_ points: [Float]) -> Float {
+        let edge = (side - cover) / 2, last = side - 1 - edge, rim = cover / 10
+        var all: Float = 0, pale: Float = 0
+        for y in edge...last {
+            for x in edge...last where min(x - edge, last - x, y - edge, last - y) < rim {
+                let i = (y * side + x) * 4, low = min(points[i], points[i + 1], points[i + 2]), high = max(points[i], points[i + 1], points[i + 2])
+                all += 1
+                if low > 0.68, high - low < 0.25 { pale += 1 }
+            }
+        }
+        return max(0, (pale / all - 0.4) / 0.6)
     }
 
     /// Where a color stands on the wheel, 0 to 6: red, yellow, green, cyan, blue, magenta.
@@ -455,7 +481,7 @@ struct SpeedLine: View {
                 if spot.reverb { Image(systemName: "wand.and.stars").font(.system(size: 9, weight: .semibold)) }
             }
             .font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(ink)
-            .modifier(SpotFace(fill: ink.opacity(0.1)))
+            .modifier(SpotFace(fill: ink.opacity(0.07)))
             // The speed itself stands there.
             .opacity(on ? 0 : 1)
         }
@@ -585,7 +611,7 @@ struct HomeNow: View {
                     .editorPart(.cover, "screen-tile")
                 VStack(alignment: .leading, spacing: 4) {
                     Text(model.title).font(theme.title(.title3, .title3)).foregroundStyle(theme.text).lineLimit(3).minimumScaleFactor(0.85)
-                    Text(model.artist).font(.subheadline).foregroundStyle(theme.dim).lineLimit(2)
+                    Text(model.artist).font(.subheadline).foregroundStyle(theme.text.opacity(0.8)).lineLimit(2)
                 }
                 .multilineTextAlignment(.leading)
                 .padding(.bottom, 58)

@@ -72,6 +72,24 @@ final class RoomLightTests: XCTestCase {
         XCTAssertLessThan(max(grey.0, grey.1, grey.2) - min(grey.0, grey.1, grey.2), 0.03)
     }
 
+    /// A cream cover gives a pale, warm light, also round a picture in other colors. Cream inside a dark cover changes nothing.
+    func testAPaleCoverGivesAPaleLight() throws {
+        let side = RoomLight.side, cream = UIColor(red: 0.95, green: 0.92, blue: 0.85, alpha: 1), pink = UIColor(red: 0.85, green: 0.62, blue: 0.62, alpha: 1)
+        func framed(_ round: UIColor, _ inside: UIColor) -> CGImage {
+            UIGraphicsImageRenderer(size: CGSize(width: 90, height: 90)).image { c in
+                round.setFill(); c.fill(CGRect(x: 0, y: 0, width: 90, height: 90))
+                inside.setFill(); c.fill(CGRect(x: 25, y: 25, width: 40, height: 40))
+            }.cgImage!
+        }
+        for art in [cover([cream]), framed(cream, pink)] {
+            let edge = seen(try XCTUnwrap(RoomLight.make(art)))[(side - RoomLight.cover) / 2 * side + side / 2]
+            XCTAssertGreaterThan(edge.0, edge.2 + 0.01, "not warm: \(edge)"); XCTAssertLessThan(edge.0 - edge.2, 0.14, "brown: \(edge)")
+        }
+        let teal = UIColor(red: 0.07, green: 0.29, blue: 0.3, alpha: 1)
+        let low = seen(try XCTUnwrap(RoomLight.make(framed(teal, cream))))[side * 70 / 100 * side + side / 2]
+        XCTAssertGreaterThan(low.2, low.0, "cream took the teal's place: \(low)")
+    }
+
     func testTheNumberStandsOverItsMark() {
         XCTAssertEqual(SpeedTicks.number(0.43, width: 340), 0.43 * 340, accuracy: 0.01)
         XCTAssertEqual(SpeedTicks.number(0, width: 340), 28); XCTAssertEqual(SpeedTicks.number(1, width: 340), 312)

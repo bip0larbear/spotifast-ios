@@ -552,3 +552,18 @@ playing mark in lists is hard to see, the picker's tile cuts its presets.
 Changed after it, not graded yet: opposite colors in the light pass into each other
 through the dark; clearer times and playing mark; one slim speed row while lyrics or
 the queue are open; a longer title there; the whole tile.
+
+## 2027-01-02, Afterglow round 15 (build 286)
+
+Three new judges: listener 8.50 (8.8, 8.2, 8.4, 8.7, 8.4, 8.5), designer 8.47 (8.7,
+8.5, 8.2, 8.6, 8.3, 8.5), artist 8.45 (8.6, 8.8, 8.4, 8.6, 8.1, 8.2). Still optional:
+each has to be above 8.5.
+
+Shared: five rows of controls in the lower half, the bubble covers the buttons, the
+queue shows three songs, green a little murky. Artist: a cream cover should give a
+pale light, a black one a quiet one. Two would hide the presets until asked for;
+they stay in sight, the owner wants them there.
+
+Changed after it, not graded yet: cream and white light the page where they are the
+cover's background; light without color is quieter; quieter preset buttons; Crossfade
+beside the queue's heading, one more song in sight; a clearer artist on Home.

@@ -469,7 +469,7 @@ struct InsideList: View {
     private var past: [Track] { model.heard.before(model.uri) }
     /// Beside the cover the page is low: the three pills stand in the heading's
     /// own line, so more songs show.
-    private var sizes: QueueSizes { QueueSizes(row: parts.alone ? min(row, 52) : row, now: parts.alone ? 1 : 88, modes: parts.alone ? 1 : 54, heading: heading, heard: past.count, queued: model.userQueued) }
+    private var sizes: QueueSizes { QueueSizes(row: parts.alone ? min(row, 52) : row, now: parts.alone ? 1 : 88, modes: parts.alone ? 1 : theme.ruledRow ? 6 : 54, heading: heading, heard: past.count, queued: model.userQueued) }
 
     var body: some View {
         GeometryReader { room in
@@ -555,8 +555,11 @@ struct InsideList: View {
     }
 
     @ViewBuilder private var modesRow: some View {
-        if parts.alone { Color.clear.frame(height: sizes.modes) } else { modes.padding(.horizontal, edge).frame(height: sizes.modes) }
+        if beside { Color.clear.frame(height: sizes.modes) } else { modes.padding(.horizontal, edge).frame(height: sizes.modes) }
     }
+
+    /// They stand beside the first heading: on a low page, and where there is only one.
+    private var beside: Bool { parts.alone || theme.ruledRow }
 
     /// Two have room for their names; three don't.
     private var named: Bool { (theme.markRow || theme.ruledRow) && !parts.alone }
@@ -574,8 +577,7 @@ struct InsideList: View {
                 if !named { model.say(crossfade == 0 ? "Crossfade off" : "Crossfade on · \(Crossfade.name(crossfade))") }
             }
         }
-        // Alone it is a button, not a bar across the page.
-        .frame(maxWidth: theme.ruledRow && !parts.alone ? 190 : .infinity)
+        .frame(maxWidth: .infinity)
     }
 
     private func mode(_ title: String, _ symbol: String, on: Bool, value: String, id: String, _ action: @escaping () -> Void) -> some View {
@@ -599,7 +601,7 @@ struct InsideList: View {
     private func headingRow(second: Bool, first: Bool) -> some View {
         HStack(spacing: 10) {
             headingWords(second: second)
-            if first, parts.alone { modes.frame(width: 150) }
+            if first, beside { modes.frame(width: parts.alone ? 150 : 134) }
         }
         .padding(.horizontal, edge)
         .frame(height: sizes.heading)
