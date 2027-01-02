@@ -164,7 +164,7 @@ struct NowPlayingView: View {
         // rows look disabled.
         .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().sheetOnItsSide().overPlayer(below ?? theme) }
         // This phone's outputs and your Spotify devices, in one list.
-        .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().sheetOnItsSide().overPlayer(below ?? theme).presentationDetents([.medium, .large]) }
+        .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().sheetOnItsSide().overPlayer(below ?? theme) }
         .sheet(isPresented: Binding(get: { showQueue && !opensInside }, set: { if $0 || !sideNow { showQueue = $0 } })) { QueueView().cleanTaps().roomySheet().tellsTurn(turned).overPlayer(below ?? theme) }
         .fullScreenCover(isPresented: $showArt) {
             ArtViewer(url: model.coverUrl, goToAlbum: currentTrack?.albumId == nil ? nil : { goToAlbum() })
@@ -179,8 +179,6 @@ struct NowPlayingView: View {
             if let track = currentTrack {
                 SongActionsSheet(track: track, coverUrl: model.coverUrl, actions: songActions(track))
                     .cleanTaps().sheetOnItsSide().overPlayer(below ?? theme)
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
             }
         }
         .fullScreenCover(isPresented: Binding(get: { showLyrics && !opensInside }, set: { if $0 || !sideNow { showLyrics = $0 } })) { LyricsView().cleanTaps().tellsTurn(turned) }

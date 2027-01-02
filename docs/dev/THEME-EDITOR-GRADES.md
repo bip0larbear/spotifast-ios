@@ -472,3 +472,22 @@ What holds both back: a very big play button beside thin icons, white bars on
 light orange and violet, a crowded bottom row, the heart off to the side of a
 centered title, Disc's gap above Lyrics, Night drive's letters and dots lost in
 the lights.
+
+## 2027-01-01, Afterglow round 10: the cover lights the room
+
+A new look: the cover lights a dark page, a speed ruler, very big lyrics, Home
+starts with the song on now. Three new judges: listener 8.35 (8.7, 8.2, 8.0, 8.4,
+8.3, 8.5), artist 8.38 (8.6, 8.7, 8.3, 8.4, 8.1, 8.2), designer 8.23 (8.5, 8.6,
+7.7, 8.4, 8.0, 8.2). Not passed: optional, and new users keep Midnight.
+
+All three: a black bar cuts the light when Home is scrolled, Search has no light,
+the speed's number isn't under its mark, the ruler looks like a song's wave, cream
+and orange-teal covers go muddy, artist names are faint, the next lyric lines are
+too blurred, the ruler is gone with the phone on its side. Two: the song on Home
+has no play button and is there twice, the bubble is grey and covers the buttons.
+
+Changed after it, not graded yet: the light starts over the cover and keeps its
+colors clear, goes on under the top bar and on Search; the number moves with its
+mark and says "speed"; the ruler keeps its long and short lines while music plays
+and stays on its side; play on Home's big cover; Play is the one filled button on
+an album; the title has the whole width; the bubble takes the cover's color.

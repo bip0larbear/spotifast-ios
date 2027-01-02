@@ -60,6 +60,7 @@ struct CreditsView: View {
     @State private var album = PageInfo()
     @State private var state = Loading.on
     @State private var run = 0
+    @State private var high: CGFloat?
     private enum Loading { case on, done, failed }
 
     var body: some View {
@@ -94,11 +95,14 @@ struct CreditsView: View {
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .fitRoom($high)
             .background(theme.background.ignoresSafeArea())
             .navigationTitle("Credits").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { dismiss() } } }
         }
         .preferredColorScheme(theme.scheme)
+        .fitSheet(high)
+        .presentationBackground(theme.background)
         .task(id: run) {
             state = .on
             do { credits = try await model.credits(of: track.uri); state = .done } catch { if !Task.isCancelled { state = .failed } }

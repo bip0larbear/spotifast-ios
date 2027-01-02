@@ -23,6 +23,7 @@ struct SongActionsSheet: View {
     let actions: SongActions
     @State private var sleepPage = false
     @State private var asidePage = false
+    @State private var high: CGFloat?
 
     var body: some View {
         NavigationStack {
@@ -49,12 +50,15 @@ struct SongActionsSheet: View {
                 }
                 .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 12)
             }
+            .fitRoom($high)
             .background(theme.background.ignoresSafeArea())
             .navigationDestination(isPresented: $sleepPage) { SleepTimerPage().cleanBack() }
             .navigationDestination(isPresented: $asidePage) { AsidePage(track: track, done: actions.close).cleanBack() }
             .toolbar(.hidden, for: .navigationBar)
         }
         .presentationBackground(theme.background)
+        // The pages opened from it have a height of their own.
+        .fitSheet(sleepPage || asidePage ? nil : high)
     }
 
     private var sleepTitle: String {

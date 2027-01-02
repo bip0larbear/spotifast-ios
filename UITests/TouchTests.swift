@@ -1209,6 +1209,10 @@ final class TouchTests: XCTestCase {
         credits.tap()
         XCTAssertTrue(app.staticTexts["Some Writer"].waitForExistence(timeout: 6))
         keep("credits")
+        // No empty page under a few names.
+        if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom != .pad, app.frame.height > 800 {
+            XCTAssertGreaterThan(app.navigationBars["Credits"].frame.minY, app.frame.height * 0.12, "a whole page for a few names")
+        }
         app.buttons["creditArtist"].firstMatch.tap()
         XCTAssertTrue(app.buttons["artistFollow"].waitForExistence(timeout: 8), "the artist's page didn't open")
     }

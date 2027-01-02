@@ -404,7 +404,7 @@ struct MiniPlayer: View {
         .accessibilityIdentifier("miniPlayer")
         .shadow(color: .black.opacity(band ? 0 : theme.miniLight ? 0.2 : 0.45), radius: 10, y: 4)
         .sheet(isPresented: $showSpeed) { SpeedSheet().cleanTaps().overPlayer(below ?? theme) }
-        .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().environment(\.theme, below ?? theme).presentationDetents([.medium, .large]) }
+        .sheet(isPresented: $showDevices) { DevicesSheet().cleanTaps().environment(\.theme, below ?? theme) }
         .contentShape(Rectangle())
         // A tap only if the finger didn't move: a short sideways swipe (too
         // short to skip) used to open Now Playing.

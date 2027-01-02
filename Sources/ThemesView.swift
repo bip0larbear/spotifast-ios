@@ -654,6 +654,7 @@ struct AddThemeView: View {
     /// One picked in the gallery: there's nothing to paste or open.
     private let start: ThemeSpec?
     @State private var result: Result<ThemeFile.Result, ThemeFile.Problem>?
+    @State private var high: CGFloat?
     @State private var picking = false
 
     init(start: ThemeSpec? = nil, add: @escaping (ThemeSpec) -> Void) {
@@ -731,6 +732,7 @@ struct AddThemeView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
             }
+            .fitRoom($high)
             .background(theme.background.ignoresSafeArea())
             .navigationTitle(start?.name ?? "Add a shared theme")
             .navigationBarTitleDisplayMode(.inline)
@@ -750,6 +752,7 @@ struct AddThemeView: View {
             }
         }
         .cleanTaps()
+        .fitSheet(high, usual: [.large])
     }
 
     /// Checks the size before reading any of it.

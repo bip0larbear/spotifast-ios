@@ -44,6 +44,7 @@ struct SaveInSheet: View {
     }
 
     /// Playlists you saved into lately, shown above the rest.
+    @State private var high: CGFloat?
     private var recentLists: [MusicItem] {
         guard query.isEmpty, sort == .recent else { return [] }
         let all = library.editablePlaylists
@@ -109,6 +110,7 @@ struct SaveInSheet: View {
                 .listRowBackground(theme.background)
             }
             .listStyle(.plain)
+            .fitRoom($high)
             .scrollContentBackground(.hidden)
             .background(theme.background.ignoresSafeArea())
             // Not `.searchable`: in a sheet on iOS 26 its opening animation
@@ -137,8 +139,7 @@ struct SaveInSheet: View {
                 Text("A private playlist of your own, with this song in it.")
             }
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .fitSheet(high, usual: [.large])
         .task { await checkWhereItIs() }
     }
 

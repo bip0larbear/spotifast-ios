@@ -15,6 +15,8 @@ struct DevicesSheet: View {
     @State private var problem: String?
     @State private var working = false
 
+    @State private var high: CGFloat?
+
     var body: some View {
         NavigationStack {
             List {
@@ -93,6 +95,7 @@ struct DevicesSheet: View {
                 } header: { Text("Your Spotify devices").foregroundStyle(theme.dim).textCase(nil) }
                 .listRowBackground(theme.tile)
             }
+            .fitRoom($high)
             .scrollContentBackground(.hidden)
             .background(theme.background.ignoresSafeArea())
             .disabled(working)
@@ -100,6 +103,7 @@ struct DevicesSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { dismiss() } } }
         }
+        .fitSheet(high)
         .task(id: auth.canUseDevices) { await load() }
     }
 

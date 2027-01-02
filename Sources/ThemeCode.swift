@@ -68,6 +68,8 @@ struct ThemeCodeSheet: View {
         code = ThemeCode.link(for: spec).flatMap { ThemeCode.picture($0) }
     }
 
+    @State private var high: CGFloat?
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -99,12 +101,14 @@ struct ThemeCodeSheet: View {
                 .frame(maxWidth: .infinity)
                 .padding(20)
             }
+            .fitRoom($high)
             .background(theme.background.ignoresSafeArea())
             .navigationTitle(spec.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { BarButton("Done", bold: true) { dismiss() } } }
         }
         .tint(theme.text)
+        .fitSheet(high, usual: [.large])
     }
 }
 
