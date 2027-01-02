@@ -2282,9 +2282,9 @@ final class TouchTests: XCTestCase {
         if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom != .pad, app.frame.height > 800 {
             XCTAssertGreaterThan(app.buttons["addTheme"].frame.minY, app.frame.height * 0.15, "a whole page for half a page of theme")
         }
-        // One colour from edge to edge, below the picture.
+        // One colour from edge to edge; the theme's picture stands on the left.
         let sheet = XCUIScreen.main.screenshot().image, width = app.frame.width, low = app.frame.height * 0.9
-        if let edge = pixel(sheet, CGPoint(x: page.frame.minX + 3, y: low), width), let middle = pixel(sheet, CGPoint(x: page.frame.midX, y: low), width) {
+        if let edge = pixel(sheet, CGPoint(x: page.frame.minX + 3, y: low), width), let middle = pixel(sheet, CGPoint(x: page.frame.maxX - 30, y: low), width) {
             XCTAssertLessThan(abs(edge.0 - middle.0) + abs(edge.1 - middle.1) + abs(edge.2 - middle.2), 6, "a strip down the page's side")
         }
         page.buttons["Cancel"].tap()
@@ -4613,8 +4613,10 @@ final class ThemeEdgeTests: XCTestCase {
             guard app.buttons["closeNowPlaying"].waitForExistence(timeout: 5) else { XCTFail("\(theme): Now Playing didn't open"); continue }
             sleep(1)
             let close = app.buttons["closeNowPlaying"].frame
+            // Not the one on Home, under the player.
+            let home = app.buttons["homeNow"].firstMatch, big = home.exists ? home.frame : .null
             let titles = app.staticTexts.matching(NSPredicate(format: "label == %@", "Queue song 1 with a fairly long title"))
-                .allElementsBoundByIndex.filter { $0.frame.minY > close.minY }
+                .allElementsBoundByIndex.filter { $0.frame.minY > close.minY && !big.contains($0.frame) }
             guard let title = titles.min(by: { $0.frame.minY < $1.frame.minY }) else { XCTFail("\(theme): no title on Now Playing"); continue }
             let height = app.windows.firstMatch.frame.height
             let cover = app.descendants(matching: .any)["nowPlayingCover"]
