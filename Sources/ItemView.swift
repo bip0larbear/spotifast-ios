@@ -140,7 +140,7 @@ struct ItemView: View {
         }
         .modifier(PullToReload(on: shared) { await load(again: true) })
         // The page's own cover lights it, as the player's does.
-        .background(alignment: .top) { if theme.litRoom { CoverLight(url: headerItem.cover, place: .top).frame(height: 620).ignoresSafeArea() } }
+        .background(alignment: .top) { if theme.litRoom { CoverLight(url: headerItem.cover, place: .top).frame(height: CoverLight.high).ignoresSafeArea() } }
         .pageBackground()
         .coordinateSpace(name: "page")
         // The artist's picture runs up under the bar, as in Spotify.
@@ -151,10 +151,12 @@ struct ItemView: View {
         .clearTopEdge()
         .toolbarBackground(.hidden, for: .navigationBar)
         .overlay(alignment: .top) {
-            theme.background.ignoresSafeArea(edges: .top).frame(height: 0)
-                .opacity(titleInBar ? 1 : 0)
-                .animation(.easeInOut(duration: 0.2), value: titleInBar)
-                .allowsHitTesting(false).accessibilityHidden(true)
+            if theme.litRoom, item.kind != .artist { LitBar(page: headerItem.cover ?? "", shown: titleInBar) } else {
+                theme.background.ignoresSafeArea(edges: .top).frame(height: 0)
+                    .opacity(titleInBar ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.2), value: titleInBar)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -329,7 +331,7 @@ struct ItemView: View {
             ownerRow.padding(.top, 4)
             pageInfoLine.padding(.top, 4)
             HStack(spacing: 12) {
-                Button(action: playOrPause) { wide(isThisPlaying && model.playing ? "Pause" : "Play", isThisPlaying && model.playing ? "pause.fill" : "play.fill") }
+                Button(action: playOrPause) { wide(isThisPlaying && model.playing ? "Pause" : "Play", isThisPlaying && model.playing ? "pause.fill" : "play.fill", main: theme.litRoom) }
                     .accessibilityIdentifier("itemPlayButton")
                 Button(action: shufflePlay) { wide("Shuffle", "shuffle", lit: isThisPlaying && model.shuffle) }
                     .accessibilityIdentifier("itemShuffleButton")
@@ -345,11 +347,13 @@ struct ItemView: View {
         .onPreferenceChange(TitleBottom.self) { titleInBar = $0 < 10 }
     }
 
-    private func wide(_ title: String, _ symbol: String, lit: Bool = false) -> some View {
-        Label(title, systemImage: symbol).font(.body.weight(.semibold)).lineLimit(1)
-            .foregroundStyle(lit ? theme.switchOn.ink(preferring: .white) : theme.switchOn)
+    private func wide(_ title: String, _ symbol: String, lit: Bool = false, main: Bool = false) -> some View {
+        // In a lit room Play is the one filled button, and Shuffle's words say whether it's on.
+        let room = theme.litRoom, filled = main || lit && !room
+        return Label(title, systemImage: symbol).font(.body.weight(.semibold)).lineLimit(1)
+            .foregroundStyle(filled ? theme.switchOn.ink(preferring: room ? .black : .white) : room && !lit ? theme.text : theme.switchOn)
             .frame(maxWidth: 220, minHeight: 48)
-            .background(lit ? theme.switchOn : theme.tile, in: RoundedRectangle(cornerRadius: min(theme.tileRadius, 12), style: .continuous))
+            .background(filled ? theme.switchOn : theme.tile, in: RoundedRectangle(cornerRadius: min(theme.tileRadius, 12), style: .continuous))
             .editorPart(.colours, "screen-play")
             .contentShape(Rectangle())
     }

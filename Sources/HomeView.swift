@@ -102,8 +102,10 @@ struct HomeView: View {
     private var nowShelf: some View {
         VStack(alignment: .leading, spacing: 0) {
             ShelfTitle("Recently played")
+            // Not once more what is big right above.
+            let first = recentAlbums.count > 1 && model.hasTrack && recentAlbums[0].cover == model.coverUrl
             sideways {
-                ForEach(recentAlbums) { item in
+                ForEach(Array(recentAlbums.dropFirst(first ? 1 : 0))) { item in
                     NavigationLink(value: item) { ShelfCard(cover: item.cover, title: item.name, subtitle: item.by, side: 124) }
                         .buttonStyle(CleanTapStyle())
                         .itemMenu(item)
@@ -213,7 +215,9 @@ struct HomeView: View {
                             playlistShelf(recentAlbums.isEmpty ? Array(everyList.dropFirst(bands.count)) : everyList, 148)
                             songShelf
                         case .now:
-                            pageTitle(greeting).padding(.top, pictured || model.needsSignIn ? 0 : -46)
+                            pageTitle(greeting)
+                                .background { if !pictured { GeometryReader { place in Color.clear.preference(key: HomeTopFoot.self, value: place.frame(in: .named(HomeTop.space)).maxY) } } }
+                                .padding(.top, pictured || model.needsSignIn ? 0 : -46)
                             if model.hasTrack { HomeNow().padding(.top, 2) }
                             if recentAlbums.isEmpty { songShelf } else { nowShelf }
                             ShelfTitle("Your playlists")
@@ -262,13 +266,13 @@ struct HomeView: View {
             .background { PageBackground(plain: pictured).overlay(alignment: .top) { if theme.homeWash, !pictured { HomeWash() } }.ignoresSafeArea() }
             .coordinateSpace(name: HomeTop.space)
             .onPreferenceChange(HomeTopFoot.self) { foot in
-                let past = foot < 8
+                let past = foot < (theme.home == .now && !pictured ? -14 : 8)
                 if past != pastTop { pastTop = past }
             }
             // As on an artist's page: clear over the picture, coloured under it.
             .clearTopEdge(pictured)
             .toolbarBackground(pictured ? .hidden : .automatic, for: .navigationBar)
-            .darkBar(theme)
+            .litBar(theme, shown: pastTop)
             .overlay(alignment: .top) {
                 if pictured {
                     theme.background.ignoresSafeArea(edges: .top).frame(height: 0).opacity(pastTop ? 1 : 0)
@@ -300,7 +304,7 @@ struct HomeWash: View {
     @ObservedObject private var tint = CoverTint.shared
     var body: some View {
         if theme.litRoom {
-            CoverLight(url: model.hasTrack ? model.coverUrl : nil, place: .top).frame(height: 620)
+            CoverLight(url: model.hasTrack ? model.coverUrl : nil, place: .top).frame(height: CoverLight.high)
         } else if let colour = theme.ground(of: tint) {
             LinearGradient(colors: [Color(uiColor: CalmColours.ground(colour, rich: theme.playButton == .mark).top), .clear], startPoint: .top, endPoint: .bottom)
                 .frame(height: 380).allowsHitTesting(false).accessibilityHidden(true)

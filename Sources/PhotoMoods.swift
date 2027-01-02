@@ -60,7 +60,10 @@ enum Tilt {
 struct CoverDress: ViewModifier {
     let theme: Theme
     @ViewBuilder func body(content: Content) -> some View {
-        if theme.coverInk == .natural, theme.coverTurn == 0 { content } else {
+        if theme.coverInk == .natural, theme.coverTurn == 0 {
+            // A black cover keeps its edge in a dark room.
+            content.overlay { if theme.litRoom { RoundedRectangle(cornerRadius: theme.coverRadius, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 0.7).allowsHitTesting(false) } }
+        } else {
             printed(content).rotationEffect(.degrees(theme.coverTurn))
         }
     }

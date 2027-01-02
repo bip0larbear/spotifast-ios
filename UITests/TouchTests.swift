@@ -3565,6 +3565,9 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(now.waitForExistence(timeout: 12), "the song on now isn't on Home")
         snap("home")
         app.swipeUp(); snap("home-down"); app.swipeDown(); sleep(1)
+        let here = app.buttons["homeNowPlay"].firstMatch
+        XCTAssertEqual(here.label, "Pause"); here.tap(); sleep(1)
+        XCTAssertEqual(here.label, "Play", "Home's own button doesn't pause"); here.tap(); sleep(1)
         now.tap()
         let close = app.buttons["closeNowPlaying"]
         XCTAssertTrue(close.waitForExistence(timeout: 8), "the big cover doesn't open Now Playing")
@@ -3609,8 +3612,9 @@ final class TouchTests: XCTestCase {
         app.buttons["tab-Library"].tapHere(in: app); snap("library")
         app.buttons["tab-Search"].tapHere(in: app); snap("search")
         app.buttons["tab-Home"].tapHere(in: app); sleep(1)
-        let album = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Album 1'")).firstMatch
-        if album.waitForExistence(timeout: 4) { album.tapHere(in: app); sleep(1); snap("album") }
+        let album = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Album 2'")).firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 4)); album.tapHere(in: app); sleep(1); snap("album")
+        app.swipeUp(); snap("album-down")
     }
 
     /// Pale, dark and colored covers, the picker's picture, and the phone on its side.

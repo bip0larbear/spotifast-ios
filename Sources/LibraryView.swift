@@ -42,7 +42,7 @@ struct LibraryView: View {
             }
             .background(alignment: .top) { if theme.homeWash { HomeWash().ignoresSafeArea() } }
             .pageBackground()
-            .darkBar(theme)
+            .litBar(theme)
             .navigationTitle("Your Library")
             // On the gear's own line where Home's is: a whole row more of records.
             .toolbarTitleDisplayMode(theme.home == .bands || theme.home == .now ? .inlineLarge : .automatic)

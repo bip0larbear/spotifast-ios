@@ -59,6 +59,24 @@ final class RoomLightTests: XCTestCase {
         XCTAssertGreaterThan(two[side * 2 / 3 * side + side / 2].2, two[side * 2 / 3 * side + side / 2].0)
     }
 
+    /// Colors that meet stay colors, a yellow never turns olive, and grey stays grey.
+    func testTheLightHasNoMud() throws {
+        let side = RoomLight.side
+        func middle(_ colours: [UIColor]) throws -> (Float, Float, Float) { seen(try XCTUnwrap(RoomLight.make(cover(colours))))[side * 45 / 100 * side + side / 2] }
+        let orange = UIColor(red: 0.94, green: 0.45, blue: 0.3, alpha: 1), teal = UIColor(red: 0.07, green: 0.29, blue: 0.3, alpha: 1)
+        let pair = try middle([orange, teal])
+        XCTAssertGreaterThan(pair.0 - pair.2, 0.12, "orange over teal went grey: \(pair)")
+        let gold = try middle([UIColor(red: 1, green: 0.86, blue: 0.5, alpha: 1)])
+        XCTAssertGreaterThan(gold.0, gold.1 * 1.2, "olive: \(gold)")
+        let grey = try middle([.white, .black])
+        XCTAssertLessThan(max(grey.0, grey.1, grey.2) - min(grey.0, grey.1, grey.2), 0.03)
+    }
+
+    func testTheNumberStandsUnderItsMark() {
+        XCTAssertEqual(SpeedTicks.number(0.43, width: 340), 0.43 * 340, accuracy: 0.01)
+        XCTAssertEqual(SpeedTicks.number(0, width: 340), 50); XCTAssertEqual(SpeedTicks.number(1, width: 340), 290)
+    }
+
     /// A share of the page like 212.22 points never came to rest, and the app stood still.
     func testHomesCoverIsAWholeNumberOfPoints() {
         for width in [288, 343, 361, 361.5, 370, 398, 408, 700.25] as [CGFloat] {

@@ -295,7 +295,7 @@ struct Theme: Identifiable, Equatable {
     // Afterglow, the app's own: a dark room that the cover lights. What this app does best, the
     // speed, has a ruler of its own that moves with the music; the words are huge.
     static let cover = make("cover", "Afterglow", "Your cover lights the room, and the speed is always at hand", bg: 0x0B0B0C, tile: 0x1D1D20, text: 0xFFFFFF,
-                            dim: 0xB4B4BA, accent: 0x1ED760, cover: true, radius: 12, dark: true)
+                            dim: 0xC8C8CE, accent: 0x1ED760, cover: true, radius: 12, dark: true)
         .with { $0.playButton = .bare; $0.chrome = .handset; $0.calmPlayer = true; $0.queueInside = true; $0.likeMark = .plus
                 $0.titleSize = .large; $0.litRoom = true; $0.speedLine = true; $0.home = .now; $0.homeWash = true; $0.header = .centered
                 $0.coverRoles = [.accent] }

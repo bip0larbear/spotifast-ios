@@ -106,7 +106,9 @@ struct SearchView: View {
                 // Room for the mini player and tab bar, so the last row can scroll clear of them.
                 BarSpacer()
             }
+            .background(alignment: .top) { if theme.litRoom { HomeWash().ignoresSafeArea() } }
             .pageBackground()
+            .litBar(theme)
             .navigationTitle("Search")
             .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "What do you want to play?")
             .textInputAutocapitalization(.never)

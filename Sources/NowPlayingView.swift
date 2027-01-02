@@ -670,7 +670,7 @@ struct NowPlayingView: View {
         .padding(.trailing, theme.chrome == .uploadPage ? 44 : 0)
     }
 
-    private var wideTitle: Bool { theme.coverEdges && theme.titleSpot == .belowCover && handset && !theme.titleWraps }
+    private var wideTitle: Bool { (theme.coverEdges || theme.ruledRow && theme.titleSide == .left && !theme.titleTags) && theme.titleSpot == .belowCover && handset && !theme.titleWraps }
     /// In the middle of the page, not of what the heart beside it left.
     private var middleTitle: Bool { theme.titleSide == .middle && theme.titleSpot == .belowCover && !theme.titleTags && !theme.noTitle && theme.chrome != .uploadPage && video == nil }
     @ViewBuilder private var titleButtons: some View {
@@ -690,7 +690,7 @@ struct NowPlayingView: View {
     /// The calm player has it behind the title, in the cover's colour. With the
     /// cover from edge to edge it stands before the artist: a long title needs the width.
     private var markFollows: Bool {
-        calm && !theme.coverEdges && currentTrack?.explicit == true && theme.titleSpot == .belowCover && theme.titleSide == .left && !theme.titleWraps && !theme.titleTags
+        calm && !theme.coverEdges && !wideTitle && currentTrack?.explicit == true && theme.titleSpot == .belowCover && theme.titleSide == .left && !theme.titleWraps && !theme.titleTags
     }
     /// The calm player's rows share the room under the cover between them.
     private var spread: Bool { calm && handset && !theme.tapsArt && !wideNow }
@@ -1933,7 +1933,7 @@ struct NowPlayingView: View {
                     $0.waveScroll = false; $0.waveBubbles = false
                     if $0.seekBar == .mirror { $0.seekBar = .wave } else if $0.seekBar == .arc, $0.layout != .disc { $0.seekBar = .line }
                 })
-                .overlay(alignment: .bottom) { if speed { speedBadge.offset(y: 2) } }
+                .overlay(alignment: .bottom) { if speed, !theme.ruled { speedBadge.offset(y: 2) } }
             HStack(spacing: 0) {
                 if row { shuffleButton.font(.title3) }
                 previousButton.accessibilityIdentifier("previousButton").frame(maxWidth: .infinity)
@@ -1946,6 +1946,7 @@ struct NowPlayingView: View {
             .frame(minHeight: 48, maxHeight: theme.playButton == .mark ? 62 : 70)
             // Clear of the speed over it.
             .padding(.top, theme.playButton == .mark ? 8 : 0)
+            if theme.ruled, speed { SpeedLine(open: $showBubble, beside: true) { showSpeed = true }.padding(.top, 2) }
             Spacer(minLength: 0)
             if model.mirroring { RemoteStrip() } else { SystemVolume().frame(height: 30) }
             Spacer(minLength: 0)

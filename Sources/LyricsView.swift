@@ -350,7 +350,7 @@ struct GlideLyrics: View {
                         .scaleEffect(grows && line.id != shownTop ? Self.others : 1, anchor: .topLeading)
                         .opacity(line.id == shownTop ? 1 : 0.4)
                         // Only those on the screen: a blur costs.
-                        .blur(radius: !soft || looking || abs(line.id - shownTop) > 7 ? 0 : Self.blur(line.id - shownTop, clear: theme.coverEdges))
+                        .blur(radius: !soft || looking || abs(line.id - shownTop) > 7 ? 0 : Self.blur(line.id - shownTop, clear: theme.coverEdges || grows))
                         .background(
                             GeometryReader { proxy in
                                 Color.clear.preference(key: LineHeightKey.self, value: [line.id: proxy.size.height])

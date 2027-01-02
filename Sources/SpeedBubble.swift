@@ -118,7 +118,7 @@ struct SpeedLook {
     /// Glass stays iOS's own, on which only the words are coloured.
     private var clear: Bool { theme.glass || theme.calmPlayer }
     func ground(tint: Color?) -> Color? {
-        clear ? nil : (theme.scheme == .dark && theme.tintsFromCover ? tint : nil) ?? (theme.scheme == .dark ? theme.tile : theme.background)
+        clear ? nil : (theme.scheme == .dark && (theme.tintsFromCover || theme.litRoom) ? tint : nil) ?? (theme.scheme == .dark ? theme.tile : theme.background)
     }
     var ink: Color { theme.scheme == .dark ? .white : theme.text }
     var metal: Bool { theme.playButton == .metal }
