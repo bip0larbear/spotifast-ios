@@ -108,6 +108,7 @@ struct NowPlayingView: View {
     /// The calm player: the cover's average colour, not over a Canvas.
     private var calm: Bool { (theme.calmPlayer || theme.coverEdges || theme.litRoom) && behind == nil && theme.layout != .fullArt }
     @ObservedObject private var coverTint = CoverTint.shared
+    @AppStorage(VisualizerStyle.key) private var visualizerChoice: String?
     /// The quieter words and lines.
     private var softInk: Color {
         guard calm else { return ink }
@@ -692,6 +693,10 @@ struct NowPlayingView: View {
     }
     /// The calm player's rows share the room under the cover between them.
     private var spread: Bool { calm && handset && !theme.tapsArt && !wideNow }
+    /// Lines go round the play button: what stands over and under it keeps clear of them.
+    private var ringed: Bool {
+        behind == nil && VisualizerStyle.drawn(VisualizerStyle.chosen(previewing ? nil : visualizerChoice, theme: theme), around: true, theme: theme) == .ring
+    }
     /// There the speed stands small between the times, not as a button of its own.
     private var smallSpeed: Bool {
         spread && theme.playButton != .mark && !theme.ruled && !theme.noSeek && !theme.display && ![SeekBarStyle.mirror, .arc].contains(theme.seekBar) && !model.mirroring && model.part?.uri != model.uri
@@ -1225,7 +1230,7 @@ struct NowPlayingView: View {
             .background {
                 if behind == nil {
                     GeometryReader { geo in
-                        let wide = max(geo.size.width, geo.size.height) * VisualizerStyle.ringRoom
+                        let wide = max(geo.size.width, geo.size.height) * VisualizerStyle.ringRoom(theme)
                         PlayerVisualizer(around: true).frame(width: wide, height: wide).position(x: geo.size.width / 2, y: geo.size.height / 2)
                     }
                     .allowsHitTesting(false)
@@ -1468,13 +1473,13 @@ struct NowPlayingView: View {
                 let low = !wide && Theme.low(theme.buttonsPlace)
                 let air = spread && !wide
                 if air { Spacer(minLength: 0) }
-                if !low { buttonsRow(wide: wide) }
+                if !low { buttonsRow(wide: wide).padding(.top, ringed && smallSpeed && !wide ? 8 : 0) }
                 if air { Spacer(minLength: 0) }
                 // Another device's speed isn't this app's to change.
                 if theme.ruled, !model.mirroring {
                     SpeedLine(open: $showBubble, low: short) { showSpeed = true }
                         .environment(\.playerInk, ink)
-                        .padding(.horizontal, 24).padding(.top, 2)
+                        .padding(.horizontal, 24).padding(.top, ringed ? (short ? 12 : 16) : 2)
                     if air { Spacer(minLength: 0) }
                 }
                 // Another device's volume has its own slider below.
@@ -1943,8 +1948,8 @@ struct NowPlayingView: View {
             .padding(.horizontal, row ? -14 : 30)
             .frame(minHeight: 48, maxHeight: theme.playButton == .mark ? 62 : 70)
             // Clear of the speed over it.
-            .padding(.top, theme.playButton == .mark ? 8 : 0)
-            if theme.ruled, speed { SpeedLine(open: $showBubble, beside: true) { showSpeed = true }.padding(.top, 2) }
+            .padding(.top, theme.playButton == .mark || ringed ? 8 : 0)
+            if theme.ruled, speed { SpeedLine(open: $showBubble, beside: true) { showSpeed = true }.padding(.top, ringed ? 10 : 2) }
             Spacer(minLength: 0)
             if model.mirroring { RemoteStrip() } else { SystemVolume().frame(height: 30) }
             Spacer(minLength: 0)

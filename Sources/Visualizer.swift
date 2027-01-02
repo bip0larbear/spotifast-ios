@@ -55,6 +55,8 @@ enum VisualizerStyle: String, CaseIterable, Identifiable {
 
     /// A play button as wide as 1 has a ring as wide as this.
     static let ringRoom: CGFloat = 1.45
+    /// Closer in where the speed ruler stands right under it.
+    static func ringRoom(_ theme: Theme) -> CGFloat { theme.ruled ? 1.32 : ringRoom }
 }
 
 /// How high everything stands now: up at once with the sound, down at a steady

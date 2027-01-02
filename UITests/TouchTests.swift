@@ -3632,7 +3632,7 @@ final class TouchTests: XCTestCase {
         continueAfterFailure = true
         for cover in ["pale", "ink", "sea", "leaf"] {
             app.terminate()
-            app.launchArguments = ["-demo", "-demoArt", "-demoCover", cover, "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-demoLyrics", "-theme", "cover"]
+            app.launchArguments = ["-demo", "-demoArt", "-demoCover", cover, "-demoPlaying", "-demoFresh", "-demoAt", "52000", "-demoLyrics", "-theme", "cover"] + (["ink", "leaf"].contains(cover) ? ["-visualizer", "ring"] : [])
             app.launch()
             func snap(_ name: String) {
                 usleep(900_000)
@@ -3642,6 +3642,9 @@ final class TouchTests: XCTestCase {
             XCTAssertTrue(app.buttons["homeNow"].firstMatch.waitForExistence(timeout: 12)); snap("home")
             app.buttons["homeNow"].firstMatch.tap()
             XCTAssertTrue(app.buttons["closeNowPlaying"].waitForExistence(timeout: 8)); sleep(1); snap("player")
+            // Lines round the play button end above the speed's number and mark.
+            let play = app.buttons["playPause"].firstMatch.frame, ruler = app.descendants(matching: .any)["speedLine"].firstMatch.frame
+            if ["ink", "leaf"].contains(cover) { XCTAssertLessThanOrEqual(play.midY + max(play.width, play.height) * 0.66, ruler.minY, "the ring runs into the speed: \(play) \(ruler)") }
             app.buttons["lyricsButton"].tap(); sleep(1); snap("lyrics"); app.buttons["lyricsButton"].tap(); sleep(1)
             guard cover == "sea" else { continue }
             XCUIDevice.shared.orientation = .landscapeLeft; sleep(2); snap("side")

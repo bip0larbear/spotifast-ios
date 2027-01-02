@@ -134,15 +134,18 @@ struct LitBar: View {
                 let high = geo.safeAreaInsets.top
                 theme.background
                     .overlay(alignment: .top) { if let page { CoverLight(url: page, place: .top).frame(height: CoverLight.high) } else { HomeWash() } }
-                    .frame(width: geo.size.width, height: CoverLight.high)
-                    .mask(alignment: .top) {
+                    // Only as far down as the bar: never over the page's own buttons.
+                    .frame(width: geo.size.width, height: high + 8, alignment: .top)
+                    .clipped()
+                    .mask {
                         VStack(spacing: 0) {
-                            Color.black.frame(height: max(0, high - 12))
+                            Color.black
                             LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 20)
                         }
                     }
                     .offset(y: -high)
             }
+            .frame(height: 0)
             .opacity(shown ? 1 : 0)
             .animation(.easeInOut(duration: 0.2), value: shown)
             .allowsHitTesting(false).accessibilityHidden(true)
