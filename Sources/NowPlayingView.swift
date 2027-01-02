@@ -1479,7 +1479,7 @@ struct NowPlayingView: View {
                 if theme.ruled, !model.mirroring {
                     SpeedLine(open: $showBubble, low: short) { showSpeed = true }
                         .environment(\.playerInk, ink)
-                        .padding(.horizontal, 24).padding(.top, ringed ? (short ? 10 : 11) : 2)
+                        .padding(.horizontal, 24).padding(.top, ringed ? (short ? 12 : 11) : 2)
                     if air { Spacer(minLength: 0) }
                 }
                 // Another device's volume has its own slider below.

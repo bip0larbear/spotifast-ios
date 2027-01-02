@@ -3618,7 +3618,7 @@ final class TouchTests: XCTestCase {
         XCTAssertEqual(number.frame.midX, ruler.frame.minX + ruler.frame.width * 3.5 / 6, accuracy: 2, "the speed isn't under its mark")
         // By its number it can be dragged too.
         number.press(forDuration: 0.05, thenDragTo: app.buttons["line-speed-2"]); sleep(1)
-        XCTAssertGreaterThan(Double((ruler.value as? String ?? "").dropLast()) ?? 0, 1.6, "the speed's number can't be dragged")
+        XCTAssertGreaterThan(Double((ruler.value as? String ?? "").dropLast()) ?? 0, 1.85, "the speed's number doesn't keep up with the finger")
         app.buttons["line-speed-1.25"].tap(); sleep(1)
         XCTAssertEqual(ruler.value as? String, "1.25×")
         snap("preset")

@@ -479,8 +479,9 @@ struct SpeedLine: View {
         .accessibilityIdentifier("speedLine")
     }
 
+    /// Measured on the screen: what is dragged goes along itself, and lagged behind the finger.
     private func drag(_ width: CGFloat, _ scale: SpeedScale, least: CGFloat = 0) -> some Gesture {
-        DragGesture(minimumDistance: least)
+        DragGesture(minimumDistance: least, coordinateSpace: .global)
             .updating($touching) { _, on, _ in on = true }
             .onChanged { touch in
                 if from == nil { from = model.speed; since = touch.time; aim = .asking; ControlDrag.asking = true }

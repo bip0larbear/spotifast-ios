@@ -186,6 +186,9 @@ struct RootBars: View {
             // Lists fade out behind the mini player instead of showing through the gap.
             LinearGradient(stops: [.init(color: theme.foot.opacity(0), location: 0), .init(color: theme.foot.opacity(0.9), location: 0.3), .init(color: theme.foot, location: 0.48)],
                            startPoint: .top, endPoint: .bottom)
+                // With only the tabs there it starts over them: no hard edge.
+                .padding(.top, away ? -36 : 0)
+                .allowsHitTesting(false)
                 .ignoresSafeArea(edges: .bottom)
         }
         .background(GeometryReader { geo in
