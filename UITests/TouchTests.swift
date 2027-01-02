@@ -3573,6 +3573,7 @@ final class TouchTests: XCTestCase {
         snap("home")
         app.swipeUp(); snap("home-down"); app.swipeDown(); sleep(1)
         let here = app.buttons["homeNowPlay"].firstMatch
+        XCTAssertTrue(here.isHittable && now.isHittable, "something lies over Home")
         XCTAssertEqual(here.label, "Pause"); here.tap(); sleep(1)
         XCTAssertEqual(here.label, "Play", "Home's own button doesn't pause"); here.tap(); sleep(1)
         now.tap()

@@ -124,6 +124,7 @@ enum RoomLight {
 /// out softly under the bar and the light never stops at a line.
 struct LitBar: View {
     @Environment(\.theme) private var theme
+    @EnvironmentObject private var model: AppModel
     /// An album's or playlist's own cover; without one, the song's on now.
     var page: String?
     var shown = true
@@ -133,10 +134,9 @@ struct LitBar: View {
             GeometryReader { geo in
                 let high = geo.safeAreaInsets.top
                 theme.background
-                    .overlay(alignment: .top) { if let page { CoverLight(url: page, place: .top).frame(height: CoverLight.high) } else { HomeWash() } }
+                    .overlay { CoverLight(url: page ?? (model.hasTrack ? model.coverUrl : nil), place: .top, cut: true) }
                     // Only as far down as the bar: never over the page's own buttons.
-                    .frame(width: geo.size.width, height: high + 8, alignment: .top)
-                    .clipped()
+                    .frame(width: geo.size.width, height: high + 8)
                     .mask {
                         VStack(spacing: 0) {
                             Color.black
@@ -169,6 +169,9 @@ struct CoverLight: View {
     static let high: CGFloat = 620
     let url: String?
     var place = Place.player
+    /// Just the top of a page's light, drawn in a strip: a whole picture that is
+    /// only clipped still lay over the page for VoiceOver.
+    var cut = false
     @State private var made: (url: String, image: UIImage)?
 
     /// The cover's own part is about one and a half times as wide as the page.
@@ -185,7 +188,15 @@ struct CoverLight: View {
             // On the player it starts over the cover, and goes on under it.
             let tall = place == .player ? max(side, geo.size.height * 1.35) : side
             ZStack {
-                if let known {
+                if let known, cut {
+                    let wide = Self.wide(CGSize(width: geo.size.width, height: Self.high))
+                    Canvas { context, size in
+                        context.draw(Image(uiImage: known.image).interpolation(.high),
+                                     in: CGRect(x: (size.width - wide) / 2, y: middle(CGSize(width: size.width, height: Self.high)) - wide / 2, width: wide, height: wide))
+                    }
+                    .id(known.url)
+                    .transition(.opacity)
+                } else if let known {
                     Image(uiImage: known.image).resizable().interpolation(.high)
                         .frame(width: side, height: tall)
                         .position(x: geo.size.width / 2, y: middle(geo.size))
